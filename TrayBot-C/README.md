@@ -39,7 +39,7 @@ python tools/road_report.py run/my-check
 
 查看本机 [路测交互页](run/terrain/delivery/index.html)、[逐组报告](run/terrain/delivery/report.md)、[极限扫描](run/terrain/delivery/limits.md) 和 [路面与控制说明](docs/Roads.md)。交互页直接用浏览器打开，可按工况筛选、放大峰值、查找失败原因和复制命令。图表需 NumPy 和 Matplotlib。独立源码包不包含本机 `run/` 证据或编译缓存。
 
-最初平地阶段保留 [V1 量化报告](run/v1/report.md)、[V1 实录](run/v1/media/full.mp4)、[V2 量化报告](run/v2/final/report.md)、[V2 实录](run/v2/final/media/mpc.mp4) 和 [独立运动示意](run/v1/media/kinematics.mp4)。开发过程见 [STATUS.md](STATUS.md)。
+平地与高度扫描见 [V1 量化报告](run/validated/delivery-v1/report.md) 和 [V2 量化报告](run/validated/delivery-v2/report.md)。同一路线的完整仪表见 [V1 实录](run/terrain/delivery/media/v1-route.mp4) 与 [V2 实录](run/terrain/delivery/media/v2-route.mp4)。另有[机构运动示意](TrayBot-Axes.gif)和[开发记录](STATUS.md)。
 
 ## V2 预测控制
 

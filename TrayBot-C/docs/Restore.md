@@ -54,6 +54,7 @@ python3 tools/reproduce.py verify all --jobs 4 --out run/check-all
 
 ## 验收报告与样本
 
+- 原始 Rev C、V1 平地版和 V2 平地版的源码分别在 `archive/rev-c`、`archive/v1-flat`、`archive/v2-flat` 标签下。可用 `git ls-tree -r --name-only archive/v1-flat` 查看，或在仓库根目录用 `git archive --format=zip --output=../TrayBot-V1-source.zip archive/v1-flat` 单独导出文件。
 - Git 中的 `v2.0.0` 标记原验收快照。主分支含新增的复原工具和本说明。校验历史 `run/validated/recovery/frozen.sha256` 时使用该标签或原始源码包。日常在主分支用 `sha256sum -c reference/baseline.sha256` 核对机械基线。
 - [原始 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 含源码 ZIP、证据 ZIP 与两包的 SHA-256。证据包独立解压后双击 `打开报告.html` 即可浏览 23 个报告页、球距查询、6 组交互曲线和 6 段视频。只看报告无需构建。
 - 在 `TrayBot-C/` 运行 `python3 tools/restore_reports.py` 可单独取回报告。已有压缩包时用 `python3 tools/restore_reports.py --archive /path/to/TrayBot-V1-V2-Final-Evidence.zip`。工具按仓库清单校验，已有的相同文件跳过，发现冲突先退出。临时下载文件用完自动回收，建议预留 2 GiB。
