@@ -1,0 +1,11 @@
+test_RB_mount (test_design.RevisionB.test_RB_mount) ... ok
+test_baseline (test_design.RevisionB.test_baseline) ... ok
+test_height (test_design.RevisionB.test_height) ... ok
+test_invalid (test_design.RevisionB.test_invalid) ... ok
+test_reproduce_original_overlap (test_design.RevisionB.test_reproduce_original_overlap) ... ok
+test_rotation_sign (test_design.RevisionB.test_rotation_sign) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.578s
+
+OK

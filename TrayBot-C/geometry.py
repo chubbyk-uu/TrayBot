@@ -1,0 +1,102 @@
+"""TB01-B shared geometry. All box coordinates in mm relative to O. No MuJoCo required."""
+from pathlib import Path
+import json, math
+import numpy as np
+HOME=Path(__file__).resolve().parent
+def read(name):
+    return json.loads((HOME/name).read_text(encoding='utf-8'))
+def need(ok,text):
+    if not ok: raise ValueError(text)
+
+def assemble(c,h,mode):
+    need(c['range_mm'][0]<=h<=c['range_mm'][1] and 630<=h<=1030,'H must be 630..1030 mm')
+    need(mode in ['fixed_mass','linear_density'],'Unknown mass mode')
+    data=read('boxes_mm.json')
+    B={n:(group,m,np.array(x,float),np.array(size,float)) for n,group,m,x,size in data['boxes']}
+    t=c['tray']; d=t['pitch_to_surface_mm']; o=h-d
+    near=lambda x,y:abs(x-y)<1e-7
+    deck=B['deck']; bridge=B['bridge']; rim=B['edge_left']
+    need(near(deck[2][2]+deck[3][2]/2,d) and near(deck[3][0],1000*t['outer'])
+         and near(deck[3][2],1000*t['deck_thickness']) and near(rim[3][2],1000*t['rim_height'])
+         and near(2*rim[2][1]-rim[3][1],t['clear']*1000),'tray.json and boxes disagree')
+    pack=c['drive_pack']; ds=np.array(pack['size_mm'],float)
+    bottom=pack['bottom_mm']; top=bottom+ds[2]
+    mast_top=o+bridge[2][2]-bridge[3][2]/2
+    L=mast_top-top
+    need(L>0 and 0<t['soft_deg']<t['hard_deg']<45,'invalid mast or limits')
+    mast=c['column_reference']; m=mast['kg']*(1 if mode=='fixed_mass' else L/mast['length_mm'])
+    B['mast']=('F',m,np.array([0.,0.,top+L*.5-o]),np.array([*mast['section_mm'],L]))
+    B['drive_pack']=('F',pack['mass'],np.array([0.,0.,bottom+ds[2]*.5-o]),ds)
+    r=c['wheel_radius']*1000;w=1000*c['wheel_width'];track=1000*c['track']
+    need((track-w-ds[1])/2>=3 and bottom>=30,'wheel-to-drive gap or ground clearance')
+    for k,sign in [('wheel_L',1),('wheel_R',-1)]:
+        B[k]=('W',c['wheel_mass'],np.array([0.,sign*track/2,r-o]),np.array([2*r,w,2*r]))
+    return B,o,L,data['mating_faces_only']
+
+def rotate(axis,theta):
+    cc=np.cos(theta);ss=np.sin(theta)
+    A=np.zeros((len(theta),3,3)); i,j=(axis+1)%3,(axis+2)%3
+    A[:,axis,axis]=1; A[:,i,i]=A[:,j,j]=cc
+    A[:,i,j]=-ss; A[:,j,i]=ss
+    return A
+
+def arrays(c):
+    a=c['tray']['hard_deg'];step=c['sweep']['step_deg']
+    need(step>=0.25 and step<=2,'use a 0.25..2 degree increment')
+    n=math.ceil(a/step); v=np.linspace(-a,a,2*n+1)
+    z=np.zeros_like(v)
+    p,r=[x.flatten() for x in np.meshgrid(v,v,indexing='ij')]
+    ry=lambda t:rotate(1,np.deg2rad(t))
+    rx=lambda t:rotate(0,np.deg2rad(t))
+    return {('F','P'):(ry(v),v,z),('P','T'):(rx(v),z,v),
+            ('F','T'):(ry(p)@rx(r),p,r)},np.deg2rad(a/n)
+
+def gap(A,B,rotations):
+    """Largest separating interval on the 3+3+9 unit SAT axes, one per pose.
+    A fixed and axis-aligned in relative space. Positive is a clearance lower bound.
+    """
+    _,_,ca,da=A; _,_,cb,db=B
+    ha,hb=da*.5,db*.5
+    T=(rotations@cb)-ca
+    C=np.abs(rotations)
+    axes=np.abs(T)-ha-C@hb
+    other=np.abs(np.einsum('nij,ni->nj',rotations,T))-hb-np.einsum('nij,i->nj',C,ha)
+    best=np.maximum(axes.max(1),other.max(1))
+    for i in range(3):
+        u,v=(i+1)%3,(i+2)%3
+        for j in range(3):
+            k,l=(j+1)%3,(j+2)%3
+            mag=np.hypot(rotations[:,u,j],rotations[:,v,j])
+            raw=(np.abs(T[:,v]*rotations[:,u,j]-T[:,u]*rotations[:,v,j])
+                 -ha[u]*C[:,v,j]-ha[v]*C[:,u,j]-hb[k]*C[:,i,l]-hb[l]*C[:,i,k])
+            best=np.maximum(best,np.divide(raw,mag,out=np.full_like(mag,-np.inf),where=mag>1e-8))
+    return best
+
+def sweep(c,B,faces,cache=None):
+    poses,step=arrays(c)
+    rows=[]
+    for pair,(R,pa,ra) in poses.items():
+        def items(g):
+            return [(n,b) for n,b in B.items() if ('F' if b[0]=='W' else b[0])==g]
+        for n,a in items(pair[0]):
+            for m,b in items(pair[1]):
+                if [n,m] in faces:
+                    # Each coaxial stub meets the bearing support on its outer end face.
+                    k=1 if pair==('F','P') else 0
+                    need(abs(abs(a[2][k]-b[2][k])-(a[3][k]+b[3][k])/2)<1e-8
+                         and np.linalg.norm(np.delete(b[2],k))<1e-9, 'bad joint seat')
+                    continue
+                key=(n,m,tuple(a[2]),tuple(a[3]),tuple(b[2]),tuple(b[3]),len(pa),max(pa),max(ra))
+                if cache is not None and key in cache:
+                    rows.append(cache[key]);continue
+                distances=gap(a,b,R)
+                i=distances.argmin()
+                # Nearest grid angle differs by <= step/2 for each active joint.
+                # Rotating either body relative to the other bounds the loss by rho * total angle.
+                def radius(v): return np.linalg.norm(abs(v[2])+v[3]*.5)
+                bound=step*(1 if pair==('F','T') else .5)*min(radius(a),radius(b))
+                row=dict(a=n,b=m,p_deg=float(pa[i]),r_deg=float(ra[i]),grid_mm=float(distances[i]),
+                         between_grid_bound_mm=float(distances[i]-bound))
+                rows.append(row)
+                if cache is not None:cache[key]=row
+    return rows
