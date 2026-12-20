@@ -1,0 +1,6 @@
+# Ubuntu 24.04, CPython 3.12。仅用于离线设计校核、绘图和报告生成。
+-r requirements-check.txt
+numpy==2.3.5
+scipy==1.17.0
+matplotlib==3.11.2
+markdown-it-py==3.0.0

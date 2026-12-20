@@ -131,6 +131,8 @@ python tools/road_video.py run/after --recovery run/new-road --out run/recovery-
 
 ### 复验与磁盘用量
 
+只想复现已有工况时，先按[批量复验](Restore.md#批量复验)用 `tools/reproduce.py`。`run` 恢复单局完整轨迹，`verify` 可顺序核对 10,476 局并逐局回收临时轨迹。下面的流程用于已有完整原始记录的批次。
+
 `tools/road_repeat.py` 逐局调用原生 `replay --verify`，比对模型、输入、回放、遥测、事件、光幕、指标和 MPC 的逐周期记录。仅忽略求解用时和线程周转用时两列。即使原局失败，重测应在同一物理步复现失败。用 `--ram` 时，临时重复轨迹写入 `/dev/shm`，保留摘要、日志和所有差异。省略该选项时在输出目录比对。`--keep` 另外保留完整复验轨迹，与 `--ram` 互斥。
 
 中断后使用原命令加 `--resume`，要求程序、计划、摘要和校验工具一致。续做只认已写完整且与原生记录相符的回执，保留未完成的尝试。检查 `summary.json` 的 `identical` 与 `trials` 一致，逐局对照见 `matches.csv`。

@@ -2,9 +2,11 @@
 
 两轮倒立摆载着双轴托盘和一颗自由滚动的小球。车轮、托盘和球在 MuJoCo 中相互施力。控制器只读双 IMU、编码器、两组 160 束光幕的延迟估计、指令和设计参数。
 
-先进入 `TrayBot-C/`。本机直接运行 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`，可看到从静止起步、上坡越坎、过槽坑、下坡和停车的完整过程。空格暂停，1～6 切换视角。首次安装见下方构建步骤。
+新机器可先按[仓库首页](../README.md)执行 `bash restore.sh --apt --gui --reports`。已有构建时，进入 `TrayBot-C/` 后直接运行 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`，可看到从静止起步、上坡越坎、过槽坑、下坡和停车的完整过程。空格暂停，1～6 切换视角。首次安装见下方构建步骤。
 
 ## 查看结果
+
+下面的本地链接需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。
 
 [打开本机验收网页](run/validated/index.html) · [按球距和速度选路况](run/validated/center.html) · [双版本实录](run/terrain/delivery/media/TrayBot.mp4) · [冲击恢复前后](run/validated/recovery/report.html) · [冲击对照视频](run/validated/recovery/media/TrayBot.mp4) · [验收摘要与各高度数据](docs/Validation.md) · [GPU 实测](run/validated/bench-recovery/report.md)
 
@@ -12,7 +14,7 @@ V1、V2 已通过平地 M3 全释放验收，以及每版 567 局常规与交叉
 
 计入压力档，4,502 局正式路测、448 局位置对照和 288 局新条件复验共通过 4,336/5,238。恢复控制比原控制新增 152 局通过，仍有 902 局失败。3 m/s 左轮撞 10 mm 直角凸台会碰框，极陡坡道会触地。冲击时的轮载和球盘接触力超出原非冲击选型范围，实车需要另行核验。详见 [冲击和凸台位置分析](run/validated/contact-delivery/report.md)。
 
-当前源码包 `TrayBot-V1-V2-Roads.zip` 内有静态摘要和复现代码。配套证据包为 `TrayBot-V1-V2-Final-Evidence.zip`。在同一外层目录用 `sha256sum -c TrayBot-V1-V2.sha256` 检查两个压缩包。离线查看时把证据包完整解压，双击 `打开报告.html` 即可。要在新目录复验，两包都解压到同一目录。证据包包含逐局指标和原生回放输入，包括 36 局路测样本与 8 局驾驶实录。覆盖两版上下坡、起伏路、凸台、槽、坑、连续路线、急停、左右 S 弯、倒车及极限失败。全部大体积逐帧数据保留在实验机上。按下文构建无窗口程序后，在 `TrayBot-C` 下执行复验命令，输出目录要使用新名称。重新生成整套网页需在包含完整测量结果的目录运行 `/usr/bin/python3 tools/overview.py`，依赖 Ubuntu 的 `python3-markdown-it`。查看网页和运行 C++ 都不需要该库。
+当前源码包 `TrayBot-V1-V2-Roads.zip` 内有静态摘要和复现代码。配套证据包为 `TrayBot-V1-V2-Final-Evidence.zip`。在同一外层目录用 `sha256sum -c TrayBot-V1-V2.sha256` 检查两个压缩包。离线查看时把证据包完整解压，双击 `打开报告.html` 即可。要在新目录复验，两包都解压到同一目录。证据包包含逐局指标和原生回放输入，包括 36 局路测样本与 8 局驾驶实录。覆盖两版上下坡、起伏路、凸台、槽、坑、连续路线、急停、左右 S 弯、倒车及极限失败。本地保留 44 局复验输入，其余路测逐帧数据通过源码和索引按需重建。按下文构建无窗口程序后，在 `TrayBot-C` 下执行复验命令，输出目录要使用新名称。重新生成整套网页需在包含完整测量结果的目录运行 `/usr/bin/python3 tools/overview.py`，依赖 Ubuntu 的 `python3-markdown-it`。查看网页和运行 C++ 都不需要该库。
 
 ~~~bash
 python3 tools/evidence.py --verify-samples run/my-replays
@@ -86,7 +88,7 @@ SDL2 仅用于手柄，缺失时可以用键盘，也可指定 `-DTRAYBOT_GAMEPA
 
 ### WSL 图形和时钟
 
-本机 WSLg 桌面进程默认查找 `~/opt/agv-mesa-25.2.8/install`，仅在本进程使用配套的 Gallium、GBM、GLX、EGL 和 D3D12，校验映射的驱动库和已有构建收据。可用 `TRAYBOT_MESA_PREFIX` 指向相同结构的私有安装，或显式设置 `TRAYBOT_MESA=system`。未安装私有栈时使用系统 GL，须按实际显卡和驱动复测。默认优先 NVIDIA，可通过 `MESA_D3D12_DEFAULT_ADAPTER_NAME` 指定适配器。无全局预加载。仿真按整数微秒调度，显示节拍、看门狗和性能计时使用单调钟。测试时可给单个进程注入 CLOCK_REALTIME 后跳，方法见 STATUS。
+补丁与独立构建步骤见[WSLg 的私有 Mesa](docs/Restore.md#wslg-的私有-mesa)。本机 WSLg 桌面进程默认查找 `~/opt/agv-mesa-25.2.8/install`，仅在本进程使用配套的 Gallium、GBM、GLX、EGL 和 D3D12，校验映射的驱动库和已有构建收据。可用 `TRAYBOT_MESA_PREFIX` 指向相同结构的私有安装，或显式设置 `TRAYBOT_MESA=system`。未安装私有栈时使用系统 GL，须按实际显卡和驱动复测。默认优先 NVIDIA，可通过 `MESA_D3D12_DEFAULT_ADAPTER_NAME` 指定适配器。无全局预加载。仿真按整数微秒调度，显示节拍、看门狗和性能计时使用单调钟。测试时可给单个进程注入 CLOCK_REALTIME 后跳，方法见 STATUS。
 
 在无其他计算负载时复测。下列回拨只作用于本进程。内存对照先保持驾驶窗口零输入 300 s，再原速只读回放同一轨迹 300 s，采集 RSS。若有可用的 `nvidia-smi`，同时记录整卡显存。完成后对比两轮的 `graphics.json`，分析运行记录的预计内存。使用带 NumPy 和 Matplotlib 的 Python 环境。
 
@@ -163,12 +165,12 @@ bash tools/video.sh run/demo830 run/my-movie
 
 ## 离线机械校核与绘图
 
-只用于预检和分析。本机 conda 环境为 traybot。初次创建使用以下命令，已有环境先激活。
+只用于预检和分析。也可以按[换机说明](docs/Restore.md#离线校核与分析)使用 venv。本机 conda 环境为 traybot。初次创建使用以下命令，已有环境先激活。
 
 ~~~bash
 conda create -y -n traybot --override-channels -c conda-forge python=3.12 pip
 conda activate traybot
-python -m pip install -r requirements-check.txt numpy==2.3.5 scipy==1.17.0 matplotlib
+python -m pip install -r requirements-analysis.txt
 mkdir -p run
 g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/interface-test
 ./run/interface-test
