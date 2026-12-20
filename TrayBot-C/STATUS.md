@@ -334,3 +334,21 @@ V1、V2 平地 M0～M5 和本轮扩展路测的可执行项已完成。两版各
 - 2,568 份早期调试轨迹无损压缩，逐份核对解压内容与校验值，节省 20,273,289,421 字节。清单在 `run/course/diagnostics-compression.csv`。含新解压复验目录，`du -sh run` 约 405 GiB。只读 `results/` 与原始基线散列一致。
 - 结论限于本机仿真。建议从 V2、1.2 m/s 开始。急剧单轮撞击需要降低速度，3 m/s 左轮撞 10 mm 陡边凸台时两版均碰框。两版合计 120 局标称道路中有 72 局球盘接触峰值超过原 2 N 选型假设，实物定型前还需校核接触模型与结构承载。按用户安排暂缓实体手柄。未测实体车、真实锁屏、关显示器和主机休眠。时钟注入、窗口帧率和内存结果见前文。
 - 交付源码 `../TrayBot-V1-V2-Roads.zip` 和证据 `../TrayBot-V1-V2-Final-Evidence.zip`。外层目录执行 `sha256sum -c TrayBot-V1-V2.sha256` 校验，打开 `打开报告.html` 查看。下一条复现命令可用 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`。需要复查样本时可用 `python3 tools/evidence.py --verify-samples run/verify-road-copy`，输出使用未占用目录。
+
+## 2026-12-20 10:02 CST　GitHub 归档、换机复验与磁盘清理
+
+在外层 `TrayBot/` 初始化 Git，使用 `gh repo create chubbyk-uu/TrayBot --private --source=. --remote=origin` 建立私有仓库。`main` 是开发分支。原始输入、V1 平地版、V2 平地版分别在 `archive/rev-c`、`archive/v1-flat`、`archive/v2-flat`，全新克隆后按文件核对 32、82、92 项，内容一致。`v2.0.0` 为两版道路验收快照，122 个源码文件与交付包逐字节一致。Release 的源码、证据、校验清单回下载后通过 `sha256sum -c TrayBot-V1-V2.sha256`。原始输入 `TrayBot-RevC.zip` 在本机保留。
+
+**复原验证。** 本轮使用同一 WSL2 主机上的独立克隆和隔离环境。没有第二台物理主机。未改控制器、仿真、基线或评分规则。
+
+- `gh repo clone chubbyk-uu/TrayBot` 后在新目录执行 `bash restore.sh --gui --reports`。从上游重新下载并校验 MuJoCo、ImGui、ImPlot。禁用继承的 ROS、Python、图形及 SDK 环境变量，系统包已存在，apt 安装列表用模拟模式核对。原生无窗口 64/64、图形 65/65。无窗口程序动态链接清单不含图形库及 Python。
+- 以 Python 3.12 新建 venv 并安装 `requirements-analysis.txt`。首次检查继承了宿主机的 ROS 模块路径。清除 `PYTHONPATH` 后依赖检查通过。机械测试 6/6、十组与 780 mm 校核、辅助脚本 24/24 通过。证据包共 11,999 个文件，离线重复恢复新写入 0 项。重建的 23 个报告页和球距查询页与归档相同。单独恢复的报告通过桌面和手机浏览器测试，仓库 15 份 Markdown 的 156 个本地链接在恢复后均有效。
+- 在独立克隆的 `TrayBot-C/` 中执行 `python3 tools/reproduce.py verify all --jobs 16 --ram --out run/verification`。按 `reference/road-cases.tsv` 逐局重建模型与轨迹，验证模型和回放字节的 SHA-256、物理步数、结束原因、判定、球距 RMS 及峰值。10,476/10,476 一致，181,108,108 步，耗时 21 分 38 秒。包括原控制 1,054 次失败与恢复控制 902 次失败。`matches.tsv` 为 1,309,750 字节，SHA-256 为 `0fefb0e02829921208178da86ddf3aaff5bd53918620ebf9b2854e0e9aa7f654`，与索引中对应列再次比对相同。每局临时文件随复验结束释放。
+- 用 `/usr/bin/python3 tools/wsl_mesa.py --root <新目录> --jobs 6` 从 Launchpad 恢复 Ubuntu 25.2.8 的源码与锁定依赖，应用 D3D12 补丁并在独立前缀构建。`TRAYBOT_MESA_PREFIX=<新目录>/install ./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8 --out run/isolated-gpu` 使用新构建的 Gallium，RTX 5080 平均 60.045 FPS，最低滑动秒 59，实时率 0.999995，种子 0、830 mm、固定立柱质量，球距峰值 26.311 mm。回放与无窗口结果一致。保留原有共享私有 Mesa，不改系统 GL。
+
+**磁盘结果。** 使用 `du -x -B1` 按已用块统计，硬链接不重复计数。外层工程由 405.70 GiB 降至约 1.05 GiB，减少约 404.65 GiB。清理前 `run/` 占 404.19 GiB，其中 `run/terrain/` 占 330.03 GiB。按文件类型另计，遥测 145.39 GiB、二进制回放 119.10 GiB、早期调参归档 107.26 GiB。
+
+- 从 GitHub 回下载的证据包恢复约 950 MiB 报告、指标和复验样本。逐文件比对后替换本地实验输出。清理 31 个旧构建、8 项缓存、5 个本地交付副本、早期调参及重复轨迹。共享内存的 14 份中断复验临时文件已对照原模型和轨迹前段，另释放约 256 MiB。明细在本机外层 `logs/storage-20261220.tsv`。保留 `build`、`build-ui`、运行依赖、原始资料、只读基线和全部工况复原索引。
+- 清理后重新构建并运行两套 CTest，仍为 64/64 和 65/65。`python3 tools/reproduce.py audit` 通过。`tools/evidence.py --verify-samples` 与 `--verify-drives` 再次逐帧匹配 36 局路测和 8 局驾驶，包括 9 局原失败。当前目录的原生 GUI 同一路线平均 60.044 FPS，最低 59，实时率 0.999996。
+- WSL 文件系统内的空闲空间已恢复。Windows E 盘的动态 VHDX 仍约 626.73 GiB，宿主卷剩余约 46.02 GiB。压缩将中止目标发行版，本轮未主动关闭用户会话。离线压缩方法见 `docs/Restore.md`。
+- 下一条小规模复现命令为 `python3 tools/reproduce.py run delivery/routes/v2/route-10-both-v1.2-l6-g8 --out run/my-route`。输出已存在时取新名字。
