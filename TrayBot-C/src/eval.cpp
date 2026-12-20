@@ -165,6 +165,7 @@ void Evaluation::write(const Frame &f) noexcept {
     Us now = f.t + f.dt;
     double radius = eigen(t.ball).norm();
     ++samples;
+    ++radialBins[radius <= .005 ? 0 : radius <= .010 ? 1 : radius <= .020 ? 2 : radius <= .050 ? 3 : 4];
     if (road)
         road->observe(f, p, sc.duration);
     auto &m = f.info.prediction;
@@ -180,7 +181,8 @@ void Evaluation::write(const Frame &f) noexcept {
     cost.add(f, p.rate.at(f.t).actuator, seconds(p.rate.motor));
     tilt.add(t.lean / deg);
     rad.add(radius);
-    maxTravel = std::max(maxTravel, std::hypot(t.x, t.y));
+    const auto &initial = envOrigin;
+    maxTravel = std::max(maxTravel, std::hypot(t.x - initial[0], t.y - initial[1]));
     if (p.rate.at(f.t).imu_encoder) {
         angleError.add(f.obs.pitch_rad - f.prePitch);
         maxGyroResidual = std::max(maxGyroResidual, f.gyroResidual);
@@ -217,6 +219,7 @@ void Evaluation::write(const Frame &f) noexcept {
     previousYaw = t.yaw;
     degraded += f.info.degraded;
     limited += f.info.limited;
+    guarded += f.info.guarded;
     if (radius <= .015) {
         if (firstInside < 0)
             firstInside = now;
@@ -229,7 +232,7 @@ void Evaluation::write(const Frame &f) noexcept {
     for (int i = 0; i < 4; i++) {
         torque[i].add(app[i]);
         request[i].add(req[i]);
-        sat |= std::abs(app[i] - req[i]) > 1e-8;
+        sat |= std::abs(values(f.limited)[i] - req[i]) > 1e-8;
         if (p.rate.at(f.t).actuator)
             minReserve[i] =
                 std::min(minReserve[i],
@@ -330,6 +333,8 @@ Json Evaluation::metrics(const Environment &env) const {
                 {"saturation_s", cost.saturations},
                 {"touches", cost.touches},
                 {"falls", cost.falls}}}};
+    for (auto count : radialBins)
+        j["ball_zone_fraction"].push_back(samples ? double(count) / samples : 0.);
     if (road) {
         j["road"] = road->result();
         if (sc.stage != Stage::Drive) {
@@ -379,6 +384,7 @@ Json Evaluation::metrics(const Environment &env) const {
     j["pivot_limit_m_s2"] = pivotLimit(p);
     j["degraded_s"] = seconds(degraded * p.rate.dt);
     j["limited_s"] = seconds(limited * p.rate.dt);
+    j["guarded_s"] = seconds(guarded * p.rate.dt);
     j["counts"]["pending"] = c.ir - c.arrivals - c.dropped;
     auto resolved = c.arrivals + c.dropped;
     j["loss_fraction"] =

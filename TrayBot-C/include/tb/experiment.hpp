@@ -10,9 +10,9 @@ using Clock = std::chrono::steady_clock;
 inline double micros(Clock::time_point a, Clock::time_point b) {
     return std::chrono::duration<double, std::micro>(b - a).count();
 }
-enum class End { None, Time, Angle, Ground, Rim, Lost, Numeric, Reset, Takeover };
-constexpr const char *reasons[] = {"running", "time",    "tilt",  "fallen",  "rim",
-                                   "lost",    "numeric", "reset", "takeover"};
+enum class End { None, Time, Angle, Ground, Rim, Lost, Numeric, Reset, Takeover, OffMap };
+constexpr const char *reasons[] = {"running", "time",    "tilt",  "fallen",   "rim",
+                                   "lost",    "numeric", "reset", "takeover", "off_map"};
 inline const char *reason(End x) {
     return reasons[int(x)];
 }

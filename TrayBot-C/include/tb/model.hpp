@@ -21,7 +21,9 @@ struct Model {
     std::string xml;
     ModelPtr m;
     Fixture fixture;
+    bool arena{};
     Pulse pulse;
+    double gimbalRetention{};
     int base, pitch, tray, center, ball, deck, floor;
     std::array<int, 4> rim, sensors;
     std::array<int, 2> wheels;

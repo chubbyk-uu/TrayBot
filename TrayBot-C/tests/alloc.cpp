@@ -39,6 +39,7 @@ using namespace traybot;
 int main(int argc, char **argv) {
     auto design = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
     auto &p = design.p;
+    p.enhanced = argc > 1 && std::string_view(argv[1]) == "mpc21";
     p.adaptive = argc > 2;
     p.recovery = p.adaptive && std::string_view(argv[2]) == "recovery";
     const bool recoil = p.recovery && argc > 3 && std::string_view(argv[3]) == "recoil";
@@ -74,8 +75,9 @@ int main(int argc, char **argv) {
     MpcSettings settings{};
     settings.stress = sc.stress;
     Predictive next(p, sc.stage, settings);
-    Classical &control =
-        argc > 1 && std::string_view(argv[1]) == "mpc" ? static_cast<Classical &>(next) : base;
+    Classical &control = p.enhanced || (argc > 1 && std::string_view(argv[1]) == "mpc")
+                             ? static_cast<Classical &>(next)
+                             : base;
     control.reset({0, p.H});
     env.reset(p, sc);
     mju_user_malloc = [](size_t n) -> void * {

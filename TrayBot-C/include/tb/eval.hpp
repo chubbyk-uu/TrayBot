@@ -32,6 +32,7 @@ template <class T> class Ring {
 };
 // Fixed-order, timestamped samples with no object pointers or padding from mjData.
 struct Snapshot {
+    static constexpr unsigned guarded = 1u << 10; // bits 0..9 are Budget
     double t{};
     std::array<double, 18> qpos{};
     std::array<double, 16> qvel{};
@@ -111,7 +112,9 @@ struct Evaluation : Sink {
     std::array<unsigned, 8> solutions{};
     std::array<double, 8> slack{};
     Moments steps, residuals;
-    int samples{}, saturated{}, degraded{}, limited{};
+    Vec2 envOrigin{};
+    std::array<int, 5> radialBins{};
+    int samples{}, saturated{}, degraded{}, limited{}, guarded{};
     double previousForward{}, previousYaw{};
     double maxGyroResidual{}, maxTravel{}, lastPeakTorque{};
     Evaluation(const Params &par, Scenario s) : p(par), sc(s) {}

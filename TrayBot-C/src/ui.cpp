@@ -161,7 +161,16 @@ struct View {
         presentTime.add(micros(t2, Clock::now()));
     }
 };
+std::string algorithmLabel(const std::string &controller, const std::string &mode) {
+    if (mode != "closed_loop")
+        return mode;
+    return controller == "mpc21" ? "V2.1   /   MPC"
+           : controller == "mpc" ? "V2   /   MPC"
+                                 : "V1   /   LQR";
+}
 struct Inputs {
+    int laneStep{};
+    bool armed{};
     bool restart = false, takeover = false;
     Clock::time_point lastCamera = Clock::now();
     bool edge(GLFWwindow *w, int key) {
@@ -226,18 +235,33 @@ struct Inputs {
         if (!live)
             return;
         Device input{};
+        const bool arena = v.road && v.road->arena();
+        if (arena && edge(w, GLFW_KEY_TAB))
+            laneStep = pressed(w, GLFW_KEY_LEFT_SHIFT) || pressed(w, GLFW_KEY_RIGHT_SHIFT) ? -1 : 1;
+        bool resetButton = false;
         if (v.gamepad) {
             const auto sample = pad->sample();
             const auto now = Clock::now();
             v.updateCamera(sample, std::chrono::duration<double>(now - lastCamera).count());
             lastCamera = now;
             input = sample.drive;
+            if (arena && armed) {
+                resetButton = sample.reset;
+                if (sample.next != sample.previous)
+                    laneStep = sample.next ? 1 : -1;
+            }
+            // A fresh episode must see a release before accepting a held button.
+            armed = input.connected && !(sample.next || sample.previous || sample.reset);
         } else if (glfwGetWindowAttrib(w, GLFW_FOCUSED)) {
             input = {double(pressed(w, GLFW_KEY_W) || pressed(w, GLFW_KEY_UP)) -
                          double(pressed(w, GLFW_KEY_S) || pressed(w, GLFW_KEY_DOWN)),
                      double(pressed(w, GLFW_KEY_A) || pressed(w, GLFW_KEY_LEFT)) -
                          double(pressed(w, GLFW_KEY_D) || pressed(w, GLFW_KEY_RIGHT)),
                      true};
+        }
+        if ((laneStep || resetButton) && !restart) {
+            live->send(Action::Reset);
+            restart = true;
         }
         v.connected = input.connected;
         if (v.driving)
@@ -380,9 +404,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         v.driving = drive;
         v.gamepad = drive && opts.input == "gamepad";
         v.resetCamera(opts.camera);
-        v.algorithm = opts.controller == "mpc" && sc.mode == Mode::ClosedLoop ? "V2   /   MPC"
-                      : sc.mode == Mode::ClosedLoop                           ? "V1   /   LQR"
-                                                                              : modeName(sc.mode);
+        v.algorithm = algorithmLabel(opts.controller, modeName(sc.mode));
         std::copy_n(w.m->qpos0, w.m->nq, v.frame.qpos.begin());
         w.render(v, &live, dir);
         Inputs input;
@@ -442,6 +464,11 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
             drive = true;
         if (input.restart) {
             auto c = d.config;
+            if (input.laneStep && v.road && v.road->arena()) {
+                int count = int(lanes.size());
+                int next = (v.road->spawn + count + input.laneStep) % count;
+                c["road"]["spawn"] = lanes[next].name;
+            }
             if (v.changeMm)
                 c["tray_height_mm"] =
                     std::clamp(c.at("tray_height_mm").get<double>() + v.changeMm, 630., 1030.);
@@ -462,10 +489,8 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
     v.badge = "REPLAY   /   " + meta.at("trial").at("stage").get<std::string>();
     v.exportFps = opts.frames.empty() ? 0 : opts.fps;
     if (!v.illustration) {
-        v.algorithm = meta.at("trial").value("controller", std::string()) == "mpc" ? "V2   /   MPC"
-                      : meta.at("trial").at("mode") == "closed_loop"
-                          ? "V1   /   LQR"
-                          : meta.at("trial").at("mode").get<std::string>();
+        v.algorithm = algorithmLabel(meta.at("trial").value("controller", std::string()),
+                                     meta.at("trial").at("mode"));
         auto score = readJson(opts.run / "metrics.json");
         if (!score.at("pass").get<bool>())
             v.outcome = score.at("end").get<std::string>();

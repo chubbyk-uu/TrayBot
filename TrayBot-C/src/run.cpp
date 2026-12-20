@@ -76,7 +76,9 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         base["mast_mass_mode"] = "fixed_mass";
         p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
     }
-    bool useMpc = opts.controller == "mpc" && sc.stage != Stage::M1 && sc.mode == Mode::ClosedLoop;
+    bool useMpc = (opts.controller == "mpc" || opts.controller == "mpc21") && sc.stage != Stage::M1 &&
+                  sc.mode == Mode::ClosedLoop;
+    p.enhanced = useMpc && opts.controller == "mpc21";
     MpcSettings cfg{opts.speed > 0 && opts.speed <= 1 && !opts.verify,
                     sc.stress,
                     sc.maneuver == Maneuver::Brake,
@@ -103,7 +105,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     meta["trial"] = {{"stage", stageName(sc.stage)},
                      {"stabilization", opts.stabilization},
-                     {"controller", useMpc ? "mpc" : "classical"},
+                     {"controller", useMpc ? opts.controller : "classical"},
                      {"maneuver", maneuverName(sc.maneuver)},
                      {"budget_us", cfg.budget},
                      {"margin_m", cfg.margin},
@@ -135,8 +137,12 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     save(dir / "manifest.json", meta.dump(2));
     Environment env(model);
     Evaluation eval(p, sc);
-    if (d.config.contains("road"))
+    if (d.config.contains("road") && d.config.at("road").at("kind") != "arena")
         eval.road.emplace().road = Road::load(d.config.at("road"));
+    else if (d.config.contains("road")) {
+        const auto &origin = lanes.at(Road::load(d.config.at("road")).spawn);
+        eval.envOrigin = {origin.x, origin.y};
+    }
     std::unique_ptr<Recorder> recorder;
     if (record) {
         recorder = std::make_unique<Recorder>(dir, p, Recorder::bufferSize(p.rate.dt));
@@ -151,6 +157,20 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     auto &control = *algorithm;
     control.reset(env.reset(p, sc).metadata);
     InputLog inputs(sc.duration);
+    const bool scripted = !opts.inputLog.empty();
+    if (scripted) {
+        inputs.load(opts.inputLog);
+        require(!inputs.commands.empty(), "empty drive inputs");
+        Us last = 0;
+        for (const auto &entry : inputs.commands) {
+            const auto &c = entry.command;
+            require(c.action == Action::Input && entry.tick >= last && entry.tick % p.rate.dt == 0 &&
+                        entry.tick < sc.duration && std::abs(c.motion.forward_mps) <= p.vNom &&
+                        std::abs(c.motion.yaw_radps) <= p.yawNom,
+                    "invalid timed drive input");
+            last = entry.tick;
+        }
+    }
     if (opts.verify)
         inputs.load(opts.run);
     size_t next = 0;
@@ -219,7 +239,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                 inputs.record(t, {Us(micros(live->origin, now)), Action::Input, {}, 0});
             }
         }
-        if (opts.verify) {
+        if (opts.verify || scripted) {
             while (next < inputs.commands.size() && inputs.commands[next].tick == t)
                 command(inputs.commands[next++].command);
             if (env.end != End::None)
@@ -227,7 +247,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         }
         if (sc.stage == Stage::Drive && p.rate.at(t).outer)
             env.setReference(target);
-        auto r = env.tick(control, live != nullptr || opts.verify);
+        auto r = env.tick(control, live != nullptr || opts.verify || scripted);
         if (!single)
             pacer.advance(r.steps * p.rate.dt);
         single = false;
@@ -282,6 +302,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     metrics["steps_s"] = env.counts.steps / wall;
     metrics["rtf"] = seconds(env.observation().now_us) / wall;
     metrics["trial"] = meta["trial"];
+    if (d.config.contains("road") && !eval.road)
+        metrics["arena"] = d.config.at("road");
     metrics["model_sha256"] = meta["model_sha256"];
     metrics["log_flush_s"] = micros(start, Clock::now()) * 1e-6 - wall;
     save(dir / "metrics.json", metrics.dump(2));

@@ -621,3 +621,45 @@ TEST(Road, CombinedHillIncludesPitsAndReturnsToFlat) {
         EXPECT_NEAR(route.height(x, i == 0 ? .21 : -.21) - route.height(x, 0.), -.01, 1e-9);
     }
 }
+TEST(Road, ArenaCompiledMapAndSpawn) {
+    auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    Road r;
+    r.kind = "arena";
+    r.spawn = 1;
+    r.seed = 33;
+    r.configure(d.p.track);
+    for (auto lane : lanes)
+        for (double side : {-.5, .5})
+            EXPECT_EQ(r.height(lane.x, lane.y + side * d.p.track), 0);
+    d.config["road"] = r.config();
+    EXPECT_EQ(Road::load(r.config()).config(), r.config());
+    Model m(d, Fixture::Free);
+    m.verify(d);
+    auto s = m.data();
+    m.reset(s.get(), d.p);
+    EXPECT_EQ(s->qpos[0], -26.);
+    EXPECT_EQ(s->qpos[1], 10.);
+    EXPECT_EQ(m.m->body_geomnum[0], 4);
+    EXPECT_EQ(r.friction(2, d.muWheel), .25);
+    double ray[] = {0., 0., -1.};
+    for (double x : {-23., -20., -17., -2., 0., 2., 20., 21.25}) {
+        for (auto lane : lanes) {
+            if (lane.name == "grip")
+                continue;
+            double point[] = {x, lane.y + .20, 2.};
+            double z = 2. - mj_rayHfield(m.m.get(), s.get(), m.floor, point, ray, nullptr);
+            EXPECT_NEAR(z, r.height(x, point[1]), 2e-7) << lane.name << " at " << x;
+        }
+    }
+    EXPECT_NEAR(r.height(-22, 10) - r.height(-23, 10), std::tan(4 * deg), 1.e-10);
+    EXPECT_NEAR(r.height(22, 10) - r.height(21, 10), -std::tan(20 * deg), 1.e-10);
+    EXPECT_GT(r.height(18, -10), 0);
+    EXPECT_GT(r.height(20, -9.79), 0);
+    EXPECT_EQ(r.height(20, -10.21), 0);
+    EXPECT_LT(r.height(18, -14), 0);
+    EXPECT_LT(r.height(22, -14.21), 0);
+    EXPECT_LT(r.height(20, -18.20), 0);
+    double first = r.height(21.25, -26);
+    r.seed++;
+    EXPECT_NE(r.height(21.25, -26), first);
+}

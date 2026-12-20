@@ -29,7 +29,7 @@ struct Options {
     Us budget = 6000;
     double margin = .025;
     std::string command, stage = "M1", controller = "classical", input = "keyboard";
-    fs::path out, run;
+    fs::path out, run, inputLog;
     bool headless = false, all = false, both = false, stress = false, compare = false, reuse = false;
     Mode mode = Mode::ClosedLoop;
     int firstSeed = 0, lastSeed = 19;

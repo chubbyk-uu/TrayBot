@@ -40,6 +40,9 @@ PadSample Pad::sample() {
     s.rt = axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) / 32767.;
     s.home = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
     s.cycle = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_Y);
+    s.reset = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_A);
+    s.previous = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+    s.next = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
     return s;
 }
 #else

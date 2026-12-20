@@ -127,3 +127,47 @@ TEST(Motion, DiscreteStopSettlesAtFractionalTargets) {
         EXPECT_NEAR(s.rate, 0., 1.e-12);
     }
 }
+TEST(IR, InertialPredictionRespectsOpticalAgeAndArrival) {
+    auto p = optical();
+    p.enhanced = true;
+    p.rate.imu = 2000;
+    BallFilter filter;
+    Imu imu{};
+    imu.time = {0, 0, true};
+    filter.observe(p, imu, 0);
+    imu.time = {2000, 3000, true};
+    imu.specific_force = {1.4, 0, 9.81};
+    imu.gyro = {1, 0, 0};
+    filter.observe(p, imu, 2999);
+    EstimateInfo out{};
+    auto b = intersect(p, {0, 0, p.radius}, {0, 1000, true});
+    EXPECT_EQ(filter.ingest(p, b, 1000, out), Arrival::Accepted);
+    EXPECT_EQ(filter.predict(2000).velocity[0], 0);
+    filter.observe(p, imu, 3000);
+    filter.observe(p, imu, 4000);
+    auto e = filter.predict(4000);
+    EXPECT_NEAR(e.velocity[0], -.002, 1e-12);
+    EXPECT_NEAR(e.velocity[1], p.radius, 1e-12);
+    EXPECT_NEAR(e.xy[0], -.002 * .003, 1e-12);
+    EXPECT_NEAR(e.xy[1], p.radius * .003, 1e-12);
+    // A delayed optical sample bisects the inertial interval.
+    BallFilter delayed;
+    imu.time = {0, 0, true};
+    imu.gyro = {};
+    delayed.observe(p, imu, 0);
+    imu.time = {2000, 2000, true};
+    delayed.observe(p, imu, 2000);
+    b.time = {1000, 3000, true};
+    ASSERT_EQ(delayed.ingest(p, b, 3000, out), Arrival::Accepted);
+    EXPECT_NEAR(delayed.predict(3000).velocity[0], -.001, 1e-12);
+    EXPECT_NEAR(delayed.predict(3000).xy[0], -.001 * .0015, 1e-12);
+    for (Us t = 4000; t <= 300000; t += 2000) {
+        imu.time = {t, t, true};
+        delayed.observe(p, imu, t);
+    }
+    EXPECT_FALSE(delayed.predict(300000).axis_valid[0]);
+    delayed = {};
+    EXPECT_FALSE(delayed.predict(0).last_measurement.valid);
+    EXPECT_EQ(delayed.ingest(p, b, 3000, out), Arrival::Accepted);
+    EXPECT_EQ(delayed.predict(3000).velocity[0], 0);
+}

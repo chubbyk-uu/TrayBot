@@ -4,6 +4,12 @@
 namespace traybot {
 void Road::configure(double wheelTrack) {
     track = wheelTrack;
+    if (arena()) {
+        require(spawn >= 0 && spawn < int(lanes.size()), "unknown arena spawn");
+        dx = dy = .05;
+        halfWidth = 30;
+        return;
+    }
     bool incline = kind == "uphill" || kind == "downhill";
     bool local = kind == "step" || kind == "groove" || kind == "pit";
     require(local || incline || mixed() || kind == "flat" || kind == "wave",
@@ -45,6 +51,12 @@ void Road::configure(double wheelTrack) {
         require(length >= 4 * dx, "feature needs at least four intervals");
 }
 Json Road::config() const {
+    if (arena())
+        return {{"kind", kind},   {"spawn", lanes.at(spawn).name},
+                {"seed", seed},   {"track", track},
+                {"dx_m", dx},     {"dy_m", dy},
+                {"cols", cols()}, {"rows", rows()},
+                {"grip", grip},   {"extent_m", 60}};
     return {{"kind", kind},
             {"sharp", sharp},
             {"side", side},
@@ -65,6 +77,13 @@ Json Road::config() const {
 Road Road::load(const Json &v) {
     Road r;
     r.kind = v.at("kind");
+    if (r.arena()) {
+        r.seed = v.at("seed");
+        while (r.spawn < int(lanes.size()) && lanes[r.spawn].name != v.at("spawn").get<std::string>())
+            ++r.spawn;
+        r.configure(v.at("track"));
+        return r;
+    }
     r.sharp = v.value("sharp", false);
     r.side = v.at("side");
     r.speed = v.at("target_mps");
@@ -82,7 +101,69 @@ Road Road::load(const Json &v) {
 double Road::end() const {
     return start + length * (kind == "wave" ? cycles : 1);
 }
+namespace {
+// Five independent, progressively harder stations on each 4 m wide lane.
+// The flat shoulders let the driver change lanes between stations.
+double arenaHeight(double x, double y, double track, int seed) {
+    int lane = laneAt(y);
+    if (!lane || lane == 5 || std::abs(x) >= 25)
+        return 0;
+    const int station = int((x + 25) / 10);
+    const double u = x + 20 - 10 * station, v = y - lanes[lane].y;
+    const double amount = station + 1;
+    const double pi = std::numbers::pi;
+    auto blend = [pi](double t) { return .5 - .5 * std::cos(pi * std::clamp(t, 0., 1.)); };
+    const double shoulder = blend((1.95 - std::abs(v)) / .95);
+    const double window = blend((3.8 - std::abs(u)) / .8);
+    if (window == 0 || shoulder == 0)
+        return 0;
+    auto hill = [pi](double s) {
+        // Integral of a smooth ramp, with flat summit and tangent foothills.
+        constexpr double ramp = .5, length = 3.25;
+        auto start = [pi](double t) { return .5 * (t - ramp * std::sin(pi * t / ramp) / pi); };
+        double t = std::clamp(3.5 - std::abs(s), 0., length);
+        return t < ramp            ? start(t)
+               : t < length - ramp ? t - .5 * ramp
+                                   : length - ramp - start(length - t);
+    };
+    double h = .005 * amount;
+    switch (lane) {
+    case 1:
+        return shoulder * std::tan(deg * 4 * amount) * hill(u);
+    case 2:
+        return shoulder * window * std::tan(deg * 2 * amount) * v * std::tanh(2 * u);
+    case 3:
+        return shoulder * window * 2 * h * std::sin(pi * u);
+    case 4:
+        return shoulder * (std::tan(deg * 2 * amount) * hill(u) +
+                           window * h * (std::sin(5 * u) + .5 * std::sin(7 * u + 4 * v)));
+    case 6:
+    case 7: {
+        // Full width, followed by a left and a right wheel strike.
+        double side = u < -1 ? 1. : blend((.18 - std::abs(v - (u < 1 ? .5 : -.5) * track)) / .08);
+        double half = lane == 6 ? .15 : .10;
+        double dist = std::abs(u - std::clamp(std::round(.5 * u), -1., 1.) * 2);
+        return shoulder * side * h * (lane == 6 ? 1 : -1) * blend((half - dist) / .05);
+    }
+    case 8: {
+        double t = std::clamp(std::round(.5 * u), -1., 1.);
+        double r = std::hypot((u - 2 * t) / .20, (v - (t == 0 ? -.5 : .5) * track) / .18);
+        return -2 * h * blend(1 - r);
+    }
+    case 9:
+        return shoulder * window * .5 * h * std::sin(2 * pi * u / .4);
+    default: {
+        double phase = (seed % 10007) * .017;
+        return shoulder * window * h *
+               (.5 * std::sin(9 * u - 2 * v + phase) + .3 * std::sin(16 * u + 6 * v - phase) +
+                .2 * std::sin(23 * u - 13 * v + 2 * phase));
+    }
+    }
+}
+} // namespace
 double Road::height(double x, double y) const {
+    if (arena())
+        return arenaHeight(x, y, track, seed);
     double s = x - start;
     if (s <= 0 || kind == "flat")
         return 0;
@@ -183,23 +264,32 @@ std::string Road::generate(std::string xml) const {
     double width = (nx - 1) * dx;
     const int ny = rows();
     const double halfY = this->halfY();
+    const double left = arena() ? -30. : -2.;
+    const double midY = arena() ? -3. : 0.;
     std::vector<double> z;
     z.reserve(nx * ny);
     for (int j = ny - 1; j >= 0; --j) {
-        double y = -halfY + j * (2 * halfY / (ny - 1));
+        double y = midY - halfY + j * (2 * halfY / (ny - 1));
         for (int i = 0; i < nx; i++)
-            z.push_back(height(i * dx - 2., y));
+            z.push_back(height(i * dx + left, y));
     }
     auto [low, high] = std::minmax_element(z.begin(), z.end());
     double span = std::max(1.e-6, *high - *low);
     std::ostringstream asset, ground;
     asset << std::setprecision(15) << "<hfield name=\"road\" size=\"" << width / 2 << " " << halfY << " "
           << span << " .3\" nrow=\"" << ny << "\" ncol=\"" << nx << "\" elevation=\"";
+    if (arena())
+        asset << std::setprecision(9);
     for (double v : z)
         asset << (v - *low) / span << " ";
     asset << "\"/>\n";
     ground << std::setprecision(15) << "<geom name=\"floor\" type=\"hfield\" hfield=\"road\" pos=\""
-           << width / 2 - 2 << " 0 " << *low << "\" material=\"floor\"/>";
+           << width / 2 + left << " " << midY << " " << *low << "\" material=\"floor\"/>";
+    if (arena()) {
+        for (int i = 1; i < surfaces(); ++i)
+            ground << "<geom name=\"" << surfaceName(i) << "\" type=\"box\" pos=\"" << 20 * (i - 2)
+                   << " 27 -.15\" size=\"10 3 .15\" material=\"floor\"/>\n";
+    }
     xml.replace(at, xml.find("/>", at) - at + 2, ground.str());
     xml.insert(xml.find("</asset>"), asset.str());
     return xml;

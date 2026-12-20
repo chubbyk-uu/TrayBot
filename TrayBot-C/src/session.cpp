@@ -39,6 +39,9 @@ void InputLog::load(const fs::path &dir) {
     std::ifstream in(dir / "inputs.csv");
     std::string row;
     require(bool(std::getline(in, row)), "missing inputs");
+    if (row.ends_with('\r'))
+        row.pop_back();
+    require(row == "t_us,wall_us,action,forward,yaw,rate", "invalid input header");
     while (std::getline(in, row)) {
         std::replace(row.begin(), row.end(), ',', ' ');
         Entry e;
@@ -48,6 +51,7 @@ void InputLog::load(const fs::path &dir) {
         require(bool(line >> e.tick >> c.wall_us >> type >> c.motion.forward_mps >> c.motion.yaw_radps >>
                      c.speed),
                 "invalid input");
+        require((line >> std::ws).eof(), "extra input fields");
         require(type >= 0 && type <= int(Action::Takeover), "unknown recorded action");
         c.action = Action(type);
         commands.push_back(e);

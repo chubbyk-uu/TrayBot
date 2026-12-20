@@ -5,7 +5,7 @@ namespace traybot {
 struct PadSample {
     Device drive{};
     double rightX{}, rightY{}, lt{}, rt{};
-    bool home{}, cycle{};
+    bool home{}, cycle{}, reset{}, previous{}, next{};
 };
 // SDL stays inside tb_ui. The virtual pad test uses the same polling path.
 class Pad {

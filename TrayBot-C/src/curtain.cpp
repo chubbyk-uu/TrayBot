@@ -40,7 +40,53 @@ EstimateInfo decode(const Params &p, const LightCurtain &b) noexcept {
     }
     return r;
 }
-void BallFilter::Axis::correct(double z, Stamp t, double pitch) noexcept {
+void BallFilter::observe(const Params &p, const Imu &imu, Us now) noexcept {
+    const auto stamp = imu.time;
+    if (!p.enhanced || !stamp.valid || stamp.sample_us < 0 || stamp.sample_us > stamp.available_us ||
+        stamp.available_us > now || (previous.time.valid && stamp.sample_us <= previous.time.sample_us))
+        return;
+    if (previous.time.valid && stamp.sample_us - previous.time.sample_us == p.rate.imu) {
+        const double dt = seconds(p.rate.imu);
+        const auto estimate = predict(previous.time.sample_us);
+        const auto &g = imu.gyro, &old = previous.gyro;
+        const double w = .5 * (g[2] + old[2]), dw = g[2] - old[2];
+        // Rolling sphere in deck coordinates. The IMU is at the deck center,
+        // so its specific force already includes motion of the raised surface.
+        Increment step{previous.time.sample_us, stamp.sample_us};
+        for (int i = 0; i < 2; ++i) {
+            int j = 1 - i;
+            double sign = i == 0 ? 1. : -1.;
+            double dv = -(5. / 7) * imu.specific_force[i] * dt - sign * p.radius * (g[j] - old[j]);
+            if (estimate.axis_valid[0] && estimate.axis_valid[1])
+                dv += dt * w * w * estimate.xy[i] +
+                      sign * (dw * estimate.xy[j] + 2 * dt * w * estimate.velocity[j]);
+            step.dv[i] = clip(dv, .25);
+        }
+        history[head++ % history.size()] = step;
+    }
+    previous = imu;
+}
+BallFilter::Motion BallFilter::motion(Us from, Us to) const noexcept {
+    Motion result;
+    // A 5 ms optical sample can bisect a 2 ms inertial interval. Integrate
+    // only the overlapping part, with its own time arm about the endpoint.
+    for (size_t n = 0; n < std::min(head, history.size()); ++n) {
+        const auto &step = history[(head - n - 1) % history.size()];
+        if (step.end <= from)
+            break;
+        Us a = std::max(from, step.start), b = std::min(to, step.end);
+        if (a >= b)
+            continue;
+        for (int i = 0; i < 2; ++i) {
+            const double dv = step.dv[i] * double(b - a) / double(step.end - step.start);
+            result.dv[i] += dv;
+            result.dp[i] += dv * .5 * seconds((to - a) + (to - b));
+        }
+    }
+    return result;
+}
+void BallFilter::Axis::correct(double z, Stamp t, double pitch, double dp, double dv,
+                               double noise) noexcept {
     double variance = pitch * pitch / 12;
     if (!last.valid || t.sample_us - last.sample_us > 250000) {
         state = {z, 0};
@@ -53,7 +99,9 @@ void BallFilter::Axis::correct(double z, Stamp t, double pitch) noexcept {
         F << 1, dt, 0, 1;
         Q << dt * dt * dt / 3, dt * dt / 2, dt * dt / 2, dt;
         state = F * state;
-        cov = F * cov * F.transpose() + .002 * Q;
+        state[0] += dp;
+        state[1] += dv;
+        cov = F * cov * F.transpose() + noise * Q;
         V2 K = cov.col(0) / (cov(0, 0) + variance);
         state += K * (z - state[0]);
         Eigen::Matrix2d J = Eigen::Matrix2d::Identity();
@@ -73,8 +121,11 @@ Arrival BallFilter::ingest(const Params &p, const LightCurtain &b, Us now, Estim
     lastSeen = s.sample_us;
     out = decode(p, b);
     for (int k = 0; k < 2; k++)
-        if (out.validMask & (1 << k))
-            axes[k].correct(out.measured[k], s, p.pitch);
+        if (out.validMask & (1 << k)) {
+            const auto delta = motion(axes[k].last.sample_us, s.sample_us);
+            axes[k].correct(out.measured[k], s, p.pitch, delta.dp[k], delta.dv[k],
+                            p.enhanced ? .0005 : .002);
+        }
     return out.validMask == 3 ? Arrival::Accepted : Arrival::Invalid;
 }
 BallEstimate BallFilter::predict(Us now) const noexcept {
@@ -85,8 +136,9 @@ BallEstimate BallFilter::predict(Us now) const noexcept {
         if (!a.last.valid)
             continue;
         Us age = now - a.last.sample_us;
-        b.xy[k] = a.state[0] + seconds(age) * a.state[1];
-        b.velocity[k] = a.state[1];
+        const auto delta = motion(a.last.sample_us, now);
+        b.xy[k] = a.state[0] + seconds(age) * a.state[1] + delta.dp[k];
+        b.velocity[k] = a.state[1] + delta.dv[k];
         b.axis_valid[k] = age >= 0 && age <= 50000;
         if (!b.last_measurement.valid || a.last.sample_us < b.last_measurement.sample_us)
             b.last_measurement = a.last;

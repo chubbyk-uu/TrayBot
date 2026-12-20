@@ -100,7 +100,7 @@ Design assemble(Json c, const Json &geom) {
             "invalid light curtain");
     d.muWheel = positive(c.at("sliding_mu"), "wheel_floor");
     d.muBall = positive(c.at("sliding_mu"), "ball_deck");
-    p.vNom = positive(motion, "v_nominal");
+    p.vNom = p.standardSpeed = positive(motion, "v_nominal");
     p.aNom = positive(motion, "a_nominal");
     p.jerk = positive(motion, "jerk_nominal");
     p.yawNom = positive(motion, "yaw_rate_nominal");
@@ -108,6 +108,7 @@ Design assemble(Json c, const Json &geom) {
     p.aStress = positive(motion, "a_stress");
     // Old recordings have neither the selector nor the optional sport settings.
     p.sportDrive = c.value("drive_profile", "standard") == "sport";
+    p.impactGuard = c.value("impact_guard", false);
     if (p.sportDrive) {
         const auto &sport = c.at("sport_drive");
         p.vNom = positive(sport, "v_max");

@@ -58,7 +58,9 @@ struct Params {
     double H{}, hO{}, r{}, track{}, g{}, surface{}, radius{}, clear{}, pitch{}, beamHeight{}, first{};
     double turnDrag{}, vNom{}, aNom{}, yawNom{}, jerk{}, vStress{}, aStress{};
     double yawAccel{1.}, yawJerk{4.}, lateralAccel{};
-    bool sportDrive = false;
+    double standardSpeed{};
+    bool sportDrive = false, enhanced = false, impactGuard = false;
+    double servoFrequency() const noexcept { return enhanced ? 39. : 20.; }
     double soft{}, hard{}, jointSpeed{}, jointAccel{}, ml{}, inertia{}, mass{}, wheelI{}, ballMass{},
         offsetMass{};
     double bodyLimit{}, bodyRate{}, bodyAccel{}, axleAccel{}, ballForce{};
@@ -120,7 +122,7 @@ struct ControlInfo {
     Prediction prediction{};
     Vec2 angles{}, accel{};
     double desiredPitch{}, distance{}, demandV{}, demandYaw{};
-    bool degraded{}, limited{};
+    bool degraded{}, limited{}, guarded{};
     bool steeringRecovery{}, brakingRecovery{}, rollRecovery{}, pitchRecovery{}, loadResponse{};
     double bank{}, load{}, axial{}, lateral{}, unloading{};
     Vec2 spinTrim{}, descentDrive{};
@@ -158,15 +160,15 @@ struct Classical : Controller {
     Us rollUntil = -1;
     double rollImpact{}, peakBank{};
     bool loadMismatch{};
-    double bank{}, leverRate{}, leverDerivative{};
+    double bank{}, leverRate{}, leverDerivative{}, vibration{};
     double centerSpeed{}, loadTorque{};
     double pivotResidual{}, extraAccel{};
     Us loadUntil = -1, spinUntil = -1, rejectUntil = -1;
     Vec2 jointFeedRate{}, turnCorrection{};
     double yawIntegral{}, yawBias{}, diff{}, path{}, tiltRate{}, wheelFF{}, axleSpeed{};
-    Us steeringUntil = -1;
+    Us steeringUntil = -1, roughUntil = -1;
     struct Course {
-        double error{}, previousRate{}, blend{};
+        double error{}, previousRate{}, blend{}, crossTrack{};
         Us activeUntil = -1, settlingUntil = -1, brakingUntil = -1;
     } course;
     std::array<double, 3> profile{};

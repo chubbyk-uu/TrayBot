@@ -100,14 +100,14 @@ void Classical::reset(const Reset &) noexcept {
     rollUntil = -1;
     rollImpact = peakBank = 0;
     loadMismatch = false;
-    bank = leverRate = leverDerivative = 0;
+    bank = leverRate = leverDerivative = vibration = 0;
     centerSpeed = loadTorque = 0;
     loadUntil = spinUntil = rejectUntil = -1;
     pivotResidual = extraAccel = 0;
     jointFeedRate = {};
     turnCorrection = {};
     yawIntegral = yawBias = diff = path = tiltRate = wheelFF = axleSpeed = 0;
-    steeringUntil = -1;
+    steeringUntil = roughUntil = -1;
     course = {};
     profile = {};
     forward = {};
@@ -197,9 +197,10 @@ void Classical::tray(const Observation &o) noexcept {
         rollImpact = 0;
     double rollRate = info.rollRecovery ? clip(gx + o.yaw_radps * std::tan(o.pitch_rad), 1.) : 0.;
     double lead = 1.25 * rollRate * std::min(1., rollImpact / .7);
-    V3 n = ry(-o.pitch_rad) *
-           V3(correction.x() + axial + turnCorrection[0],
-              correction.y() + turnCorrection[1] + lead + (impulse ? .85 : .60) * lateral, p.g);
+    // Fused velocity has already observed the lateral impulse.
+    double lateralGain = impulse ? (p.enhanced ? .40 : .85) : .60;
+    V3 n = ry(-o.pitch_rad) * V3(correction.x() + axial + turnCorrection[0],
+                                 correction.y() + turnCorrection[1] + lead + lateralGain * lateral, p.g);
     if (std::abs(baseRoll) > 1e-7)
         n = rx(-baseRoll) * n;
     target = {std::atan2(n.x(), n.z()), std::atan2(-n.y(), std::hypot(n.x(), n.z()))};
@@ -219,18 +220,22 @@ void Classical::tray(const Observation &o) noexcept {
         roll += baseRoll;
     V2 grav{std::sin(pitch) * std::cos(roll), std::cos(pitch) * std::sin(roll)};
     for (int k = 0; k < 2; k++) {
-        const double wn = k == 1 && impulse ? 28. : 20., zeta = .85;
+        const double wn = k == 1 && impulse ? (p.enhanced ? 32. : 28.) : p.servoFrequency();
+        constexpr double zeta = .85;
         // Differentiate only planned joint motion, never the quantized curtain feedback.
         double referenceRate = mode == Mode::Level ? 0 : jointFeedRate[k];
-        if (k == 1 && mode != Mode::Level && o.now_us < lateralUntil)
-            // Inertial roll damping while the wheels are at different elevations.
-            referenceRate += .30 * rate[1] - 1.5 * o.sensors.body.gyro[0];
+        if (k == 1 && mode != Mode::Level && o.now_us < lateralUntil) {
+            // Inertial roll damping. Increase the body-rate cancellation
+            // for sustained rough travel, not an isolated wheel strike.
+            double rough = std::clamp((vibration - .5) / .15, 0., 1.);
+            referenceRate += .30 * rate[1] - (1.5 + .25 * rough) * o.sensors.body.gyro[0];
+        }
         if (k == 1 && info.rollRecovery)
             referenceRate += .60 * rate[1] - 1.1 * rollRate;
         if (k == 0 && mode != Mode::Level && o.now_us < loadUntil)
             referenceRate -= pitchRateGain * clip(o.pitch_rate - tiltRate, .45);
         if (k == 0 && info.loadResponse)
-            referenceRate += (.6 * blend) * rate[0];
+            referenceRate += ((p.enhanced ? .9 : .6) * blend) * rate[0];
         result[k] =
             p.jointI[k] * (wn * wn * (ref[k] - angles[k]) + 2 * zeta * wn * (referenceRate - vel[k])) -
             p.offsetMass * p.g * grav[k];
@@ -274,9 +279,25 @@ MotionCommand Classical::shape(const Observation &o) noexcept {
     info.limited = (blind && o.now_us > 50000) || edge || info.brakingRecovery;
     if (info.limited)
         slowing = true;
+    info.guarded = false;
     if (stage == Stage::Drive || slowing) {
         const double limit =
             stage == Stage::Drive || !p.adaptive ? p.vNom : std::max(p.vNom, std::abs(v));
+        if (stage == Stage::Drive && p.enhanced && p.sportDrive && p.impactGuard && !blind) {
+            // Leave steering and acceleration headroom when the estimated ball is
+            // moving outward. Keep the original driver request in the evaluator.
+            double reach = (eigen(o.ball.xy) + .15 * eigen(o.ball.velocity)).norm();
+            double joint = eigen(o.sensors.gimbal.angle).cwiseAbs().maxCoeff() / p.soft;
+            double risk = std::clamp(std::max((reach - .055) / .065, (joint - .75) / .20), 0., 1.);
+            // The first impact is unannounced. After strong shocks or banking, leave
+            // headroom for the next wheel strike. Release gradually after smooth travel.
+            double clear = std::clamp(seconds(o.now_us - roughUntil) / 2., 0., 1.);
+            double safe = roughUntil < 0 ? p.vNom : p.standardSpeed + (p.vNom - p.standardSpeed) * clear;
+            info.guarded = std::abs(v) > safe || risk > 0;
+            v = clip(v, safe);
+            v *= 1 - .55 * risk;
+            yaw *= 1 - .75 * risk;
+        }
         v = forward.advance(info.limited ? 0 : v, limit, p.aNom, p.jerk, dt, p.recovery);
         double yawAccel = p.yawAccel;
         if (p.sportDrive) {
@@ -319,7 +340,10 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     double a = (speed - prev) / dt, lean = C * a / (p.ml * p.g);
     double w = (lean - info.desiredPitch) / dt, alpha = (w - tiltRate) / dt;
     path += dt * .5 * (prev + speed);
-    path = o.distance_m + clip(path - o.distance_m, .35);
+    // Limit accumulated displacement after slip so the recovery does not demand a second surge.
+    // Scale the recovery allowance with 50 ms of travel, bounded even during yaw loss.
+    double allowance = p.enhanced ? std::clamp(.05 * std::abs(v), .09, .125) : .35;
+    path = o.distance_m + clip(path - o.distance_m, allowance);
     double bank = -std::atan2(speed * yaw, std::hypot(p.g, a));
     double lastBank = -std::atan2(info.accel[1], std::hypot(p.g, info.accel[0]));
     // x_O = s + (h_O - r - L) * theta to first order.
@@ -337,7 +361,7 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     yawIntegral = clip(yawIntegral + err * dt, .35);
     diff = p.turnDrag * clip(yaw / .41, 1) + .85 * err + .75 * yawIntegral +
            .11 * (yaw - info.demandYaw) / dt;
-    if (p.sportDrive && mode != Mode::Level) {
+    if ((p.sportDrive || p.enhanced) && mode != Mode::Level) {
         // O is h*lean ahead of the axle, whose speed is speed - L*w.
         // Its turning acceleration includes centripetal, Coriolis and yaw ramp terms.
         const double h = p.hO - p.r;
@@ -349,7 +373,11 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
 }
 Observation Classical::compensate(const Observation &o) const noexcept {
     Observation relative = o;
-    if (o.now_us < lateralUntil) {
+    if (o.now_us < lateralUntil && p.enhanced) {
+        // The fused velocity follows the current gyro, without the optical filter lag.
+        double rate = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
+        relative.ball.velocity[1] -= (5. / 7) * (p.hO - p.r) * rate;
+    } else if (o.now_us < lateralUntil) {
         // Always regulate the actual tray center, including a sustained cross slope.
         relative.ball.velocity[1] +=
             (5. / 7 * p.surface + p.radius) * o.sensors.tray.gyro[0] - leverRate;
@@ -363,6 +391,8 @@ void Classical::observeBank(const Observation &o) noexcept {
     double bankRate = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
     if (std::abs(bankRate) > .04)
         lateralUntil = o.now_us + 1400000;
+    if (p.enhanced)
+        return;
     double dt = seconds(p.rate.inner);
     double rate = lever * bankRate + trayLever * o.sensors.tray.gyro[0];
     // Match the constant-velocity optical filter bandwidth. This avoids
@@ -418,11 +448,19 @@ double Classical::recoverHeading(const Observation &o, double differential) noex
         (gyro[2] * std::cos(bank) + gyro[1] * std::sin(bank)) / std::max(.75, std::cos(o.pitch_rad));
     double requested = stage == Stage::Drive ? turn.value : o.reference.yaw_radps;
     double rate = yaw - requested;
+    const bool sport = stage == Stage::Drive && p.enhanced && p.sportDrive;
+    const bool straight = sport && std::abs(requested) < .25 && std::abs(o.reference.yaw_radps) < .25;
     if (o.now_us >= lateralUntil && o.now_us >= course.activeUntil)
-        course.error = course.previousRate = 0;
+        course.error = course.previousRate = course.crossTrack = 0;
     course.error = clip(course.error + .5 * dt * (rate + course.previousRate), 1.57);
     course.previousRate = rate;
-    if (o.now_us < lateralUntil && std::abs(course.error) > .105)
+    // For a straight stick request integrate lateral drift only over the short
+    // impact recovery window. Drop the line reference when the driver turns.
+    if (straight)
+        course.crossTrack = clip(course.crossTrack + dt * o.forward_mps * std::sin(course.error), .4);
+    else
+        course.crossTrack = 0;
+    if (o.now_us < lateralUntil && std::abs(course.error) > (straight ? .02 : .105))
         course.activeUntil = o.now_us + 6000000;
 
     // Keep the normal one-wheel torque allocation during the impact.
@@ -437,7 +475,9 @@ double Classical::recoverHeading(const Observation &o, double differential) noex
         course.blend = 0;
     info.steeringRecovery = course.blend > 0;
     // Start with a heading response four times slower than the handover.
-    double target = clip(requested - course.error * (.25 / blendTime), p.yawNom);
+    // Gain 1 rad/(s m), smoothly reverse its sign through zero speed.
+    double lateral = course.crossTrack * clip(o.forward_mps / .3, 1.);
+    double target = clip(requested - course.error * (.25 / blendTime) - lateral, p.yawNom);
     return differential + course.blend * (10. * (target - yaw) - differential);
 }
 void Classical::wheels(const Observation &o) noexcept {
@@ -454,7 +494,7 @@ void Classical::wheels(const Observation &o) noexcept {
         // beyond the nominal response, retain rate feedback through a reversal.
         const double error = info.demandYaw - o.yaw_radps;
         if (o.now_us < lateralUntil) {
-            heading += 11. * error + 15. * yawIntegral;
+            heading += (p.enhanced ? 14. : 11.) * error + 15. * yawIntegral;
             yawBias = 0;
         } else {
             yawBias += (error - yawBias) * seconds(p.rate.inner) / .060;
@@ -488,9 +528,20 @@ void Classical::wheels(const Observation &o) noexcept {
         // the axle sharply. Reserve some longitudinal force until roll reverses.
         if (o.now_us < spinUntil && bank * o.yaw_radps >= 0) {
             double band = recovering ? .75 : .4;
-            d *= 1. - .24 * std::clamp(1. - std::abs(o.sensors.body.gyro[0]) / band, 0., 1.);
+            d *= 1. - (p.enhanced ? .27 : .24) *
+                          std::clamp(1. - std::abs(o.sensors.body.gyro[0]) / band, 0., 1.);
         }
         common += flight * 9. * clip((o.pitch_rate - tiltRate) / .4, 1.);
+    }
+    if (stage == Stage::Drive && p.enhanced && p.sportDrive && o.now_us < spinUntil &&
+        o.now_us < lateralUntil) {
+        // When wheel speeds disagree with the gyro, a rising bank makes the
+        // fore-aft velocity estimate less reliable. Retain pitch and pitch-rate
+        // feedback while reducing the gain on the speed residual. No change
+        // to the driver's setpoint or the continuous motor envelope.
+        const double predicted = bank + .14 * o.sensors.body.gyro[0];
+        const double severity = std::clamp((std::abs(predicted) - .015) / .065, 0., 1.);
+        common -= 2. * x[2] * severity;
     }
     constexpr double trimLimit = 2.8;
     // A loaded axle that drops into a groove can lose its climbing torque
@@ -540,6 +591,15 @@ MotorCommand Classical::update(const Observation &o, Due due) noexcept {
         return held;
     if (p.adaptive)
         observeBank(o);
+    if (p.enhanced && p.sportDrive && stage == Stage::Drive) {
+        const double z = o.sensors.body.specific_force[2];
+        // Bound each sample so that a single high-g outlier cannot switch
+        // the tray response. The time constant is independent of physics dt.
+        double deviation = std::min(std::abs(z / p.g - 1.), 1.);
+        vibration += seconds(p.rate.inner) / .5 * (deviation - vibration);
+        if (p.impactGuard && o.now_us > 150000 && (std::abs(z - p.g) > 4 * p.g || std::abs(bank) > .055))
+            roughUntil = o.now_us + 7000000;
+    }
     if (due.outer && stage != Stage::M1)
         outer(o);
     if (stage != Stage::M2)

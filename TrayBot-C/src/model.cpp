@@ -46,7 +46,12 @@ ModelPtr loadModel(const std::string &xml) {
     require(bool(m), std::string("MJCF: ") + err);
     return m;
 }
+static Road surfaceFor(const Design &d, Fixture f) {
+    return f == Fixture::Free && d.config.contains("road") ? Road::load(d.config.at("road")) : Road{};
+}
 std::string makeModel(const Design &d, Fixture f) {
+    const auto surface = surfaceFor(d, f);
+    const auto &start = lanes.at(surface.spawn);
     const auto &p = d.p;
     bool hasBase = f == Fixture::Free || f == Fixture::Locked;
     bool active = f == Fixture::Free || f == Fixture::Base;
@@ -87,8 +92,8 @@ std::string makeModel(const Design &d, Fixture f) {
  <worldbody>
  <light pos="1 -2 4" dir="-.35 .5 -1" type="directional" diffuse=".7 .68 .64" castshadow="true"/>
  <geom name="floor" type="plane" size="0 0 1" material="floor"/>
- <body name="F" pos="0 0 )"
-      << p.r << "\">\n";
+ <body name="F" pos=")"
+      << start.x << " " << start.y << " " << p.r << "\">\n";
     if (hasBase)
         x << "<freejoint name=\"chassis\"/>\n";
     auto inertial = [&](V3 pos, double m, V3 i) {
@@ -193,7 +198,8 @@ std::string makeModel(const Design &d, Fixture f) {
     x << "<site name=\"center\" pos=\"0 0 " << p.surface << "\" size=\".002\" rgba=\"0 0 0 0\"/>\n";
     if (!fixed)
         x << "</body></body></body>\n";
-    x << "<body name=\"ball\" pos=\"0 0 " << (fixed ? p.surface : p.H) + p.radius << "\">\n";
+    x << "<body name=\"ball\" pos=\"" << start.x << " " << start.y << " "
+      << (fixed ? p.surface : p.H) + p.radius << "\">\n";
     if (!fixed)
         x << "<freejoint name=\"sphere\"/>\n";
     inertial(V3::Zero(), p.ballMass, V3::Constant(d.ballI));
@@ -208,13 +214,11 @@ std::string makeModel(const Design &d, Fixture f) {
           << "\" friction=\"" << mu << " " << mu << " 0 0 0\"/>\n";
     };
     if (hasBase) {
-        int count = f == Fixture::Free && d.config.contains("road")
-                        ? Road::load(d.config.at("road")).surfaces()
-                        : 1;
+        int count = surface.surfaces();
         for (int i = 0; i < count; ++i) {
             auto name = Road::surfaceName(i);
-            pair(name.c_str(), "wheel_L", d.muWheel);
-            pair(name.c_str(), "wheel_R", d.muWheel);
+            pair(name.c_str(), "wheel_L", surface.friction(i, d.muWheel));
+            pair(name.c_str(), "wheel_R", surface.friction(i, d.muWheel));
         }
     }
     if (!fixed)
@@ -233,7 +237,7 @@ std::string makeModel(const Design &d, Fixture f) {
  </sensor>
 </mujoco>)";
     if (f == Fixture::Free && d.config.contains("road"))
-        return Road::load(d.config.at("road")).generate(x.str());
+        return surface.generate(x.str());
     return x.str();
 }
 int index(const mjModel *m, mjtObj t, const char *n) {
@@ -242,6 +246,11 @@ int index(const mjModel *m, mjtObj t, const char *n) {
     return i;
 }
 Model::Model(const Design &d, Fixture f) : xml(makeModel(d, f)), m(loadModel(xml)), fixture(f) {
+    arena = surfaceFor(d, f).arena();
+    double tau = d.config.value("gimbal_tau_s", 0.);
+    require(std::isfinite(tau) && tau >= 0, "invalid gimbal torque time constant");
+    if (tau > 0)
+        gimbalRetention = std::exp(-seconds(d.p.rate.motor) / tau);
     if (d.config.contains("challenge")) {
         const auto &a = d.config.at("challenge");
         const double jx = a.value("push_x_Ns", 0.), jy = a.value("push_y_Ns", 0.);
@@ -298,6 +307,9 @@ Json Model::verify(const Design &d) const {
     auto state = data();
     auto &p = d.p;
     reset(state.get(), p);
+    const auto surface = surfaceFor(d, fixture);
+    const auto &start = lanes.at(surface.spawn);
+    V3 origin(start.x, start.y, 0);
     double total = mj_getTotalmass(m.get()), height = xyz(state->xpos, pitch).z(),
            cg = xyz(state->subtree_com).z();
     require(std::abs(total - p.mass) < 1e-8 && std::abs(height - p.hO) < 1e-9,
@@ -312,7 +324,7 @@ Json Model::verify(const Design &d) const {
         require(m->nexclude == 0 && m->body_parentid[pitch] == base && m->body_parentid[tray] == pitch &&
                     m->body_parentid[ball] == 0 && m->body_parentid[base] == 0,
                 "unexpected kinematic tree");
-        require((xyz(state->site_xpos, center) - V3(0, 0, p.H)).norm() < 1e-9 &&
+        require((xyz(state->site_xpos, center) - origin - V3(0, 0, p.H)).norm() < 1e-9 &&
                     m->site_bodyid[center] == tray,
                 "tray sensor frame");
         for (int i = 0; i < 4; i++)
@@ -338,7 +350,7 @@ Json Model::verify(const Design &d) const {
     if (fixture == Fixture::Free || fixture == Fixture::Locked)
         for (auto wheel : wheels)
             for (int i = 0; i < m->body_geomnum[0]; ++i)
-                pairFriction(wheel, m->body_geomadr[0] + i, d.muWheel);
+                pairFriction(wheel, m->body_geomadr[0] + i, surface.friction(i, d.muWheel));
     if (fixture != Fixture::Locked)
         pairFriction(deck, index(m.get(), mjOBJ_GEOM, "ball"), d.muBall);
     Json bindings = Json::array();
@@ -382,7 +394,7 @@ Json Model::verify(const Design &d) const {
                     ++blocked;
                 }
             require(m->geom_contype[id] && m->geom_conaffinity[id] &&
-                        (xyz(state->geom_xpos, id) - b.pos - p.hO * V3::UnitZ()).norm() < 1e-9,
+                        (xyz(state->geom_xpos, id) - origin - b.pos - p.hO * V3::UnitZ()).norm() < 1e-9,
                     "geom pose: " + n);
             if (b.group != 'W')
                 require((2 * xyz(m->geom_size, id) - b.size).norm() < 1e-9, "geom size: " + n);

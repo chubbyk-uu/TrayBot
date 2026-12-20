@@ -32,7 +32,7 @@ Scenario restore(const Json &meta) {
 Scenario standard(const Design &d, const Options &o) {
     Scenario s;
     s.speed = d.p.vNom;
-    if (d.config.contains("road")) {
+    if (d.config.contains("road") && d.config.at("road").at("kind") != "arena") {
         s.speed = d.config.at("road").at("target_mps");
         s.stress = s.speed > d.p.vNom;
     }

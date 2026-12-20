@@ -47,6 +47,75 @@ struct Canvas {
         label(x + (width - dx) / 2, y + 6 * scale, name, selected ? ink : text, 14);
         return hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     }
+    void arenaMap(float x, float y, const VisualState &v) {
+        const float k = scale, unit = 3.3f * k;
+        auto point = [&](double a, double b) {
+            return ImVec2(x + 111 * k + float(a) * unit, y + 139 * k - float(b) * unit);
+        };
+        const auto &s = v.frame;
+        auto &q = s.qpos;
+        const int lane = laneAt(q[1]);
+        const char *names[] = {"自由区", "上下坡", "横坡", "起伏", "混合", "变摩擦",
+                               "凸台",   "凹槽",   "凹坑", "搓板", "碎石"};
+        auto title = cn ? std::string_view(names[lane]) : lanes[lane].name;
+        box(x, y, 222 * k, 302 * k, IM_COL32(12, 24, 35, 231), 10 * k);
+        label(x + 12 * k, y + 11 * k, title, text, 16);
+        label(x + 113 * k, y + 12 * k, "60 m   /   +Y", soft, 13);
+        box(x + 12 * k, y + 40 * k, 198 * k, 198 * k, card);
+        for (int i = 1; i < int(lanes.size()); ++i) {
+            auto col = i == lane ? text : i <= 4 ? mint : gold;
+            const double b = lanes[i].y;
+            if (i == 5) {
+                for (int j = 0; j < 3; j++)
+                    draw->AddRectFilled(point(-30 + j * 20, 30), point(-10 + j * 20, 24),
+                                        j == 0   ? IM_COL32(38, 107, 109, 255)
+                                        : j == 1 ? IM_COL32(46, 84, 135, 255)
+                                                 : IM_COL32(138, 91, 42, 255));
+            } else {
+                for (int j = 0; j < 5; ++j) {
+                    float h = .5f + .26f * j;
+                    draw->AddRectFilled(point(-23.5 + 10 * j, b + h), point(-16.5 + 10 * j, b - h),
+                                        (col & 0xffffff) | (ImU32(i == lane ? 185 : 95) << 24), 1.5 * k);
+                }
+            }
+            draw->AddCircleFilled(point(-26, b), 2 * k, col, 10);
+        }
+        draw->AddCircle(point(-16, 0), 5.4f * unit, edge, 32, 1.6f * k);
+        for (int i = 0; i < 48; ++i) {
+            auto curve = [&](int j) { return point(3 + .5 * j, 3 * std::sin(.27 * j)); };
+            draw->AddLine(curve(i), curve(i + 1), edge, 1.5 * k);
+        }
+        auto start = lanes[v.road->spawn];
+        draw->AddCircle(point(start.x, start.y), 4 * k, blue, 16, 1.5 * k);
+        for (size_t i = 1; i < v.trail.size(); ++i)
+            draw->AddLine(point(v.trail[i - 1].x(), v.trail[i - 1].y()),
+                          point(v.trail[i].x(), v.trail[i].y()), mint, 2 * k);
+        auto p = point(q[0], q[1]);
+        double yaw = std::atan2(2 * (q[3] * q[6] + q[4] * q[5]), 1 - 2 * (q[5] * q[5] + q[6] * q[6]));
+        auto arrow = [&](double theta, float r) {
+            return ImVec2(p.x + k * r * float(std::cos(theta)), p.y - k * r * float(std::sin(theta)));
+        };
+        draw->AddCircleFilled(p, 9 * k, ink, 24);
+        draw->AddTriangleFilled(arrow(yaw, 9), arrow(yaw + 2.5, 7), arrow(yaw - 2.5, 7), gold);
+        label(x + 12 * k, y + 246 * k, fmt("X  %+.1f", q[0]) + fmt("     Y  %+.1f m", q[1]), soft, 14);
+        auto station = std::clamp(int((q[0] + 25) / 10) + 1, 1, 5);
+        std::string info;
+        if (lane == 5)
+            info = fmt("MU    %.2f", grip[q[0] < -10 ? 0 : q[0] < 10 ? 1 : 2]);
+        else if (lane == 1 || lane == 2)
+            info = fmt("LV %.0f", station) + fmt("   %.0f°", station * (lane == 1 ? 4 : 2));
+        else if (lane == 3 || lane == 6 || lane == 7 || lane == 8)
+            info =
+                fmt("LV %.0f", station) + fmt("   %.0f mm", station * (lane == 3 || lane == 8 ? 10 : 5));
+        else if (lane > 0)
+            info = fmt("LV  %.0f / 5", station);
+        else
+            info = fmt("HDG  %+.0f°", yaw / deg);
+        bool near = std::max(std::abs(q[0]), std::abs(q[1])) > 27.5;
+        label(x + 12 * k, y + 271 * k, near ? language("接近边界", "EDGE") : info, near ? coral : mint,
+              14);
+        label(x + 113 * k, y + 271 * k, v.gamepad ? "LB / RB" : "TAB", text, 14);
+    }
     void profile(float x, float y, const Road &r, double position) {
         const float k = scale, w = 236 * k, h = 108 * k;
         box(x, y, w, h, IM_COL32(13, 26, 39, 225), 9 * k);
@@ -146,6 +215,19 @@ struct Canvas {
         if (s.valid == 3 && s.age >= 0 && s.age <= .05) {
             draw->AddRect({b.x - 6 * k, b.y - 6 * k}, {b.x + 6 * k, b.y + 6 * k}, blue, 2, 0, 1.4 * k);
             draw->AddCircle(e, 9 * k, mint, 24, 1.6 * k);
+            // A display-only tangent from time-stamped estimates, also available on old replays.
+            for (auto it = v.history.rbegin(); it != v.history.rend(); ++it) {
+                double dt = s.t - it->t;
+                if (dt < .04)
+                    continue;
+                if (dt <= .10 && it->valid == 3 && it->age >= 0 && it->age <= .05) {
+                    V2 velocity = (eigen(s.estimated) - eigen(it->estimated)) / dt;
+                    for (int i = 1; i <= 6; ++i)
+                        draw->AddCircleFilled(at(pairOf(eigen(s.estimated) + (.025 * i) * velocity)),
+                                              1.5 * k, mint);
+                }
+                break;
+            }
         }
         draw->PopClipRect();
         label(c.x + 4 * k, c.y - side / 2 + 4 * k, "+X", soft, 11);
@@ -155,6 +237,13 @@ struct Canvas {
         label(left, y + 59 * k, fmt("%.1f mm", eigen(s.ball).norm() * 1000), gold, 25, true);
         label(left, y + 92 * k, fmt("X  %+.1f", s.ball[0] * 1000), text, 16);
         label(left, y + 114 * k, fmt("Y  %+.1f", s.ball[1] * 1000), text, 16);
+        if (h > 233 * k && !v.history.empty()) {
+            int centered = 0;
+            for (auto &f : v.history)
+                centered += eigen(f.ball).squaredNorm() <= .0001;
+            label(left, y + 138 * k, fmt("10 mm   %.0f%%", 100. * centered / v.history.size()), mint,
+                  13);
+        }
         float pos = y + h - 78 * k;
         if (pos > y + 133 * k) {
             label(left, pos, language("真实轨迹", "Truth"), gold, 14);
@@ -342,15 +431,44 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
         c.label(33 * k + stride * i, lower - 71 * k, labels2[i], soft, 13);
         c.label(33 * k + stride * i, lower - 51 * k, numbers[i], i == 0 ? mint : text, 19, true);
     }
+    if (v.road && v.road->arena() && !v.illustration) {
+        // Display telemetry never feeds back into the control loop.
+        double reserve = 4;
+        for (int i = 0; i < 4; ++i)
+            reserve = std::min(reserve, s.capacity[i] - std::abs(s.torque[i]));
+        double accel = 0;
+        for (auto it = v.history.rbegin(); it != v.history.rend(); ++it) {
+            double dt = s.t - it->t;
+            if (dt < .10)
+                continue;
+            accel = (s.speed - it->speed) / dt;
+            break;
+        }
+        float bottom = lower - 117 * k;
+        c.box(17 * k, bottom, 441 * k, 33 * k, IM_COL32(12, 24, 35, 226), 7 * k);
+        c.label(31 * k, bottom + 8 * k, fmt("CMD   %+.1f", s.speedCmd) + fmt("  /  %+.1f", s.yawCmd),
+                text, 14);
+        c.label(183 * k, bottom + 8 * k, fmt("a    %+.2f m/s²", accel), blue, 14);
+        c.label(313 * k, bottom + 8 * k, fmt("MIN   %.2f Nm", reserve), reserve < .3 ? coral : mint, 14);
+    }
+    if ((unsigned(s.flags) & Snapshot::guarded) && !v.illustration) {
+        c.box(right - 186 * k, ty + 40 * k, 167 * k, 32 * k, ink, 7 * k);
+        c.label(right - 174 * k, ty + 47 * k, language("颠簸或球偏移限速", "Speed protection"), gold,
+                15);
+    }
     if (v.driving && !v.connected)
         c.label(20 * k, ty + 40 * k, language("输入断开，缓停", "Input lost / braking"), gold, 18);
-    if (v.road && !v.illustration)
+    if (v.road && v.road->arena() && !v.illustration)
+        c.arenaMap(18 * k, ty + (v.outcome.empty() && (!v.driving || v.connected) ? 43 : 90) * k, v);
+    else if (v.road && !v.illustration)
         c.profile(18 * k, ty + (v.outcome.empty() && (!v.driving || v.connected) ? 43 : 90) * k, *v.road,
                   s.qpos[0]);
     if (!v.outcome.empty()) {
         c.box(18 * k, ty + 41 * k, 212 * k, 39 * k, ink, 7 * k);
         c.label(30 * k, ty + 49 * k,
-                v.outcome == "rim" ? language("碰框失败", "Rim contact") : language("未通过", "Failed"),
+                v.outcome == "rim"       ? language("碰框失败", "Rim contact")
+                : v.outcome == "off_map" ? language("驶出场地", "Off map")
+                                         : language("未通过", "Failed"),
                 coral, 17);
         c.label(144 * k, ty + 50 * k, fmt("%.3f s", v.duration), text, 15);
     }
@@ -394,6 +512,11 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
                        "LS  Drive    RS  Orbit    LT / RT  Zoom    R3  Follow    Y  Camera")
             : language("空格 暂停    ·    R 重置    ·    1–6 视角    ·    B 光幕    ·    F12 截图",
                        "Space  Pause    R  Reset    1-6  Camera    B  Beams    F12  Capture");
+    if (v.road && v.road->arena() && v.driving)
+        hint = v.gamepad ? language("左杆 驾驶   右杆 视角   LB / RB 换区   A 重开   Y 镜头",
+                                    "LS Drive    RS Orbit    LB / RB Lane    A Restart    Y Camera")
+                         : language("WASD 驾驶   Tab 下一起点   Shift + Tab 上一起点   R 重开",
+                                    "WASD Drive    Tab Next    Shift + Tab Previous    R Restart");
     c.label(19 * k, row + 41 * k, hint, soft, 13);
     if (c.button(right - 95 * k, row + 36 * k, 75 * k, language("按键", "Keys"), v.guide))
         v.guide = !v.guide;

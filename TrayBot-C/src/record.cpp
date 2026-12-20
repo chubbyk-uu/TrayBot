@@ -43,7 +43,7 @@ Snapshot snapshot(const Frame &f, const Params &p) noexcept {
     s.age =
         f.obs.ball.last_measurement.valid ? seconds(f.t - f.obs.ball.last_measurement.sample_us) : -1;
     s.valid = f.ir.validMask;
-    s.flags = t.budget;
+    s.flags = t.budget | (f.info.guarded ? Snapshot::guarded : 0u);
     for (int i = 0; i < 160; i++) {
         if (f.scan.along_y[i])
             s.mask[i / 32] += double(1U << (i % 32));

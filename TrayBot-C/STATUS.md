@@ -389,3 +389,57 @@ V1、V2 平地 M0～M5 和本轮扩展路测的可执行项已完成。两版各
 
 - `PYTHONPATH=tools python3 tests/restoration.py -v` 通过 6 项。用 `python3 tools/restore_reports.py --archive` 指定已校验的发布包，再次安装时补齐 0 项，未覆盖现有文件。`python3 tools/reproduce.py audit` 对齐 10,476 条记录。这是历史记录核对，不计作新增仿真。
 - 复测 `ctest --test-dir build -R Inputs.SportSpinCornerAndDisconnect --output-on-failure` 与 `ctest --test-dir build-ui -R Gamepad --output-on-failure`，1/1 和 3/3 通过。日志位于 `run/camera-UfC2GVbG/`。从新检出目录复现整套构建和报告恢复的命令为 `bash restore.sh --apt --gui --reports`。
+
+## V2.1 开发
+
+### M0 基线与 M1 归因
+
+冻结提交 `a09453a` 及本机 `run/v21/base-cli`、`freeze.sha256`。在项目根目录运行 `python tools/reproduce.py audit` 核对 10,476 条历史计划与指标，`python tools/reproduce.py run delivery/routes/v2/route-10-both-v1.2-l6-g8 --out run/v21/base-route` 重新积分一致。复核 V2 的三批 recovery 记录，保留原工况和阈值。2,619 局中 457 局失败，按终止原因或首个不可挽回的评分项分为碰框 104、倾角越界 102、触地 50、速度 145、球距峰值 54、偏航 1、未覆盖路段 1。109 局仅速度未过。明细在 `run/v21/failures.csv`。
+
+用 `PYTHONPATH=tools python run/v21/samples.py` 复跑 6 组单轮撞台，逐帧摘要与历史一致，保留在 `run/v21/original/`。10 mm 左轮凸台、1.8 m/s、种子 2201、1 ms 时，约 5.25 s 双轮离地，5.36 s 右轮着地而左轮仍失载，车速随后降至 1.44 m/s 又升至 2.3 m/s，固定窗口 MAE 超过 0.1 m/s。下一步固定场景对照扰动、接地力矩分配及滤波。原始评分窗口和扭矩限制不变，无地形预知，不启动强化学习。
+
+### M2 估计与预测、M3 冲击恢复候选
+
+新增独立的 `--controller mpc21`，在光幕采样时刻融合托盘 IMU 的速度及位移增量。光幕失效与丢失门槛不变。转弯时在预测和执行中同时补偿托盘支点运动。按相同的驾驶输入做闭环对照，用 `drive --headless --inputs DIR --duration-s 90 --drive-profile sport` 重放指令。初版只融合 IMU 时，标称平地球距 RMS/峰值 2.55/7.74 mm，第一段 Xbox 加 4 秒停车为 10.43/30.41 mm，证据在 `run/v21/fused-m3`、`run/v21/fused`。
+
+`bash run/v21/next/start b4` 等本机参数对照覆盖转弯、手柄、混合路与单轮撞台，见 a4～a8、b3～b6 的 CSV。旁路修改未进入交付。高速单轮冲击时直接加大轮端差速权重会牺牲速度，多组 2.6 m/s 仍碰框。候选采用托盘 39 rad/s、冲击横滚 32 rad/s、位置代价尺度 4.5 mm、纵向位移误差限幅 100 mm。估计到接近边缘或关节余量不足时，Sport 逐步收小手柄请求，仍保留原指令。用 `cmake --build build --parallel` 编译并冻结 `run/v21/rc`，启动 `python tools/v21.py --jobs 16 --tmp /dev/shm --exe run/v21/rc --out run/v21/all`。全部工况按旧模型摘要逐局核对，不以抽样替代通过率。
+
+### M4 驾驶场、M5 显示和首轮回归
+
+首轮候选 45,624,628 个积分步，2,182/2,619，通过数比 V2 多 20，新增 35、退步 15。常规 567/567，混合路 1.2 m/s 为 15/16，过障段平均 5.160 mm。12°、20 mm 路段偏航 MAE 0.1016 rad/s 超出 0.10。保留 `run/v21/all/cases.csv` 并继续对照。使用 `bash run/v21/flat.sh run/v21/flat run/v21/rc`，M2 5/5、M3 标称 1.634/5.488 mm、M4 20/20，压力与双模式扫高通过。90 秒两段手柄指令 6.10/18.34 和 5.65/20.32 mm。第一段末秒仍运动，不算停车。
+
+`build/traybot drive --headless --duration-s 16 --inputs run/v21/up --controller mpc21 --terrain arena --spawn slope --out run/v21/hill`，车轴从约 110 mm 上升到 302 mm 后下降。其余车道执行 `python tools/arena.py --jobs 4 --tmp /dev/shm --out run/v21/lanes`，11/11 到时，混合道最大横移 1.30 m，不能声称每个单轮障碍都已命中。场地测试首次在单轮台的两轮之间取样，正确读到平地，修正了测试探针位置并加入另一侧保持平地的检查。构建 build-ui 并运行 CTest 70/70。用 `bash run/v21/gui.sh run/v21/gui` 验证 Tab 复位，原局记 reset，第二局从坡道起点重开，未获得窗口焦点，键盘缓停生效，不能算作驾驶。GPU 为 RTX 5080，11 秒平均 59.82 FPS，滚动最低 56 FPS。下一步检查新参数、驾驶和长时运行。
+
+### M6 控制对照与二轮回归
+
+- 保留第一轮的失败，`run/v21/next/b12.csv` 在相同 18 条组合路上比较 21 组。将受扰时偏航误差增益由 11 增至 14，单轮卸载时的差速折减系数从首轮 0.33 回调至 0.27，负载变化时附加俯仰参考速率由 0.6 增至 0.9 倍。以 50 ms 行程设置 90～125 mm 的纵向累计位置误差上限。正式程序在原 16 条 1.2 m/s 复合路全过，整局与过障段平均 RMS 为 3.216 与 4.772 mm。见 `run/v21/short2`。
+- `python tools/v21.py --jobs 15 --tmp /dev/shm --exe run/v21/rc2 --out run/v21/all2`，原始清单、种子与步长，45,666,774 步，常规及交叉 567/567。总计 2,179/2,619，新增 29 局、退步 12 局，未达到 90%。失败主因按终止原因优先再按首个评分项，速度 134、碰框 105、倾角 104、倒地或车体触地 50、球距峰值 44、偏航 2、覆盖 1。通过原有评分线且过障 RMS 较低优先，放弃首轮多通过的 3 局净数优势。逐局表在 `reference/v21-road.tsv`，原 CLI 生成逻辑在 `tools/reproduce.py`。
+- `MPC=mpc21 BIN=run/v21/release/traybot bash tools/mpc-acceptance.sh run/v21/complete` 干净目录 25 条命令通过。M2 5/5、M3 低速及标称全释放通过，标称 1.634 / 5.488 mm，速度和偏航 MAE 分别 0.00458 m/s、0.00540 rad/s，末秒 0.00126 m/s。M4 种子 0～19 两步长均 20/20，压力、测量扰动、双模式扫高及 6 次重积分通过。首轮日志与指标已精简，保留原始失败和必要复验入口。
+
+### M6 自由驾驶与保护
+
+- 用 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/0x028e build-ui/traybot drive --controller mpc21 --input gamepad --drive-profile sport --terrain arena --spawn slope --screenshot --duration-s 90 --out run/v21/xbox`。实际换区后第 8 局 `reset-7` 在 28.298 s 碰框，峰值 202.79 mm。用旧候选 `run/v21/rc2 replay --verify --run run/v21/xbox/reset-7 --out run/v21/hitverified` 保留实时求解时序，28,298 帧一致。只施加相同运动输入、同步求解时峰值 127.65 mm，不能当作同一碰撞。对照脚本 `run/v21/shock.sh`，指令 1.75、1.9 m/s 均在末组碰框，1.6 m/s 也有 127.44 mm 峰值。
+- 增加 Sport 连续冲击和横坡保护。垂向比力偏离重力超过 4 g 或估计横滚超过 0.055 rad 后，按正常加速度和加加速度回到标准档上限，5 s 无再触发后用 2 s 恢复。输入不变，单列 guarded_s，不修改原自动评分。行驶时间相同可能少走十几米，另开延长指令组并核对实际轮迹。复测命令为 `python tools/arena.py --profile sport --speed 1.9 --traverse --out run/repeat-arena-21`。
+- 使用同一实体 Xbox 命令，改为 `--spawn step --out run/v21/xbox2`。第二次凸台实驾 `reset-2` 行驶至 53.83 m，轮迹对中 12/15，RMS/峰值 7.30/38.98 mm，39.73 s 保护，RTF 1.000，平均 59.47 FPS、滚动最低 50 FPS，RTX 5080。结束为手动复位，单列失败。此轮在最终停车处理的起步隔离前运行。
+- `python tools/standstill.py --out run/v21/still` 检查从静止释放及先行驶再停车。停稳后 20～30 s 俯仰峰峰值，1 ms 步长下 V1 0.0311°，V2 0.0555°，V2.1 原方案 0.1242°。0.5 ms 仍有 0.123°。按 `run/v21/idle/second.log` 对照，在手动驾驶回零后仅近平衡状态收小 MPC 运动增量和托盘修正，保留 LQR、负载补偿和保护。初步 0.0223°。后续将其限于曾收到驾驶请求的情形，避免改变起步前状态。物理模型仍无独立电机侧、齿隙、齿轮弹性及电流环，不能给出实机静态抖动结论。
+
+### M6 电机响应和高速失效复核
+
+- 第二轮实驾 `run/v21/xbox2/reset-3` 的 5 s 保护在凹槽末段失效，34.909 s 碰框，峰值 189.61 mm。保留与上一局一致的旧执行文件及 `run/v21/ui-replay-{2,3}/replay.json`。延长到 7 s 后，原手柄输入另加回零，凹槽只走到 44.29 m。改为显式 `--impact-guard` 后可单独比较，不计入默认控制成绩。原越界遗漏已修复，任一轮心出界立即判失败，`run/v21/pit-edge` 38.817 s 复现。另开一组在 35.6 s 松杆，保留越界局。
+- 固定两轴力矩上限及速度降额，仿真层增加可选一阶转矩响应。用上一拍实际转矩在 1 kHz 电机时钟更新，零时间常数为原模型。单测覆盖复位、半步保持和左右轮隔离。指令 `build/traybot road --controller mpc21 --terrain step --side left --relief-mm 10 --target-mps 1.9 --gimbal-tau-ms 5 --out run/lag-example` 及回放重积分一致。
+- `for s in 1 .5; do python tools/gimbal.py --exe run/v21/no-guard --jobs 9 --tmp /dev/shm --dt "$s" --out "run/v21/lag$s"; done`。830 mm、固定立柱、种子 0、左轮 10/15 mm 凸台和凹槽，1.2/1.9 m/s，时间常数 0、2、5、10、20 ms。两种步长各 35/40，全部覆盖目标，失败全为 1.9 m/s 左轮 15 mm 凸台碰框。1 ms 步长下该工况两轴最大跟踪误差由 5.45° 增至 6.36°，最大实发力矩在 1.91～2.18 N·m，云台请求未削顶。时间常数是假设值，未做电机实测辨识。
+- 关闭额外驾驶保护的对照 `run/v21/adapt/base`。1.9 m/s 直行，凸台、凹槽均碰框。凸台最后一次单轮冲击中有悬空轮超速、再接地偏航放大、横滚与球横向速度反转。单独压制空转削弱反作用力矩，`run/v21/adapt/four.log` 中 18 组该类修正均未救回凸台。后续按相同指令和相同目标覆盖复测，另列未调参速度。
+
+### M6 冲击恢复定版
+
+- Sport 默认关闭额外降速。以 500 Hz 更新侧倾趋势、轮速可信度及垂向振动强度。失载且侧倾时降低速度误差的反馈权重，保留俯仰和角速率反馈。侧倾稳定后按短时积分的航向和侧偏恢复，驾驶者明确转向时撤掉侧偏项。持续强振动时提高托盘对车身横滚角速率的补偿系数。通过 `--impact-guard` 单独启用 7 s 保护，紧急失测和越界保护仍在。
+- `python tools/arena.py --profile sport --speed 1.9 --out run/v21/result-sport --jobs 8 --tmp /dev/shm`，种子 0，1 ms。对照 `run/v21/adapt/base`，凸台及凹槽从碰框转为到时，实际 44 m 过障段均速 1.900 / 1.891 m/s，峰值 73.11 / 74.74 mm。轮迹对中 11/15、12/15，原有紧急保护 0.47 / 0.28 s，附加保护均 0 s。相对 V2 在凸台、凹槽和凹坑均多中目标，球距峰值也更大。半步长峰值 106.01 / 146.82 mm，不能按完整过障达标报告。实驾第一轮失败指令重新同步求解至 35 s，RMS / 峰值 16.84 / 95.77 mm，改变了轮迹及求解时序，仅为对照。
+- `PYTHONPATH=tools python run/v21/rough-verify` 和 `PYTHONPATH=tools python run/v21/rough-long`。19 个碎石相位以 0、1、10、42、100、150、200、250、300、350、3、30、70、110、180、220、270、330、360 为种子。持续振动补偿使高速到时数从 5 变为 8，仍碰框 11 局，全部峰值超过 100 mm。标准档完整行驶 19/19，峰值达标 16/19。Sport 开保护并延长至 41.5 s 松杆可行驶至结束 19/19，峰值达标 17/19。报告包括失败和少走的里程。公共脚本以 `--spawn gravel --seed N` 选择同一工况。驾驶场 138 条明细在 `reference/v21-arena.tsv`，云台 80 条在 `reference/v21-gimbal.tsv`，正式程序复跑两步长与之前逐字节一致。
+
+### M7 交付复测
+
+- `cmake --build build --parallel`、`ctest --test-dir build --parallel 4 --output-on-failure` 73/73，桌面版和全新目录 `run/v21/fresh-build` 各 76/76。配置命令 `cmake -S . -B run/v21/fresh-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMUJOCO_ROOT="$PWD/.deps/mujoco-4.2.0" -DTRAYBOT_GUI=ON -DBUILD_TESTING=ON`。日志 `run/v21/rebuild.log`。用新目录程序执行 `MPC=mpc21 BIN=run/v21/fresh-build/traybot bash tools/mpc-acceptance.sh run/v21/accept-final`，25 条验收命令全部符合预期，包括失败对照。运动接口自测和 V1/V2 各 3 局重新积分通过，见 `run/v21/previous-final`。
+- 标称 M3 及 M4 结论保持。两次完整自动复测 `run/v21/all2/evidence.tsv`、`run/v21/final/evidence.tsv` 与 `reference/v21-road.tsv` 字节一致。调整手动驾驶及增加默认关闭的电机滞后后，`PYTHONPATH=tools python run/v21/strata` 分层复验 137 局、2,104,341 步，包含 29 局新增通过、12 局退步及全部 1.2 m/s 复合路线，逐帧摘要全部匹配。全量仍为 2,179/2,619，未达到 90%。复测入口 `python tools/v21.py --verify --jobs 8 --out run/repeat-roads21`。
+- `bash run/v21/compare.sh build/traybot run/v21/real-input` 用两段完全相同的输入比较 V2 和 V2.1。第一段 90 s 球距 RMS 12.28 → 5.92 mm，在 10 mm 内的时间占比 57.54% → 90.73%。第二段 11.16 → 5.74 mm。第一段需要额外 4 s 确认停车，续算末秒 0.0014 m/s。`python tools/standstill.py --out run/v21/idle-final` 两步长停车俯仰峰峰值 0.02230° 和 0.02285°。电机齿隙、轴系弹性和硬件抖动未建模，未实测。
+- `build-ui/traybot drive --controller mpc21 --terrain arena --spawn step --drive-profile sport --input keyboard --screenshot --duration-s 12 --out run/v21/window-final`。RTX 5080，平均 59.90 FPS、滚动最低 57，实时率 0.99999，3 类丢帧均 0，`run/v21/window-verify/replay.json` 一致。手柄实驾见 M6，定版后仅重施运动指令，未再手动驾驶。早期用 `LD_PRELOAD="$PWD/build-ui/libclock_step.so"` 注入系统时钟负跳变，16 s 实时率 0.999994，`run/v21/clock-replay/replay.json` 16,000 帧一致。
+- 复现方法与边界见 `docs/V21.md`。本地 `run/v21/` 约 1.6 GiB，保留实驾原始记录，精简重复仿真输出。中间失效轨迹归档 `run/v21/dev-traces.tar.zst`，经 tar 字节核对，可在该目录用 `tar -I zstd -xf dev-traces.tar.zst` 恢复。下一条高难度复现命令为 `python tools/arena.py --spawn gravel --profile sport --speed 1.9 --seed 1 --out run/repeat-gravel-1`，预期碰框。后续重点为连续强颠簸、单轮高速撞击与实物传动参数辨识。

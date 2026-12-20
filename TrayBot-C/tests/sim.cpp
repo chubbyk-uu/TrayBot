@@ -461,7 +461,8 @@ TEST(Inputs, SportSpinCornerAndDisconnect) {
     Scenario sc;
     sc.stage = Stage::Drive;
     sc.duration = 16000000;
-    for (bool mpc : {false, true}) {
+    for (int mpc : {0, 1, 2}) {
+        p.enhanced = mpc == 2;
         SCOPED_TRACE(mpc);
         Environment env(m);
         Evaluation score(p, sc);
@@ -485,12 +486,15 @@ TEST(Inputs, SportSpinCornerAndDisconnect) {
             }
             env.tick(*policy, true);
             const auto &body = env.last().truth;
-            if (t == 1600000)
+            if (t == 1600000) {
                 EXPECT_NEAR(body.yaw, 2., .1);
-            if (t == 7800000)
+            }
+            if (t == 7800000) {
                 EXPECT_NEAR(body.forward, 1.9, .1);
-            if (t == 9800000 || t == 11800000)
+            }
+            if (t == 9800000 || t == 11800000) {
                 EXPECT_NEAR(body.yaw, t < 10000000 ? 1. : -1., .1);
+            }
         }
         EXPECT_EQ(env.end, End::Time);
         EXPECT_LT(score.rad.maximum, .1);
@@ -504,33 +508,36 @@ TEST(Inputs, SportSpinCornerAndDisconnect) {
 TEST(Predictive, CommandAndEstimatorOnly) {
     auto d = nominal();
     auto &p = d.p;
-    Predictive one(p, Stage::M2, {}), two(p, Stage::M2, {});
-    one.reset({9, p.H});
-    two.reset({9, p.H});
-    Observation obs;
-    obs.ball.xy = {.04, -.03};
-    obs.ball.axis_valid = {true, true};
-    bool responded = false;
-    for (Us t = 0; t < 250000; t += 1000) {
-        obs.now_us = t;
-        if (t == 150000)
-            obs.ball.axis_valid[1] = false;
-        auto a = one.update(obs, p.rate.at(t)), b = two.update(obs, p.rate.at(t));
-        EXPECT_EQ(a, b);
-        if (t == 50000) {
-            EXPECT_EQ(one.info.prediction.status, SolveStatus::Solved);
-            EXPECT_EQ(one.info.prediction.sample, 40000);
-            EXPECT_LT(one.info.prediction.action[2], 0);
-            EXPECT_GT(one.info.prediction.action[3], 0);
-            responded = true;
+    for (bool enhanced : {false, true}) {
+        p.enhanced = enhanced;
+        Predictive one(p, Stage::M2, {}), two(p, Stage::M2, {});
+        one.reset({9, p.H});
+        two.reset({9, p.H});
+        Observation obs;
+        obs.ball.xy = {.04, -.03};
+        obs.ball.axis_valid = {true, true};
+        bool responded = false;
+        for (Us t = 0; t < 250000; t += 1000) {
+            obs.now_us = t;
+            if (t == 150000)
+                obs.ball.axis_valid[1] = false;
+            auto a = one.update(obs, p.rate.at(t)), b = two.update(obs, p.rate.at(t));
+            EXPECT_EQ(a, b);
+            if (t == 50000) {
+                EXPECT_EQ(one.info.prediction.status, SolveStatus::Solved);
+                EXPECT_EQ(one.info.prediction.sample, 40000);
+                EXPECT_LT(one.info.prediction.action[2], 0);
+                EXPECT_GT(one.info.prediction.action[3], 0);
+                responded = true;
+            }
+            if (t >= 150000) {
+                EXPECT_EQ(one.info.prediction.status, SolveStatus::Missing);
+            }
         }
-        if (t >= 150000) {
-            EXPECT_EQ(one.info.prediction.status, SolveStatus::Missing);
-        }
+        EXPECT_TRUE(responded);
+        one.reset({9, p.H});
+        EXPECT_EQ(one.info.prediction.status, SolveStatus::Off);
     }
-    EXPECT_TRUE(responded);
-    one.reset({9, p.H});
-    EXPECT_EQ(one.info.prediction.status, SolveStatus::Off);
 }
 TEST(Predictive, TightDeadlineNeverBlocksBalance) {
     auto d = nominal();
@@ -556,4 +563,125 @@ TEST(Predictive, TightDeadlineNeverBlocksBalance) {
                         control.info.prediction.status == SolveStatus::Stale);
         }
     }
+}
+TEST(Experiment, GimbalLagUsesMotorClock) {
+    for (bool half : {false, true}) {
+        Design d = nominal(half);
+        d.config["gimbal_tau_s"] = .005;
+        Model m(d, Fixture::Free);
+        Environment e(m);
+        Scenario sc;
+        sc.duration = 1000000;
+        for (int trial = 0; trial < 2; ++trial) {
+            e.reset(d.p, sc);
+            for (int i = 0; i < (half ? 10 : 5); ++i) {
+                e.step({.1, -.1, .5, -.5}, 1);
+                const auto &f = e.last();
+                int ticks = 1 + i / (half ? 2 : 1);
+                EXPECT_DOUBLE_EQ(f.applied.left, .1);
+                EXPECT_DOUBLE_EQ(f.applied.right, -.1);
+                EXPECT_DOUBLE_EQ(f.limited.pitch, .5);
+                EXPECT_NEAR(f.applied.pitch, .5 * (1 - std::exp(-.2 * ticks)), 1e-12);
+                EXPECT_NEAR(f.applied.roll, -f.applied.pitch, 1e-12);
+            }
+        }
+    }
+}
+TEST(Inputs, SportRecoveryLeavesSpeedRequestIntact) {
+    auto config = readJson("traybot.json");
+    config["drive_profile"] = "sport";
+    auto p = assemble(config, readJson("boxes_mm.json")).controllerParams();
+    p.enhanced = p.adaptive = p.recovery = true;
+    Classical policy(p, Stage::Drive, Mode::ClosedLoop);
+    policy.reset({0, p.H});
+    Observation obs;
+    obs.world_from_body = {1, 0, 0, 0};
+    obs.ball.axis_valid = {true, true};
+    obs.reference.forward_mps = p.vNom;
+    for (Us t = 0; t <= 4000000; t += p.rate.inner) {
+        obs.now_us = t;
+        obs.sensors.body.specific_force[2] = t == 3000000 ? 7 * p.g : p.g;
+        policy.update(obs, p.rate.at(t));
+    }
+    EXPECT_FALSE(policy.info.guarded);
+    EXPECT_NEAR(policy.info.demandV, p.vNom, 1e-6);
+    EXPECT_LT(policy.vibration, .01);
+    for (Us t = 4002000; t < 5000000; t += p.rate.inner) {
+        obs.now_us = t;
+        obs.sensors.body.specific_force[2] = (t / 2000 % 2 == 0) ? 0 : 2 * p.g;
+        policy.update(obs, p.rate.at(t));
+    }
+    EXPECT_GT(policy.vibration, .65);
+    EXPECT_FALSE(policy.info.guarded);
+    policy.course.error = .04;
+    policy.lateralUntil = obs.now_us + 500000;
+    obs.forward_mps = p.vNom;
+    policy.recoverHeading(obs, 0);
+    EXPECT_GT(policy.course.crossTrack, 0);
+    EXPECT_GT(policy.course.activeUntil, obs.now_us);
+    obs.reference.yaw_radps = .5;
+    policy.recoverHeading(obs, 0);
+    EXPECT_EQ(policy.course.crossTrack, 0);
+    policy.reset({0, p.H});
+    EXPECT_EQ(policy.course.crossTrack, 0);
+    EXPECT_LT(policy.course.activeUntil, 0);
+    EXPECT_EQ(policy.vibration, 0);
+}
+TEST(Inputs, SportShockHoldAndReset) {
+    auto config = readJson("traybot.json");
+    config["drive_profile"] = "sport";
+    config["impact_guard"] = true;
+    auto p = assemble(config, readJson("boxes_mm.json")).controllerParams();
+    p.enhanced = p.adaptive = p.recovery = true;
+    Classical policy(p, Stage::Drive, Mode::ClosedLoop);
+    policy.reset({0, p.H});
+    Observation obs;
+    obs.world_from_body = {1, 0, 0, 0};
+    obs.ball.axis_valid = {true, true};
+    obs.reference.forward_mps = p.vNom;
+    for (Us t = 0; t <= 12000000; t += p.rate.inner) {
+        obs.now_us = t;
+        obs.sensors.body.specific_force[2] = t == 3000000 ? 7 * p.g : p.g;
+        policy.update(obs, p.rate.at(t));
+        if (t == 2900000 || t == 12000000) {
+            EXPECT_FALSE(policy.info.guarded);
+        }
+        if (t == 6000000) {
+            EXPECT_TRUE(policy.info.guarded);
+            EXPECT_NEAR(policy.info.demandV, p.standardSpeed, 1e-6);
+        }
+    }
+    policy.reset({0, p.H});
+    EXPECT_FALSE(policy.info.guarded);
+    EXPECT_LT(policy.roughUntil, 0);
+}
+TEST(Inputs, ParkAfterDrive) {
+    auto d = nominal();
+    auto p = d.controllerParams();
+    p.adaptive = p.recovery = p.enhanced = true;
+    Model model(d, Fixture::Free);
+    Scenario sc;
+    sc.stage = Stage::Drive;
+    sc.duration = 30000000;
+    Environment env(model);
+    Predictive policy(p, sc.stage, {});
+    policy.reset(env.reset(p, sc).metadata);
+    Moments angle, speed, ball;
+    while (env.end == End::None) {
+        Us t = env.observation().now_us;
+        if (p.rate.at(t).outer)
+            env.setReference({t >= 2000000 && t < 8000000 ? 1.2 : 0., 0.});
+        env.tick(policy, true);
+        if (t >= 20000000) {
+            const auto &s = env.last().truth;
+            angle.add(s.pitch / deg);
+            speed.add(s.forward);
+            ball.add(eigen(s.ball).norm());
+        }
+    }
+    ASSERT_EQ(env.end, End::Time);
+    ASSERT_GT(speed.n, 0);
+    EXPECT_LT(angle.maximum, .03);
+    EXPECT_LT(speed.rms(), .001);
+    EXPECT_LT(ball.maximum, .003);
 }

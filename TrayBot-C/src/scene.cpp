@@ -112,6 +112,12 @@ void renderScene(VisualState &v, const mjModel *m, mjData *d, mjvScene &scene, m
     V3 gaze = axle;
     gaze.z() = v.p.H * .515 + (v.road ? axle.z() - v.p.r : 0.);
     double range = (v.p.H + .18) * 1.59;
+    if (v.camera == 1 && v.road && v.road->arena()) {
+        // Chase the vehicle from behind so approaching obstacles stay visible.
+        az[1] = 0;
+        gaze += .40 * V3(std::cos(yaw * deg), std::sin(yaw * deg), 0);
+        range *= 1.82;
+    }
     if (v.camera == 4) {
         gaze = center;
         range = .68;

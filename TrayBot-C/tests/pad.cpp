@@ -35,6 +35,16 @@ TEST(Gamepad, CameraIsIndependentOfDriving) {
             v.updateCamera(s, 1. / 60);
         }
     };
+    button(SDL_CONTROLLER_BUTTON_A, true);
+    button(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, true);
+    EXPECT_TRUE(pad.sample().reset);
+    EXPECT_TRUE(pad.sample().next);
+    EXPECT_FALSE(pad.sample().previous);
+    button(SDL_CONTROLLER_BUTTON_A, false);
+    button(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, false);
+    button(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, true);
+    EXPECT_TRUE(pad.sample().previous);
+    button(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, false);
     frames(10);
     EXPECT_EQ(v.azimuth, 0);
     EXPECT_EQ(v.elevation, 0);

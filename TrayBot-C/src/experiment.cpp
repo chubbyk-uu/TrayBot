@@ -14,7 +14,7 @@ void Cost::add(const Frame &f, bool motor, double period) noexcept {
         torque += sq(a[i]) * dt;
         if (motor)
             slew += sq(a[i] - prev[i]) / period;
-        saturations[i] += (std::abs(req[i] - a[i]) > 1e-9) * dt;
+        saturations[i] += (std::abs(req[i] - values(f.limited)[i]) > 1e-9) * dt;
         double work = a[i] * f.rates[i] * dt;
         (work > 0 ? positive : negative)[i] += work;
     }
@@ -172,6 +172,8 @@ void Environment::sample() noexcept {
     timing.sense = micros(start, sensed);
     if (due.imu_encoder)
         attitude.update(p, obs);
+    if (p.enhanced && due.imu_encoder && scenario.stage != Stage::M1)
+        filter.observe(p, obs.sensors.tray, obs.now_us);
     pending.inertial = attitude.inertial(obs.now_us);
     if (scenario.stage != Stage::M1)
         deliver();
@@ -312,6 +314,11 @@ void Environment::truth() noexcept {
         end = End::Ground;
     else if (t.lean > 35 * deg)
         end = End::Angle;
+    // In free flight beyond the finite arena the ball can fall with the deck.
+    // Neither the local ball radius nor the lean angle reliably detects that exit.
+    else if (model.arena && (std::abs(t.wheelX[0]) > 30 || std::abs(t.wheelX[1]) > 30 ||
+                             std::abs(t.wheelY[0]) > 30 || std::abs(t.wheelY[1]) > 30))
+        end = End::OffMap;
     else if (obs.now_us >= scenario.duration)
         end = End::Time;
 }
@@ -334,10 +341,20 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcep
     if (actuator) {
         frame.request = input;
         limited = applyLimits(p, input, frame.rates);
+        auto drive = limited;
+        // Exact first-order torque response sampled on the motor clock. Keep
+        // the pre-lag limit for diagnostics and enforce the current speed envelope
+        // again if the available torque has fallen since the previous tick.
+        if (model.gimbalRetention > 0) {
+            const auto &old = obs.previous_applied;
+            drive.pitch += model.gimbalRetention * (old.pitch - drive.pitch);
+            drive.roll += model.gimbalRetention * (old.roll - drive.roll);
+            drive = applyLimits(p, drive, frame.rates);
+        }
         for (int i = 0; i < 4; i++) {
             auto &a = model.axes[i];
             if (a.motor >= 0)
-                d->ctrl[a.motor] = values(limited)[i];
+                d->ctrl[a.motor] = values(drive)[i];
         }
     } else
         frame.request = previousRequest;

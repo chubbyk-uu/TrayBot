@@ -4,7 +4,17 @@
 
 新机器可先按[仓库首页](../README.md)执行 `bash restore.sh --apt --gui --reports`。已有构建时，进入 `TrayBot-C/` 后直接运行 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`，可看到从静止起步、上坡越坎、过槽坑、下坡和停车的完整过程。空格暂停，1～6 切换视角。首次安装见下方构建步骤。
 
-## 查看结果
+## V2.1 快速体验
+
+```bash
+./build-ui/traybot drive --controller mpc21 --terrain arena --input gamepad --drive-profile sport
+./build-ui/traybot drive --controller mpc21 --terrain arena --spawn slope --input keyboard
+./build/traybot drive --controller mpc21 --drive-profile sport --headless --inputs reference/sport --duration-s 90 --out run/sport21
+```
+
+[驾驶场和 V2.1 验收](docs/V21.md)给出 11 个起点、地图与手柄操作、同指令比较和逐局复现方法。新控制器通过 `mpc21` 显式选择。`classical` 和 `mpc` 继续分别对应 V1 和 V2。V2.1 复测只需源码内的参考清单和指令，历史报告包可选。
+
+## V1、V2 已发布结果
 
 下面的本地链接需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。
 

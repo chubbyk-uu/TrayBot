@@ -15,12 +15,16 @@ void help() {
   road only: --payload-kg KG  --wheel-mu MU  --ball-mu MU  --push-x-ns J  --push-y-ns J
   demo | drive                   live simulation (--input keyboard|gamepad)
   drive --drive-profile standard|sport   manual speed and steering response (default standard)
+  drive --terrain arena [--spawn center|slope|cross|wave|mixed|grip|step|groove|pit|ripple|gravel]
+  drive --impact-guard                  optional rough-road speed guard (mpc21 sport)
+  drive|road --gimbal-tau-ms MS         first-order torque response (default 0)
+  drive --headless --inputs DIR --duration-s S   apply recorded inputs.csv on the simulation clock
   sweep --all-heights --both-modes
   bench                          warm-up + 5 trials per mode, --headless skips GUI
   replay --run DIR               replay a recorded episode; --verify re-integrates
 Options:
   --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
-  --controller classical|mpc  --mpc-budget-us N  --margin-mm MM
+  --controller classical|mpc|mpc21  --mpc-budget-us N  --margin-mm MM
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
@@ -39,6 +43,8 @@ template <class T> T number(std::string_view text) {
 }
 Options parse(int argc, char **argv, Json &c) {
     Road road;
+    std::string spawn;
+    bool roadOption = false;
     bool roadSelected = false, explicitManeuver = false, seedRange = false, fixedLatency = false;
     Options o;
     o.command = argv[1];
@@ -56,36 +62,39 @@ Options parse(int argc, char **argv, Json &c) {
             require(i + 1 < argc, "missing value for " + a);
             return argv[++i];
         };
-        if (a == "--terrain") {
+        if (a == "--spawn") {
+            spawn = next();
+            require(!spawn.empty(), "empty spawn");
+        } else if (a == "--terrain") {
             road.kind = next();
             roadSelected = true;
         } else if (a == "--target-mps") {
             road.speed = number<double>(next());
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--grade-deg") {
             road.grade = number<double>(next());
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--length-m") {
             road.length = number<double>(next());
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--relief-mm") {
             road.amplitude = number<double>(next()) * .001;
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--road-start-m") {
             road.start = number<double>(next());
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--cycles") {
             road.cycles = number<int>(next());
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--mesh-mm") {
             road.dx = number<double>(next()) * .001;
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--mesh-y-mm") {
             road.dy = number<double>(next()) * .001;
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--sharp") {
             road.sharp = true;
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--perturb") {
             require(o.command == "road", "--perturb requires road");
             o.perturb = true;
@@ -100,10 +109,10 @@ Options parse(int argc, char **argv, Json &c) {
             c["challenge"][key] = number<double>(next());
         } else if (a == "--yaw-radps") {
             o.roadYaw = number<double>(next());
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--side") {
             road.side = next();
-            roadSelected = true;
+            roadOption = roadSelected = true;
         } else if (a == "--out")
             o.out = next();
         else if (a == "--headless")
@@ -121,6 +130,8 @@ Options parse(int argc, char **argv, Json &c) {
                 require(o.speed == .1 || o.speed == .25 || o.speed == 1 || o.speed == 5 || o.speed == 10,
                         "bad speed");
             }
+        } else if (a == "--inputs") {
+            o.inputLog = next();
         } else if (a == "--input") {
             o.input = next();
             require(o.input == "keyboard" || o.input == "gamepad", "unknown input");
@@ -129,6 +140,11 @@ Options parse(int argc, char **argv, Json &c) {
             const auto profile = next();
             require(profile == "standard" || profile == "sport", "unknown drive profile");
             c["drive_profile"] = profile;
+        } else if (a == "--impact-guard") {
+            c["impact_guard"] = true;
+        } else if (a == "--gimbal-tau-ms") {
+            require(o.command == "drive" || o.command == "road", "gimbal lag requires drive or road");
+            c["gimbal_tau_s"] = .001 * number<double>(next());
         } else if (a == "--duration-s") {
             o.duration = number<double>(next());
             require(o.duration >= .01 && o.duration <= 3600, "invalid duration");
@@ -161,7 +177,8 @@ Options parse(int argc, char **argv, Json &c) {
             o.stage = next();
         } else if (a == "--controller") {
             o.controller = next();
-            require(o.controller == "classical" || o.controller == "mpc", "unknown controller");
+            require(o.controller == "classical" || o.controller == "mpc" || o.controller == "mpc21",
+                    "unknown controller");
         } else if (a == "--stabilization") {
             auto value = next();
             require(validStabilization(value), "invalid stabilization");
@@ -224,6 +241,16 @@ Options parse(int argc, char **argv, Json &c) {
         } else
             throw std::invalid_argument("unknown argument " + a);
     }
+    require(spawn.empty() || road.arena(), "--spawn needs --terrain arena");
+    if (road.arena()) {
+        require(o.command == "drive" && !roadOption && !explicitManeuver,
+                "arena needs drive without single-road settings");
+        road.seed = o.firstSeed;
+        if (!spawn.empty()) {
+            while (road.spawn < int(lanes.size()) && lanes[road.spawn].name != spawn)
+                ++road.spawn;
+        }
+    }
     if (roadSelected || o.command == "road") {
         require(!road.sharp || (!road.dx && !road.dy), "box obstacles have no mesh spacing");
         require(o.command == "road" || o.command == "demo" || o.command == "drive" ||
@@ -255,6 +282,9 @@ Options parse(int argc, char **argv, Json &c) {
             "--illustrate is a separate replay visualization");
     require(!o.verify || o.command == "replay", "--verify requires replay");
     require(o.command != "replay" || !o.run.empty(), "replay needs --run DIR");
+    require(!c.value("impact_guard", false) || (o.command == "drive" && o.controller == "mpc21" &&
+                                                c.value("drive_profile", "standard") == "sport"),
+            "--impact-guard requires drive --controller mpc21 --drive-profile sport");
     require(o.duration == 0 || o.command == "drive", "--duration-s is for drive");
     require(o.frames.empty() || o.command == "replay", "--frames requires replay");
     if (o.from || o.until) {
@@ -264,7 +294,12 @@ Options parse(int argc, char **argv, Json &c) {
     }
     if (o.verify)
         o.headless = true;
-    require(!o.headless || (!o.showAxes && o.frames.empty() && !o.capture && o.command != "drive"),
+    require(o.inputLog.empty() || (o.headless && o.command == "drive" && o.duration > 0),
+            "--inputs requires drive --headless --duration-s");
+    require(!o.headless || o.command != "drive" || !o.inputLog.empty(), "headless drive needs --inputs");
+    if (!o.inputLog.empty())
+        o.speed = 0;
+    require(!o.headless || (!o.showAxes && o.frames.empty() && !o.capture),
             "requested option requires GUI");
     if (o.out.empty())
         o.out = fs::path("run") /
@@ -418,8 +453,12 @@ int run(const Options &o, const Design &d) {
         if (!o.headless)
             return desktop(d, o).at("pass").get<bool>() ? 0 : 1;
 #endif
-        require(o.command == "demo", "drive needs a window");
         auto sc = standard(d, o);
+        if (o.command == "drive") {
+            sc.stage = Stage::Drive;
+            sc.yaw = sc.speed = 0;
+            sc.duration = std::llround(o.duration * 1e6);
+        }
         return runCase(d, sc, o.out, o).at("pass").get<bool>() ? 0 : 1;
     }
     if (o.compare)

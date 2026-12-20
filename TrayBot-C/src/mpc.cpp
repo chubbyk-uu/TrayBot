@@ -93,7 +93,7 @@ class Planner {
             r.load *
             ((Eigen::Vector4d::Unit(1) - transition.col(1)) / (p.ml * p.g) - actuation * loadGain);
         Row offset = scalar(r.lastV - (r.command.forward_mps - dt * r.baseA));
-        constexpr double kp = 400, kd = 34;
+        const double wn = p.servoFrequency(), kp = wn * wn, kd = 1.7 * wn;
         auto cost = [&](const Row &signal, double unit, double factor = 1.) {
             qp.penalize(signal, factor / square(unit));
         };
@@ -197,7 +197,7 @@ class Planner {
                     servoRate[0] -= Classical::pitchRateGain * (pitchW - refW);
                 }
                 baseTilt[1] = ayCommand / p.g;
-                if (p.sportDrive) {
+                if (p.sportDrive || p.enhanced) {
                     // Match the turning pivot in Classical::track. Freeze yaw rate at the
                     // nominal midpoint to keep the predicted accelerations affine.
                     const double w = mid[N];
@@ -254,7 +254,7 @@ class Planner {
                 ball[axis] += dt * vel[axis] + .5 * dt * dt * roll;
                 vel[axis] += dt * roll;
                 const double tail = k + 1 == QP::horizon ? 14 : 1;
-                cost(ball[axis], .009, tail);
+                cost(ball[axis], p.enhanced ? .0045 : .009, tail);
                 cost(vel[axis] + hBall * (bodyW + dq[axis]), .038, tail);
                 cost(u[2 + axis], .020);
                 cost(u[2 + axis] - lastCorr[axis], .005);
@@ -339,7 +339,7 @@ struct Predictive::State {
     MotionCommand command{};
     double headingError{}, lastA{}, lastYawRate{}, blend{};
     Vec2 correction{};
-    bool requested = false;
+    bool requested = false, drove = false;
     Request job{};
     Answer answer{};
     enum Slot { Empty, Pending, Ready };
@@ -353,7 +353,7 @@ struct Predictive::State {
         }
         planner.reset();
         slot = Empty;
-        requested = false;
+        requested = drove = false;
         headingError = lastA = lastYawRate = blend = 0;
         command = {};
         correction = {};
@@ -461,6 +461,18 @@ void Predictive::outer(const Observation &o) noexcept {
     current.blend = std::clamp(current.blend + (ok ? .25 : -.25), 0., 1.);
     report.blend = current.blend;
     auto &u = answer.delta;
+    // At a manual stop an optical edge change can repeatedly move the base.
+    // After driving, fade out the MPC motion offsets and soften the tray correction
+    // near equilibrium. Balance, disturbance rejection and acceleration limits stay on.
+    double rest = 0;
+    if (p.enhanced && stage == Stage::Drive && (o.reference.forward_mps || o.reference.yaw_radps))
+        current.drove = true;
+    if (current.drove && ok && ref.forward_mps == 0 && ref.yaw_radps == 0) {
+        double level = std::max({std::abs(o.forward_mps) / .10, std::abs(o.pitch_rate) / .20,
+                                 std::abs(o.yaw_radps) / .20, eigen(o.ball.xy).norm() / .012,
+                                 eigen(o.ball.velocity).norm() / .06});
+        rest = std::clamp(2. - 2 * level, 0., 1.);
+    }
     if (!fixed) {
         // First move only. The common shapers enforce physical command bounds
         // even when the QP had to pay slack or a solve missed its deadline.
@@ -491,9 +503,11 @@ void Predictive::outer(const Observation &o) noexcept {
             rate += clip(desired - rate, dt * jerk);
             return clip(value + dt * rate, vmax);
         };
-        MotionCommand cmd{advance(info.demandV, current.lastA, targetV, vmax, accel, jerk),
-                          advance(info.demandYaw, current.lastYawRate, targetYaw, p.yawNom,
-                                  p.yawAccel, p.yawJerk)};
+        targetV *= 1 - rest;
+        targetYaw *= 1 - rest;
+        MotionCommand cmd{
+            advance(info.demandV, current.lastA, targetV, vmax, accel, jerk),
+            advance(info.demandYaw, current.lastYawRate, targetYaw, p.yawNom, p.yawAccel, p.yawJerk)};
         track(o, cmd);
     }
     current.command = ref;
@@ -502,6 +516,7 @@ void Predictive::outer(const Observation &o) noexcept {
     for (int i = 0; i < 2; i++) {
         double fallback = (safe[i] - center[i]) / p.g;
         double chosen = ok ? fallback + current.blend * (clip(u[2 + i], .16) - fallback) : fallback;
+        chosen *= 1 - .6 * rest;
         current.correction[i] += clip(chosen - current.correction[i], p.jointSpeed * dt);
         correction[i] = center[i] + p.g * current.correction[i];
     }

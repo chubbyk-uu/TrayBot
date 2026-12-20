@@ -38,6 +38,43 @@ in vec4 tint;
 in vec2 surface;
 uniform vec3 eye;
 uniform sampler2DShadow depthMap;
+uniform bool arena;
+float paint(float sdf, float halfWidth) {
+    float aa=max(.001,fwidth(sdf));
+    return 1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(sdf));
+}
+vec3 markings(vec3 base) {
+    vec2 p=world.xy;
+    vec3 white=vec3(.72,.81,.81), amber=vec3(.99,.65,.24), teal=vec3(.18,.77,.72);
+    float dash=1.-smoothstep(.28,.31,abs(fract(p.x)-.5));
+    float y=abs(p.y);
+    if(p.y>=24.) {
+        vec3 zone=p.x<-10.?teal:(p.x<10.?vec3(.33,.59,.93):amber);
+        base=mix(base,zone,.34);
+        base=mix(base,white,.85*paint(abs(p.x)-10.,.04));
+        base=mix(base,white,.68*paint(p.y-27.,.026)*dash);
+    } else if(y>=8. && y<=28.) {
+        float lane=mod(y,4.)-2.;
+        vec3 stripe=p.y>0.?teal:amber;
+        base=mix(base,stripe,.18+.04*floor((p.x+25.)/10.));
+        base=mix(base,stripe,.92*paint(abs(lane)-1.89,.04));
+        base=mix(base,white,.69*paint(lane,.023)*dash);
+        base=mix(base,white,.72*paint(mod(p.x+5.,10.),.05));
+        // Paired approach chevrons and graded transverse distance marks.
+        float u=mod(p.x+25.,10.);
+        float tick=paint(u-.62+.48*abs(lane),.05)*step(abs(lane),.65);
+        base=mix(base,white,.77*tick);
+        base=mix(base,amber,paint(p.x+24.,.046));
+    } else if(y<8.) {
+        float r=length(p-vec2(-16.,0.));
+        float ring=max(paint(r-5.,.037),paint(r-5.8,.023));
+        float wave=paint(p.y-3.*sin((p.x-3.)*.54),.042)*smoothstep(2.,4.,p.x)*(1.-smoothstep(25.,27.,p.x));
+        base=mix(base,teal,.8*max(ring,wave));
+        base=mix(base,white,.66*paint(p.y,.022)*dash);
+        base=mix(base,amber,.9*paint(y-7.85,.035));
+    }
+    return mix(base,amber,.95*paint(max(abs(p.x),y)-29.6,.08));
+}
 out vec4 rgba;
 float grid(float pitch){
  vec2 v=world.xy/pitch;
@@ -71,10 +108,11 @@ void main(){
        base+=.095*vec3(1.,.83,.64)*edge;
        base*=.74+.37*ndl;
        base=mix(base,vec3(.96,.59,.24),smoothstep(.32,.7,length(N.xy))*.85);
-       base=mix(base,vec3(.57,.69,.75),.52*stripe);
+       if(arena) base=markings(base);
+       else base=mix(base,vec3(.57,.69,.75),.52*stripe);
     }
     base*=.70+.30*vis;
-    float fog=smoothstep(2.,9.,distance(eye,world));
+    float fog=smoothstep(2.,arena ? 16. : 9.,distance(eye,world));
     rgba=vec4(mix(base,vec3(.085,.135,.19),fog),1.);return;
  }
  if(surface.y>4.5&&surface.y<5.5&&tint.r<.07&&abs(loc.z)<.999){
@@ -215,8 +253,17 @@ std::vector<Vertex> terrain(const mjModel *m) {
         if (identical(x, u))
             while (u + 1 < cols && identical(x, u + 1))
                 ++u;
-        for (int y = 0; y + 1 < rows; y++) {
-            V a = vertex(x, y), b = vertex(u, y), c = vertex(u, y + 1), d = vertex(x, y + 1);
+        for (int y = 0; y + 1 < rows;) {
+            int top = y + 1;
+            // Only coalesce identical height pairs, preserving every non-flat contact facet.
+            auto same = [&](int v) {
+                return z[y * cols + x] == z[v * cols + x] && z[y * cols + u] == z[v * cols + u];
+            };
+            if (same(top))
+                while (top + 1 < rows && same(top + 1))
+                    ++top;
+            V a = vertex(x, y), b = vertex(u, y), c = vertex(u, top), d = vertex(x, top);
+            y = top;
             triangle(a, b, c);
             triangle(a, c, d);
         }
@@ -270,8 +317,10 @@ struct Gpu::Impl {
            texture{};
     Mesh boxes, cylinders, spheres, lines, tips, road;
     int surfaces{};
+    bool arena{};
     explicit Impl(const mjModel *m) {
         surfaces = m->body_geomnum[0];
+        arena = m->nhfield == 1 && surfaces == 4;
         if (m->nhfield)
             road.init(terrain(m));
         boxes.init(box());
@@ -397,6 +446,7 @@ struct Gpu::Impl {
         glViewport(rect.left, rect.bottom, rect.width, rect.height);
         glClear(GL_DEPTH_BUFFER_BIT);
         glUseProgram(main);
+        glUniform1i(glGetUniformLocation(main, "arena"), arena);
         uniform(main, "camera", camera);
         uniform(main, "light", light);
         glUniform3fv(glGetUniformLocation(main, "eye"), 1, eye.data());
