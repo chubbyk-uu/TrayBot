@@ -6,6 +6,7 @@ Scenario restore(const Json &meta) {
     const auto &t = meta.at("trial");
     Scenario sc;
     auto name = t.at("stage");
+    sc.maneuver = maneuverOf(t.value("maneuver", std::string("turn")));
     sc.stage = name == "M1"   ? Stage::M1
                : name == "M2" ? Stage::M2
                : name == "M3" ? Stage::M3
@@ -31,7 +32,8 @@ Scenario restore(const Json &meta) {
 Scenario standard(const Design &d, const Options &o) {
     Scenario s;
     s.speed = d.p.vNom;
-    s.yaw = d.p.yawNom;
+    s.maneuver = o.maneuver;
+    s.yaw = o.maneuver == Maneuver::Straight ? 0 : d.p.yawNom;
     s.mode = o.mode;
     s.seed = o.firstSeed;
     s.drop = o.drop;
@@ -73,6 +75,8 @@ Json replay(const Options &o) {
     if (old.contains("inputs_sha256"))
         require(digest(o.run / "inputs.csv") == old.at("inputs_sha256").get<std::string>(),
                 "inputs changed");
+    if (old.contains("mpc_sha256"))
+        require(digest(o.run / "mpc.csv") == old.at("mpc_sha256").get<std::string>(), "MPC log changed");
     Player player(o.run);
     require(player.size() == old.at("log_frames"), "incomplete replay");
     Design d = assemble(meta.at("config"), meta.at("boxes"));
@@ -83,6 +87,9 @@ Json replay(const Options &o) {
     if (o.verify) {
         auto sc = restore(meta);
         auto opts = o;
+        opts.controller = meta.at("trial").value("controller", std::string("classical"));
+        opts.margin = meta.at("trial").value("margin_m", .025);
+        opts.budget = meta.at("trial").value("budget_us", 6000);
         opts.speed = 0;
         auto fresh = runCase(d, sc, o.out / "rerun", opts);
         auto delta = firstDifference(o.run, o.out / "rerun");

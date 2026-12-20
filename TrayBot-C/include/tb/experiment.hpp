@@ -80,7 +80,7 @@ struct ResetResult {
     Rates rates;
 };
 struct TimeSample {
-    double sense{}, estimate{}, control{}, physics{}, step{};
+    double sense{}, estimate{}, control{}, physics{}, step{}, solve{};
 };
 struct Counts {
     int steps{}, motors{}, imu{}, inner{}, ir{}, outer{}, arrivals{}, invalid{}, late{}, duplicate{},

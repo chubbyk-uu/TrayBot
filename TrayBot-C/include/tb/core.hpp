@@ -67,7 +67,9 @@ struct Params {
 namespace traybot {
 enum class Mode { Level, Feedforward, ClosedLoop };
 enum class Stage { M1, M2, M3, M4, Drive };
+enum class Maneuver { Turn, Straight, Brake, Slalom };
 struct Scenario {
+    Maneuver maneuver = Maneuver::Turn;
     Stage stage = Stage::M3;
     Mode mode = Mode::ClosedLoop;
     std::uint64_t seed = 0;
@@ -96,7 +98,22 @@ struct Shaper {
     double value{}, rate{};
     double advance(double desired, double speed, double accel, double jerk, double dt) noexcept;
 };
+enum class SolveStatus { Off, Waiting, Solved, Missing, Timeout, Infeasible, Invalid, Stale };
+struct Prediction {
+    SolveStatus status{};
+    Us sample{};
+    double solveUs{}, residual{}, objective{};
+    int iterations{};
+    std::array<double, 8> slack{};
+    bool submitted{};
+    double turnaroundUs{};
+    // forward, yaw, body, relative pitch and roll, ball x and y
+    std::array<double, 7> near{}, far{};
+    std::array<double, 4> action{};
+    double blend{};
+};
 struct ControlInfo {
+    Prediction prediction{};
     Vec2 angles{}, accel{};
     double desiredPitch{}, distance{}, demandV{}, demandYaw{};
     bool degraded{}, limited{};
@@ -117,7 +134,7 @@ class Attitude {
   public:
     void update(const Params &, Observation &) noexcept;
 };
-struct Classical final : Controller {
+struct Classical : Controller {
     Params p;
     Stage stage;
     Mode mode;
@@ -130,8 +147,11 @@ struct Classical final : Controller {
     std::array<double, 3> profile{};
     Shaper forward{}, turn{};
     bool slowing = false;
-    void motion(const Observation &) noexcept;
-    void tray(const Observation &, Due) noexcept;
+    MotionCommand shape(const Observation &) noexcept;
+    void track(const Observation &, MotionCommand) noexcept;
+    V2 feedback(const Observation &) noexcept;
+    virtual void outer(const Observation &) noexcept;
+    void tray(const Observation &) noexcept;
     Classical(const Params &params, Stage s, Mode m) : p(params), stage(s), mode(m) {}
     void reset(const Reset &) noexcept override;
     MotorCommand update(const Observation &, Due) noexcept override;

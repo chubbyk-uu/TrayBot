@@ -1,10 +1,21 @@
 #include "tb/eval.hpp"
+#include "tb/mpc.hpp"
 namespace traybot {
 void Evaluation::write(const Frame &f) noexcept {
     const auto &t = f.truth;
     Us now = f.t + f.dt;
     double radius = eigen(t.ball).norm();
     ++samples;
+    auto &m = f.info.prediction;
+    if (p.rate.at(f.t).outer && m.status != SolveStatus::Off) {
+        ++solutions[int(m.status)];
+        if (m.iterations > 0) {
+            steps.add(m.iterations);
+            residuals.add(m.residual);
+            for (int i = 0; i < 7; i++)
+                slack[i] = std::max(slack[i], m.slack[i]);
+        }
+    }
     cost.add(f, p.rate.at(f.t).actuator, seconds(p.rate.motor));
     tilt.add(t.lean / deg);
     rad.add(radius);
@@ -160,6 +171,15 @@ Json Evaluation::metrics(const Environment &env) const {
         j["estimate_rms_mm"].push_back(rms(estimate[k]));
         j["estimate_speed_rms"].push_back(rms(estSpeed[k]));
     }
+    if (steps.n || solutions[static_cast<int>(SolveStatus::Missing)]) {
+        for (int i = 1; i < 8; i++)
+            j["mpc"]["status"][solverName(SolveStatus(i))] = solutions[i];
+        j["mpc"]["slack_max"] = slack;
+        j["mpc"]["max_residual"] = residuals.maximum;
+        j["mpc"]["iterations_mean"] = steps.mean();
+        j["mpc"]["iterations_max"] = steps.maximum;
+        j["mpc"]["fallback"] = solutions[3] + solutions[4] + solutions[5] + solutions[6] + solutions[7];
+    }
     j["raw_sample_count"] = {raw[0].n, raw[1].n};
     j["min_reserve_Nm"] = minReserve;
     j["pivot_limit_m_s2"] = pivotLimit(p);
@@ -192,6 +212,7 @@ Json performance(const std::vector<TimeSample> &times) {
     add("control", &TimeSample::control);
     add("physics", &TimeSample::physics);
     add("step", &TimeSample::step);
+    add("mpc", &TimeSample::solve);
     return res;
 }
 } // namespace traybot

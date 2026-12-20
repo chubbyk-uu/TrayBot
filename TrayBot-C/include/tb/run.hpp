@@ -11,7 +11,20 @@ inline const char *stageName(Stage s) {
            : s == Stage::M4 ? "M4"
                             : "drive";
 }
+inline const char *maneuverName(Maneuver value) {
+    constexpr const char *names[] = {"turn", "straight", "brake", "slalom"};
+    return names[int(value)];
+}
+inline Maneuver maneuverOf(const std::string &value) {
+    for (auto item : {Maneuver::Turn, Maneuver::Straight, Maneuver::Brake, Maneuver::Slalom})
+        if (value == maneuverName(item))
+            return item;
+    throw std::invalid_argument("unknown maneuver");
+}
 struct Options {
+    Maneuver maneuver = Maneuver::Turn;
+    Us budget = 6000;
+    double margin = .025;
     std::string command, stage = "M1", controller = "classical", input = "keyboard";
     fs::path out, run;
     bool headless = false, all = false, both = false, stress = false, compare = false, reuse = false;

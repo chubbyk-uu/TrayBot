@@ -97,3 +97,19 @@ M0 Studio 整车截图 run/setup/studio.png。下一条命令为 `./build/traybo
 - 用 build-v1/libclock_step.so 注入进程内后跳 3 秒，run/v1/clock RTF 0.999994，逐帧一致。用 `GUI=./build-v1-window/traybot bash tests/rebuild.sh v1/rebuild` 和 `GUI=./build-v1-window/traybot bash tests/input.sh v1/drive` 验证暂停、半步单步、重建、改高度、驾驶、两组截图。两次重置按失败记录；同高度重置模型摘要一致，780 mm 新局峰值 8.705 mm 通过，键盘自由行驶 15 s 峰值 10.14 mm。各段回放重新积分无差异。虚拟手柄测试见 run/v1/logs/pad.log，断开后末秒速度均值 0.00261 m/s。未连接实体手柄，不推断实体通过。
 - `python tools/curves.py run/v1/tests run/v1/demo830` 282 组图。`python tools/v1_report.py run/v1` 生成 [验收表](run/v1/report.md)，包含全部 20 个种子和所有高度。十组动态共 190/190，轮矩最差 3.57775 N·m，最小余量 0.42225 N·m，最大轮滑 0.01458 m/s。选型包络越界与接触建立瞬态见报告。标称 level / feedforward 分别于 3.384 / 8.356 s 碰框，共同窗口内 RMS 42.496 / 5.437 / 2.810 mm，闭环完整 RMS 3.312 mm，半步差 −0.0243 mm。默认 M3 已满足全部门槛，结论仅限模拟。
 - `GUI=./build-v1-window/traybot bash tools/video.sh run/v1/demo830 run/v1/media/full` 同样导出 kinematics（--illustrate）及两组速度的 level、feedforward 失败实录，共 6 部 MP4，30 FPS，已逐帧解码。V1 原生程序摘要见 run/v1/native.sha256。原始 results 校验未变。V1 实施完成，保留此版本进入 V2。
+
+## V2 闭环预测与首次直行
+
+`python tools/identify.py run/v1/tests/M3/nominal run/v1/tests/M3/low run/v1/tests/M4/seed11 run/v1/tests/stress/stress` 的拟合见 run/v2/identification.json。10 ms 偏航跟踪系数约 0.017，指令差分系数约 1.05，标称一步预测 RMS 由 0.00482 降至 0.00085 rad/s。闭环车身由离散 Ad、Bd、K 与规划三阶滞后线性化。保持 V1 内环，重构后 run/v2/first/classical 同种子标称回放逐帧相同。C++ 固定 40 步、4 个插值节点共 16 个变量的凸 QP，用消去独立非负松弛后的活动集牛顿法，预分配、热启动、限迭代。另有解析最优点与非有限值测试。
+
+`./build-v2/traybot test --stage M3 --headless --controller mpc --maneuver straight --out run/v2/first/straight`，首轮标称球 RMS 9.56 mm，但速度 MAE 0.41839 m/s，停车 MAE 0.159，失败。1598 次求解均收敛，P99 约 105 µs。轨迹在 2.3 s 时参考已 0.09 m/s，下发只有 0.0212。原因是对已整形的下一拍速度目标再应用静止端点刹停距离，限速过早。改为只对速度边界计算刹停距离，运动目标受加速度和加加速度约束。保留 run/v2/first/solver.cpp 与失败数据。
+
+- `./build-v2/traybot test --stage M3 --headless --controller mpc --maneuver straight --out run/v2/straight02` 速度 MAE 0.00360，停车 0.00116，两局通过。run/v2/turn02、m202、brake02、slalom02、stress02 分别为转向、固定底座、急停、换向与压力。各自通过，但标称球 RMS 4.247 mm，比 V1 的 3.312 mm 高。`python tools/prediction.py run/v2/turn02/nominal run/v2/brake02/nominal` 计算 10/400 ms 时域预测误差，标称 0.935 / 4.790 mm，急停 0.966 / 6.731 mm。
+- 原本将恒加速度预测直接截到速度上限，造成预测加加速度瞬变。改为在可用的制动距离内平滑趋近限值。run/v2/forecast 的标称最大预测加加速度松弛从 75.81 降至 0.1735 m/s³，实发仍走单独的硬限幅。待按球误差和关节加速度选择代价权重。
+
+### V2 参数与实测
+
+- 40 步线性预测、4 节点，V1 内环和执行器保持。参数分组对照在 run/v2/tune/{position,speed,slew,gyro,robust,strong}.tsv。最终球位尺度 9 mm、速度 38 mm/s、相邻法向修正 5 mrad。先离线 run/v2/weights，再 `./build-v2/traybot demo --headless --speed 1 --controller mpc --out run/v2/clock`。异步求解 1598 次，P99 233 µs，RTF 0.999995，逐帧等于离线。1 µs 强制预算实验 run/v2/deadline 全部 1598 次超时，回退完成 16 s，RMS 3.312 mm。`replay --verify` 只恢复提交与超时事件，16,000 帧相同。
+- `cmake -S . -B build-v2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRAYBOT_GUI=OFF -DBUILD_TESTING=ON`，`cmake --build build-v2 --parallel`，`ctest --test-dir build-v2 --output-on-failure` 28/28。热路径分配三项计数为零。工程中的控制器实现、约束、速度边界和复测方法见 [MPC 说明](docs/MPC.md)。
+- `BIN=./build-v2/traybot bash tools/mpc-acceptance.sh run/v2/final/tests` 25 条命令通过，含 190/190 批测、20/20 扰动及成对直行、弯道、急停与换向。V1 的两组标称自动轨迹与冻结版逐帧一致。V2 标称低速/正常 RMS 2.531/2.784 mm，峰值 8.004/8.695 mm；M4 最差 RMS 6.403 mm、峰值 32.319 mm；3 m/s 压力 5.214/11.347 mm。标称换向峰值从 14.193 降至 12.734 mm。急停从 25.107 增到 25.821 mm，未宣称全面优于 V1。400 ms 预测误差标称 4.213 mm，急停 6.729 mm。下一项为 V2 窗口基准及从实体碰撞几何生成坡道、起伏路、凸台、凹槽和凹坑的对照。
+- 全新 `build-v2-window` Release GUI，29/29 测试通过。`./build-v2-window/traybot bench --controller mpc --out run/v2/final/realtime` 正式五局 RTF 0.999995，平均 60.05 FPS，最低滑动秒 59，5/5 与离线回放相同，无超时、过期或日志丢失。run/v2/final/media/mpc.mp4 已解码验证，279 组曲线与 [V2 对照报告](run/v2/final/report.md) 已生成。V2 平地阶段完成。保留 build-v1*、build-v2* 及两份源包，接着验证上坡、下坡、连续起伏、小凸台、凹槽及凹坑。

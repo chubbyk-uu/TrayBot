@@ -1,0 +1,462 @@
+#include "tb/mpc.hpp"
+#include "tb/qp.hpp"
+#include <atomic>
+#include <chrono>
+#include <stdexcept>
+#include <thread>
+
+namespace traybot {
+namespace {
+using Clock = std::chrono::steady_clock;
+using Row = QP::Row;
+using Vec = QP::Vector;
+using Four = Eigen::Matrix<double, 4, QP::N + 1>;
+constexpr int N = QP::N;
+constexpr double dt = .01;
+constexpr int knots[] = {0, 6, 17, 32};
+constexpr double scale[] = {.25, .06, .05, .05};
+constexpr double square(double a) {
+    return a * a;
+}
+Row scalar(double v) noexcept {
+    return QP::constant(v);
+}
+double elapsed(Clock::time_point start) {
+    return std::chrono::duration<double, std::micro>(Clock::now() - start).count();
+}
+
+// A request holds only estimator outputs and previously commanded states.
+// Never a future setpoint, contact, position from the simulation, or a model pointer.
+struct Request {
+    Observation obs;
+    MotionCommand command;
+    double baseA{}, baseYawRate{}, priorA{}, heading{};
+    std::array<double, 3> profile{};
+    Vec2 previousCorrection{}, accel{};
+    double lastYaw{}, lastV{}, path{}, tilt{}, tiltRate{}, integral{};
+    Clock::time_point sent;
+};
+struct Answer {
+    Prediction trace;
+    std::array<double, 4> delta{};
+    double turnaround{};
+};
+
+class Planner {
+    const Params p;
+    const MpcSettings options;
+    bool fixed{};
+    QP qp;
+    Vec warm = Vec::Zero();
+    Eigen::Matrix4d transition;
+    Eigen::Vector4d actuation;
+    std::array<std::array<Row, 4>, QP::horizon> basis;
+    std::array<Row, 7> near{}, far{};
+
+    void predict(const Request &r) noexcept {
+        const auto &o = r.obs;
+        const auto &j = o.sensors.gimbal;
+        const auto &D = p.lqr.D;
+        const double C = D(1, 0) + p.r * D(0, 0), L = (D(1, 1) + p.r * D(0, 1)) / C;
+        const double h = p.hO - p.r, hBall = 5. * p.surface / 7 + p.radius;
+        const double filter = 1 - std::exp(-dt / .120);
+        const double vmax = options.stress ? p.vStress : p.vNom;
+        const double amax = options.stress || options.brake ? p.aStress : p.aNom;
+        const double jerk = options.brake ? 8 : p.jerk;
+        const double bound = p.clear / 2 - p.radius - options.margin;
+
+        Four x;
+        x.row(0) = scalar(o.distance_m);
+        x.row(1) = scalar(o.pitch_rad);
+        x.row(2) = scalar(o.forward_mps);
+        x.row(3) = scalar(o.pitch_rate);
+        Row q[] = {scalar(j.angle[0]), scalar(-j.angle[1])};
+        Row dq[] = {scalar(j.rate[0]), scalar(-j.rate[1])};
+        Row ball[] = {scalar(o.ball.xy[0]), scalar(o.ball.xy[1])};
+        Row vel[] = {scalar(o.ball.velocity[0]), scalar(o.ball.velocity[1])};
+        Row omega = scalar(o.yaw_radps), heading = scalar(r.heading);
+        Row lag[] = {scalar(r.profile[0]), scalar(r.profile[1]), scalar(r.profile[2])};
+        Row path = scalar(r.path), tilt = scalar(r.tilt), tiltRate = scalar(r.tiltRate),
+            integral = scalar(r.integral);
+        Row ax = scalar(r.accel[0]), ay = scalar(r.accel[1]), prevYaw = scalar(r.lastYaw),
+            prevSpeed = scalar(r.lastV);
+        Row lastA = scalar(r.priorA),
+            lastCorr[] = {scalar(r.previousCorrection[0]), scalar(r.previousCorrection[1])};
+        Row offset = scalar(r.lastV - (r.command.forward_mps - dt * r.baseA));
+        constexpr double kp = 400, kd = 34;
+        auto cost = [&](const Row &signal, double unit, double factor = 1.) {
+            qp.penalize(signal, factor / square(unit));
+        };
+        auto limit = [&](const Row &signal, double cap, double unit, QP::Limit group) {
+            qp.limit(signal, cap, 1. / square(unit), group);
+        };
+        qp.clear();
+        double goal = r.command.forward_mps, desiredYaw = r.command.yaw_radps;
+        auto extrapolate = [](double x, double dx, double bound, double jerk) {
+            double room = bound - std::copysign(1., dx) * x;
+            double half = .5 * dt * jerk;
+            double maxRate = std::sqrt(std::max(0., room) * 2 * jerk + half * half) - half;
+            return x + dt * clip(dx, maxRate);
+        };
+        for (int k = 0; k < QP::horizon; k++) {
+            // Local bounded extrapolation of already issued motion commands.
+            if (k) {
+                goal = extrapolate(goal, r.baseA, vmax, jerk);
+                desiredYaw = extrapolate(desiredYaw, r.baseYawRate, p.yawNom, 4.);
+            }
+            const auto &u = basis[k];
+            Row a = Row::Zero(), lateral = Row::Zero(), accelO = Row::Zero(), alpha = Row::Zero();
+            Row servoRate[] = {Row::Zero(), Row::Zero()};
+            Row baseTilt[] = {Row::Zero(), Row::Zero()};
+            Row pitch = Row::Zero(), pitchW = Row::Zero();
+            Row yawAcceleration = Row::Zero();
+            if (!fixed) {
+                offset = (1. - dt / .20) * offset + dt * u[0];
+                Row speed = scalar(goal) + offset;
+                Row yaw = scalar(desiredYaw) + u[1];
+                Row requestA = (speed - prevSpeed) / dt, requestYawRate = (yaw - prevYaw) / dt;
+                cost(offset, .040);
+                cost(u[0], .26);
+                cost(u[1], .05);
+                cost(requestA - lastA, jerk * dt, .045);
+                cost(requestYawRate, 1., .12);
+                limit(speed, vmax, .008, QP::Speed);
+                limit(yaw, p.yawNom, .008, QP::Rate);
+                limit(requestA, amax, .08, QP::Accel);
+                limit(requestYawRate, 1., .16, QP::AngularAccel);
+                limit((requestA - lastA) / dt, jerk, .65, QP::Jerk);
+
+                // Causal speed filter and feasible reference for the closed wheel loop.
+                Row old = lag[2], z = speed;
+                for (auto &stage : lag) {
+                    stage += filter * (z - stage);
+                    z = stage;
+                }
+                a = (z - old) / dt;
+                Row refTilt = (C / (p.ml * p.g)) * a;
+                Row refW = (refTilt - tilt) / dt;
+                Row refAlpha = (refW - tiltRate) / dt;
+                path += dt * .5 * (old + z);
+                Four target;
+                target.row(0) = path - L * refTilt;
+                target.row(1) = refTilt;
+                target.row(2) = z - L * refW;
+                target.row(3) = refW;
+                Row feed = p.r * (D(0, 0) * (a - L * refAlpha) + D(0, 1) * refAlpha);
+                Row drive = feed + p.lqr.K * target;
+                Row common = .5 * (drive - p.lqr.K * x);
+                Row yawError = yaw - omega;
+                integral += dt * yawError;
+                Row drag = std::abs(yaw[N]) < .41 ? Row(p.turnDrag / .41 * yaw)
+                                                  : scalar(std::copysign(p.turnDrag, yaw[N]));
+                Row differential = drag + .85 * yawError + .75 * integral + .11 * requestYawRate;
+                for (int side : {-1, 1}) {
+                    Row motor = common + side * differential;
+                    double wheelRate = (x(2, N) + side * .5 * p.track * omega[N]) / p.r - x(3, N);
+                    limit(motor, p.wheel.capacity(wheelRate, motor[N]), .16, QP::Torque);
+                }
+                Four next = transition * x + actuation * drive;
+                alpha = (next.row(3) - x.row(3)) / dt;
+                accelO = (next.row(2) - x.row(2)) / dt + h * alpha;
+                pitch = .5 * (x.row(1) + next.row(1));
+                pitchW = .5 * (x.row(3) + next.row(3));
+
+                // Linearize v*omega at the current nominal point. Closed yaw
+                // response coefficients were measured on V1, 10 ms samples.
+                Row deltaOmega = .017 * yawError + 1.05 * (yaw - prevYaw);
+                yawAcceleration = deltaOmega / dt;
+                Row mid = omega + .5 * deltaOmega;
+                Row v = .5 * (x.row(2) + next.row(2));
+                lateral = v[N] * mid + mid[N] * v - scalar(v[N] * mid[N]);
+                omega += deltaOmega;
+                heading += dt * (omega - scalar(desiredYaw));
+                Row ayCommand = z[N] * yaw + yaw[N] * z - scalar(z[N] * yaw[N]);
+                servoRate[0] = (a - ax) / (p.g * dt) - refW;
+                servoRate[1] = 1.75 * (ayCommand - ay) / (p.g * dt);
+                ax = a;
+                ay = ayCommand;
+                baseTilt[0] = (a + (h - L) * refAlpha) / p.g;
+                baseTilt[1] = ayCommand / p.g;
+                tilt = refTilt;
+                tiltRate = refW;
+                prevYaw = yaw;
+                prevSpeed = speed;
+                lastA = requestA;
+                x = next;
+                cost(x.row(2) - scalar(goal), .26);
+                cost(omega - scalar(desiredYaw), .065);
+                cost(heading, .08);
+                cost(x.row(1), p.bodyLimit, .15);
+                cost(x.row(3), p.bodyRate, .08);
+                limit(x.row(2), vmax + .10, .05, QP::Speed);
+                limit(x.row(1), options.stress ? .40 : p.bodyLimit, .025, QP::Angle);
+                limit(x.row(3), p.bodyRate, .18, QP::Rate);
+                limit(alpha, p.bodyAccel, 2., QP::AngularAccel);
+            }
+            Row b0 = ball[0], b1 = ball[1], v0 = vel[0], v1 = vel[1];
+            for (int axis = 0; axis < 2; axis++) {
+                Row normal = baseTilt[axis] + u[2 + axis];
+                Row body = axis == 0 ? pitch : Row::Zero();
+                Row bodyA = axis == 0 ? alpha : Row::Zero();
+                Row bodyW = axis == 0 ? pitchW : Row::Zero();
+                Row pivot = axis == 0 ? accelO : lateral;
+                Row planned = axis == 0 ? ax : ay;
+                Row command = normal - body;
+                // Midpoint discretization of torque PD, inertia, gravity
+                // cancellation and the translational moment of the pedestal.
+                Row pd = kp * (command - q[axis]) + kd * (servoRate[axis] - dq[axis]);
+                Row torque = p.jointI[axis] * pd + p.offsetMass * (planned - p.g * (body + q[axis]));
+                Row dd = (pd - .5 * dt * kp * dq[axis] - bodyA +
+                          (p.offsetMass / p.jointI[axis]) * (planned - pivot)) /
+                         (1 + .5 * dt * kd + .25 * dt * dt * kp);
+                Row midpoint = body + q[axis] + .5 * dt * dq[axis] + .125 * dt * dt * dd;
+                q[axis] += dt * dq[axis] + .5 * dt * dt * dd;
+                dq[axis] += dt * dd;
+                Row roll = (5. / 7) * (p.g * midpoint - pivot) - hBall * (dd + bodyA);
+                double w = omega[N];
+                if (axis == 0)
+                    roll += 2 * w * v1 + w * w * b0 + b1[N] * yawAcceleration;
+                else
+                    roll += -2 * w * v0 + w * w * b1 - b0[N] * yawAcceleration;
+                ball[axis] += dt * vel[axis] + .5 * dt * dt * roll;
+                vel[axis] += dt * roll;
+                const double tail = k + 1 == QP::horizon ? 14 : 1;
+                cost(ball[axis], .009, tail);
+                cost(vel[axis] + hBall * (bodyW + dq[axis]), .038, tail);
+                cost(u[2 + axis], .020);
+                cost(u[2 + axis] - lastCorr[axis], .005);
+                cost(q[axis], p.soft, .04);
+                cost(dq[axis], p.jointSpeed, .10);
+                lastCorr[axis] = u[2 + axis];
+                limit(ball[axis], bound, .004, QP::Ball);
+                limit(command, p.soft, .02, QP::Angle);
+                limit(q[axis], p.soft, .01, QP::Angle);
+                limit(dq[axis], p.jointSpeed, .18, QP::Rate);
+                limit(dd, p.jointAccel, 4., QP::AngularAccel);
+                limit(torque, p.gimbal.capacity(dq[axis][N], torque[N]), .18, QP::Torque);
+            }
+            if (k == 0 || k + 1 == QP::horizon) {
+                auto &dest = k == 0 ? near : far;
+                dest = {x.row(2), omega, x.row(1), q[0], -q[1], ball[0], ball[1]};
+            }
+        }
+    }
+
+  public:
+    Planner(const Params &params, Stage s, MpcSettings config)
+        : p(params), options(config), fixed(s == Stage::M2) {
+        transition.setIdentity();
+        actuation.setZero();
+        Eigen::Matrix4d closed = p.lqr.Ad - p.lqr.Bd * p.lqr.K;
+        for (int i = 0; i < 5; i++) {
+            transition = (closed * transition).eval();
+            actuation = closed * actuation + p.lqr.Bd;
+        }
+        for (int k = 0; k < QP::horizon; k++) {
+            int i = 0;
+            while (i < 3 && k >= knots[i + 1])
+                ++i;
+            double t = i == 3 ? 0. : double(k - knots[i]) / (knots[i + 1] - knots[i]);
+            for (int j = 0; j < 4; j++) {
+                auto &b = basis[k][j];
+                b.setZero();
+                b[4 * i + j] = scale[j] * (1 - t);
+                if (i < 3)
+                    b[4 * i + 4 + j] = scale[j] * t;
+            }
+        }
+    }
+    void reset() { warm.setZero(); }
+    Answer solve(const Request &r) noexcept {
+        const auto start = Clock::now();
+        Answer output;
+        auto &trace = output.trace;
+        trace.sample = r.obs.now_us;
+        predict(r);
+        auto optimum = qp.solve(warm);
+        bool good = optimum.converged && optimum.u.allFinite();
+        trace.status = good ? SolveStatus::Solved : SolveStatus::Infeasible;
+        trace.iterations = optimum.iterations;
+        trace.objective = optimum.objective;
+        trace.residual = optimum.residual;
+        trace.slack = optimum.slack;
+        if (good) {
+            for (int i = 0; i < 4; i++)
+                output.delta[i] = optimum.u[i] * scale[i];
+            for (int i = 0; i < 7; i++) {
+                trace.near[i] = QP::value(near[i], optimum.u);
+                trace.far[i] = QP::value(far[i], optimum.u);
+            }
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < 4; j++)
+                    warm[4 * i + j] = QP::value(basis[knots[i] + 1][j], optimum.u) / scale[j];
+        } else
+            reset();
+        trace.solveUs = elapsed(start);
+        output.turnaround = elapsed(r.sent);
+        return output;
+    }
+};
+} // namespace
+// One job maximum. A paced controller never waits for the optimizer. Offline
+// evaluation uses the same one-decision delay for deterministic replay.
+struct Predictive::State {
+    const MpcSettings settings;
+    Planner planner;
+    MotionCommand command{};
+    double headingError{}, lastA{}, lastYawRate{}, blend{};
+    Vec2 correction{};
+    bool requested = false;
+    Request job{};
+    Answer answer{};
+    enum Slot { Empty, Pending, Ready };
+    std::atomic<Slot> slot{Empty};
+    std::jthread worker;
+    State(const Params &p, Stage s, MpcSettings cfg) : settings(cfg), planner(p, s, cfg) {}
+    void reset() {
+        if (worker.joinable()) {
+            worker.request_stop();
+            worker.join();
+        }
+        planner.reset();
+        slot = Empty;
+        requested = false;
+        headingError = lastA = lastYawRate = blend = 0;
+        command = {};
+        correction = {};
+        if (settings.paced) {
+            worker = std::jthread([this](std::stop_token stop) {
+                while (!stop.stop_requested()) {
+                    if (slot.load(std::memory_order_acquire) == Pending) {
+                        answer = planner.solve(job);
+                        slot.store(Ready, std::memory_order_release);
+                    } else
+                        std::this_thread::sleep_for(std::chrono::microseconds(150));
+                }
+            });
+        }
+    }
+    Answer exchange(const Request &r, bool have) noexcept {
+        Answer response;
+        auto &log = response.trace;
+        log.status = requested ? SolveStatus::Stale : SolveStatus::Waiting;
+        if (slot.load(std::memory_order_acquire) == Ready) {
+            response = answer;
+            slot.store(Empty, std::memory_order_release);
+            if (log.sample + 10000 != r.obs.now_us)
+                log.status = SolveStatus::Stale;
+            else if (settings.paced && response.turnaround > settings.budget)
+                log.status = SolveStatus::Timeout;
+            for (double u : response.delta)
+                if (!std::isfinite(u))
+                    log.status = SolveStatus::Invalid;
+        }
+        log.turnaroundUs = response.turnaround;
+        if (!have)
+            log.status = SolveStatus::Missing;
+        bool submitted = have && slot.load(std::memory_order_acquire) == Empty;
+        // Replay reconstructs only the external CPU availability events.
+        // Successful actions are still recomputed by the optimizer.
+        size_t k = r.obs.now_us / 10000;
+        if (k < settings.deadlines.size()) {
+            auto event = settings.deadlines[k];
+            submitted &= event.submitted;
+            if (event.unavailable != SolveStatus::Off)
+                log.status = event.unavailable;
+        }
+        log.submitted = submitted;
+        if (submitted) {
+            requested = true;
+            if (settings.paced) {
+                job = r;
+                slot.store(Pending, std::memory_order_release);
+            } else {
+                answer = planner.solve(r);
+                slot = Ready;
+            }
+        }
+        return response;
+    }
+};
+Predictive::Predictive(const Params &params, Stage s, MpcSettings options)
+    : Classical(params, s, Mode::ClosedLoop), state(std::make_unique<State>(params, s, options)) {
+    if (params.rate.outer != 10000 || params.rate.inner != 2000)
+        throw std::invalid_argument("linear MPC requires 10 ms outer and 2 ms inner loops");
+    if (!(options.margin > 0 && options.margin < params.clear / 2 - params.radius))
+        throw std::invalid_argument("invalid MPC ball safety margin");
+}
+Predictive::~Predictive() = default;
+void Predictive::reset(const Reset &metadata) noexcept {
+    Classical::reset(metadata);
+    state->reset();
+}
+void Predictive::outer(const Observation &o) noexcept {
+    auto &current = *state;
+    auto &cfg = current.settings;
+    const bool fixed = stage == Stage::M2;
+    MotionCommand ref = fixed ? MotionCommand{} : shape(o);
+    double accel = cfg.stress || cfg.brake ? p.aStress : p.aNom;
+    double jerk = cfg.brake ? 8 : p.jerk;
+    double vmax = cfg.stress ? p.vStress : p.vNom;
+    Request request;
+    request.obs = o;
+    request.command = ref;
+    request.baseA = clip((ref.forward_mps - current.command.forward_mps) / dt, accel);
+    request.baseYawRate = clip((ref.yaw_radps - current.command.yaw_radps) / dt, 1.);
+    current.headingError = clip(current.headingError + dt * (o.yaw_radps - ref.yaw_radps), .25);
+    request.heading = current.headingError;
+    request.profile = profile;
+    request.accel = info.accel;
+    request.path = path;
+    request.tilt = info.desiredPitch;
+    request.tiltRate = tiltRate;
+    request.integral = yawIntegral;
+    request.lastV = info.demandV;
+    request.lastYaw = info.demandYaw;
+    request.previousCorrection = current.correction;
+    request.priorA = current.lastA;
+    request.sent = Clock::now();
+    auto answer =
+        current.exchange(request, o.ball.axis_valid[0] && o.ball.axis_valid[1] && !info.limited);
+    auto &report = info.prediction;
+    report = answer.trace;
+    bool ok = report.status == SolveStatus::Solved;
+    current.blend = std::clamp(current.blend + (ok ? .25 : -.25), 0., 1.);
+    report.blend = current.blend;
+    auto &u = answer.delta;
+    if (!fixed) {
+        // First move only. The common shapers enforce physical command bounds
+        // even when the QP had to pay slack or a solve missed its deadline.
+        double delta = info.demandV - current.command.forward_mps;
+        double targetV =
+            ref.forward_mps + (ok ? (.95 * delta + dt * clip(u[0], .35)) * current.blend : 0.);
+        double targetYaw = ref.yaw_radps + (ok ? clip(u[1], .08) * current.blend : 0.);
+        // The commanded point is already moving. Bound the stopping distance
+        // to the speed envelope, not to the next 10 ms reference sample.
+        auto advance = [](double value, double &rate, double target, double vmax, double amax,
+                          double jerk) {
+            auto brake = [&](double distance) {
+                double half = jerk * dt * .5;
+                return std::min(amax, std::sqrt(2 * jerk * std::max(0., distance) + half * half) - half);
+            };
+            double desired =
+                std::clamp((target - value) / dt, -brake(vmax + value), brake(vmax - value));
+            rate += clip(desired - rate, dt * jerk);
+            return clip(value + dt * rate, vmax);
+        };
+        MotionCommand cmd{advance(info.demandV, current.lastA, targetV, vmax, accel, jerk),
+                          advance(info.demandYaw, current.lastYawRate, targetYaw, p.yawNom, 1, 4)};
+        track(o, cmd);
+    }
+    current.command = ref;
+    V2 safe = feedback(o);
+    V2 center = {info.accel[0] + pivotCorrection, info.accel[1]};
+    for (int i = 0; i < 2; i++) {
+        double fallback = (safe[i] - center[i]) / p.g;
+        double chosen = ok ? fallback + current.blend * (clip(u[2 + i], .16) - fallback) : fallback;
+        current.correction[i] += clip(chosen - current.correction[i], p.jointSpeed * dt);
+        correction[i] = center[i] + p.g * current.correction[i];
+    }
+    report.action = {current.lastA, info.demandYaw, correction.x() / p.g, correction.y() / p.g};
+}
+} // namespace traybot

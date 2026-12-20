@@ -14,7 +14,8 @@ void help() {
   replay --run DIR               replay a recorded episode; --verify re-integrates
 Options:
   --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
-  --controller classical  --tray-mode level|feedforward|closed_loop  --reuse-k
+  --controller classical|mpc  --mpc-budget-us N  --margin-mm MM
+  --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
   --latency-ms MS  --drop P  --edge-error P  --jitter-ms MS  --out NEW_DIR
   --speed 0.1|0.25|1|5|10|unlimited  --duration-s SECONDS (drive)
@@ -92,7 +93,15 @@ Options parse(int argc, char **argv, Json &c) {
             o.stage = next();
         } else if (a == "--controller") {
             o.controller = next();
-            require(o.controller == "classical", "unknown controller");
+            require(o.controller == "classical" || o.controller == "mpc", "unknown controller");
+        } else if (a == "--maneuver") {
+            o.maneuver = maneuverOf(next());
+        } else if (a == "--mpc-budget-us") {
+            o.budget = number<int>(next());
+            require(o.budget >= 1 && o.budget <= 9000, "invalid budget");
+        } else if (a == "--margin-mm") {
+            o.margin = number<double>(next()) * .001;
+            require(o.margin > 0 && o.margin < .175, "invalid margin");
         } else if (a == "--seed") {
             o.firstSeed = o.lastSeed = number<int>(next());
             require(o.firstSeed >= 0 && o.firstSeed <= 1000000, "invalid seed");
@@ -167,6 +176,7 @@ Options parse(int argc, char **argv, Json &c) {
 }
 Json trials(const Options &o, const Design &d, const fs::path &root) {
     Scenario sc;
+    sc.maneuver = o.maneuver;
     sc.reuseGain = o.reuse;
     sc.seed = o.firstSeed;
     sc.mode = o.mode;
@@ -207,7 +217,7 @@ Json trials(const Options &o, const Design &d, const fs::path &root) {
         }
     } else if (o.stage == "M3") {
         sc.stage = Stage::M3;
-        sc.yaw = d.p.yawNom;
+        sc.yaw = o.maneuver == Maneuver::Straight ? 0 : d.p.yawNom;
         if (o.stress) {
             sc.stress = true;
             sc.speed = d.p.vStress;
@@ -223,7 +233,7 @@ Json trials(const Options &o, const Design &d, const fs::path &root) {
         sc.speed = d.p.vNom;
         for (int i = o.firstSeed; i <= o.lastSeed; ++i) {
             sc.seed = i;
-            sc.yaw = i % 2 ? -d.p.yawNom : d.p.yawNom;
+            sc.yaw = o.maneuver == Maneuver::Straight ? 0 : i % 2 ? -d.p.yawNom : d.p.yawNom;
             std::mt19937_64 gen(i);
             auto uniform = [&] { return std::generate_canonical<double, 53>(gen); };
             double r = .03 * std::sqrt(uniform()), angle = 2 * std::numbers::pi * uniform();

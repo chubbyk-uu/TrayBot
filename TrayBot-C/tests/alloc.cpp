@@ -1,4 +1,5 @@
 #include "tb/eval.hpp"
+#include "tb/mpc.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <new>
@@ -35,7 +36,7 @@ void operator delete[](void *p, size_t) noexcept {
     std::free(p);
 }
 using namespace traybot;
-int main() {
+int main(int argc, char **) {
     auto design = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
     auto &p = design.p;
     Model model(design, Fixture::Free);
@@ -45,7 +46,9 @@ int main() {
     sc.yaw = p.yawNom;
     Evaluation eval(p, sc);
     env.sink = &eval;
-    Classical control(p, sc.stage, sc.mode);
+    Classical base(p, sc.stage, sc.mode);
+    Predictive next(p, sc.stage, {});
+    Classical &control = argc == 2 ? static_cast<Classical &>(next) : base;
     control.reset({0, p.H});
     env.reset(p, sc);
     mju_user_malloc = [](size_t n) -> void * {

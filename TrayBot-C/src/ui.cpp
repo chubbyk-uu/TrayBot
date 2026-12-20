@@ -364,7 +364,8 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         v.driving = drive;
         v.gamepad = drive && opts.input == "gamepad";
         v.resetCamera(opts.camera);
-        v.algorithm = modeName(sc.mode);
+        v.algorithm =
+            opts.controller == "mpc" && sc.mode == Mode::ClosedLoop ? "MPC" : modeName(sc.mode);
         std::copy_n(w.m->qpos0, w.m->nq, v.frame.qpos.begin());
         w.render(v, &live, dir);
         Inputs input;
@@ -442,7 +443,9 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
     v.badge = "REPLAY   /   " + meta.at("trial").at("stage").get<std::string>();
     v.exportFps = opts.frames.empty() ? 0 : opts.fps;
     if (!v.illustration) {
-        v.algorithm = meta.at("trial").at("mode");
+        v.algorithm = meta.at("trial").value("controller", std::string()) == "mpc"
+                          ? "MPC"
+                          : meta.at("trial").at("mode").get<std::string>();
         auto score = readJson(opts.run / "metrics.json");
         if (!score.at("pass").get<bool>())
             v.outcome = score.at("end").get<std::string>();

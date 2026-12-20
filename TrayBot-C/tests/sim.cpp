@@ -391,3 +391,60 @@ TEST(Experiment, PartialAndCompleteLoss) {
     EXPECT_TRUE(j["estimate_rms_mm"][1].is_null());
     EXPECT_FALSE(j["pass"].get<bool>());
 }
+#include "tb/mpc.hpp"
+TEST(Predictive, CommandAndEstimatorOnly) {
+    auto d = nominal();
+    auto &p = d.p;
+    Predictive one(p, Stage::M2, {}), two(p, Stage::M2, {});
+    one.reset({9, p.H});
+    two.reset({9, p.H});
+    Observation obs;
+    obs.ball.xy = {.04, -.03};
+    obs.ball.axis_valid = {true, true};
+    bool responded = false;
+    for (Us t = 0; t < 250000; t += 1000) {
+        obs.now_us = t;
+        if (t == 150000)
+            obs.ball.axis_valid[1] = false;
+        auto a = one.update(obs, p.rate.at(t)), b = two.update(obs, p.rate.at(t));
+        EXPECT_EQ(a, b);
+        if (t == 50000) {
+            EXPECT_EQ(one.info.prediction.status, SolveStatus::Solved);
+            EXPECT_EQ(one.info.prediction.sample, 40000);
+            EXPECT_LT(one.info.prediction.action[2], 0);
+            EXPECT_GT(one.info.prediction.action[3], 0);
+            responded = true;
+        }
+        if (t >= 150000) {
+            EXPECT_EQ(one.info.prediction.status, SolveStatus::Missing);
+        }
+    }
+    EXPECT_TRUE(responded);
+    one.reset({9, p.H});
+    EXPECT_EQ(one.info.prediction.status, SolveStatus::Off);
+}
+TEST(Predictive, TightDeadlineNeverBlocksBalance) {
+    auto d = nominal();
+    auto &p = d.p;
+    MpcSettings cfg;
+    cfg.paced = true;
+    cfg.budget = 1;
+    Predictive control(p, Stage::M3, cfg);
+    control.reset({1, p.H});
+    Observation obs;
+    obs.ball.axis_valid = {true, true};
+    obs.pitch_rad = .05;
+    obs.ball.xy = {.05, 0};
+    for (Us t = 0; t < 40000; t += 1000) {
+        obs.now_us = t;
+        auto torque = control.update(obs, p.rate.at(t));
+        EXPECT_GT(std::abs(torque.left), .1);
+        EXPECT_NE(control.info.prediction.status, SolveStatus::Solved);
+        if (t == 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (t == 10000) {
+            EXPECT_TRUE(control.info.prediction.status == SolveStatus::Timeout ||
+                        control.info.prediction.status == SolveStatus::Stale);
+        }
+    }
+}

@@ -357,6 +357,8 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcep
         sink->write(frame);
     timing.step =
         timing.sense + timing.estimate + timing.control + micros(integrationStart, Clock::now());
+    if (p.rate.at(frame.t).outer)
+        timing.solve = frame.info.prediction.solveUs;
     times.push_back(timing);
     if (end == End::None)
         sample();

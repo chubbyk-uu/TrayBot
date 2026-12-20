@@ -54,7 +54,7 @@ struct Recorder : Sink {
     Params params;
     Ring<Frame> ring;
     std::atomic<bool> done{};
-    std::ofstream telemetry, events, replay, curtain;
+    std::ofstream telemetry, events, replay, curtain, plans;
     std::thread worker;
     void consume();
 };
@@ -81,6 +81,9 @@ struct Evaluation : Sink {
     std::array<int, 10> exceed{};
     std::array<double, 4> minReserve{4, 4, 4, 4};
     Us firstInside = -1, settled = -1, firstExceed = -1, firstSaturation = -1;
+    std::array<unsigned, 8> solutions{};
+    std::array<double, 8> slack{};
+    Moments steps, residuals;
     int samples{}, saturated{}, degraded{}, limited{};
     double previousForward{}, previousYaw{};
     double maxGyroResidual{}, maxTravel{}, lastPeakTorque{};

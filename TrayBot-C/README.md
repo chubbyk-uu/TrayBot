@@ -4,6 +4,19 @@
 
 运行命令前进入 `TrayBot-C/`。本机可直接运行 `./build-v1-window/traybot demo`，随时按空格暂停。开发记录见 [STATUS.md](STATUS.md)，可重复生成的 [V1 量化报告](run/v1/report.md)、[动力学实录](run/v1/media/full.mp4)、[独立运动示意](run/v1/media/kinematics.mp4) 在本机 run 目录。
 
+## V2 预测控制
+
+`--controller mpc` 启用 40 步线性 MPC，`--controller classical` 为 V1。V2 保留相同的原生依赖和 500 Hz 内环。原始设计链接描述的是首次开发计划，当前已按追加任务实现 Roadmap 第 2 节。模型、预算与仿真复现见 [MPC.md](docs/MPC.md)。
+
+~~~bash
+./build/traybot test --stage M3 --headless --controller mpc --maneuver straight
+./build/traybot test --stage M3 --headless --controller mpc --maneuver turn
+./build/traybot test --stage M3 --headless --controller mpc --maneuver brake
+./build/traybot test --stage M3 --headless --controller mpc --maneuver slalom
+./build-ui/traybot demo --controller mpc
+bash tools/mpc-acceptance.sh run/my-mpc
+~~~
+
 ## 构建
 
 Ubuntu 24.04 x86-64 或 WSL2，GCC 13，C++20，CMake 3.22+。安装已有的依赖可跳过。下载使用当前 shell 的 HTTPS 代理。归档来自官方发布或对应版本标签，解包前逐个检查 SHA-256，网址和完整摘要见 [tools/deps.sh](tools/deps.sh)。

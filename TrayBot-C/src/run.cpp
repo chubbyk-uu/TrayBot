@@ -1,4 +1,5 @@
 #include "tb/run.hpp"
+#include "tb/mpc.hpp"
 #include "tb/pacing.hpp"
 #include <ctime>
 #include <dlfcn.h>
@@ -59,7 +60,37 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         base["mast_mass_mode"] = "fixed_mass";
         p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
     }
+    bool useMpc = opts.controller == "mpc" && sc.stage != Stage::M1 && sc.mode == Mode::ClosedLoop;
+    MpcSettings cfg{opts.speed > 0 && opts.speed <= 1 && !opts.verify,
+                    sc.stress,
+                    sc.maneuver == Maneuver::Brake,
+                    opts.budget,
+                    {},
+                    opts.margin};
+    std::vector<DeadlineEvent> deadlines;
+    if (useMpc && opts.verify && fs::exists(opts.run / "mpc.csv")) {
+        std::ifstream input(opts.run / "mpc.csv");
+        std::string line;
+        std::getline(input, line);
+        if (line.ends_with(",submitted")) {
+            while (std::getline(input, line)) {
+                DeadlineEvent event;
+                if (line.find(",timeout,") != std::string::npos)
+                    event.unavailable = SolveStatus::Timeout;
+                else if (line.find(",stale,") != std::string::npos)
+                    event.unavailable = SolveStatus::Stale;
+                event.submitted = line.ends_with(",1");
+                deadlines.push_back(event);
+            }
+            cfg.deadlines = deadlines;
+        }
+    }
     meta["trial"] = {{"stage", stageName(sc.stage)},
+                     {"controller", useMpc ? "mpc" : "classical"},
+                     {"maneuver", maneuverName(sc.maneuver)},
+                     {"budget_us", cfg.budget},
+                     {"margin_m", cfg.margin},
+                     {"async_mpc", useMpc && cfg.paced},
                      {"mode", modeName(sc.mode)},
                      {"seed", sc.seed},
                      {"tilt_deg", sc.tilt / deg},
@@ -93,7 +124,12 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         eval.log = recorder.get();
     }
     env.sink = &eval;
-    Classical control(p, sc.stage, sc.mode);
+    std::unique_ptr<Classical> algorithm;
+    if (useMpc)
+        algorithm = std::make_unique<Predictive>(p, sc.stage, cfg);
+    else
+        algorithm = std::make_unique<Classical>(p, sc.stage, sc.mode);
+    auto &control = *algorithm;
     control.reset(env.reset(p, sc).metadata);
     InputLog inputs(sc.duration);
     if (opts.verify)
@@ -206,6 +242,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
             metrics["pass"] = false;
             metrics["error"] = "incomplete log";
         }
+        if (useMpc && !recorder->failed)
+            metrics["mpc_sha256"] = digest(dir / "mpc.csv");
         if (!recorder->failed)
             metrics["replay_sha256"] = digest(dir / "replay.bin");
     }

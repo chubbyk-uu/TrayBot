@@ -63,28 +63,33 @@ void Classical::reset(const Reset &) noexcept {
     rate.setZero();
     correction.setZero();
 }
-void Classical::tray(const Observation &o, Due due) noexcept {
+V2 Classical::feedback(const Observation &o) noexcept {
+    V2 force = eigen(info.accel);
+    if (mode == Mode::Level)
+        force.setZero();
+    else
+        force[0] += pivotCorrection;
+    bool have = o.ball.axis_valid[0] && o.ball.axis_valid[1];
+    info.degraded = mode == Mode::ClosedLoop && !have;
+    if (mode == Mode::ClosedLoop && have) {
+        constexpr double wn = 2.0, zeta = .85;
+        // The moving contact plane contributes -(5h/7+R) times the
+        // angular acceleration to the local rolling equation.
+        auto &gyro = o.sensors.tray.gyro;
+        V2 compensated =
+            eigen(o.ball.velocity) + (p.surface * 5. / 7 + p.radius) * V2(gyro[1], -gyro[0]);
+        force -= 1.4 * (wn * wn * eigen(o.ball.xy) + 2 * zeta * wn * compensated);
+    }
+    return force;
+}
+void Classical::outer(const Observation &o) noexcept {
+    if (stage != Stage::M2)
+        track(o, shape(o));
+    correction = feedback(o);
+}
+void Classical::tray(const Observation &o) noexcept {
     const auto &j = o.sensors.gimbal;
     V2 angles = eigen(j.angle), vel = eigen(j.rate);
-    if (due.outer) {
-        V2 force = eigen(info.accel);
-        if (mode == Mode::Level)
-            force.setZero();
-        else
-            force[0] += pivotCorrection;
-        bool have = o.ball.axis_valid[0] && o.ball.axis_valid[1];
-        info.degraded = mode == Mode::ClosedLoop && !have;
-        if (mode == Mode::ClosedLoop && have) {
-            constexpr double wn = 2.0, zeta = .85;
-            // The moving contact plane contributes -(5h/7+R) times the
-            // angular acceleration to the local rolling equation.
-            auto &gyro = o.sensors.tray.gyro;
-            V2 compensated =
-                eigen(o.ball.velocity) + (p.surface * 5. / 7 + p.radius) * V2(gyro[1], -gyro[0]);
-            force -= 1.4 * (wn * wn * eigen(o.ball.xy) + 2 * zeta * wn * compensated);
-        }
-        correction = force;
-    }
     // Transform the desired world normal through the yaw-following body frame.
     V3 n = ry(-o.pitch_rad) * V3(correction.x(), correction.y(), p.g);
     target = {std::atan2(n.x(), n.z()), std::atan2(-n.y(), std::hypot(n.x(), n.z()))};
@@ -124,7 +129,7 @@ double Shaper::advance(double desired, double speed, double accel, double jerk, 
     value += rate * dt;
     return value;
 }
-void Classical::motion(const Observation &o) noexcept {
+MotionCommand Classical::shape(const Observation &o) noexcept {
     double dt = seconds(p.rate.outer);
     double v = o.reference.forward_mps, yaw = o.reference.yaw_radps;
     bool blind = !o.ball.axis_valid[0] || !o.ball.axis_valid[1];
@@ -141,6 +146,11 @@ void Classical::motion(const Observation &o) noexcept {
         forward = {v, (v - info.demandV) / dt};
         turn = {yaw, (yaw - info.demandYaw) / dt};
     }
+    return {v, yaw};
+}
+void Classical::track(const Observation &o, MotionCommand reference) noexcept {
+    double v = reference.forward_mps, yaw = reference.yaw_radps;
+    double dt = seconds(p.rate.outer);
     // From the two rows of D, s=x+L*theta satisfies sdd=ml*g*theta/C.
     // Three causal low-pass stages make the desired pitch acceleration bounded.
     const auto &D = p.lqr.D;
@@ -177,9 +187,9 @@ void Classical::motion(const Observation &o) noexcept {
 MotorCommand Classical::update(const Observation &o, Due due) noexcept {
     if (!due.inner)
         return held;
+    if (due.outer && stage != Stage::M1)
+        outer(o);
     if (stage != Stage::M2) {
-        if (due.outer && stage != Stage::M1)
-            motion(o);
         Eigen::Vector4d x{o.distance_m - info.distance, o.pitch_rad - info.desiredPitch,
                           o.forward_mps - axleSpeed, o.pitch_rate - tiltRate};
         double common = (wheelFF - p.lqr.K.dot(x)) / 2;
@@ -191,7 +201,7 @@ MotorCommand Classical::update(const Observation &o, Due due) noexcept {
         held.right = common + d;
     }
     if (stage != Stage::M1)
-        tray(o, due);
+        tray(o);
     return held;
 }
 } // namespace traybot
@@ -212,8 +222,12 @@ double curve(double t, double v, double a, double jerk) noexcept {
 } // namespace
 MotionCommand trajectory(const Params &p, const Scenario &s, Us time) noexcept {
     double t = seconds(time), a = s.stress ? p.aStress : p.aNom;
-    double v = curve(t - 2, s.speed, a, p.jerk) - curve(t - 11, s.speed, a, p.jerk);
+    double v = curve(t - 2, s.speed, a, p.jerk) - curve(t - 11, s.speed,
+                                                        s.maneuver == Maneuver::Brake ? p.aStress : a,
+                                                        s.maneuver == Maneuver::Brake ? 8. : p.jerk);
     double yaw = curve(t - 6, std::abs(s.yaw), 1, 4) - curve(t - 9, std::abs(s.yaw), 1, 4);
-    return {v, std::copysign(yaw, s.yaw)};
+    if (s.maneuver == Maneuver::Slalom)
+        yaw -= curve(t - 9.9, std::abs(s.yaw), 1, 4) - curve(t - 11.2, std::abs(s.yaw), 1, 4);
+    return {v, s.yaw < 0 ? -yaw : yaw};
 }
 } // namespace traybot

@@ -1,4 +1,5 @@
 #include "tb/eval.hpp"
+#include "tb/mpc.hpp"
 #include <charconv>
 #include <iomanip>
 #include <openssl/evp.h>
@@ -53,8 +54,14 @@ Snapshot snapshot(const Frame &f, const Params &p) noexcept {
 }
 Recorder::Recorder(const fs::path &dir, const Params &p, size_t capacity)
     : params(p), ring(capacity), telemetry(dir / "telemetry.csv"), events(dir / "events.csv"),
-      replay(dir / "replay.bin", std::ios::binary), curtain(dir / "ir.csv") {
-    require(telemetry && events && replay && curtain, "cannot open logs");
+      replay(dir / "replay.bin", std::ios::binary), curtain(dir / "ir.csv"), plans(dir / "mpc.csv") {
+    plans << "t_us,source_us,status,solve_us,iterations,residual,objective,blend,accel,yaw_cmd,nx,ny,"
+             "ball_slack_m,speed_slack_mps,angle_slack_rad,rate_slack_radps,accel_slack_mps2,torque_"
+             "slack_Nm,jerk_slack_mps3,angular_slack_radps2,"
+             "v_10,w_10,pitch_10,qp_10,qr_10,bx_10,by_10,v_400,w_400,pitch_400,qp_400,qr_400,bx_400,by_"
+             "400,turnaround_us,submitted\n"
+          << std::setprecision(12);
+    require(telemetry && events && replay && curtain && plans, "cannot open logs");
     replay.write("TBV1REP1", 8);
     curtain << "sample_us,available_us,drop,along_y_0_to_159,along_x_0_to_159,truth_x,truth_y\n"
             << std::setprecision(14);
@@ -87,7 +94,8 @@ void Recorder::close(End end, Us time) {
         events.close();
         replay.close();
         curtain.close();
-        failed = failed || !telemetry || !events || !replay || !curtain;
+        plans.close();
+        failed = failed || !telemetry || !events || !replay || !curtain || !plans;
     }
 }
 void Recorder::write(const Frame &f) noexcept {
@@ -112,6 +120,21 @@ void Recorder::consume() {
         auto &t = f.truth;
         auto &o = f.obs;
         auto &ir = f.ir;
+        auto &rec = f.info.prediction;
+        if (rec.status != SolveStatus::Off && params.rate.at(f.t).outer) {
+            plans << f.t << ',' << rec.sample << ',' << solverName(rec.status) << ',' << rec.solveUs
+                  << ',' << rec.iterations << ',' << rec.residual << ',' << rec.objective << ','
+                  << rec.blend;
+            auto dump = [&](const auto &a) {
+                for (auto x : a)
+                    plans << ',' << x;
+            };
+            dump(rec.action);
+            dump(rec.slack);
+            dump(rec.near);
+            dump(rec.far);
+            plans << ',' << rec.turnaroundUs << ',' << rec.submitted << '\n';
+        }
         if (f.sampled) {
             auto &b = f.generated;
             curtain << b.time.sample_us << ',' << b.time.available_us << ',' << f.dropped;
