@@ -1,0 +1,48 @@
+#pragma once
+#include "tb/session.hpp"
+namespace traybot {
+inline const char *modeName(Mode m) {
+    return m == Mode::Level ? "level" : m == Mode::Feedforward ? "feedforward" : "closed_loop";
+}
+inline const char *stageName(Stage s) {
+    return s == Stage::M1   ? "M1"
+           : s == Stage::M2 ? "M2"
+           : s == Stage::M3 ? "M3"
+           : s == Stage::M4 ? "M4"
+                            : "drive";
+}
+struct Options {
+    std::string command, stage = "M1", controller = "classical", input = "keyboard";
+    fs::path out, run;
+    bool headless = false, all = false, both = false, stress = false, compare = false, reuse = false;
+    Mode mode = Mode::ClosedLoop;
+    int firstSeed = 0, lastSeed = 19;
+    bool native = false, capture = false, showAxes = false, verify = false;
+    int camera = 1, fps = 30, width = 1440, height = 900;
+    double duration = 0;
+    fs::path frames;
+    double speed = 0, drop = 0, edge = 0, jitter = 0;
+    Json args;
+};
+inline void freshDirectory(const fs::path &dir) {
+    const auto dest = fs::weakly_canonical(fs::absolute(dir)).lexically_normal();
+    const auto base = fs::weakly_canonical(fs::absolute("results"));
+    const auto rel = dest.lexically_relative(base);
+    require(!rel.empty() && *rel.begin() == "..", "results/ is read-only");
+    require(fs::create_directories(dest), "output already exists; use a new directory");
+}
+Scenario standard(const Design &, const Options &);
+Json runCase(const Design &, Scenario, const fs::path &, const Options &, bool record = true,
+             Session *live = nullptr);
+Json preflight(const Design &, const fs::path &, const Options &);
+} // namespace traybot
+namespace traybot {
+Json benchmark(const Design &, const Options &);
+Json replay(const Options &);
+Json compareRuns(const Design &, const Options &);
+#ifdef TB_GUI
+void prepareGraphics(char **argv);
+Json desktop(const Design &, const Options &, bool bench = false);
+Json viewReplay(const Design &, const Options &, const Json &);
+#endif
+} // namespace traybot

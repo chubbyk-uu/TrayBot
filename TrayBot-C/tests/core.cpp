@@ -1,0 +1,114 @@
+#include "tb/core.hpp"
+#include <gtest/gtest.h>
+using namespace traybot;
+TEST(Lqr, Golden) {
+    auto k = solveLqr(15, 3.71612, 1.9609257666666666, .11, .006655, .0015, 9.81, .002);
+    EXPECT_LT(k.radius, 1);
+    EXPECT_NEAR(k.K(1), -67.89580462334334, 1e-7);
+}
+#include "tb/curtain.hpp"
+namespace {
+Params optical() {
+    Params p;
+    p.first = -.19875;
+    p.clear = .4;
+    p.pitch = .0025;
+    p.radius = .025;
+    p.beamHeight = .01;
+    return p;
+}
+} // namespace
+TEST(IR, FiniteLines) {
+    auto p = optical();
+    Stamp stamp{0, 5000, true};
+    for (int i = -1500; i <= 1500; i++) {
+        V3 x(i * .0001, -i * .0001, p.radius);
+        auto f = intersect(p, x, stamp);
+        auto r = decode(p, f);
+        ASSERT_EQ(r.validMask, 3);
+        ASSERT_LE((eigen(r.measured) - x.head<2>()).cwiseAbs().maxCoeff(), .00125001);
+    }
+    auto edge = decode(p, intersect(p, {.19, 0, .025}, stamp));
+    EXPECT_TRUE(edge.truncated[0]);
+    EXPECT_EQ(edge.validMask, 2);
+    auto outside = intersect(p, {.23, 0, .025}, stamp);
+    EXPECT_TRUE(outside.along_x.none() && outside.along_y.none());
+    EXPECT_EQ(decode(p, intersect(p, {0, 0, .036}, stamp)).validMask, 0);
+    auto split = intersect(p, {0, 0, .025}, stamp);
+    split.along_x.reset(79);
+    EXPECT_EQ(decode(p, split).validMask, 1);
+}
+TEST(IR, ClockAndValidity) {
+    auto p = optical();
+    BallFilter k;
+    EstimateInfo r{};
+    auto b = intersect(p, {.05, 0, .025}, {0, 5000, true});
+    EXPECT_EQ(k.ingest(p, b, 4999, r), Arrival::Future);
+    EXPECT_FALSE(k.predict(0).last_measurement.valid);
+    EXPECT_EQ(k.ingest(p, b, 5000, r), Arrival::Accepted);
+    EXPECT_EQ(k.ingest(p, b, 5000, r), Arrival::Duplicate);
+    auto f = intersect(p, {0, .19, .025}, {10000, 12000, true});
+    EXPECT_EQ(k.ingest(p, f, 12000, r), Arrival::Invalid);
+    EXPECT_EQ(k.ingest(p, b, 13000, r), Arrival::Late);
+    EXPECT_TRUE(k.predict(50000).axis_valid[1]);
+    auto prediction = k.predict(50001);
+    EXPECT_FALSE(prediction.axis_valid[1]);
+    EXPECT_TRUE(prediction.axis_valid[0]);
+    auto repeat = k.predict(50001);
+    EXPECT_EQ(prediction.xy, repeat.xy);
+}
+TEST(Motor, SpeedAndBrake) {
+    Motor m{4, 270 / rpm, 360 / rpm, .0015};
+    EXPECT_DOUBLE_EQ(m.capacity(270 / rpm, 1), 4);
+    EXPECT_NEAR(m.capacity(-315 / rpm, -2), 2, 1e-10);
+    EXPECT_DOUBLE_EQ(m.capacity(360 / rpm, 1), 0);
+    EXPECT_DOUBLE_EQ(m.capacity(450 / rpm, -1), 4);
+}
+TEST(Motion, ReferenceBoundsAndMirror) {
+    Params p;
+    p.aNom = .8;
+    p.jerk = 2;
+    for (double speed : {.3, 1.2}) {
+        Scenario s;
+        s.speed = speed;
+        s.yaw = .6;
+        Scenario mirror = s;
+        mirror.yaw = -s.yaw;
+        MotionCommand last{};
+        double a = 0, alpha = 0;
+        for (Us t = 0; t < 16000000; t += 10000) {
+            auto r = trajectory(p, s, t), other = trajectory(p, mirror, t);
+            ASSERT_EQ(r.forward_mps, other.forward_mps);
+            ASSERT_EQ(r.yaw_radps, -other.yaw_radps);
+            double acc = (r.forward_mps - last.forward_mps) * 100,
+                   rot = (r.yaw_radps - last.yaw_radps) * 100;
+            ASSERT_LE(std::abs(acc), .800001);
+            ASSERT_LE(std::abs(acc - a), .020001);
+            ASSERT_LE(std::abs(rot), 1.000001);
+            ASSERT_LE(std::abs(rot - alpha), .040001);
+            if (t >= 4500000 && t < 5800000) {
+                EXPECT_EQ(r.forward_mps, speed);
+            }
+            if (t >= 7000000 && t < 8500000) {
+                EXPECT_EQ(r.yaw_radps, .6);
+            }
+            if (t >= 15000000) {
+                EXPECT_EQ(r.forward_mps, 0);
+            }
+            a = acc;
+            alpha = rot;
+            last = r;
+        }
+    }
+}
+TEST(Motion, StickSlew) {
+    Shaper s;
+    for (int i = 0; i < 1200; i++) {
+        double old = s.rate;
+        auto y = s.advance(i < 300 ? 2 : i < 600 ? -2 : 0, 1.2, .8, 2, .01);
+        ASSERT_LE(std::abs(s.rate), .800001);
+        ASSERT_LE(std::abs(s.rate - old), .020001);
+        ASSERT_LE(std::abs(y), 1.201);
+    }
+    EXPECT_NEAR(s.value, 0, 1e-6);
+}

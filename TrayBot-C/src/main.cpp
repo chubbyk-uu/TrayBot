@@ -1,0 +1,348 @@
+#include "tb/run.hpp"
+#include <charconv>
+#include <iostream>
+#include <unistd.h>
+using namespace traybot;
+namespace {
+void help() {
+    std::cout << R"(TrayBot TB-01   |   MuJoCo 4.2.0
+  check                          M0 assembly, pulses and incline
+  test --stage M0|M1|M2|M3|M4    M3 runs low and nominal; M4 defaults to seeds 0:19
+  demo | drive                   live simulation (--input keyboard|gamepad)
+  sweep --all-heights --both-modes
+  bench                          warm-up + 5 trials per mode, --headless skips GUI
+  replay --run DIR               replay a recorded episode; --verify re-integrates
+Options:
+  --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
+  --controller classical  --tray-mode level|feedforward|closed_loop  --reuse-k
+  --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
+  --latency-ms MS  --drop P  --edge-error P  --jitter-ms MS  --out NEW_DIR
+  --speed 0.1|0.25|1|5|10|unlimited  --duration-s SECONDS (drive)
+  --renderer gpu|native  --camera 1..5  --screenshot  --frames DIR  --fps 1..60  --illustrate
+)";
+}
+template <class T> T number(std::string_view text) {
+    T x{};
+    auto [ptr, err] = std::from_chars(text.data(), text.data() + text.size(), x);
+    require(err == std::errc{} && ptr == text.data() + text.size() && std::isfinite(x),
+            "invalid number: " + std::string(text));
+    return x;
+}
+Options parse(int argc, char **argv, Json &c) {
+    Options o;
+    o.command = argv[1];
+    require(o.command == "check" || o.command == "test" || o.command == "demo" || o.command == "drive" ||
+                o.command == "sweep" || o.command == "bench" || o.command == "replay",
+            "unknown command");
+    if (o.command == "drive" || o.command == "demo" || o.command == "replay")
+        o.speed = 1;
+    for (int i = 0; i < argc; i++)
+        o.args.push_back(argv[i]);
+    for (int i = 2; i < argc; i++) {
+        std::string a = argv[i];
+        auto next = [&]() -> std::string {
+            require(i + 1 < argc, "missing value for " + a);
+            return argv[++i];
+        };
+        if (a == "--out")
+            o.out = next();
+        else if (a == "--headless")
+            o.headless = true;
+        else if (a == "--run")
+            o.run = next();
+        else if (a == "--verify")
+            o.verify = true;
+        else if (a == "--speed") {
+            auto v = next();
+            if (v == "unlimited")
+                o.speed = 0;
+            else {
+                o.speed = number<double>(v);
+                require(o.speed == .1 || o.speed == .25 || o.speed == 1 || o.speed == 5 || o.speed == 10,
+                        "bad speed");
+            }
+        } else if (a == "--input") {
+            o.input = next();
+            require(o.input == "keyboard" || o.input == "gamepad", "unknown input");
+        } else if (a == "--duration-s") {
+            o.duration = number<double>(next());
+            require(o.duration >= .01 && o.duration <= 3600, "invalid duration");
+        } else if (a == "--renderer") {
+            auto value = next();
+            require(value == "native" || value == "gpu", "renderer must be native or gpu");
+            o.native = value == "native";
+        } else if (a == "--screenshot")
+            o.capture = true;
+        else if (a == "--illustrate")
+            o.showAxes = true;
+        else if (a == "--frames")
+            o.frames = next();
+        else if (a == "--camera") {
+            o.camera = number<int>(next());
+            require(o.camera >= 1 && o.camera <= 5, "invalid camera");
+        } else if (a == "--fps") {
+            o.fps = number<int>(next());
+            require(o.fps > 0 && o.fps <= 60, "invalid fps");
+        } else if (a == "--height-mm")
+            c["tray_height_mm"] = number<double>(next());
+        else if (a == "--mode")
+            c["mast_mass_mode"] = next();
+        else if (a == "--stage") {
+            require(o.command == "test", "--stage requires test");
+            o.stage = next();
+        } else if (a == "--controller") {
+            o.controller = next();
+            require(o.controller == "classical", "unknown controller");
+        } else if (a == "--seed") {
+            o.firstSeed = o.lastSeed = number<int>(next());
+            require(o.firstSeed >= 0 && o.firstSeed <= 1000000, "invalid seed");
+        } else if (a == "--seed-range") {
+            auto value = next();
+            auto colon = value.find(':');
+            require(colon != std::string::npos, "use FIRST:LAST");
+            o.firstSeed = number<int>(value.substr(0, colon));
+            o.lastSeed = number<int>(value.substr(colon + 1));
+            require(o.firstSeed >= 0 && o.firstSeed <= o.lastSeed && o.lastSeed <= 1000000,
+                    "invalid seeds");
+        } else if (a == "--all-heights")
+            o.all = true;
+        else if (a == "--both-modes")
+            o.both = true;
+        else if (a == "--compare")
+            o.compare = true;
+        else if (a == "--drop")
+            o.drop = number<double>(next());
+        else if (a == "--edge-error")
+            o.edge = number<double>(next());
+        else if (a == "--jitter-ms")
+            o.jitter = number<double>(next());
+        else if (a == "--latency-ms")
+            c["ir"]["latency"] = number<double>(next()) * .001;
+        else if (a == "--stress")
+            o.stress = true;
+        else if (a == "--tray-mode") {
+            auto mode = next();
+            if (mode == "level")
+                o.mode = Mode::Level;
+            else if (mode == "feedforward")
+                o.mode = Mode::Feedforward;
+            else if (mode == "closed_loop")
+                o.mode = Mode::ClosedLoop;
+            else
+                throw std::invalid_argument("unknown tray mode");
+        } else if (a == "--reuse-k")
+            o.reuse = true;
+        else if (a == "--dt-ms") {
+            auto dt = number<double>(next());
+            require(dt == 1 || dt == .5, "dt must be 1 or 0.5 ms");
+            c["physics_dt"] = dt * .001;
+            c["rates_hz"]["physics"] = int(1000 / dt);
+        } else
+            throw std::invalid_argument("unknown argument " + a);
+    }
+    require(o.edge >= 0 && o.edge <= 1 && o.drop >= 0 && o.drop <= 1 && o.jitter >= 0 && o.jitter <= 100,
+            "invalid sensor perturbation");
+    require(o.stage == "M0" || o.stage == "M1" || o.stage == "M2" || o.stage == "M3" || o.stage == "M4",
+            "unknown stage");
+    require(!(o.both || o.all) || o.command == "sweep", "sweep flags require sweep");
+    require(!o.compare ||
+                (o.command == "test" && o.stage == "M3" && !o.stress && c.at("physics_dt") == .001),
+            "--compare requires 1 ms test --stage M3");
+    require(!o.stress || o.stage == "M3", "--stress requires M3");
+    require(!o.showAxes || (o.command == "replay" && !o.verify),
+            "--illustrate is a separate replay visualization");
+    require(!o.verify || o.command == "replay", "--verify requires replay");
+    require(o.command != "replay" || !o.run.empty(), "replay needs --run DIR");
+    require(o.duration == 0 || o.command == "drive", "--duration-s is for drive");
+    require(o.frames.empty() || o.command == "replay", "--frames requires replay");
+    if (o.verify)
+        o.headless = true;
+    require(!o.headless || (!o.showAxes && o.frames.empty() && !o.capture && o.command != "drive"),
+            "requested option requires GUI");
+    if (o.out.empty())
+        o.out = fs::path("run") /
+                (o.command + "-" + std::to_string(Clock::now().time_since_epoch().count()) + "-" +
+                 std::to_string(getpid()));
+    return o;
+}
+Json trials(const Options &o, const Design &d, const fs::path &root) {
+    Scenario sc;
+    sc.reuseGain = o.reuse;
+    sc.seed = o.firstSeed;
+    sc.mode = o.mode;
+    sc.drop = o.drop;
+    sc.edgeError = o.edge;
+    sc.jitter = std::llround(o.jitter * 1000);
+    Json rows = Json::array();
+    int successes = 0;
+    bool valid = true;
+    auto one = [&](const Design &variant, const std::string &name) {
+        Json r;
+        try {
+            r = runCase(variant, sc, root / name, o);
+        } catch (const std::exception &e) {
+            r = {{"valid", false}, {"pass", false}, {"error", e.what()}};
+            std::cerr << name << " " << e.what() << "\n";
+        }
+        r["path"] = name;
+        rows.push_back(r);
+        valid &= r.at("valid").get<bool>();
+        successes += r.at("pass").get<bool>();
+    };
+    auto run = [&](std::string name) { one(d, name); };
+    if (o.stage == "M1") {
+        sc.stage = Stage::M1;
+        sc.duration = 10000000;
+        for (int a : {-5, -3, 3, 5}) {
+            sc.tilt = a * deg;
+            run("tilt" + std::to_string(a));
+        }
+    } else if (o.stage == "M2") {
+        sc.stage = Stage::M2;
+        sc.duration = 7100000;
+        for (auto offset : {Vec2{.06, 0}, Vec2{-.06, 0}, Vec2{0, .06}, Vec2{0, -.06}, Vec2{.04, .04}}) {
+            sc.offset = offset;
+            run("ball" + std::to_string(int(offset[0] * 1000)) + "_" +
+                std::to_string(int(offset[1] * 1000)));
+        }
+    } else if (o.stage == "M3") {
+        sc.stage = Stage::M3;
+        sc.yaw = d.p.yawNom;
+        if (o.stress) {
+            sc.stress = true;
+            sc.speed = d.p.vStress;
+            run("stress");
+        } else {
+            sc.speed = .3;
+            run("low");
+            sc.speed = d.p.vNom;
+            run("nominal");
+        }
+    } else if (o.stage == "M4") {
+        sc.stage = Stage::M4;
+        sc.speed = d.p.vNom;
+        for (int i = o.firstSeed; i <= o.lastSeed; ++i) {
+            sc.seed = i;
+            sc.yaw = i % 2 ? -d.p.yawNom : d.p.yawNom;
+            std::mt19937_64 gen(i);
+            auto uniform = [&] { return std::generate_canonical<double, 53>(gen); };
+            double r = .03 * std::sqrt(uniform()), angle = 2 * std::numbers::pi * uniform();
+            sc.offset = {r * std::cos(angle), r * std::sin(angle)};
+            sc.tilt = uniform() < .5 ? -deg : deg;
+            Design variant = d;
+            variant.p.latency = (5 + int(11 * uniform())) * 1000;
+            variant.config["ir"]["latency"] = seconds(variant.p.latency);
+            one(variant, "seed" + std::to_string(i));
+        }
+    } else
+        throw std::invalid_argument("stage");
+    int required = o.stage == "M4" && rows.size() == 20 ? 18 : int(rows.size());
+    Json outcome = {{"pass", valid && successes >= required},
+                    {"valid", valid},
+                    {"successes", successes},
+                    {"required", required},
+                    {"count", rows.size()}};
+    save(root / "summary.json", rows.dump(2));
+    save(root / "outcome.json", outcome.dump(2));
+    return outcome;
+}
+int sweep(const Options &o, const Design &d) {
+    Json heights = o.all ? d.config.at("compare_mm") : Json::array({d.config.at("tray_height_mm")});
+    std::vector<std::string> modes = o.both ? std::vector<std::string>{"fixed_mass", "linear_density"}
+                                            : std::vector<std::string>{d.mode};
+    Json table = Json::array();
+    bool all = true;
+    for (auto &mode : modes)
+        for (auto &h : heights) {
+            Json c = d.config;
+            c["tray_height_mm"] = h;
+            c["mast_mass_mode"] = mode;
+            auto root = o.out / (h.dump() + "_" + mode);
+            fs::create_directories(root);
+            Json item = {{"H_mm", h}, {"mode", mode}, {"path", root.filename().string()}};
+            try {
+                Design variant = assemble(c, d.envelopes);
+                item["M0"] = preflight(variant, root / "M0", o);
+                all &= item.at("M0").at("pass").get<bool>();
+                for (bool reuse : {false, true})
+                    for (std::string stage : {"M1", "M2", "M3", "stress"}) {
+                        if (reuse && stage == "M2")
+                            continue; // No balance gain in the fixed-base fixture.
+                        Options args = o;
+                        args.reuse = reuse;
+                        args.stress = stage == "stress";
+                        args.stage = args.stress ? "M3" : stage;
+                        std::string label = reuse ? "defaultK" : "recomputed";
+                        auto dir = root / label / stage;
+                        fs::create_directories(dir);
+                        auto result = trials(args, variant, dir);
+                        item[label][stage] = result;
+                        if (!reuse && !args.stress)
+                            all &= result.at("pass").get<bool>();
+                        all &= result.at("valid").get<bool>();
+                    }
+            } catch (const std::exception &e) {
+                item["error"] = e.what();
+                all = false;
+            }
+            table.push_back(item);
+            save(o.out / "sweep.json", table.dump(2));
+        }
+    return all ? 0 : 1;
+}
+int run(const Options &o, const Design &d) {
+    if (o.command == "bench")
+        return benchmark(d, o).at("pass").get<bool>() ? 0 : 1;
+    if (o.command == "replay")
+        return replay(o).at("pass").get<bool>() ? 0 : 1;
+    if (o.command == "demo" || o.command == "drive") {
+#ifdef TB_GUI
+        if (!o.headless)
+            return desktop(d, o).at("pass").get<bool>() ? 0 : 1;
+#endif
+        require(o.command == "demo", "drive needs a window");
+        auto sc = standard(d, o);
+        return runCase(d, sc, o.out, o).at("pass").get<bool>() ? 0 : 1;
+    }
+    if (o.compare)
+        return compareRuns(d, o).at("pass").get<bool>() ? 0 : 1;
+    if (o.command == "sweep")
+        return sweep(o, d);
+    if (o.command == "check" || (o.command == "test" && o.stage == "M0"))
+        return preflight(d, o.out, o).at("pass").get<bool>() ? 0 : 1;
+    require(o.command == "test", "unknown command");
+    return trials(o, d, o.out).at("pass").get<bool>() ? 0 : 1;
+}
+} // namespace
+int main(int argc, char **argv) {
+    try {
+        if (argc < 2) {
+            help();
+            return 2;
+        }
+        for (int i = 1; i < argc; i++)
+            if (std::string_view(argv[i]) == "--help") {
+                help();
+                return 0;
+            }
+        checkVersion();
+        auto c = readJson("traybot.json");
+        auto o = parse(argc, argv, c);
+        bool window = !o.headless && (o.command == "demo" || o.command == "drive" ||
+                                      o.command == "bench" || o.command == "replay");
+#ifdef TB_GUI
+        if (window)
+            prepareGraphics(argv);
+#else
+        if (window)
+            throw std::invalid_argument("GUI disabled. Configure -DTRAYBOT_GUI=ON or use --headless");
+#endif
+        auto d = assemble(c, readJson("boxes_mm.json"));
+        freshDirectory(o.out);
+        std::cout << "output=" << o.out << "\n";
+        return run(o, d);
+    } catch (const std::exception &e) {
+        std::cerr << "traybot: " << e.what() << "\n";
+        return 2;
+    }
+}

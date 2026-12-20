@@ -1,10 +1,107 @@
 # TrayBot TB–01 · Rev C
 
-**解压后在 TrayBot-C 目录打开本地 Codex，发送下面这一段即可。**
+两轮倒立摆载着双轴托盘和一颗自由滚动的小球。车轮、托盘和球在 MuJoCo 中相互施力。控制器只读双 IMU、编码器、两组 160 束光幕的延迟估计、指令和设计参数。
 
-> 读取 PROMPT.md 并按它直接开发 V1。先复跑离线校核，尽快在默认高度用 C++20 和 MuJoCo 做出真实双轮站立，再完成红外稳球、整车行驶、测试和交互演示。持续推进并留下可复现证据。MPC 和强化学习只留接口。
+运行命令前进入 `TrayBot-C/`。本机可直接运行 `./build-v1-window/traybot demo`，随时按空格暂停。开发记录见 [STATUS.md](STATUS.md)，可重复生成的 [V1 量化报告](run/v1/report.md)、[动力学实录](run/v1/media/full.mp4)、[独立运动示意](run/v1/media/kinematics.mp4) 在本机 run 目录。
 
-本包是开发交接材料。可以立即运行离线机械校核和 C++ 接口自测。仿真程序、渲染与闭环实验由本地 Codex 实现。若已有旧工程，先比对再合并，保留用户代码与历史结果。
+## 构建
+
+Ubuntu 24.04 x86-64 或 WSL2，GCC 13，C++20，CMake 3.22+。安装已有的依赖可跳过。下载使用当前 shell 的 HTTPS 代理。归档来自官方发布或对应版本标签，解包前逐个检查 SHA-256，网址和完整摘要见 [tools/deps.sh](tools/deps.sh)。
+
+~~~bash
+sudo apt-get update
+sudo apt-get install build-essential cmake ninja-build libeigen3-dev nlohmann-json3-dev libgtest-dev libssl-dev curl
+bash tools/deps.sh
+export MUJOCO_ROOT="$PWD/.deps/mujoco-4.2.0"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DMUJOCO_ROOT="$MUJOCO_ROOT" -DTRAYBOT_GUI=OFF -DBUILD_TESTING=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/traybot --help
+~~~
+
+系统已有 4.2.0 原生 SDK 时，直接设置 MUJOCO_ROOT，重配目录。程序核对头文件、动态库和版本。仅测控制和原始 C++ 接口可用 `-DTRAYBOT_CORE_ONLY=ON`，无需 SDK、图形库或 Python。无窗口版本没有显示、手柄及 Python 依赖。Release 默认使用 `-O3 -DNDEBUG`，可查各构建目录的 compile_commands.json。
+
+~~~bash
+sudo apt-get install libglfw3-dev libgl1-mesa-dev libpng-dev libsdl2-dev fonts-noto-cjk fonts-lato ffmpeg
+bash tools/deps.sh --gui
+cmake -S . -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DMUJOCO_ROOT="$MUJOCO_ROOT" -DTRAYBOT_GUI=ON -DBUILD_TESTING=ON
+cmake --build build-ui --parallel
+ctest --test-dir build-ui --output-on-failure
+./build-ui/traybot demo --height-mm 830 --speed 1 --screenshot --out run/demo830
+./build-ui/traybot drive --input keyboard
+./build-ui/traybot drive --input gamepad
+~~~
+
+SDL2 仅用于手柄，缺失时可以用键盘，也可指定 `-DTRAYBOT_GAMEPAD=OFF`。窗口采用 GLFW、MuJoCo mjv 场景、OpenGL 3.3 实例化、Dear ImGui 1.91.9b 和 ImPlot 0.16。可用 `--renderer native` 复核 MuJoCo mjr 原生绘制，本机 WSL 上此路径低于 30 FPS。默认 GPU 视图识别并拒绝常见软件渲染器，实际驱动、管线、帧间隔和内存写入 graphics.json 与 display.csv。MuJoCo Studio 可独立打开生成的 model.xml 检查装配，它不会运行本项目控制器。
+
+### WSL 图形和时钟
+
+本机 WSLg 桌面进程默认查找 `~/opt/agv-mesa-25.2.8/install`，仅在本进程使用配套的 Gallium、GBM、GLX、EGL 和 D3D12，校验映射的驱动库和已有构建收据。可用 `TRAYBOT_MESA_PREFIX` 指向相同结构的私有安装，或显式设置 `TRAYBOT_MESA=system`。未安装私有栈时使用系统 GL，须按实际显卡和驱动复测。默认优先 NVIDIA，可通过 `MESA_D3D12_DEFAULT_ADAPTER_NAME` 指定适配器。无全局预加载。仿真按整数微秒调度，显示节拍、看门狗和性能计时使用单调钟。测试时可给单个进程注入 CLOCK_REALTIME 后跳，方法见 STATUS。
+
+### 窗口操作
+
+| 输入 | 动作 |
+|---|---|
+| W / S，A / D，方向键 | 前进、后退、左转、右转。松开平滑减速。自动演示中驾驶会记接管失败，重新开始手动局 |
+| Xbox 类手柄左摇杆 | 向上为正车速，向左为正偏航，轴死区 12%，余下线性映射至 ±1.2 m/s 和 ±0.6 rad/s。用小幅操作核对方向。断开或超过 250 ms 未收到指令则缓停，保留平衡 |
+| 空格，句号，R，Esc | 暂停或继续，单个积分步，重置，退出。手动中断原局保留失败记录 |
+| [ / ] | 高度减或加 50 mm，限于 630～1030，自动重建。命令行支持任意合法小数高度 |
+| 1～5，鼠标拖动，滚轮 | 跟随、侧视、正视、俯视、机头特写，旋转，缩放 |
+| H，B，X，Z | 隐藏盘面、光束、轴向、俯视小窗放大。小窗橙色为真值，蓝色为遮挡中点，青色为估计 |
+| − / =，F1，F12 | 调速，键位与实际力矩余量，保存 PNG。回放可拖动进度条 |
+
+`--speed` 接受 0.1、0.25、1、5、10、unlimited。快放尽力执行，不跳物理步。自由驾驶可用 `--duration-s` 指定时长，默认 600 s，长时间高频记录需留磁盘空间。驾驶窗口失焦会将键盘指令归零。
+
+## 验收和复现
+
+每次 `--out` 须用新目录，省略则自动生成。下列命令以默认 830 mm、fixed_mass、种子 0 为起点。可选 `--mode linear_density`，高度变更后重新计算质量、惯量、传感器及离散 LQR，`--reuse-k` 仅复用 830 mm 固定质量增益。测试退出码 0 为通过，1 为指标失败，2 为配置或运行错误。批测保留所有失败局。
+
+~~~bash
+./build/traybot check --height-mm 780 --mode linear_density
+./build/traybot test --stage M1 --headless --height-mm 830
+./build/traybot test --stage M2 --headless
+./build/traybot test --stage M3 --headless --controller classical --tray-mode closed_loop --seed 0
+./build/traybot test --stage M3 --headless --compare
+./build/traybot test --stage M3 --headless --dt-ms 0.5
+./build/traybot test --stage M3 --headless --stress
+./build/traybot test --stage M4 --headless --seed-range 0:19
+./build/traybot sweep --headless --all-heights --both-modes
+./build/traybot bench --headless --speed unlimited
+./build-ui/traybot bench
+./build-ui/traybot replay --run run/demo830 --speed 0.25
+./build/traybot replay --run run/demo830 --verify
+./build-ui/traybot replay --run run/demo830 --illustrate
+bash tools/video.sh run/demo830 run/my-movie
+~~~
+
+- `test --stage M3` 依次跑 0.3 和 1.2 m/s，`--compare` 另加 level、feedforward、半步和共同窗口。压力轨迹单列。可分别传 `--drop 0.1`、`--edge-error 0.1`、`--jitter-ms 5`、`--latency-ms 10`。M4 的每局延迟由种子决定。
+- 一次完整 V1 批测可用 `bash tools/acceptance.sh run/my-tests`。包括故意全丢帧的负对照、十组高度、原始与复用 K、半步和重新积分，约需 7 GiB。带窗口的性能基准另跑。每种模式先预热再测 5 局，目标为平均及最低滑动秒均 ≥30 FPS，本项目将实时倍率容差设为 ±1%。
+- M1 固定球和双轴，M2 固定底座，M3/M4 全释放。停止条件、评分窗口和装配定义见 [设计第 6、7 节](TrayBot-Design.md)。播放器只读记录，`--verify` 根据 manifest、inputs 和种子重新积分比较差异。同构建做逐帧复现，跨平台须结合指标容差。回放和 KINEMATICS 示意不能代替动力学验收。
+- `telemetry.csv` 前半部包括区间结束真值和起始观测。t_us 对应测量、估计、请求，区间动作含限幅前后及执行器实发，end_us 是积分后的状态。ir.csv 保留每次扫描的采样与可用时刻、整帧丢失、两组遮挡位图和只供评估的真值。events.csv 的 budget_mask 各位从低到高表示车体倾角、角速度、角加速度、轮轴线加速度、球接触力、关节角、关节速度、关节加速度、球轴向偏距和云台轴心线加速度。
+- 每局 manifest.json 保存参数、MJCF 摘要、初态、试验选项、增益、构建和库信息，metrics.json 保存判定、调度计数、误差与计时。inputs.csv 中动作号依次为输入、暂停、单步、调速、重置、退出、接管，从 0 开始。replay.bin 为本机双精度快照。输入日志、回放或模型被改动时复测会拒绝。
+
+## 离线机械校核与绘图
+
+只用于预检和分析。本机 conda 环境为 traybot。初次创建使用以下命令，已有环境先激活。
+
+~~~bash
+conda create -y -n traybot --override-channels -c conda-forge python=3.12 pip
+conda activate traybot
+python -m pip install -r requirements-check.txt numpy==2.3.5 scipy==1.17.0 matplotlib
+mkdir -p run
+g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/interface-test
+./run/interface-test
+python -m unittest -v test_design
+python check_design.py --all --out run/preflight
+python check_design.py --height-mm 780 --mode linear_density --out run/h780
+python tools/curves.py run/demo830
+~~~
+
+离线校核仅将新数据写入 run 下的新目录。原始 results 只读。C++ 测试对照十组基线及独立 780 mm 数值。对机械量和离散增益用绝对误差 1e−8 加相对误差 1e−6。手动复跑时请替换已存在的实验目录。
+
+## 原始设计资料
 
 | 阅读顺序 | 需要知道的内容 |
 |---|---|
@@ -18,25 +115,3 @@
 | [geometry.py](geometry.py) · [check_design.py](check_design.py) · [test_design.py](test_design.py) | 离线校核和 6 项回归测试 |
 | [results/summary.csv](results/summary.csv) · [results/detail.json](results/detail.json) | 十组基线、惯量、K、构件位置和预算。逐对间隙与测试记录也在 results 下 |
 
-## 随包可执行的两项检查
-
-在 Linux 或 WSL2 的项目根目录执行。第一项只需 C++20 编译器，第二项建议使用 Python 3.12 的独立虚拟环境。均不需要 MuJoCo。
-
-~~~bash
-mkdir -p run
-g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/interface-test
-./run/interface-test
-
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-check.txt
-python -m unittest -v test_design
-python check_design.py --all --out run/preflight
-python check_design.py --height-mm 780 --mode linear_density --out run/h780
-~~~
-
-已有基线由 Python 3.12、NumPy 2.3.5、SciPy 1.17.0 生成。不同数值库允许浮点容差，发现差异先查原因。不得覆盖 results。默认盘面高 830 mm，可改 traybot.json 的 tray_height_mm。高度区间为 630～1030 mm，切换高度后重建模型。fixed_mass 保持总质量 15 kg，linear_density 按立柱长度变质量。
-
-## 如何判断进展
-
-先看本地 Codex 生成的 STATUS.md 和首个 10 s 双轮站立记录。全车达标看 M3 的 16 s 自动行驶结果，须同时满足车速、偏航和稳球门槛。M4 再看 20 局扰动成绩。仿真通过也不能代替实物电机、结构与热设计验证。
