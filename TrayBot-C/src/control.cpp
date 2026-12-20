@@ -95,6 +95,7 @@ MotorCommand applyLimits(const Params &p, MotorCommand request,
 void Classical::reset(const Reset &) noexcept {
     held = {};
     info = {};
+    supportObserver = {};
     pivotCorrection = 0;
     lateralUntil = -1;
     rollUntil = -1;
@@ -587,6 +588,8 @@ void Classical::wheels(const Observation &o) noexcept {
     }
 }
 MotorCommand Classical::update(const Observation &o, Due due) noexcept {
+    if (p.enhanced && stage != Stage::M1 && stage != Stage::M2)
+        info.support = supportObserver.update(p, o);
     if (!due.inner)
         return held;
     if (p.adaptive)

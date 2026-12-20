@@ -38,6 +38,7 @@ struct Truth {
     double ballHeight{}, ballForce{}, bodyRate{}, bodyAccel{}, axleAccel{}, pivotAccel{}, jointRate{},
         jointAccel{};
     unsigned budget{};
+    std::array<bool, 2> wheelTouch{};
     int groundGeom = -1;
     bool rim{}, ground{};
 };

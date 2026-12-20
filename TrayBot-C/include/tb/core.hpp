@@ -1,5 +1,6 @@
 #pragma once
 #include "control.hpp"
+#include "tb/contact.hpp"
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 #include <algorithm>
@@ -67,6 +68,7 @@ struct Params {
     Us latency{};
     Vec2 jointI{};
     Lqr lqr;
+    SupportModel support{};
 };
 } // namespace traybot
 namespace traybot {
@@ -120,6 +122,7 @@ struct Prediction {
 };
 struct ControlInfo {
     Prediction prediction{};
+    WheelSupport support{};
     Vec2 angles{}, accel{};
     double desiredPitch{}, distance{}, demandV{}, demandYaw{};
     bool degraded{}, limited{}, guarded{};
@@ -154,6 +157,7 @@ struct Classical : Controller {
     Mode mode;
     MotorCommand held{};
     ControlInfo info{};
+    SupportObserver supportObserver{};
     V2 target = V2::Zero(), rate = V2::Zero(), correction = V2::Zero();
     double pivotCorrection{};
     Us lateralUntil = -1;

@@ -67,6 +67,31 @@ python3 tools/evidence.py --verify-drives run/check-driving
 
 后两条会额外写出 44 局完整复验轨迹。只需比对结果时，前述 `verify` 模式节省磁盘。证据包中的六份 `plan.json` 记录验收当时的可执行文件路径。复原工具只检查参数，用本机 `build/traybot` 运行。
 
+## V2.1 诊断与本地归档
+
+在新机器上按[逐轮离地试验](WheelContact.md#复核命令)重跑即可。正式控制器、路测清单、两组离地诊断的统计摘要和 544 局留出工况的生成程序均随 Git 提交。V2.1 的复测不需要下载 V1、V2 报告包。
+
+2026-12-20 收尾时，原开发机另外保留下列文件。它们不随 Git 或 `v2.0.0` 发布。
+
+| 本地路径 | 保留的内容 |
+|---|---|
+| `run/goal90/contact-study.tar.gz` | 未采纳的补偿方案、复建脚本、3,163 局配对结果、消融和离地事件。复建方法见包内 `frozen-study/README.md` |
+| `run/drive-traces.tar.zst` | 16 段手柄实驾的大文件，包括原始回放、遥测及模型。输入、指标与操作事件仍在各自的原目录 |
+| `run/impact-traces.tar.zst` | 10 份冲击试验完整轨迹，另含 15 局历史开发试验各自末尾 5,000 行遥测及原有事件表 |
+| `run/test-notes.tar.zst` | 早期筛选脚本、统计表和重复验收的记录，用于核对历史开发过程 |
+
+从 `TrayBot-C/` 运行以下命令校验本地归档。查看 `run/*.list` 可定位单个文件，解压到新目录可避免覆盖后续实验。
+
+~~~bash
+(cd run && sha256sum -c drive-traces.sha256 impact-traces.sha256 test-notes.sha256)
+dest=$(mktemp -d run/study.XXXXXXXX)
+tar -xzf run/goal90/contact-study.tar.gz -C "$dest"
+(cd "$dest" && sha256sum -c study.sha256)
+tar --zstd -xf run/impact-traces.tar.zst -C "$dest"
+~~~
+
+如需将实驾大文件放回现有的原始目录，先确认 `run/drive-traces.list` 中的文件尚未恢复，再运行 `tar --zstd --keep-old-files -xf run/drive-traces.tar.zst -C run`。历史实驾由当时的不同开发版本生成。核对正式版本时，应使用 Git 中的参考清单。
+
 ## 离线校核与分析
 
 下列步骤使用 Python 3.12。若终端自动加载了 ROS 或其他 Python 工程，先在独立终端清除继承的 Python 模块路径。`requirements-analysis.txt` 固定了本次复测用的四个直接依赖。

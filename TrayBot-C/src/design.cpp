@@ -211,6 +211,18 @@ Design assemble(Json c, const Json &geom) {
     auto P = d.group('P'), T = d.group('T');
     p.offsetMass = T.mass * T.center.z();
     p.jointI = {P.I.y() + T.I.y() + p.offsetMass * T.center.z(), T.I.x() + p.offsetMass * T.center.z()};
+    const auto &frame = d.group('F');
+    const double arm = p.hO + frame.center.z() - p.r;
+    const double wheels = 2 * w * ((3 * p.r * p.r + d.width * d.width) / 12 + p.track * p.track / 4);
+    p.support = {frame.mass + 2 * w,
+                 frame.mass * arm,
+                 frame.I.x() + frame.mass * arm * arm + wheels,
+                 frame.I.z() + wheels - frame.I.y() - frame.mass * arm * arm - 2 * p.wheelI,
+                 T.I.z(),
+                 T.I.z() - p.jointI[0] + P.I.y(),
+                 P.I.z(),
+                 P.I.x(),
+                 d.width};
     p.lqr =
         solveLqr(p.mass, p.ml, p.inertia, p.r, p.wheelI, p.wheel.armature, p.g, seconds(p.rate.inner));
     if (p.sportDrive) {

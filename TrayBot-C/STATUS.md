@@ -1,4 +1,6 @@
-# TrayBot V1、V2 开发与验收记录
+# TrayBot V1、V2、V2.1 开发与验收记录
+
+**当前进度（2026-12-20）**　V2.1 保留逐轮离地估计与离线核验，控制律未变。原清单 2,179/2,619（83.20%），未达到 90%。联动候选的跨参数收益不稳定，未合入。见[试验报告](docs/WheelContact.md)和文末收尾记录。
 
 > 2026-12-20 已迁入 Git 仓库。首次交付的完整快照为 `v2.0.0`，现有数据位置见[换机与存储](docs/Restore.md)。下文保留各阶段原始命令和当时的磁盘用量。调试目录、重复构建和非样本逐帧数据不再常驻。恢复工具与复验结果记录在文末。
 
@@ -442,4 +444,59 @@ V1、V2 平地 M0～M5 和本轮扩展路测的可执行项已完成。两版各
 - 标称 M3 及 M4 结论保持。两次完整自动复测 `run/v21/all2/evidence.tsv`、`run/v21/final/evidence.tsv` 与 `reference/v21-road.tsv` 字节一致。调整手动驾驶及增加默认关闭的电机滞后后，`PYTHONPATH=tools python run/v21/strata` 分层复验 137 局、2,104,341 步，包含 29 局新增通过、12 局退步及全部 1.2 m/s 复合路线，逐帧摘要全部匹配。全量仍为 2,179/2,619，未达到 90%。复测入口 `python tools/v21.py --verify --jobs 8 --out run/repeat-roads21`。
 - `bash run/v21/compare.sh build/traybot run/v21/real-input` 用两段完全相同的输入比较 V2 和 V2.1。第一段 90 s 球距 RMS 12.28 → 5.92 mm，在 10 mm 内的时间占比 57.54% → 90.73%。第二段 11.16 → 5.74 mm。第一段需要额外 4 s 确认停车，续算末秒 0.0014 m/s。`python tools/standstill.py --out run/v21/idle-final` 两步长停车俯仰峰峰值 0.02230° 和 0.02285°。电机齿隙、轴系弹性和硬件抖动未建模，未实测。
 - `build-ui/traybot drive --controller mpc21 --terrain arena --spawn step --drive-profile sport --input keyboard --screenshot --duration-s 12 --out run/v21/window-final`。RTX 5080，平均 59.90 FPS、滚动最低 57，实时率 0.99999，3 类丢帧均 0，`run/v21/window-verify/replay.json` 一致。手柄实驾见 M6，定版后仅重施运动指令，未再手动驾驶。早期用 `LD_PRELOAD="$PWD/build-ui/libclock_step.so"` 注入系统时钟负跳变，16 s 实时率 0.999994，`run/v21/clock-replay/replay.json` 16,000 帧一致。
-- 复现方法与边界见 `docs/V21.md`。本地 `run/v21/` 约 1.6 GiB，保留实驾原始记录，精简重复仿真输出。中间失效轨迹归档 `run/v21/dev-traces.tar.zst`，经 tar 字节核对，可在该目录用 `tar -I zstd -xf dev-traces.tar.zst` 恢复。下一条高难度复现命令为 `python tools/arena.py --spawn gravel --profile sport --speed 1.9 --seed 1 --out run/repeat-gravel-1`，预期碰框。后续重点为连续强颠簸、单轮高速撞击与实物传动参数辨识。
+- 复现方法与边界见 `docs/V21.md`。当时 `run/v21/` 约 1.6 GiB。实驾原始记录与中间失效轨迹已在收尾时重新整理，见[本地归档](docs/Restore.md#v21-诊断与本地归档)。下一条高难度复现命令为 `python tools/arena.py --spawn gravel --profile sport --speed 1.9 --seed 1 --out run/repeat-gravel-1`，预期碰框。后续重点为连续强颠簸、单轮高速撞击与实物传动参数辨识。
+
+## V2.1 续作 · 保持指令速度的冲击恢复
+
+### 起点与试验约束
+
+- 冻结 `d346e9a`、`run/goal90/baseline` 和初始 2,619 局清单 `run/goal90/v21-road.tsv`。原控制器通过 2,179 局，至少要有 2,358 局通过才达到 90%，需要净增 179 局。保持常规与交叉 567 局。全程保留原路况、轮胎、电机连续力矩及降额、种子、原始指令和评分窗口。附加限速关闭，不据地形、工况编号、种子或未来信号改变策略。不用缩短路程或减小参考速度来获得通过。
+- `python tools/arena.py --spawn gravel --profile sport --speed 1.9 --seed 1 --out run/goal90/repeat-gravel-1` 复核上一版，碰框且轨迹摘要一致。原始 440 局失败含 202 局单轮凸台。2 m/s 单轮碰撞的典型原轨迹在 1.62～2.76 m/s 间摆动，俯仰及偏航恢复时互相占用轮端力矩。
+- `python run/goal90/r.py`，从原命令重建 30 局，控制器按真实可得观测更新，完整积分的通过判定、速度误差、球距 RMS 与峰值和原表一致，见 `run/goal90/base.csv`。离线开发使用同一 MuJoCo 环境在冲击前复用相同前缀，筛掉早期发散的候选，仅完整重新积分可计入验收。开发记录 `h1.csv`、`h2.csv`、`l1.csv`、`weak.csv`、`roll1.csv`。短时提高俯仰和角速率反馈能减小低速过坎的速度误差，但对高速单侧失载并不充分。过早给支撑轮正力矩会增大偏航和侧倾。下一步按负载、振动和左右轮接触差异分别研究。
+- 新增留出工况不参加调参。在最终冻结后，以种子 317、509、761、1013 组合 1.8、2.1、2.35、2.55 m/s 两侧单轮 10 mm 凸台与凹槽、积分 1 ms、宽 0.24 / 0.22 m、`--perturb --jitter-ms 3 --drop .05 --edge-error .05`、默认起点，另列 64 局结果，不合并进原分母。
+
+### 轮端与云台的分工试验（开发阶段）
+
+- 保留冲击首段与失败状态，见 `run/goal90/base/`、`run/goal90/gbase2/`。从车身 IMU、编码器到控制器均为原调度，首个高垂向比力与轮端接触时刻吻合。2.6 m/s、左侧 10 mm 凸台、种子 2201 可见偏航与侧倾同号，先两轮失载，再单轮接地。此时另一只轮接近空载转速，支撑轮同时负担俯仰与转向。2 m/s、双轮 30 mm 凹槽则出现大幅纵向失速，首个响应与凸台不同。
+- 离线可行性实验 `python run/goal90/search2 a2-s2.4 s2.4`，按冲击后分段力矩搜索，完整复算记录在 `run/goal90/tr-a2-s2.4.csv`。原球距 157 mm，协调驱动可到 75.5 mm。序列只用于判断物理可行性，不用于控制或验收。相同方法在 2.6 m/s 未解决俯仰反冲。
+- `python run/goal90/ph2` 用即时观测替代序列，单列去掉保护降速的对照。提前入障的 2 m/s 10 mm 单轮凸台，`phase2/pha2_p21.csv` 的速度平均误差 0.080 m/s、峰值约 77 mm。2.6 m/s 的 `phase2/s2.6_p11.csv` 反冲到 3.9 m/s 以上，仍失败。低速增益试验见 `low1.csv` 与 `low2.csv`，仅提高姿态反馈会影响持续爬坡。
+- `python run/goal90/gopt gop1 g1.2-30,bg1.2-30 single 16 1560`，按失载、滚转与俯仰反馈调配两轮力矩。1.2 m/s、30 mm 单侧凹槽短时测试由碰框降至 48 mm，速度平均误差约 0.074 m/s。横跨 20 种冲击的拆分试验见 `run/goal90/gs.csv`。以上开发记录不计入通过率。下一步继续用原工况全长检查通过与退步，设计只依赖可用观测的统一切换律。开发脚本和大轨迹只留本地，交付以原生命令和逐局轨迹摘要为准。
+
+### 泛化要求与留出清单
+
+- 各冲击分别拟合的早期候选不能交付。完整开发子集 `python run/goal90/join.py` 在 1,188 局中从 855 局通过变为 851 局，新增 80、退回 84，详见 `run/goal90/join.csv`。过坑回升时的偏航、横滚信号与单轮撞台阶相似，连续路面误触发。保留 `run/goal90/seen/`、`run/goal90/filt0/` 作为回归证据。加入近期稳定性判断并区分下降与撞击的先后次序后，`python run/goal90/round2.py` 在 472 局短时筛选中仍有 5 局轻载或坡道退步。不得将短时筛选当作正式通过。
+- 明确要求泛化。定版用有物理含义的少量共享反馈与连续风险量，不按工况名、种子、预设速度、几何高度、入障时间分配控制参数。观测、执行器、指令和评分器均保持原设置。
+- `python tools/generalization.py --list` 冻结 544 局，指纹 `9097103b266d55965e058dd370890e0eda8185030f46882b22ecf99738210b3d`。包括前述 64 局和 480 局随机尺寸、车速、起点、高度、立柱、积分步长及传感扰动的独立测试。定版前不看盲测结果，绝不把它们加到 2,619 局中。调参只增加独立的 240 局开发样本，指纹 `d81673210f5120edee679db97ca301866eb0df39787818df435c5d6fa8ecf72f`。开发对照 `python tools/generalization.py --exe run/goal90/baseline --development --jobs 16 --tmp /dev/shm --out run/goal90/dev-v21`，原版 161/240，保留 `run/goal90/dev-v21/cases.csv`。
+
+### 单轮离地判定（V2.1 开发）
+
+- 以两只 IMU 的比力、角速度、云台编码器和已施加扭矩估计车轴合力与滚转力矩，分配成左右轮沿车体 Z 的承载。轮胎横向接触点未知，误差带按轮宽和轮距计算。独立用两个 1 ms 电机周期的已施加力矩积分减去车轮与转子角动量增量，除以 2 ms 得到地面反力矩。单轮承载低且几乎不传递反力矩才确认空转。两轮合力同时消失则直接判双轮卸载。控制器只读 Observation，接触几何和法向力只进入独立验收记录。
+- `python tools/wheel_contact.py --jobs 14 --tmp /dev/shm --out run/goal90/edge1`，以原控制器、种子 58000～58107、双侧或左右各自 6/14/24 mm、0.8/1.45/2.15 m/s、0.5/1 ms、680/830/980 mm 建立 216 局，仿真 187 局越过整段，150 局满足原工况门槛。保留失败前可得的全部接触数据。逐物理步分别记接触几何分离与法向力低于 1 N，前后各 6 ms 内一对一配对起落事件，另列持续至少 8 ms 的子集。首次允许仅凭单轮极低承重判定，导致贴边轻载误判 605/2062 个采样点，下沿持续离地只匹配 275/358。
+- 修正后重跑同一命令改用 `run/goal90/edge2`，仍未切换控制。几何分离在 IMU 采样点的精确率/召回率由 96.41%/99.25% 变为 98.42%/98.51%，物理步为 97.17%/97.82%，1～20 N 误报 85/2062。持续离地上、下沿分别配对 496/496、354/358，着地 476/477、358/358。包含短弹跳时离地为 501/503、489/503，另有多报 40、44 次。不是实机准确率。双 IMU 和转速仍按仿真设定，齿隙、扭矩误差、量化与带宽都会影响判定。两次原始命令、摘要、事件在各目录的 cases.csv、summary.json、events.csv。编译与 5 项单测见 `run/goal90/b16.log`。下一步用同样的离地监测复查闭环控制及独立工况。
+
+### 原清单与留出工况冻结复测
+
+- 用户要求先完成测试再评估 90% 是否可达，算法需要泛化。记录当前试验候选，不用盲测结果重新选参数。固定的开发试验仍为 C++ MPC 外环，增加轮端接触估计以及短时力矩与云台反馈。未改动任何道路、评分器、动力学、限幅或驾驶指令。原有安全恢复开关保持不变，自动路测不启用可选驾驶保护。
+- 观察到坑底着地与撞击对侧上沿的速度变化可相反。限空转幅度的统一方案在浅槽有所改善，却使 30 mm 单侧深槽重新碰框，见 `run/goal90/land1.csv`。按落地后偏航和俯仰修正的试验见 `run/goal90/land2.csv`、`run/goal90/t20a.csv` 和 `run/goal90/t20b.csv`。这些是局部筛选，不能用来声称全长通过。
+- 侧向上、下沿的真实闭环加了左右轮与采样保持回归，`ctest --test-dir build --output-on-failure -R 'SynchronizedSupport|SupportTest'` 6/6，日志 `run/goal90/r19.log`。下一步按冻结参数从零时刻复算，每局单独进程，核对临时试验程序与含正常日志的命令行程序。开发程序哈希清单 `run/goal90/freeze.sha256`。原版 `d346e9a`，冻结版本用 `python tools/v21.py --exe run/goal90/frozen --out run/goal90/native20 --jobs 13 --tmp /dev/shm`，盲测用 `python tools/generalization.py` 对原版与候选分别复算并校验模型一致性。正式可复现命令与结论待本轮试验完成。
+
+### 逐轮离地复核完成，冻结的联动候选未采纳
+
+- 2026-12-20，本轮按用户要求先测完、评估能否泛化达到 90%。原版 `d346e9a`，临时开发版本为 `run/goal90/frozen`。技术说明与复核入口见 [逐轮离地试验](docs/WheelContact.md)。仅将车轮承载、反力矩和离地判断保留在诊断链。未把这批联动力矩增益投入默认控制。没有放宽 35° 车身相对世界竖直的倾角门槛，也没有改变指令、限幅、地形、扰动、积分周期、评分或分母。
+- `python run/goal90/vmain` 从零重算 2,619 局。另一次 `python tools/v21.py --exe run/goal90/frozen --out run/goal90/native20 --jobs 13 --tmp /dev/shm` 完成 46,270,018 个物理步。结束原因、通过判定、球距 RMS、峰值与速度误差逐局核对 0 个差异，见 `run/goal90/guard-report.log`。2179 → 2257，86.18%，新增 130、退步 52，离 2358 差 101。常规 567/567，标准混合路 16/16。所有 126 局新增通过的非平地道路入障速度逐局一致，另有 4 局平地推力。默认版对照与候选版按终止原因计碰框 105 → 40，倾角 104 → 119，车体触地 50 → 54。候选版倾角终止前有 82 局率先耗尽速度误差预算，12 局已超球距峰值，25 局先触发倾角。即使仅解决此前所有 52 局退步仍差 49 局，两版都未通过的 310 局中 133 局为单轮台阶。
+- `python tools/generalization.py --tmp /dev/shm --jobs 9 --exe run/goal90/baseline --out run/goal90/hold-old`。用同一清单 `python tools/generalization.py --tmp /dev/shm --jobs 9 --exe run/goal90/frozen --baseline run/goal90/hold-old/cases.csv --out run/goal90/hold-new`。544 个模型和入障速度逐一相同。64 局同尺寸组 43 → 54。480 局随机组 316 → 319，18 得 15 失，按块重采样的净改善区间含 0。单轮台阶 34/80 → 31/80。没有根据留出结果选增益。今后该清单仅作回归，独立泛化需要新样本。
+- `python run/goal90/guards`、`python run/goal90/full_ablation.py`、`python run/goal90/blind_ablation.py`。同时关掉原有紧急降速做离线对照，原清单有触发的两版分别从起点复跑 850 和 1,108 局，未触发局复用完全相同的轨迹。原版 2179，候选 2251，新增 129、退步 57。原先新增的 130 局有 125 局继续通过，另 5 局未通过。随机组 316 → 316，18 得 18 失。证据 `run/goal90/evidence/ablation20.csv` 和 `ablation-blind.csv`。无证据支持继续调这批增益可以稳定达到 90%。不能由这轮实验断言所有无前视控制器都不可能达标。
+- `python tools/wheel_contact.py --varied --exe run/goal90/observer-only --out run/goal90/observer-extra --tmp /dev/shm --jobs 5`，另 96 局上、下沿，种子 63000～63095。几何离地精确率 98.61%、召回率 98.62%，上/下沿持续至少 8 ms 的离地分别匹配 229/229 和 159/160。按同样的命令换 `--exe run/goal90/frozen --out run/goal90/edge-extra --jobs 9`，98.68%、98.91%，整局通过 60 → 55。当前没有测实体编码器噪声、齿隙与实时扭矩辨识，不能将这些准确率外推实机。
+- 默认保留诊断后 `python tools/v21.py --verify --exe run/goal90/observer-only --tmp /dev/shm --jobs 14 --out run/goal90/observer-v21`，45,666,774 步，仍为 2179/2619。`cmp reference/v21-road.tsv run/goal90/observer-v21/evidence.tsv` 完全相同。已执行 README 的 `reference/smoke.cpp` 自测、`python -m unittest -v test_design` 6 项、`python check_design.py --all --out run/goal90/preflight` 十组与 `python check_design.py --height-mm 780 --mode linear_density --out run/goal90/h780`。编译与 `ctest --test-dir build --parallel 4 --output-on-failure` 79/79、图形构建同测 82/82。`PYTHONPATH=tools python tests/contact_evaluation.py` 3/3。见 `run/goal90/testing.log`、`ui-check.log`、`contact-py.log`。本轮不涉及界面或手柄，未重开显示窗口。
+- 独立开发快照复建用 `python run/goal90/frozen-study/rebuild.py --out run/goal90/rebuilt`，抽取 32 局模型和回放 SHA-256 核对一致，另用 `--group baseline-no-brake` 与 `--group candidate-no-brake` 重建后抽查共 22 局，判定、结束原因和球距峰值均一致。配对证据 `run/goal90/evidence/paired.tsv`，两组共 3,163 行，列 old 为原版，new 为候选。只在本地保留未采纳的试验快照 `run/goal90/contact-study.tar.gz`。开发中间数据已按文末记录精简，早期调参命令只作历史记录。下一条独立复核可用 `python tools/wheel_contact.py --varied --tmp /dev/shm --jobs 8 --out run/recheck-wheel-96`。
+- 归档前复核 `PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'` 共 27/27，初版和复核版的 216 局命令与轨迹摘要一一相同。归档 `run/goal90/contact-study.tar.gz` 约 924 KiB，SHA-256 为 `f3438b952ef08281b89c89705cddf54bed39e75a261ae062105d47105bbd3a49`，已用 `tar --compare` 和包内的逐文件摘要校验。正式程序继续以 `reference/v21-road.tsv` 作为原版复现依据。
+
+### 2026-12-20 收尾与下次复测
+
+- 本次结束开发。保留 V2.1 的逐轮诊断，联动候选仍未采纳。正式版 2,179/2,619，90% 至少需 2,358 局。未改限速、验收条件或原有力矩控制。下次如设计新策略，当前 544 局只能用作回归，需另外冻结独立工况。
+- 运行 `cmake --build build --parallel` 和 `ctest --test-dir build --parallel 4 --output-on-failure`，无窗口 79/79。桌面构建 `cmake --build build-ui --parallel 4` 与 `ctest --test-dir build-ui --parallel 4 --output-on-failure` 82/82。收尾未改界面，未重新实驾或测帧率。以下检查日志在 `run/goal90/wrap/`。
+- 从 Git 暂存区用 `git checkout-index --all` 导出独立临时目录，用本机 MuJoCo 4.2.0 SDK 按 README 从零构建 Release 无窗口程序。CTest 79/79、C++ 接口自测、机械校核 6/6、Python 测试 27/27 均通过。留出清单 544 局指纹一致。见 `clean-build.log`。
+- 在该目录执行 `python tools/wheel_contact.py --tmp /dev/shm --jobs 12 --out run/contact-check` 和同一命令追加 `--varied`、改用 `--out run/contact-varied`。两组种子与前述 216 局、96 局相同。两份逐局表、两份事件表共 312 局和 8,915 行事件均与原记录逐字节一致。首次比对发现 216 局历史摘要缺少匹配容差 6,000 µs 与持续时间 8,000 µs 两个说明字段。原数据保留，Git 随附的两份 `reference/wheel-contact-*.json` 均已与干净构建的输出核对成功。见 `clean-drive.log`、`clean-compare.log`。
+- 另跑 `python tools/v21.py --verify --tmp /dev/shm --jobs 3 --case delivery/nominal/v2/uphill-4-both-v0.6 --case delivery/limits/v2/pit-80-left-v2-l0.4 --case delivery/approach/v2/step-10-left-v2.8-l0.24-box-2202-dt1 --out run/three`，上坡通过，凹坑与凸台碰框，均与基线相同。见 `clean-road.tsv`。收尾未重复全量积分，已对前述 2,619 局的 `observer-v21/evidence.tsv` 再次执行 `cmp`。
+- 按仓库根目录 `du -sB1 .` 实际分配空间，从约 3.85 GiB 降至 1.69 GiB，释放约 2.16 GiB。清理多次构建、临时筛选、重复回放和无须保留的逐帧数据。保留 `results/`、验收报告与样本、在用构建、依赖和实驾输入。历史大包 `dev-traces.tar.zst`、`development.tar.zst` 已由[精简归档](docs/Restore.md#v21-诊断与本地归档)取代，不再提供全部早期调参轨迹。
+- 把 4 份本地归档实际解压至临时目录，核验文件摘要和归档内容，16 个实驾 `replay.bin` 均与各自的指标文件匹配。`sha256sum -c reference/baseline.sha256` 通过，`python tools/reproduce.py audit` 核对 V1、V2 共 10,476 局一致。见 `restore-check.log`。下一条复核命令为 `python tools/wheel_contact.py --varied --tmp /dev/shm --jobs 8 --out run/recheck-wheel-96 && cmp reference/wheel-contact-96.json run/recheck-wheel-96/summary.json`。

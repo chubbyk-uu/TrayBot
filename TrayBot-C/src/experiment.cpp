@@ -208,6 +208,9 @@ void Environment::contact() noexcept {
             t.ground = true;
             t.groundGeom = ground;
         }
+        if (c.dist <= 0 && ground != -1)
+            for (int j = 0; j < 2; ++j)
+                t.wheelTouch[j] |= ground == model.wheels[j];
         if (c.efc_address < 0)
             continue;
         double w[6];

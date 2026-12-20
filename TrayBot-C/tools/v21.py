@@ -38,12 +38,12 @@ def evidence(rows, folder):
         writer.writerows(rows)
 
 
-def simulate(item, args, stop):
+def simulate(item, args, stop, command=None):
     if stop.is_set():
         return None
     name, original = item
     _, suite, _, case = name.split("/")
-    cmd = options(name)
+    cmd = list(command) if command is not None else options(name)
     cmd[3] = "mpc21"
     dest = args.out / name
     with tempfile.TemporaryDirectory(dir=args.tmp) as work:
@@ -57,7 +57,7 @@ def simulate(item, args, stop):
             for file, key in (("model.xml", "model_sha256"), ("replay.bin", "replay_sha256")):
                 if hashlib.sha256((target / file).read_bytes()).hexdigest() != row[key]:
                     raise ValueError(f"{file} 记录校验失败")
-            if row["model_sha256"] != original["model_sha256"]:
+            if original is not None and row["model_sha256"] != original["model_sha256"]:
                 raise ValueError("模型与基线不同")
         except Exception:
             if not stop.is_set():
@@ -66,7 +66,7 @@ def simulate(item, args, stop):
             raise
         if args.keep:
             shutil.copytree(target, dest)
-        return dict(id=name, v2=original["pass"], log_frames=m["log_frames"], **row)
+        return dict(id=name, v2=original["pass"] if original is not None else "", log_frames=m["log_frames"], **row)
 
 
 def report(rows):

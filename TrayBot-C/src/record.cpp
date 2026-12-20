@@ -81,7 +81,9 @@ Recorder::Recorder(const fs::path &dir, const Params &p, size_t capacity)
                  "pre_pitch,estimate_valid_x,estimate_valid_y,demand_v,demand_yaw,gyro_fk_error,"
                  "axle_z,roll,wheel_L_x,wheel_R_x,wheel_L_y,wheel_R_y,inertial,estimate_roll,"
                  "load_est_Nm,axial_mps2,lateral_mps2,unloading_est,spin_trim_L,spin_trim_R,push_X_N,"
-                 "push_Y_N,descent_L_Nm,descent_R_Nm\n";
+                 "push_Y_N,descent_L_Nm,descent_R_Nm,wheel_touch_L,wheel_touch_R,support_valid,"
+                 "residual_valid,est_load_L_N,est_load_R_N,road_torque_L_Nm,road_torque_R_Nm,"
+                 "est_air_L,est_air_R,est_light_L,est_light_R\n";
     worker = std::thread([this] { consume(); });
 }
 Recorder::~Recorder() {
@@ -245,6 +247,13 @@ void Recorder::consume() {
         array(f.info.spinTrim);
         array(f.truth.push);
         array(f.info.descentDrive);
+        array(t.wheelTouch);
+        const auto &support = f.info.support;
+        cols(support.valid, support.torqueValid);
+        array(support.load);
+        array(support.roadTorque);
+        array(support.airborne);
+        array(support.light);
         if (overflow) {
             failed = true;
             continue;

@@ -118,6 +118,65 @@ TEST(Road, VerticalFacesAndContinuousShoulders) {
                 }
         }
 }
+TEST(Road, SynchronizedSupportDetectsBothLipsOnEitherWheel) {
+    for (int wheel : {0, 1}) {
+        auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+        auto &p = d.p;
+        p.adaptive = p.recovery = p.enhanced = true;
+        Road r;
+        r.kind = "step";
+        r.length = 1.5;
+        r.side = wheel ? "right" : "left";
+        r.sharp = wheel == 1;
+        r.configure(p.track);
+        d.config["road"] = r.config();
+        Model m(d, Fixture::Free);
+        Environment env(m);
+        Scenario sc;
+        sc.speed = r.speed;
+        sc.maneuver = Maneuver::Straight;
+        Predictive policy(p, sc.stage, {});
+        policy.reset(env.reset(p, sc).metadata);
+        WheelSupport held;
+        std::array<int, 2> air{}, detected{}, falseLoaded{};
+        while (env.end == End::None && env.observation().now_us < 8500000) {
+            env.tick(policy, true);
+            const auto &f = env.last();
+            const auto &s = f.info.support;
+            ASSERT_TRUE(s.valid);
+            if (!p.rate.at(f.t).imu_encoder) {
+                ASSERT_EQ(held.load, s.load);
+                ASSERT_EQ(held.roadTorque, s.roadTorque);
+                ASSERT_EQ(held.airborne, s.airborne);
+                continue;
+            }
+            held = s;
+            if (f.t > 0)
+                ASSERT_TRUE(s.torqueValid);
+            const auto &truth = f.truth;
+            for (int edge : {0, 1}) {
+                if (std::abs(truth.wheelX[wheel] - (edge ? r.end() : r.start)) > .2)
+                    continue;
+                if (!truth.wheelTouch[wheel]) {
+                    air[edge]++;
+                    detected[edge] += s.airborne[wheel];
+                }
+                if (truth.normal[wheel] > 20)
+                    falseLoaded[edge] += s.airborne[wheel];
+            }
+        }
+        for (int edge : {0, 1}) {
+            SCOPED_TRACE(testing::Message() << r.side << " edge " << edge);
+            ASSERT_GT(air[edge], 3);
+            EXPECT_GE(detected[edge], air[edge] - 3);
+            EXPECT_LE(falseLoaded[edge], 1);
+        }
+        policy.reset(env.reset(p, sc).metadata);
+        EXPECT_FALSE(policy.info.support.valid);
+        env.tick(policy);
+        EXPECT_FALSE(policy.info.support.torqueValid);
+    }
+}
 TEST(Road, LosingLoadDoesNotPitchTheEstimate) {
     auto p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).p;
     p.adaptive = true;
