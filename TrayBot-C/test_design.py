@@ -1,7 +1,7 @@
 """CPU regression tests. Supply an absolute path via python -m unittest discover as needed."""
 import unittest,math
 import numpy as np
-from geometry import read,assemble,gap,rotate,sweep
+from geometry import read,assemble,gap,rotate,sweep,hardware
 from check_design import evaluate
 
 class RevisionB(unittest.TestCase):
@@ -19,9 +19,34 @@ class RevisionB(unittest.TestCase):
                 for j,q in b.items():
                     if i<j and z[0]==q[0]:
                         self.assertLessEqual(min((z[3]+q[3])/2-abs(z[2]-q[2])),1e-9)
+    def test_chassis(self):
+        for name,clearance in [('d220',85),('d250',100),('d280',115)]:
+            c=hardware(self.c,name)
+            for h in [630,780,1030]:
+                b,o,L,_=assemble(c,h,'linear_density')
+                case,main=b['axle_case'],b['drive_pack']
+                self.assertAlmostEqual(o+case[2][2]-case[3][2]/2,clearance)
+                self.assertAlmostEqual(case[2][2]+case[3][2]/2,main[2][2]-main[3][2]/2)
+                self.assertAlmostEqual(main[1]+case[1],7.5)
+                self.assertGreater(L,0)
+                self.assertAlmostEqual(b['deck'][2][2]+o+b['deck'][3][2]/2,h)
+        self.assertEqual(self.c['wheel_radius'],.11)
+        with self.assertRaises(ValueError):
+            assemble(dict(c,track=.39),830,'fixed_mass')
+        with self.assertRaises(ValueError):
+            assemble(dict(c,wheel_radius=.18),830,'fixed_mass')
     def test_invalid(self):
         for h in (629,1031,float('nan')):
             with self.assertRaises(ValueError):assemble(self.c,h,'fixed_mass')
+    def test_d250_continuous_ratings(self):
+        for nm in (6,7,8):
+            c=hardware(self.c,'d250',nm)
+            motor=c['wheel_motor']
+            self.assertEqual((motor['continuous'],motor['peak'],motor['peak_duration']),(nm,nm,0))
+            self.assertEqual(c['tray_motor_each']['continuous'],4)
+            assemble(c,830,'fixed_mass')
+        for name,nm in [('base',6),('d280',7),('d250',9),('d250',5)]:
+            with self.assertRaises(ValueError):hardware(self.c,name,nm)
     def test_rotation_sign(self):
         a=np.array([.2])
         self.assertLess(rotate(1,a)[0,2,0],0)

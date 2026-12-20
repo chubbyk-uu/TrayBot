@@ -18,7 +18,7 @@ def trial(case, args):
     with tempfile.TemporaryDirectory(dir=args.tmp) as temp:
         folder = Path(temp) / "trial"
         result = subprocess.run([
-            args.exe, "road", "--controller", "mpc21", "--terrain", lane,
+            args.exe, "road", "--hardware", args.hardware, "--controller", "mpc21", "--terrain", lane,
             "--side", "left", "--relief-mm", str(relief), "--target-mps", str(speed),
             "--dt-ms", str(args.dt), "--gimbal-tau-ms", str(lag), "--out", folder,
         ], cwd=ROOT)
@@ -45,6 +45,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/traybot")
+    parser.add_argument("--hardware", choices=("base", "d220", "d250", "d280"), default="d250")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--tmp", type=Path)
     parser.add_argument("--dt", type=float, choices=[1, .5], default=1.)

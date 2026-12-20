@@ -11,7 +11,8 @@ Json manifest(const Design &d, const Model &m, const fs::path &dir, const Option
     save(dir / "model.xml", m.xml);
     auto verify = m.verify(d);
     auto &r = d.p.rate;
-    std::cout << mj_versionString() << " H=" << d.p.H * 1000 << " mm " << d.mode
+    std::cout << mj_versionString() << " hardware=" << d.config.value("hardware", "base")
+              << " wheel_Nm=" << d.p.wheel.limit << " H=" << d.p.H * 1000 << " mm " << d.mode
               << " O=" << verify["O_m"] << " m mass=" << d.p.mass << "/" << verify["mass"].get<double>()
               << " kg cg=" << verify["cg_m"].get<double>()
               << " m axes=+Y,+Y,+Y,+X dt/motor/imu/inner/ir/outer(us)=" << r.dt << "/" << r.motor << "/"
@@ -79,6 +80,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     bool useMpc = (opts.controller == "mpc" || opts.controller == "mpc21") && sc.stage != Stage::M1 &&
                   sc.mode == Mode::ClosedLoop;
     p.enhanced = useMpc && opts.controller == "mpc21";
+    p.impactFeedback = opts.impactFeedback;
     MpcSettings cfg{opts.speed > 0 && opts.speed <= 1 && !opts.verify,
                     sc.stress,
                     sc.maneuver == Maneuver::Brake,
@@ -134,8 +136,22 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                            {"qvel", std::vector<double>(initial->qvel, initial->qvel + model.m->nv)}};
         meta["trial"]["tilt_rad"] = sc.tilt;
     }
+    if (d.config.contains("hardware")) {
+        meta["trial"]["hardware"] = d.config.at("hardware");
+        meta["trial"]["continuous_Nm"] = {p.wheel.limit, p.wheel.limit, p.gimbal.limit, p.gimbal.limit};
+    }
+    if (d.config.contains("drive_probe")) {
+        meta["trial"]["drive_probe"] = d.config.at("drive_probe");
+        meta["trial"]["wheel_curve_rpm"] = {p.wheel.knee * rpm, p.wheel.noLoad * rpm};
+    }
+    if (opts.impactFeedback == ImpactFeedback::Pitch)
+        meta["trial"]["impact_feedback"] = true;
+    if (opts.impactFeedback == ImpactFeedback::Weighted)
+        meta["trial"]["weighted_feedback"] = true;
+    if (opts.observeTilt)
+        meta["trial"]["observe_tilt"] = true;
     save(dir / "manifest.json", meta.dump(2));
-    Environment env(model);
+    Environment env(model, opts.observeTilt);
     Evaluation eval(p, sc);
     if (d.config.contains("road") && d.config.at("road").at("kind") != "arena")
         eval.road.emplace().road = Road::load(d.config.at("road"));

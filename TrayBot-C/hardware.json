@@ -1,0 +1,92 @@
+{
+  "d220": {
+    "wheel_motor": {
+      "continuous": 6,
+      "knee_rpm": 320,
+      "no_load_rpm": 420,
+      "peak": 6,
+      "peak_duration": 0.0
+    },
+    "wheel_radius": 0.11,
+    "wheel_mass": 1.1,
+    "drive_pack": {
+      "size_mm": [
+        230,
+        330,
+        190
+      ],
+      "bottom_mm": 150,
+      "mass": 4.6
+    },
+    "axle_case": {
+      "size_mm": [
+        110,
+        340,
+        65
+      ],
+      "mass": 2.9
+    },
+    "track": 0.42,
+    "reflected_inertia_per_wheel": 0.001875
+  },
+  "d250": {
+    "wheel_motor": {
+      "continuous": 8,
+      "knee_rpm": 320,
+      "no_load_rpm": 420,
+      "peak": 8,
+      "peak_duration": 0.0
+    },
+    "wheel_radius": 0.125,
+    "wheel_mass": 1.25,
+    "drive_pack": {
+      "size_mm": [
+        230,
+        330,
+        190
+      ],
+      "bottom_mm": 165,
+      "mass": 4.6
+    },
+    "axle_case": {
+      "size_mm": [
+        110,
+        340,
+        65
+      ],
+      "mass": 2.9
+    },
+    "track": 0.42,
+    "reflected_inertia_per_wheel": 0.001875
+  },
+  "d280": {
+    "wheel_motor": {
+      "continuous": 6,
+      "knee_rpm": 320,
+      "no_load_rpm": 420,
+      "peak": 6,
+      "peak_duration": 0.0
+    },
+    "wheel_radius": 0.14,
+    "wheel_mass": 1.4,
+    "drive_pack": {
+      "size_mm": [
+        230,
+        330,
+        190
+      ],
+      "bottom_mm": 180,
+      "mass": 4.6
+    },
+    "axle_case": {
+      "size_mm": [
+        110,
+        340,
+        65
+      ],
+      "mass": 2.9
+    },
+    "track": 0.42,
+    "reflected_inertia_per_wheel": 0.001875
+  }
+}

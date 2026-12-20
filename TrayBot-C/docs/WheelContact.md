@@ -1,6 +1,8 @@
 # V2.1 逐轮离地估计与联动试验
 
-2026-12-20，MuJoCo 4.2.0。对照为 `d346e9a` 的 V2.1 MPC。保留逐轮估计和离线核验工具。试验中的力矩补偿保存在独立的本地开发快照中，默认控制器继续用原来的控制律。下文将这套补偿称为候选版。
+2026-12-20，MuJoCo 4.2.0。本次试验用 220 mm 轮径的原车和 `d346e9a` 的 V2.1 控制器。当前程序会估计左右轮是否离地。下文的“候选版”还会根据估计结果调整力矩，这部分只保存在开发机的试验归档中。
+
+后续[越界继续积分与轮端反馈对照](ImpactStudy.md)重跑了本试验中的所有倾角终止局，包括候选版在原始清单中的 119 局。
 
 ## 结论
 
@@ -46,7 +48,7 @@
 
 216 局中，法向力 1～20 N 间的采样点误报由 605/2062 降到 85/2062。持续离地后的落地匹配上沿 476/477、下沿 358/358。对匹配到的全部离地事件，上、下沿时刻绝对误差 P95 分别为 3.5 和 4 ms。验证集中另 96 局的上、下沿 P95 为 3.5 和 4.5 ms。候选版控制下同一组 96 局的逐点精确率和召回率为 98.68% / 98.91%，但整局通过只有 55/96，原控制为 60/96。识别离地和控制落地是两项独立问题。
 
-这里只验证了模拟器中的测量链。以默认车轮和转子合计惯量 0.008155 kg·m² 计算，2 ms 内角速度差分误差约 0.00245 rad/s 就能单独引入 0.01 N·m 的残差。硬件上的编码器分辨率、电机电流到扭矩的误差、传动齿隙和滤波延迟都需要另外标定。不能把上表当作实机准确率。
+这里只验证了模拟器中的测量链。以原车车轮和转子合计惯量 0.008155 kg·m² 计算，2 ms 内角速度差分误差约 0.00245 rad/s 就能单独引入 0.01 N·m 的残差。硬件上的编码器分辨率、电机电流到扭矩的误差、传动齿隙和滤波延迟都需要另外标定。不能把上表当作实机准确率。
 
 ## 复核命令
 
@@ -56,9 +58,9 @@
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 PYTHONPATH=tools python tests/contact_evaluation.py
-python tools/wheel_contact.py --tmp /dev/shm --jobs 8 --out run/contact-check
+python tools/wheel_contact.py --hardware base --tmp /dev/shm --jobs 8 --out run/contact-check
 cmp reference/wheel-contact-216.json run/contact-check/summary.json
-python tools/wheel_contact.py --varied --tmp /dev/shm --jobs 8 --out run/contact-varied
+python tools/wheel_contact.py --hardware base --varied --tmp /dev/shm --jobs 8 --out run/contact-varied
 cmp reference/wheel-contact-96.json run/contact-varied/summary.json
 python tools/v21.py --verify --tmp /dev/shm --jobs 8 --out run/contact-original
 python tools/generalization.py --list

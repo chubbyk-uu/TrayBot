@@ -35,7 +35,8 @@ struct Options {
     int firstSeed = 0, lastSeed = 19;
     bool native = false, capture = false, showAxes = false, verify = false;
     std::string stabilization = "recovery";
-    bool perturb = false;
+    bool perturb = false, observeTilt = false;
+    ImpactFeedback impactFeedback = ImpactFeedback::Off;
     std::optional<double> roadYaw;
     int camera = 1, fps = 30, width = 1440, height = 900;
     std::optional<double> from, until;

@@ -83,7 +83,7 @@ Recorder::Recorder(const fs::path &dir, const Params &p, size_t capacity)
                  "load_est_Nm,axial_mps2,lateral_mps2,unloading_est,spin_trim_L,spin_trim_R,push_X_N,"
                  "push_Y_N,descent_L_Nm,descent_R_Nm,wheel_touch_L,wheel_touch_R,support_valid,"
                  "residual_valid,est_load_L_N,est_load_R_N,road_torque_L_Nm,road_torque_R_Nm,"
-                 "est_air_L,est_air_R,est_light_L,est_light_R\n";
+                 "est_air_L,est_air_R,est_light_L,est_light_R,target_qp,target_qr\n";
     worker = std::thread([this] { consume(); });
 }
 Recorder::~Recorder() {
@@ -254,6 +254,7 @@ void Recorder::consume() {
         array(support.roadTorque);
         array(support.airborne);
         array(support.light);
+        array(f.info.trayTarget);
         if (overflow) {
             failed = true;
             continue;

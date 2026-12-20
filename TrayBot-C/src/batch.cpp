@@ -97,6 +97,11 @@ Json replay(const Options &o) {
         auto opts = o;
         opts.controller = meta.at("trial").value("controller", std::string("classical"));
         opts.stabilization = meta.at("trial").value("stabilization", std::string("standard"));
+        if (meta.at("trial").value("impact_feedback", false))
+            opts.impactFeedback = ImpactFeedback::Pitch;
+        if (meta.at("trial").value("weighted_feedback", false))
+            opts.impactFeedback = ImpactFeedback::Weighted;
+        opts.observeTilt = meta.at("trial").value("observe_tilt", false);
         opts.margin = meta.at("trial").value("margin_m", .025);
         opts.budget = meta.at("trial").value("budget_us", 6000);
         opts.speed = 0;

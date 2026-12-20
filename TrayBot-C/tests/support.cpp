@@ -105,6 +105,67 @@ TEST_F(SupportTest, AppliedImpulseUsesBothMotorTicksAndRelativeRotorInertia) {
     EXPECT_FALSE(next.airborne[0] || next.airborne[1]);
 }
 
+TEST_F(SupportTest, ImpactTorqueNeedsSupportAndYieldsToLateralRisk) {
+    p.ml = 3.;
+    p.inertia = 1.2;
+    p.rate.inner = p.rate.imu;
+    p.impactFeedback = ImpactFeedback::Pitch;
+    p.lqr.K[1] = -60.;
+    Classical control(p, Stage::M3, Mode::ClosedLoop);
+    stamp(200000);
+    auto &s = control.info.support;
+    auto apply = [&] { return control.impactTorque(o, .02, .1); };
+    s.airborne[0] = true;
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+    s.valid = true;
+    EXPECT_NEAR(apply(), 1.2, 1e-12);
+    s.airborne[0] = false;
+    EXPECT_NEAR(apply(), 1.2, 1e-12);
+    o.forward_mps = 2.;
+    o.yaw_radps = 3.;
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+    o.yaw_radps = 0.;
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+    control.reset({});
+    EXPECT_DOUBLE_EQ(control.lateralRisk, 0.);
+    EXPECT_DOUBLE_EQ(control.shockLevel, 0.);
+    control.info.support.valid = true;
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+    o.sensors.body.specific_force[2] = 2 * p.g;
+    EXPECT_NEAR(apply(), 1.2, 1e-12);
+    o.sensors.body.specific_force[2] = p.g;
+    for (int i = 0; i < 310; ++i)
+        apply();
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+}
+
+TEST_F(SupportTest, WeightedImpactRespectsLoadAndProjectedBallPosition) {
+    p.ml = 3.;
+    p.inertia = 1.2;
+    p.rate.inner = p.rate.imu;
+    p.lqr.K[1] = -60.;
+    p.impactFeedback = ImpactFeedback::Weighted;
+    Classical control(p, Stage::M3, Mode::ClosedLoop);
+    stamp(200000);
+    control.info.support.valid = true;
+    control.info.support.airborne[1] = true;
+    auto apply = [&] { return control.impactTorque(o, .02, .1); };
+    o.ball.axis_valid = {true, false};
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+    o.ball.axis_valid[1] = true;
+    EXPECT_NEAR(apply(), 1.2, 1e-12);
+    control.loadTorque = -.75;
+    o.ball.xy[0] = .005;
+    o.ball.velocity[0] = .1;
+    EXPECT_NEAR(apply(), .3, 1e-12);
+    o.ball.xy[0] = .035;
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+    o.ball.velocity[0] = -.1;
+    EXPECT_NEAR(apply(), .42, 1e-12);
+    control.loadTorque = 1.5;
+    EXPECT_DOUBLE_EQ(apply(), 0.);
+}
+
 TEST_F(SupportTest, RequiresSimultaneousAvailableSignalsAndClearsHistory) {
     o.sensors.wheels.time.available_us = 2000;
     EXPECT_FALSE(observer.update(p, o).valid);

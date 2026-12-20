@@ -3,6 +3,27 @@
 #include <gtest/gtest.h>
 using namespace traybot;
 
+TEST(Road, WheelPowerAndSlipUseActualContactAndAppliedTorque) {
+    auto c = readJson("traybot.json");
+    selectHardware(c, readJson("hardware.json"), "d250");
+    auto d = assemble(c, readJson("boxes_mm.json"));
+    Evaluation e(d.p, Scenario{});
+    EXPECT_DOUBLE_EQ(e.minReserve[0], d.p.wheel.limit);
+    EXPECT_DOUBLE_EQ(e.minReserve[2], 4.);
+    Frame f{};
+    f.dt = d.p.rate.dt;
+    f.rates = {10., 20., 100., 100.};
+    f.applied = f.limited = f.request = motorsOf({3., -4., 2., -2.});
+    f.truth.normal = {50., 0.};
+    f.truth.slip = {.25, 4.};
+    e.write(f);
+    EXPECT_DOUBLE_EQ(e.drivePeak, 30.);
+    EXPECT_DOUBLE_EQ(e.brakePeak, 80.);
+    EXPECT_DOUBLE_EQ(e.netBrakePeak, 50.);
+    EXPECT_DOUBLE_EQ(e.contactSlip.rms(), .25);
+    EXPECT_DOUBLE_EQ(e.minReserve[0], d.p.wheel.limit - 3.);
+}
+
 TEST(Road, CompiledSurface) {
     auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
     for (auto kind : {"flat", "uphill", "downhill", "wave", "step", "groove", "pit", "rough", "route"}) {
@@ -721,4 +742,46 @@ TEST(Road, ArenaCompiledMapAndSpawn) {
     double first = r.height(21.25, -26);
     r.seed++;
     EXPECT_NE(r.height(21.25, -26), first);
+}
+
+TEST(Road, TiltObservationPreservesStrictGradeAndReset) {
+    auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    Model model(d, Fixture::Free);
+    Scenario sc;
+    sc.tilt = 36 * deg;
+    sc.duration = 3 * d.p.rate.dt;
+    Environment strict(model), extended(model, true);
+    Evaluation grade(d.p, sc);
+    extended.sink = &grade;
+    strict.reset(d.p, sc);
+    extended.reset(d.p, sc);
+    ASSERT_EQ(strict.step({}, 1).end, End::Angle);
+    ASSERT_EQ(extended.step({}, 1).end, End::None);
+    EXPECT_EQ(strict.last().qpos, extended.last().qpos);
+    EXPECT_EQ(strict.last().qvel, extended.last().qvel);
+    EXPECT_EQ(extended.firstTilt, d.p.rate.dt);
+    ASSERT_EQ(extended.step({}, 2).end, End::Time);
+    auto report = grade.metrics(extended);
+    EXPECT_FALSE(report.at("pass").get<bool>());
+    EXPECT_EQ(report.at("first_violation"), "tilt");
+    EXPECT_EQ(report.at("tilt_study").at("first_35_s"), seconds(d.p.rate.dt));
+    extended.sink = nullptr;
+    sc.tilt = 0;
+    extended.reset(d.p, sc);
+    ASSERT_EQ(extended.step({}, 3).end, End::Time);
+    EXPECT_EQ(extended.firstTilt, -1);
+}
+TEST(Road, HardwareTrackDoesNotMoveObstacleForScoring) {
+    RoadScore score;
+    score.road.kind = "pit";
+    score.road.side = "left";
+    score.road.configure(.42);
+    Params p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).p;
+    p.track = .48;
+    Frame f;
+    f.dt = p.rate.dt;
+    f.truth.wheelX[0] = score.road.targetCenter(0);
+    f.truth.wheelY[0] = p.track / 2;
+    score.observe(f, p);
+    EXPECT_NEAR(score.closest[0], .03, 1e-12);
 }

@@ -33,6 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/traybot")
+    parser.add_argument("--hardware", choices=("base", "d220", "d250", "d280"), default="d250")
     args = parser.parse_args()
     out = args.out.resolve()
     if (ROOT / "run").resolve() not in out.parents or out.exists():
@@ -51,7 +52,7 @@ def main():
                 with tempfile.TemporaryDirectory(dir=folder) as tmp:
                     path = Path(tmp) / "trial"
                     subprocess.run([
-                        args.exe.resolve(), "drive", "--headless", "--inputs", folder,
+                        args.exe.resolve(), "drive", "--hardware", args.hardware, "--headless", "--inputs", folder,
                         "--controller", version, "--dt-ms", dt, "--duration-s", "30",
                         "--out", path,
                     ], cwd=ROOT, check=True)

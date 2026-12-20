@@ -112,9 +112,10 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_test(NAME AllocationFreeRecoveryMPC COMMAND allocation_test mpc recovery)
   add_test(NAME AllocationFreeRecoil COMMAND allocation_test classical recovery recoil)
   add_test(NAME AllocationFreeRecoilMPC COMMAND allocation_test mpc recovery recoil)
+  add_test(NAME HardwareSelection COMMAND bash tests/hardware.sh $<TARGET_FILE:traybot>)
   add_test(NAME DriveInput COMMAND bash tests/drive_input.sh $<TARGET_FILE:traybot>)
   add_test(NAME AllocationFreeMPC21 COMMAND allocation_test mpc21 recovery)
-  set_tests_properties(DriveInput AllocationFree AllocationFreeMPC21 AllocationFreeMPC AllocationFreeRoad AllocationFreeRoadMPC
+  set_tests_properties(HardwareSelection DriveInput AllocationFree AllocationFreeMPC21 AllocationFreeMPC AllocationFreeRoad AllocationFreeRoadMPC
     AllocationFreeRecovery AllocationFreeRecoveryMPC AllocationFreeRecoil AllocationFreeRecoilMPC
     PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 endif()

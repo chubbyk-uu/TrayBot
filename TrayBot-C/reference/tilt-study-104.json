@@ -1,0 +1,22 @@
+{
+  "original": {
+    "cases": 104,
+    "end": {
+      "rim": 33,
+      "fallen": 55,
+      "lost": 16
+    },
+    "over_45": 77,
+    "returned": 0,
+    "other_checks_pass": 0,
+    "median_pre_ms": {
+      "window_ms": 150.0,
+      "no_contact_ms": 0.0,
+      "one_contact_ms": 91.5,
+      "wheel_clip_ms": 150.0,
+      "both_wheels_clip_ms": 88.0,
+      "gimbal_clip_ms": 0.0
+    },
+    "median_after_35_ms": 137.0
+  }
+}

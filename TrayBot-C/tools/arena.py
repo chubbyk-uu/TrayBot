@@ -63,7 +63,7 @@ def run(lane, args):
     with tempfile.TemporaryDirectory(dir=args.tmp) as temp:
         target = Path(temp) / "trial"
         command = [
-            args.exe, "drive", "--controller", args.controller, "--headless",
+            args.exe, "drive", "--hardware", args.hardware, "--controller", args.controller, "--headless",
             "--terrain", "arena", "--spawn", lane, "--seed", str(args.seed),
             "--dt-ms", str(args.dt),
             "--drive-profile", args.profile, "--inputs", folder, "--duration-s",
@@ -106,6 +106,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/traybot")
+    parser.add_argument("--hardware", choices=("base", "d220", "d250", "d280"), default="d250")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument("--tmp", type=Path)
     parser.add_argument("--controller", choices=["classical", "mpc", "mpc21"], default="mpc21")

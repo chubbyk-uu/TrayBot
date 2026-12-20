@@ -1,0 +1,322 @@
+{
+  "hardware_sha256": "39884cb331bd5e765dc081ba3b9fe8985b3da296481b13d7c33a284156770e7d",
+  "roads": {
+    "d220": {
+      "group": "depths",
+      "manifest": "3fcaec2604d09570465132364a0fd332c485aab1435b6a0d30d86ad11674fa59",
+      "evidence_sha256": "2c4d76e8c245b064d5cf85a6565965a7d70737ef15e2e4fbf110aaa8b9fe3a2c",
+      "all": {
+        "count": 216,
+        "passed": 165,
+        "end": {
+          "time": 187,
+          "rim": 14,
+          "tilt": 9,
+          "fallen": 6
+        },
+        "old": 155,
+        "gained": 10,
+        "lost": 0,
+        "shared": 155,
+        "ball_rms_mm": [
+          2.7660430447529776,
+          2.69522346977617
+        ],
+        "ball_peak_mm": [
+          14.196044961205281,
+          13.697911993211328
+        ],
+        "speed_mae": [
+          0.02826004308938416,
+          0.027867177942123
+        ],
+        "yaw_mae": [
+          0.0018666312521299635,
+          0.0023252081369014746
+        ]
+      },
+      "regular": 0,
+      "routes_1_2": 0,
+      "matched_depths": {
+        "5": 36,
+        "10": 36,
+        "20": 28,
+        "30": 25,
+        "50": 20,
+        "80": 20
+      }
+    },
+    "d250": {
+      "group": "original",
+      "manifest": "70b9129ee069fc9c0820e38c9d58a47195353f4fd0a70ff10d1eb87cd9c33a17",
+      "evidence_sha256": "f9909e7b3f228a78525b700099954ccf2b060bc458c8c3ba35be8ba4009c3bd7",
+      "all": {
+        "count": 2619,
+        "passed": 2364,
+        "end": {
+          "time": 2505,
+          "rim": 38,
+          "tilt": 76
+        },
+        "old": 2179,
+        "gained": 197,
+        "lost": 12,
+        "shared": 2167,
+        "ball_rms_mm": [
+          4.6727011042745294,
+          4.38363997597438
+        ],
+        "ball_peak_mm": [
+          26.74316440247171,
+          23.95119527942996
+        ],
+        "speed_mae": [
+          0.03502421640467389,
+          0.03129755846993052
+        ],
+        "yaw_mae": [
+          0.005130606571709415,
+          0.004974924981463122
+        ]
+      },
+      "regular": 567,
+      "routes_1_2": 16,
+      "matched_depths": {
+        "5": 36,
+        "10": 36,
+        "20": 32,
+        "30": 29,
+        "50": 24,
+        "80": 24
+      }
+    },
+    "d280": {
+      "group": "original",
+      "manifest": "70b9129ee069fc9c0820e38c9d58a47195353f4fd0a70ff10d1eb87cd9c33a17",
+      "evidence_sha256": "43805b64ce7ca4424933b770bdd74fd4e88059b607625782b632862adcdef217",
+      "all": {
+        "count": 2619,
+        "passed": 2374,
+        "end": {
+          "time": 2512,
+          "rim": 29,
+          "tilt": 78
+        },
+        "old": 2179,
+        "gained": 224,
+        "lost": 29,
+        "shared": 2150,
+        "ball_rms_mm": [
+          4.663650192635258,
+          4.432010079465763
+        ],
+        "ball_peak_mm": [
+          26.731873435846726,
+          23.452365335354678
+        ],
+        "speed_mae": [
+          0.034703750298625276,
+          0.02986856549373271
+        ],
+        "yaw_mae": [
+          0.004967245735804227,
+          0.004944370864241886
+        ]
+      },
+      "regular": 567,
+      "routes_1_2": 16,
+      "matched_depths": {
+        "5": 36,
+        "10": 36,
+        "20": 33,
+        "30": 29,
+        "50": 24,
+        "80": 24
+      }
+    }
+  },
+  "tilt": {
+    "d250": {
+      "nominal": {
+        "count": 76,
+        "end": {
+          "rim": 19,
+          "fallen": 44,
+          "lost": 13
+        },
+        "never_crossed": 0,
+        "finished_under_35": 0,
+        "passed": 0,
+        "other_pass": 0,
+        "stable_by_kind": {},
+        "returned": 0,
+        "over45": 70,
+        "clip_wheel_ms": {
+          "air": 12300.0,
+          "derated": 296.0,
+          "rated": 5222.0
+        },
+        "median_ms": {
+          "after_35_ms": 217.0,
+          "wheel_clip_ms": 150.0,
+          "both_wheels_clip_ms": 150.0,
+          "no_contact_ms": 16.0,
+          "one_contact_ms": 55.0
+        }
+      },
+      "torque": {
+        "count": 76,
+        "end": {
+          "rim": 29,
+          "time": 10,
+          "fallen": 25,
+          "lost": 12
+        },
+        "never_crossed": 16,
+        "finished_under_35": 10,
+        "passed": 0,
+        "other_pass": 0,
+        "stable_by_kind": {
+          "wave": 1,
+          "step": 2,
+          "groove": 2,
+          "pit": 1,
+          "rough": 1,
+          "downhill": 3
+        }
+      },
+      "speed": {
+        "count": 76,
+        "end": {
+          "rim": 28,
+          "fallen": 38,
+          "lost": 10
+        },
+        "never_crossed": 5,
+        "finished_under_35": 0,
+        "passed": 0,
+        "other_pass": 0,
+        "stable_by_kind": {}
+      },
+      "both": {
+        "count": 76,
+        "end": {
+          "rim": 30,
+          "time": 16,
+          "fallen": 22,
+          "lost": 8
+        },
+        "never_crossed": 25,
+        "finished_under_35": 15,
+        "passed": 0,
+        "other_pass": 0,
+        "stable_by_kind": {
+          "wave": 1,
+          "step": 4,
+          "groove": 4,
+          "pit": 2,
+          "rough": 1,
+          "downhill": 3
+        }
+      },
+      "first_failure": {
+        "ball_peak_mm": 9,
+        "speed_mae": 58,
+        "tilt": 9
+      }
+    },
+    "d280": {
+      "nominal": {
+        "count": 78,
+        "end": {
+          "rim": 21,
+          "fallen": 50,
+          "lost": 7
+        },
+        "never_crossed": 0,
+        "finished_under_35": 0,
+        "passed": 0,
+        "other_pass": 0,
+        "stable_by_kind": {},
+        "returned": 0,
+        "over45": 76,
+        "clip_wheel_ms": {
+          "air": 9587.0,
+          "derated": 293.0,
+          "rated": 9265.0
+        },
+        "median_ms": {
+          "after_35_ms": 240.5,
+          "wheel_clip_ms": 150.0,
+          "both_wheels_clip_ms": 150.0,
+          "no_contact_ms": 0.0,
+          "one_contact_ms": 12.0
+        }
+      },
+      "torque": {
+        "count": 78,
+        "end": {
+          "rim": 35,
+          "time": 19,
+          "lost": 6,
+          "fallen": 18
+        },
+        "never_crossed": 28,
+        "finished_under_35": 18,
+        "passed": 1,
+        "other_pass": 1,
+        "stable_by_kind": {
+          "downhill": 3,
+          "wave": 1,
+          "step": 1,
+          "groove": 10,
+          "pit": 1,
+          "uphill": 2
+        }
+      },
+      "speed": {
+        "count": 78,
+        "end": {
+          "rim": 30,
+          "fallen": 41,
+          "lost": 5,
+          "time": 2
+        },
+        "never_crossed": 7,
+        "finished_under_35": 2,
+        "passed": 0,
+        "other_pass": 0,
+        "stable_by_kind": {
+          "groove": 1,
+          "pit": 1
+        }
+      },
+      "both": {
+        "count": 78,
+        "end": {
+          "rim": 39,
+          "fallen": 13,
+          "time": 21,
+          "lost": 5
+        },
+        "never_crossed": 32,
+        "finished_under_35": 21,
+        "passed": 1,
+        "other_pass": 1,
+        "stable_by_kind": {
+          "downhill": 3,
+          "wave": 1,
+          "step": 3,
+          "groove": 10,
+          "pit": 2,
+          "uphill": 2
+        }
+      },
+      "first_failure": {
+        "ball_peak_mm": 6,
+        "speed_mae": 62,
+        "tilt": 10
+      }
+    }
+  }
+}

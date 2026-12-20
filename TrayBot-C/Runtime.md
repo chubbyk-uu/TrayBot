@@ -1,6 +1,8 @@
 # V1 原生仿真与控制工程
 
-本文件规定本地 Codex 要实现的程序。物理参数、符号和验收阈值以 [TrayBot-Design.md](TrayBot-Design.md) 和机械 JSON 为准。下列构建及运行命令是目标接口。当前包已能执行的检查见 [README.md](README.md)。
+这里记录 V1 的运行设计和后续扩展。原车的物理参数、符号和验收阈值见 [TrayBot-Design.md](TrayBot-Design.md)。首次编译和日常使用请看[工程手册](README.md)。
+
+当前默认底盘是 D250。程序先读 `traybot.json` 和 `boxes_mm.json`，再按 [hardware.json](hardware.json) 应用车型参数。D250 的左右轮各限 8 N·m，俯仰和横滚各限 4 N·m。用 `--hardware base` 可按原车参数运行。回放直接读取该场试验保存的配置。
 
 ## 1　最小可运行工程
 

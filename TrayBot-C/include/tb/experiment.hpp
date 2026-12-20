@@ -130,7 +130,10 @@ class Environment {
     End end = End::None;
     Sink *sink = nullptr;
     std::vector<TimeSample> times;
-    explicit Environment(const Model &);
+    // A diagnostic run can continue after the first lean violation. Never an input to the policy.
+    const bool observeTilt;
+    Us firstTilt = -1;
+    explicit Environment(const Model &, bool observeTilt = false);
     ResetResult reset(const Params &, const Scenario &);
     const Observation &observation() const { return obs; }
     const Frame &last() const { return frame; }

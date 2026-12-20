@@ -685,3 +685,89 @@ TEST(Inputs, ParkAfterDrive) {
     EXPECT_LT(speed.rms(), .001);
     EXPECT_LT(ball.maximum, .003);
 }
+TEST(Assembly, HardwareVariantsKeepShaftAndRebuildPlant) {
+    auto hardware = readJson("hardware.json");
+    auto base = readJson("traybot.json");
+    auto geom = readJson("boxes_mm.json");
+    auto original = assemble(base, geom);
+    for (auto name : {"d220", "d250", "d280"}) {
+        auto c = base;
+        selectHardware(c, hardware, name);
+        EXPECT_THROW(selectHardware(c, hardware, name), std::runtime_error);
+        for (int h : {630, 780, 1030}) {
+            SCOPED_TRACE(name);
+            SCOPED_TRACE(h);
+            c["tray_height_mm"] = h;
+            c["mast_mass_mode"] = "linear_density";
+            auto d = assemble(c, geom);
+            auto &p = d.p;
+            const auto &axle = d.boxes.at("axle_case"), &pack = d.boxes.at("drive_pack");
+            EXPECT_NEAR(axle.pos.z() + axle.size.z() / 2, pack.pos.z() - pack.size.z() / 2, 1e-12);
+            EXPECT_NEAR(p.hO + axle.pos.z() - axle.size.z() / 2, p.r - .025, 1e-12);
+            EXPECT_NEAR(p.wheelI, .5 * d.boxes.at("wheel_L").mass * p.r * p.r, 1e-12);
+            EXPECT_NEAR(p.hO + p.surface, h * .001, 1e-12);
+            EXPECT_FALSE(p.lqr.K.isApprox(original.p.lqr.K));
+            double rating = hardware.at(name).at("wheel_motor").at("continuous");
+            EXPECT_DOUBLE_EQ(p.wheel.limit, rating);
+            EXPECT_DOUBLE_EQ(p.gimbal.limit, 4.);
+            EXPECT_NEAR(p.wheel.capacity(370 / rpm, 9.), rating * .5, 1e-12);
+            EXPECT_DOUBLE_EQ(p.wheel.capacity(425 / rpm, 9.), 0.);
+            EXPECT_DOUBLE_EQ(p.wheel.capacity(425 / rpm, -9.), rating);
+            Model m(d, Fixture::Free);
+            m.verify(d);
+            int id = index(m.m.get(), mjOBJ_GEOM, "axle_case");
+            EXPECT_GT(m.m->geom_contype[id], 0);
+            EXPECT_EQ(m.m->geom_bodyid[id], m.base);
+        }
+    }
+    auto c = base;
+    c["wheel_motor"]["continuous"] = 6.;
+    EXPECT_THROW(assemble(c, geom), std::runtime_error);
+    selectHardware(c, hardware, "d280");
+    c["drive_pack"]["bottom_mm"] = 136;
+    EXPECT_THROW(assemble(c, geom), std::runtime_error);
+    EXPECT_THROW(selectHardware(base, Json{{"bad", {{"motion", 1}}}}, "bad"), std::runtime_error);
+}
+TEST(Assembly, DiagnosticDriveChangesOnlyTheSelectedCurve) {
+    auto c = readJson("traybot.json");
+    selectHardware(c, readJson("hardware.json"), "d250");
+    c["wheel_motor"]["continuous"] = c["wheel_motor"]["peak"] = 6;
+    auto geom = readJson("boxes_mm.json");
+    auto ref = assemble(c, geom).p;
+    c["drive_probe"] = "speed";
+    EXPECT_THROW(assemble(c, geom), std::runtime_error);
+    c["road"] = Json::object();
+    for (std::string name : {"torque", "speed", "both"}) {
+        c["drive_probe"] = name;
+        auto p = assemble(c, geom).p;
+        EXPECT_DOUBLE_EQ(p.wheel.limit, name == "speed" ? 6. : 8.);
+        EXPECT_DOUBLE_EQ(p.wheel.knee, (name == "torque" ? 320. : 420.) / rpm);
+        EXPECT_DOUBLE_EQ(p.wheel.noLoad, (name == "torque" ? 420. : 560.) / rpm);
+        EXPECT_DOUBLE_EQ(p.wheel.armature, ref.wheel.armature);
+        EXPECT_DOUBLE_EQ(p.gimbal.limit, ref.gimbal.limit);
+        EXPECT_DOUBLE_EQ(p.mass, ref.mass);
+        EXPECT_EQ(p.lqr.K, ref.lqr.K);
+    }
+}
+TEST(Assembly, D250ContinuousWheelRatings) {
+    auto c = readJson("traybot.json");
+    selectHardware(c, readJson("hardware.json"), "d250");
+    auto geom = readJson("boxes_mm.json");
+    const auto ref = assemble(c, geom).p;
+    for (double rating : {6., 7., 8.}) {
+        c["wheel_motor"]["continuous"] = c["wheel_motor"]["peak"] = rating;
+        auto d = assemble(c, geom);
+        const auto &p = d.p;
+        EXPECT_EQ(p.lqr.K, ref.lqr.K);
+        EXPECT_DOUBLE_EQ(p.mass, ref.mass);
+        EXPECT_DOUBLE_EQ(p.wheel.armature, ref.wheel.armature);
+        EXPECT_DOUBLE_EQ(p.wheel.capacity(0, 12), rating);
+        EXPECT_NEAR(p.wheel.capacity(370 / rpm, 12), rating * .5, 1e-12);
+        EXPECT_DOUBLE_EQ(p.wheel.capacity(450 / rpm, -12), rating);
+        EXPECT_DOUBLE_EQ(p.gimbal.limit, 4.);
+        Model m(d, Fixture::Free);
+        m.verify(d);
+    }
+    c["wheel_motor"]["continuous"] = c["wheel_motor"]["peak"] = 9;
+    EXPECT_THROW(assemble(c, geom), std::runtime_error);
+}

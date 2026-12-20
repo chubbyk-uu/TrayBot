@@ -34,7 +34,7 @@ V2 仅替换 V1 的 100 Hz 运动与稳球外环。选择 `--controller mpc`，�
 
 每个外环周期写入 mpc.csv。t_us 为取结果的决策时刻，source_us 为该预测的观测时刻。status 记录是否已求解、等待、缺测、超时、无解、无效或过期，submitted 标记是否提交了新任务。solve_us 是求解耗时，turnaround_us 包含排队。iterations、residual、objective 分别为迭代次数、相对最优性残差和目标值，blend 为接入比例。accel、yaw_cmd、nx、ny 为实际选择的外环请求。其后八列依次是球位、速度、角度、角速度、线加速度、力矩、加加速度和角加速度的最大预测松弛，单位为 SI。最后两组状态给出源观测后 10 与 400 ms 的预测。调用 `python tools/prediction.py 路径` 离线对齐评测真值，生成 prediction.json。
 
-默认延迟下首拍没有红外帧，下一拍首次提交，20 ms 才开始消费结果。报表把初始化与求解故障分开。命令 `./build/traybot demo --controller mpc --headless --speed 1 --mpc-budget-us 1` 为故障注入，用于验证求解超时和回退。用 `bash tools/mpc-acceptance.sh run/my-mpc` 批量运行。此脚本另需约 7 GiB 磁盘。正常实时窗口基准另用 `./build-ui/traybot bench --controller mpc`。
+默认延迟下首拍没有红外帧，下一拍首次提交，20 ms 才开始消费结果。报表把初始化与求解故障分开。命令 `./build/traybot demo --controller mpc --headless --speed 1 --mpc-budget-us 1` 为故障注入，用于验证求解超时和回退。用 `bash tools/mpc-acceptance.sh run/my-mpc` 批量运行。脚本按当前默认底盘 D250 运行，另需约 7 GiB 磁盘。复现原版 V2 的整套验收时使用 `v2.0.0` 标签。正常实时窗口基准另用 `./build-ui/traybot bench --controller mpc`。
 
 ### 冲击时如何解释回退
 

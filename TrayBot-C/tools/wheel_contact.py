@@ -145,14 +145,17 @@ def trial(args, job):
     case, cmd = job
     with tempfile.TemporaryDirectory(dir=args.tmp) as work:
         target = Path(work) / "episode"
-        result = subprocess.run([args.exe, *cmd, "--out", target], cwd=ROOT)
+        command = [*cmd, "--hardware", args.hardware]
+        result = subprocess.run([args.exe, *command, "--out", target], cwd=ROOT)
         m = json.loads((target / "metrics.json").read_text())
         if result.returncode != int(not m["pass"]):
             raise ValueError(f"{case} 仿真退出码异常")
-        summarize(("contact", case, "mpc21", cmd), m)
+        if m["trial"].get("hardware", "base") != args.hardware:
+            raise ValueError("底盘与试验配置不一致")
+        summarize(("contact", case, "mpc21", command), m, wheel_limit=args.wheel_limit)
         counts, events = analyze(target / "telemetry.csv", m, case)
         row = {"case": case, "pass": m["pass"], "end": m["end"],
-               "covered": m["road"]["covered"], "cmd": shlex.join(cmd),
+               "covered": m["road"]["covered"], "cmd": shlex.join(command),
                "replay_sha256": m["replay_sha256"], **counts}
         return row, events, counts
 
@@ -188,7 +191,10 @@ def main():
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--tmp", type=Path)
     parser.add_argument("--varied", action="store_true", help="另测 96 局连续随机参数的台阶与凹槽")
+    catalog = json.loads((ROOT / "hardware.json").read_bytes())
+    parser.add_argument("--hardware", choices=["base", *catalog], default="d250")
     args = parser.parse_args()
+    args.wheel_limit = 4 if args.hardware == "base" else catalog[args.hardware]["wheel_motor"]["continuous"]
     args.exe = args.exe.resolve()
     if not args.exe.is_file() or args.jobs < 1 or not args.out.resolve().is_relative_to(ROOT / "run"):
         parser.error("请检查程序、并发数与 run 下的新输出目录")

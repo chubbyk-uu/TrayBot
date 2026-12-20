@@ -9,7 +9,7 @@ sudo apt-get update
 sudo apt-get install git ca-certificates
 git clone https://github.com/chubbyk-uu/TrayBot.git
 cd TrayBot
-bash restore.sh --apt --gui --reports
+bash restore.sh --apt --gui
 ~~~
 
 `restore.sh` 默认下载并检查 MuJoCo 4.2.0，配置 Release 构建，验证 `results/` 的 14 个基线文件并执行无窗口 CTest。C++ 运行时独立于 Python 和 Conda。初次安装需要网络，下载遵循当前终端的代理配置。系统依赖与手动构建命令见[工程手册](../README.md#构建)。
@@ -29,6 +29,14 @@ bash restore.sh --apt --gui --reports
 ~~~
 
 同名目录有数据时请选用新的输出名。模拟器的 `metrics.json` 给出任务成败和指标，原生复验看 `replay.json`。图形版可以用 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`。实际显卡、帧率与帧间隔在 `graphics.json`，实时率在 `metrics.json`。新的显卡与驱动要实测。键盘模式可用 `./build-ui/traybot drive --input keyboard`。
+
+## 在新机器上复测 D250
+
+当前代码、机械参数和试验清单都在 Git 里。用 `--controller mpc21` 选择 V2.1，省略车型参数就是 D250，每轮 8 N·m。要重现第一轮底盘对照，加 `--wheel-nm 6`。要换回最早的 220 mm 轮径，用 `--hardware base`。
+
+- [三档扭矩试验](Torque.md#复验)给出了过槽示例和完整重跑命令。三档共 7,857 场，统计结果可以和 [d250-torque.json](../reference/d250-torque.json) 逐项比较。
+- [托盘响应表](../reference/d250-servo.tsv)记录了 240 场试验的球距、姿态、跟踪误差和回放摘要。只看数据和图表，可以直接打开[试验说明](Torque.md)。
+- 下面的 `reproduce.py` 和 `tools/v21.py` 自动选择原车，复现历史结果时不受默认底盘变动影响。
 
 ## 批量复验
 
@@ -57,7 +65,7 @@ python3 tools/reproduce.py verify all --jobs 4 --out run/check-all
 - Git 中的 `v2.0.0` 标记原验收快照。使用手柄运动档和右摇杆镜头控制时请构建主分支，见[窗口操作](../README.md#窗口操作)。校验历史 `run/validated/recovery/frozen.sha256` 时使用该标签或原始源码包。日常在主分支用 `sha256sum -c reference/baseline.sha256` 核对机械基线。
 - [原始 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 含源码 ZIP、证据 ZIP 与两包的 SHA-256。证据包独立解压后双击 `打开报告.html` 即可浏览 23 个报告页、球距查询、6 组交互曲线和 6 段视频。只看报告无需构建。
 - 在 `TrayBot-C/` 运行 `python3 tools/restore_reports.py` 可单独取回报告。已有压缩包时用 `python3 tools/restore_reports.py --archive /path/to/TrayBot-V1-V2-Final-Evidence.zip`。工具按仓库清单校验，已有的相同文件跳过，发现冲突先退出。临时下载文件用完自动回收，建议预留 2 GiB。
-- 证据包提供全部 10,476 局的试验计划、逐局指标及 44 局原生复验输入。其余逐帧数据可用上面的 `run` 命令按需复原。首次开发的调参中间目录和旧构建缓存已清理，`STATUS.md` 的历史命令保留当时路径。
+- 证据包提供全部 10,476 局的试验计划、逐局指标及 44 局原生复验输入。只看网页或运行 `reproduce.py audit` 用不到 `replay.bin`。如果已经清掉这些回放文件，运行下面两条 `evidence.py` 命令前先用 `python3 tools/restore_reports.py` 补齐。其余逐帧数据可用上面的 `run` 命令按需复原。首次开发的调参中间目录和旧构建缓存已清理，`STATUS.md` 的历史命令保留当时路径。
 
 ~~~bash
 python3 tools/reproduce.py audit
@@ -71,23 +79,26 @@ python3 tools/evidence.py --verify-drives run/check-driving
 
 在新机器上按[逐轮离地试验](WheelContact.md#复核命令)重跑即可。正式控制器、路测清单、两组离地诊断的统计摘要和 544 局留出工况的生成程序均随 Git 提交。V2.1 的复测不需要下载 V1、V2 报告包。
 
-2026-12-20 收尾时，原开发机另外保留下列文件。它们不随 Git 或 `v2.0.0` 发布。
+开发机还保留了下面的原始数据。它们不随 Git 或 `v2.0.0` 发布。
 
 | 本地路径 | 保留的内容 |
 |---|---|
 | `run/goal90/contact-study.tar.gz` | 未采纳的补偿方案、复建脚本、3,163 局配对结果、消融和离地事件。复建方法见包内 `frozen-study/README.md` |
 | `run/drive-traces.tar.zst` | 16 段手柄实驾的大文件，包括原始回放、遥测及模型。输入、指标与操作事件仍在各自的原目录 |
 | `run/impact-traces.tar.zst` | 10 份冲击试验完整轨迹，另含 15 局历史开发试验各自末尾 5,000 行遥测及原有事件表 |
+| `run/v22-study.tar.zst` | 原车倾角试验、两种轮端反馈的源码副本、逐场结果和失败片段 |
+| `run/hardware-study/`、`run/d250-torque/` | 底盘和扭矩试验的配置、输入、逐场指标与失败片段。可从源码重建的逐帧数据已清理 |
 | `run/test-notes.tar.zst` | 早期筛选脚本、统计表和重复验收的记录，用于核对历史开发过程 |
 
 从 `TrayBot-C/` 运行以下命令校验本地归档。查看 `run/*.list` 可定位单个文件，解压到新目录可避免覆盖后续实验。
 
 ~~~bash
-(cd run && sha256sum -c drive-traces.sha256 impact-traces.sha256 test-notes.sha256)
+(cd run && sha256sum -c drive-traces.sha256 impact-traces.sha256 test-notes.sha256 v22-study.sha256)
 dest=$(mktemp -d run/study.XXXXXXXX)
 tar -xzf run/goal90/contact-study.tar.gz -C "$dest"
 (cd "$dest" && sha256sum -c study.sha256)
 tar --zstd -xf run/impact-traces.tar.zst -C "$dest"
+tar --zstd -xf run/v22-study.tar.zst -C "$dest"
 ~~~
 
 如需将实驾大文件放回现有的原始目录，先确认 `run/drive-traces.list` 中的文件尚未恢复，再运行 `tar --zstd --keep-old-files -xf run/drive-traces.tar.zst -C run`。历史实驾由当时的不同开发版本生成。核对正式版本时，应使用 Git 中的参考清单。

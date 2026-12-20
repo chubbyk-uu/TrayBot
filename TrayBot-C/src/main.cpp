@@ -17,12 +17,18 @@ void help() {
   drive --drive-profile standard|sport   manual speed and steering response (default standard)
   drive --terrain arena [--spawn center|slope|cross|wave|mixed|grip|step|groove|pit|ripple|gravel]
   drive --impact-guard                  optional rough-road speed guard (mpc21 sport)
+  road --impact-feedback              experimental pitch feedback for mpc21 recovery
+  road --weighted-feedback            weight that feedback by load and predicted ball offset
+  road --observe-tilt                   continue after 35 deg for analysis, retain strict grade
+  road --probe-drive torque|speed|both  diagnostic only, requires --hardware and --observe-tilt
   drive|road --gimbal-tau-ms MS         first-order torque response (default 0)
   drive --headless --inputs DIR --duration-s S   apply recorded inputs.csv on the simulation clock
   sweep --all-heights --both-modes
   bench                          warm-up + 5 trials per mode, --headless skips GUI
   replay --run DIR               replay a recorded episode; --verify re-integrates
 Options:
+  --hardware base|d220|d250|d280  default d250; base uses the original traybot.json
+  --wheel-nm 6|7|8                 D250 continuous rating per wheel, no peak boost
   --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
   --controller classical|mpc|mpc21  --mpc-budget-us N  --margin-mm MM
   --stabilization standard|adaptive|recovery    recovery by default
@@ -43,7 +49,11 @@ template <class T> T number(std::string_view text) {
 }
 Options parse(int argc, char **argv, Json &c) {
     Road road;
-    std::string spawn;
+    // The same physical road must stay in place when comparing track widths.
+    const double roadTrack = c.at("track");
+    std::string spawn, driveProbe;
+    bool hardwareSelected = false;
+    int wheelNm = 0;
     bool roadOption = false;
     bool roadSelected = false, explicitManeuver = false, seedRange = false, fixedLatency = false;
     Options o;
@@ -62,7 +72,22 @@ Options parse(int argc, char **argv, Json &c) {
             require(i + 1 < argc, "missing value for " + a);
             return argv[++i];
         };
-        if (a == "--spawn") {
+        if (a == "--hardware") {
+            require(o.command != "replay" && !hardwareSelected, "invalid or repeated hardware");
+            hardwareSelected = true;
+            const auto name = next();
+            if (name != "base")
+                selectHardware(c, readJson("hardware.json"), name);
+        } else if (a == "--wheel-nm") {
+            require(o.command != "replay" && !wheelNm, "invalid or repeated wheel rating");
+            wheelNm = number<int>(next());
+            require(wheelNm >= 6 && wheelNm <= 8, "use 6, 7 or 8 Nm for D250");
+        } else if (a == "--probe-drive") {
+            require(driveProbe.empty(), "repeated drive probe");
+            driveProbe = next();
+            require(driveProbe == "torque" || driveProbe == "speed" || driveProbe == "both",
+                    "invalid drive probe");
+        } else if (a == "--spawn") {
             spawn = next();
             require(!spawn.empty(), "empty spawn");
         } else if (a == "--terrain") {
@@ -115,7 +140,14 @@ Options parse(int argc, char **argv, Json &c) {
             roadOption = roadSelected = true;
         } else if (a == "--out")
             o.out = next();
-        else if (a == "--headless")
+        else if (a == "--impact-feedback" || a == "--weighted-feedback") {
+            require(o.impactFeedback == ImpactFeedback::Off, "choose only one impact feedback variant");
+            o.impactFeedback =
+                a == "--impact-feedback" ? ImpactFeedback::Pitch : ImpactFeedback::Weighted;
+        } else if (a == "--observe-tilt") {
+            require(o.command == "road", "--observe-tilt is for offline road trials");
+            o.observeTilt = true;
+        } else if (a == "--headless")
             o.headless = true;
         else if (a == "--run")
             o.run = next();
@@ -241,6 +273,13 @@ Options parse(int argc, char **argv, Json &c) {
         } else
             throw std::invalid_argument("unknown argument " + a);
     }
+    if (!hardwareSelected && o.command != "replay")
+        selectHardware(c, readJson("hardware.json"), "d250");
+    if (wheelNm) {
+        require(c.value("hardware", "") == "d250", "--wheel-nm requires D250");
+        auto &motor = c.at("wheel_motor");
+        motor["continuous"] = motor["peak"] = wheelNm;
+    }
     require(spawn.empty() || road.arena(), "--spawn needs --terrain arena");
     if (road.arena()) {
         require(o.command == "drive" && !roadOption && !explicitManeuver,
@@ -266,7 +305,7 @@ Options parse(int argc, char **argv, Json &c) {
                 "straight requires zero yaw");
         if (o.maneuver != Maneuver::Straight && o.roadYaw.value_or(1.) != 0)
             road.halfWidth = std::ceil(road.speed * 7 + 1);
-        road.configure(c.at("track"));
+        road.configure(roadTrack);
         c["road"] = road.config();
     }
     require(o.edge >= 0 && o.edge <= 1 && o.drop >= 0 && o.drop <= 1 && o.jitter >= 0 && o.jitter <= 100,
@@ -281,7 +320,19 @@ Options parse(int argc, char **argv, Json &c) {
     require(!o.showAxes || (o.command == "replay" && !o.verify),
             "--illustrate is a separate replay visualization");
     require(!o.verify || o.command == "replay", "--verify requires replay");
+    if (!driveProbe.empty()) {
+        require(o.command == "road" && o.observeTilt && c.contains("hardware") &&
+                    c.at("wheel_motor").at("continuous") == 6 &&
+                    o.controller == "mpc21" && o.stabilization == "recovery" &&
+                    o.impactFeedback == ImpactFeedback::Off && o.mode == Mode::ClosedLoop,
+                "drive probe needs road --hardware NAME --observe-tilt --controller mpc21");
+        c["drive_probe"] = driveProbe;
+    }
     require(o.command != "replay" || !o.run.empty(), "replay needs --run DIR");
+    require(o.impactFeedback == ImpactFeedback::Off ||
+                (o.command == "road" && o.controller == "mpc21" && o.stabilization == "recovery" &&
+                 o.mode == Mode::ClosedLoop),
+            "impact feedback requires road --controller mpc21 --stabilization recovery");
     require(!c.value("impact_guard", false) || (o.command == "drive" && o.controller == "mpc21" &&
                                                 c.value("drive_profile", "standard") == "sport"),
             "--impact-guard requires drive --controller mpc21 --drive-profile sport");

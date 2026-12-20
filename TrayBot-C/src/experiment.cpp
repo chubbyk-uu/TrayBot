@@ -21,7 +21,8 @@ void Cost::add(const Frame &f, bool motor, double period) noexcept {
     touches += t.rim;
     falls += f.end == End::Angle || f.end == End::Ground;
 }
-Environment::Environment(const Model &sim) : model(sim), d(sim.data()) {
+Environment::Environment(const Model &sim, bool observe)
+    : model(sim), d(sim.data()), observeTilt(observe) {
     sphereGeom = index(model.m.get(), mjOBJ_GEOM, "ball");
     sphereV = model.fixture == Fixture::Locked
                   ? -1
@@ -48,6 +49,7 @@ ResetResult Environment::reset(const Params &params, const Scenario &sc) {
     pending = {};
     counts = {};
     end = End::None;
+    firstTilt = -1;
     filter = {};
     queued = 0;
     latest = {};
@@ -306,6 +308,8 @@ void Environment::truth() noexcept {
             t.groundGeom = ground;
         }
     }
+    if (t.lean > 35 * deg && firstTilt < 0)
+        firstTilt = obs.now_us;
     if (!std::isfinite(t.lean + local.norm() + t.forward + t.yaw) ||
         std::abs(d->time - seconds(obs.now_us)) > 1e-6)
         end = End::Numeric;
@@ -315,7 +319,7 @@ void Environment::truth() noexcept {
         end = End::Lost;
     else if (t.ground)
         end = End::Ground;
-    else if (t.lean > 35 * deg)
+    else if (!observeTilt && firstTilt >= 0)
         end = End::Angle;
     // In free flight beyond the finite arena the ball can fall with the deck.
     // Neither the local ball radius nor the lean angle reliably detects that exit.

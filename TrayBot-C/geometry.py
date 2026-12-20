@@ -8,6 +8,19 @@ def read(name):
 def need(ok,text):
     if not ok: raise ValueError(text)
 
+def hardware(c,name,wheel_nm=None):
+    if name=='base':
+        need(wheel_nm is None,'--wheel-nm requires D250')
+        return c
+    spec=read('hardware.json')[name]
+    allowed={'drive_pack','axle_case','wheel_radius','wheel_mass','track',
+             'reflected_inertia_per_wheel','wheel_motor'}
+    need(bool(spec) and set(spec)<=allowed and 'hardware' not in c,'invalid hardware profile')
+    if wheel_nm is not None:
+        need(name=='d250' and wheel_nm in (6,7,8),'use 6, 7 or 8 Nm for D250')
+        spec['wheel_motor'].update(continuous=wheel_nm,peak=wheel_nm)
+    return {**c,**spec,'hardware':name}
+
 def assemble(c,h,mode):
     need(c['range_mm'][0]<=h<=c['range_mm'][1] and 630<=h<=1030,'H must be 630..1030 mm')
     need(mode in ['fixed_mass','linear_density'],'Unknown mass mode')
@@ -29,6 +42,19 @@ def assemble(c,h,mode):
     B['drive_pack']=('F',pack['mass'],np.array([0.,0.,bottom+ds[2]*.5-o]),ds)
     r=c['wheel_radius']*1000;w=1000*c['wheel_width'];track=1000*c['track']
     need((track-w-ds[1])/2>=3 and bottom>=30,'wheel-to-drive gap or ground clearance')
+    if 'axle_case' in c:
+        axle=c['axle_case']; dims=np.array(axle['size_mm'],float)
+        need(np.all(dims>0) and dims[0]<=ds[0] and (track-w-dims[1])/2>=3 and
+             bottom-dims[2]>=30 and axle['mass']>0,'axle case clearance')
+        B['axle_case']=('F',axle['mass'],np.array([0.,0.,bottom-dims[2]*.5-o]),dims)
+    seat=B.get('axle_case',B['drive_pack'])
+    need(seat[3][2]/2-abs(r-o-seat[2][2])>=18-1e-6 and seat[3][0]>=36,
+         'axle outside bearing housing')
+    wheel_ceiling=8 if c.get('hardware')=='d250' else 6 if 'hardware' in c else 4
+    for part,ceiling in [('wheel_motor',wheel_ceiling),('tray_motor_each',4)]:
+        a=c[part]
+        need(0<a['continuous']<=min(ceiling,a['peak']) and 0<a['knee_rpm']<a['no_load_rpm'],
+             'invalid continuous motor curve')
     for k,sign in [('wheel_L',1),('wheel_R',-1)]:
         B[k]=('W',c['wheel_mass'],np.array([0.,sign*track/2,r-o]),np.array([2*r,w,2*r]))
     return B,o,L,data['mating_faces_only']

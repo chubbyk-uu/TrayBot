@@ -52,6 +52,7 @@ struct Lqr {
 };
 Lqr solveLqr(double mass, double ml, double inertia, double r, double wheelI, double jr, double g,
              double dt);
+enum class ImpactFeedback { Off, Pitch, Weighted };
 struct Params {
     bool adaptive = false, recovery = false;
     Rates rate{};
@@ -61,6 +62,7 @@ struct Params {
     double yawAccel{1.}, yawJerk{4.}, lateralAccel{};
     double standardSpeed{};
     bool sportDrive = false, enhanced = false, impactGuard = false;
+    ImpactFeedback impactFeedback = ImpactFeedback::Off;
     double servoFrequency() const noexcept { return enhanced ? 39. : 20.; }
     double soft{}, hard{}, jointSpeed{}, jointAccel{}, ml{}, inertia{}, mass{}, wheelI{}, ballMass{},
         offsetMass{};
@@ -123,7 +125,7 @@ struct Prediction {
 struct ControlInfo {
     Prediction prediction{};
     WheelSupport support{};
-    Vec2 angles{}, accel{};
+    Vec2 angles{}, accel{}, trayTarget{};
     double desiredPitch{}, distance{}, demandV{}, demandYaw{};
     bool degraded{}, limited{}, guarded{};
     bool steeringRecovery{}, brakingRecovery{}, rollRecovery{}, pitchRecovery{}, loadResponse{};
@@ -158,6 +160,8 @@ struct Classical : Controller {
     MotorCommand held{};
     ControlInfo info{};
     SupportObserver supportObserver{};
+    double shockLevel{}, lateralRisk{};
+    double impactTorque(const Observation &, double pitchError, double rateError) noexcept;
     V2 target = V2::Zero(), rate = V2::Zero(), correction = V2::Zero();
     double pivotCorrection{};
     Us lateralUntil = -1;

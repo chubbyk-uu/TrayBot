@@ -96,6 +96,7 @@ void Classical::reset(const Reset &) noexcept {
     held = {};
     info = {};
     supportObserver = {};
+    shockLevel = lateralRisk = 0;
     pivotCorrection = 0;
     lateralUntil = -1;
     rollUntil = -1;
@@ -205,6 +206,7 @@ void Classical::tray(const Observation &o) noexcept {
     if (std::abs(baseRoll) > 1e-7)
         n = rx(-baseRoll) * n;
     target = {std::atan2(n.x(), n.z()), std::atan2(-n.y(), std::hypot(n.x(), n.z()))};
+    info.trayTarget = pairOf(target); // Before the joint angle, rate and acceleration limits.
     V2 ref = eigen(info.angles);
     double dt = seconds(p.rate.inner), a = p.jointAccel;
     for (int k = 0; k < 2; k++) {
@@ -481,6 +483,38 @@ double Classical::recoverHeading(const Observation &o, double differential) noex
     double target = clip(requested - course.error * (.25 / blendTime) - lateral, p.yawNom);
     return differential + course.blend * (10. * (target - yaw) - differential);
 }
+// Experimental feedback for a transient disturbance. The two leaky peak
+// detectors use the natural time scale of the configured pendulum. A yaw
+// impulse or a growing bank reserves authority for lateral recovery.
+double Classical::impactTorque(const Observation &o, double pitchError, double rateError) noexcept {
+    const auto &s = info.support;
+    if (!s.valid || o.now_us <= 150000)
+        return 0;
+    const double tau = std::sqrt(p.inertia / (p.ml * p.g));
+    const double dt = seconds(p.rate.inner);
+    const double shock = std::abs(o.sensors.body.specific_force[2] / p.g - 1.);
+    const double excitation = (s.airborne[0] || s.airborne[1]) ? 1. : shock;
+    shockLevel = std::max(std::clamp((excitation - .4) / .55, 0., 1.), shockLevel - dt / (3 * tau));
+
+    const double rollSpeed = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
+    const double projected = bank + tau * rollSpeed;
+    const double turn = o.forward_mps * (o.yaw_radps - info.demandYaw);
+    // Quasi-static tipping acceleration provides a scale, not a stability guarantee.
+    const double tip = p.g * .5 * p.track / (p.r + p.ml / p.mass);
+    const double risk = (std::abs(turn) + p.g * std::abs(projected)) / tip;
+    lateralRisk = std::max(risk, lateralRisk - .5 * (dt / tau));
+    double weight = std::min(1., 2. * shockLevel) * std::clamp(1. - lateralRisk / .65, 0., 1.);
+    if (p.impactFeedback == ImpactFeedback::Weighted) {
+        // A sustained load can require steady lean. Leave the nominal controller
+        // in charge there and whenever the ball needs the available authority.
+        if (!o.ball.axis_valid[0] || !o.ball.axis_valid[1])
+            return 0;
+        const double reach = (eigen(o.ball.xy) + tau * eigen(o.ball.velocity)).norm();
+        weight *= std::clamp(1. - std::abs(loadTorque) / 1.5, 0., 1.);
+        weight *= std::clamp(1. - reach / .05, 0., 1.);
+    }
+    return -.5 * p.lqr.K[1] * weight * (pitchError + tau * rateError);
+}
 void Classical::wheels(const Observation &o) noexcept {
     Eigen::Vector4d x{o.distance_m - info.distance, o.pitch_rad - info.desiredPitch,
                       o.forward_mps - axleSpeed, o.pitch_rate - tiltRate};
@@ -534,6 +568,8 @@ void Classical::wheels(const Observation &o) noexcept {
         }
         common += flight * 9. * clip((o.pitch_rate - tiltRate) / .4, 1.);
     }
+    if (p.impactFeedback != ImpactFeedback::Off)
+        common += impactTorque(o, x[1], x[3]);
     if (stage == Stage::Drive && p.enhanced && p.sportDrive && o.now_us < spinUntil &&
         o.now_us < lateralUntil) {
         // When wheel speeds disagree with the gyro, a rising bank makes the

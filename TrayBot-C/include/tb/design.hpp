@@ -31,6 +31,7 @@ struct Design {
     Params controllerParams() const;
     Group group(char c) const { return groups.at(c); }
 };
+void selectHardware(Json &config, const Json &catalog, const std::string &name);
 Design assemble(Json config, const Json &boxes);
 enum class Fixture { Free, Locked, Base, Slope };
 } // namespace traybot

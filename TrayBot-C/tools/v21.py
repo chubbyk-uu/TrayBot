@@ -45,15 +45,45 @@ def simulate(item, args, stop, command=None):
     _, suite, _, case = name.split("/")
     cmd = list(command) if command is not None else options(name)
     cmd[3] = "mpc21"
+    if args.impact_feedback:
+        cmd.append("--impact-feedback")
+    if args.weighted_feedback:
+        cmd.append("--weighted-feedback")
+    hardware = getattr(args, "hardware", None)
+    if hardware:
+        cmd.extend(["--hardware", hardware])
+    if getattr(args, "wheel_nm", None):
+        cmd.extend(["--wheel-nm", str(args.wheel_nm)])
     dest = args.out / name
     with tempfile.TemporaryDirectory(dir=args.tmp) as work:
         target = Path(work) / "trial"
         try:
-            ret = subprocess.run([args.exe, *cmd, "--out", target], cwd=ROOT)
+            # Historical manifests keep their original command fingerprints.
+            legacy = [] if hardware else ["--hardware", "base"]
+            ret = subprocess.run([args.exe, *cmd, *legacy, "--out", target], cwd=ROOT)
             m = json.loads((target / "metrics.json").read_bytes())
             if ret.returncode != int(not m["pass"]) or m["trial"]["controller"] != "mpc21":
                 raise ValueError("退出码或控制器错误")
-            row = summarize((suite, case, "mpc21", cmd), m)
+            if (m["trial"].get("impact_feedback", False) != args.impact_feedback or
+                    m["trial"].get("weighted_feedback", False) != args.weighted_feedback):
+                raise ValueError("冲击反馈配置与试验计划不同")
+            if m["trial"].get("hardware") != hardware:
+                raise ValueError("机械配置与试验计划不同")
+            rating = 4.
+            if hardware:
+                config = json.loads((target / "manifest.json").read_bytes())["config"]
+                if any(config[k] != value for k, value in args.spec.items()):
+                    raise ValueError("实测模型与冻结的硬件参数不同")
+                rating = args.spec.get("wheel_motor", {}).get("continuous", 4.)
+                if m["trial"]["continuous_Nm"] != [rating, rating, 4., 4.]:
+                    raise ValueError("连续力矩与机械方案不同")
+            row = summarize((suite, case, "mpc21", cmd), m, wheel_limit=rating)
+            if getattr(args, "wheel_nm", None):
+                for field in ("contact_slip_rms_mps", "wheel_drive_peak_W",
+                              "wheel_brake_peak_W", "net_wheel_brake_peak_W"):
+                    row[field] = m[field]
+                row["wheel_drive_J"] = sum(m["cost"]["positive_J"][:2])
+                row["wheel_brake_J"] = -sum(m["cost"]["negative_J"][:2])
             for file, key in (("model.xml", "model_sha256"), ("replay.bin", "replay_sha256")):
                 if hashlib.sha256((target / file).read_bytes()).hexdigest() != row[key]:
                     raise ValueError(f"{file} 记录校验失败")
@@ -98,7 +128,10 @@ def main():
     parser.add_argument("--exe", type=Path, default=ROOT / "build/traybot")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--tmp", type=Path)
-    parser.add_argument("--verify", action="store_true", help="核对 V2.1 逐局轨迹摘要")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--impact-feedback", action="store_true", help="评估附加俯仰反馈，保持原评分")
+    modes.add_argument("--weighted-feedback", action="store_true", help="按负载与球偏移调节附加反馈")
+    modes.add_argument("--verify", action="store_true", help="核对 V2.1 逐局轨迹摘要")
     parser.add_argument("--keep", action="store_true", help="保留指定局的完整轨迹")
     parser.add_argument("--case", action="append", help="reference/road-cases.tsv 中的 V2 recovery id")
     args = parser.parse_args()

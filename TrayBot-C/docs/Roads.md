@@ -1,18 +1,20 @@
 # 托盘稳球与双轮越障
 
+本页用 V1、V2 的原车复现历史路测。`tools/roads.py` 自动选择原车。单独运行下面的示例时，去掉 `--hardware base` 就能在同一条路上试[当前默认的 D250](Torque.md)。
+
 先按 [README](../README.md) 构建。下面的命令从 `TrayBot-C/` 执行，省略 `--out` 时程序新建实验目录。`road` 是全释放无窗口工况，`demo` 和 `bench` 接受同一套路面参数。`drive` 的驾驶指令来自操作者，地图有明确边界。
 
 ## 最短复现
 
 ~~~bash
-./build/traybot road --controller classical --terrain step --side left --relief-mm 10
-./build/traybot road --controller mpc --terrain groove --length-m .10 --relief-mm 10 --sharp
-./build/traybot road --controller mpc --terrain pit --side right --relief-mm 20 --mesh-y-mm 25
-./build/traybot road --controller mpc --terrain wave --length-m 2 --relief-mm 30 --cycles 2
-./build/traybot road --controller classical --terrain uphill --grade-deg 12 --length-m 2.6 --maneuver turn
-./build/traybot road --controller mpc --terrain downhill --grade-deg 8 --length-m 2.4 --road-start-m 7.4 --maneuver brake --yaw-radps 0
-./build/traybot road --controller mpc --terrain flat --target-mps 3 --maneuver slalom --yaw-radps -.6
-./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8 --relief-mm 10 --speed 1
+./build/traybot road --hardware base --controller classical --terrain step --side left --relief-mm 10
+./build/traybot road --hardware base --controller mpc --terrain groove --length-m .10 --relief-mm 10 --sharp
+./build/traybot road --hardware base --controller mpc --terrain pit --side right --relief-mm 20 --mesh-y-mm 25
+./build/traybot road --hardware base --controller mpc --terrain wave --length-m 2 --relief-mm 30 --cycles 2
+./build/traybot road --hardware base --controller classical --terrain uphill --grade-deg 12 --length-m 2.6 --maneuver turn
+./build/traybot road --hardware base --controller mpc --terrain downhill --grade-deg 8 --length-m 2.4 --road-start-m 7.4 --maneuver brake --yaw-radps 0
+./build/traybot road --hardware base --controller mpc --terrain flat --target-mps 3 --maneuver slalom --yaw-radps -.6
+./build-ui/traybot demo --hardware base --controller mpc --terrain route --grade-deg 8 --relief-mm 10 --speed 1
 ~~~
 
 默认 H = 830 mm，固定立柱质量，车速 1.2 m/s。车辆在原点静止起步，沿 +X 行驶。地形相对世界固定。`--target-mps` 范围 0.2～3 m/s，超过 1.2 m/s 采用压力加速度上限 2 m/s²。`--speed` 调墙钟倍率。`--side left` 对应 +Y，`right` 对应 −Y，`both` 为两条轮迹。`--yaw-radps` 的正方向为左转，范围 ±0.6 rad/s。路测默认直行，显式 `--maneuver brake` 如需无转弯请同时加 `--yaw-radps 0`。

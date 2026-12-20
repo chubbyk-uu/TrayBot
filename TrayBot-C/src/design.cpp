@@ -53,6 +53,19 @@ static Rates schedule(const Json &c) {
             "incompatible sampling intervals");
     return t;
 }
+void selectHardware(Json &config, const Json &catalog, const std::string &name) {
+    require(!config.contains("hardware") && catalog.contains(name), "unknown or repeated hardware");
+    const auto &spec = catalog.at(name);
+    require(spec.is_object() && !spec.empty(), "empty hardware configuration");
+    for (const auto &[key, value] : spec.items()) {
+        require(key == "drive_pack" || key == "axle_case" || key == "wheel_radius" ||
+                    key == "wheel_mass" || key == "track" || key == "reflected_inertia_per_wheel" ||
+                    key == "wheel_motor",
+                "unsupported hardware override: " + key);
+        config[key] = value;
+    }
+    config["hardware"] = name;
+}
 Design assemble(Json c, const Json &geom) {
     Design d;
     d.config = c;
@@ -120,14 +133,32 @@ Design assemble(Json c, const Json &geom) {
         p.lateralAccel = positive(sport, "lateral_accel");
         require(p.vNom <= p.vStress && p.aNom <= p.aStress, "sport exceeds stress limits");
     }
-    auto motor = [](const Json &m, double inertia) {
+    auto motor = [](const Json &m, double inertia, double ceiling) {
         Motor a{positive(m, "continuous"), positive(m, "knee_rpm") / rpm,
                 positive(m, "no_load_rpm") / rpm, inertia};
-        require(a.limit <= 4 && a.knee < a.noLoad, "invalid continuous motor curve");
+        require(a.limit <= ceiling && a.limit <= positive(m, "peak") && a.knee < a.noLoad,
+                "invalid continuous motor curve");
         return a;
     };
-    p.wheel = motor(c.at("wheel_motor"), positive(c, "reflected_inertia_per_wheel"));
-    p.gimbal = motor(c.at("tray_motor_each"), positive(c.at("tray_motor_each"), "armature"));
+    // A separate wheel rating is only available on explicitly selected chassis.
+    // The actuator never draws on the transient peak, including during braking.
+    const double wheelCeiling = !c.contains("hardware") ? 4. : c.at("hardware") == "d250" ? 8. : 6.;
+    p.wheel = motor(c.at("wheel_motor"), positive(c, "reflected_inertia_per_wheel"), wheelCeiling);
+    p.gimbal = motor(c.at("tray_motor_each"), positive(c.at("tray_motor_each"), "armature"), 4.);
+    if (c.contains("drive_probe")) {
+        // Counterfactual curves for diagnosis only. Keep the physical BOM,
+        // control gains, commands, gear inertia and shared limiter unchanged.
+        const auto &probe = c.at("drive_probe");
+        require(c.contains("road") && c.contains("hardware") && p.wheel.limit == 6. &&
+                    (probe == "torque" || probe == "speed" || probe == "both"),
+                "invalid drive probe configuration");
+        if (probe != "speed")
+            p.wheel.limit = 8.;
+        if (probe != "torque") {
+            p.wheel.knee = 420. / rpm;
+            p.wheel.noLoad = 560. / rpm;
+        }
+    }
     auto add = [&](std::string n, char g, double m, const V3 &pos, const V3 &size) {
         require(m >= 0 && std::isfinite(m) && pos.allFinite() && size.allFinite() && size.minCoeff() > 0,
                 "invalid box " + n);
@@ -166,6 +197,20 @@ Design assemble(Json c, const Json &geom) {
     require(d.mast > 0 && bottom >= .03 && (p.track - d.width - size.y()) * .5 >= .003,
             "drive clearance");
     add("drive_pack", 'F', positive(pack, "mass"), {0, 0, bottom + size.z() * .5 - p.hO}, size);
+    // A stepped housing has a narrower, load-bearing axle case directly under
+    // the main cabinet. Both are physical solids in the same rigid body.
+    if (c.contains("axle_case")) {
+        const auto &axle = c.at("axle_case");
+        V3 dims = .001 * v3(axle.at("size_mm"));
+        require(dims.x() <= size.x() && (p.track - d.width - dims.y()) * .5 >= .003 &&
+                    bottom - dims.z() >= .03,
+                "axle case clearance");
+        add("axle_case", 'F', positive(axle, "mass"), {0, 0, bottom - dims.z() * .5 - p.hO}, dims);
+    }
+    const auto &seat = d.boxes.at(c.contains("axle_case") ? "axle_case" : "drive_pack");
+    const double axleOffset = std::abs(p.r - p.hO - seat.pos.z());
+    require(seat.size.z() * .5 - axleOffset >= .018 - 1e-9 && seat.size.x() >= .036,
+            "axle outside bearing housing");
     double m =
         positive(col, "kg") * (d.mode == "fixed_mass" ? 1 : 1000 * d.mast / positive(col, "length_mm"));
     auto &section = col.at("section_mm");

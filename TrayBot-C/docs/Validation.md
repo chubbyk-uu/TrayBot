@@ -1,5 +1,7 @@
 # TrayBot V1 与 V2 仿真验收
 
+本页记录 [v2.0.0](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 的原车试验。当前默认底盘的成绩见 [D250 扭矩试验](Torque.md)。要打开下文的本地报告和逐帧回放，请在 `TrayBot-C/` 下运行 `python3 tools/restore_reports.py`。
+
 另见 [V2.1 同场路测、手柄指令回放和自由驾驶场](V21.md)。
 
 **默认 830 mm、固定立柱质量下，V1 与 V2 都通过了 M3 全释放整车闭环。** 在指定的标称轨迹中，小球始终离托盘中心不到 9 mm。两版分别完成常规与交叉验证 567/567，另有极限工况触地、碰框或跟踪失败。这个结论限于 MuJoCo 4.2.0 模型。
@@ -13,8 +15,8 @@
 在 `TrayBot-C/` 下启动。命令省略输出目录时自动新建。`--target-mps` 是目标速度，`--speed` 是播放或运行倍率。左轮撞台示例将时间放慢四倍。
 
 ~~~bash
-./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8 --target-mps 1.2
-./build-ui/traybot demo --controller classical --terrain step --sharp --side left --relief-mm 10 --target-mps 1.2 --speed 0.25 --camera 6
+./build-ui/traybot demo --hardware base --controller mpc --terrain route --grade-deg 8 --target-mps 1.2
+./build-ui/traybot demo --hardware base --controller classical --terrain step --sharp --side left --relief-mm 10 --target-mps 1.2 --speed 0.25 --camera 6
 ~~~
 
 默认用 V2 演示 1.2 m/s 坡道和颠簸较合适。两版在该速度下各跑完了 16 种连续路线，含 4～16° 上下坡和 5～20 mm 颠簸。按 4 看托盘俯视，按 6 看轮地接触。正式实验未给控制器坡度、地形预览、轮载或小球真值。在线观测来自双 IMU、编码器和几何遮挡光幕。

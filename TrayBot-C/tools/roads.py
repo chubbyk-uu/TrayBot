@@ -379,8 +379,10 @@ def problems(j):
     return errors
 
 
-def summarize(job, j):
+def summarize(job, j, *, wheel_limit=4.0):
     suite, key, version, args = job
+    if "tilt_study" in j or "drive_probe" in j.get("trial", {}):
+        raise ValueError("倾角和驱动诊断不能计入正式路测")
     r = j["road"]
     errors = problems(j)
     if (
@@ -390,7 +392,11 @@ def summarize(job, j):
         or j["counts"]["physics"] != j["log_frames"]
     ):
         raise ValueError("记录不完整或评分不一致")
-    if not all(abs(v) <= 4.0000001 and math.isfinite(v) for v in j["peak_Nm"]):
+    limits = [wheel_limit, wheel_limit, 4., 4.]
+    ceiling = 8 if j.get("trial", {}).get("hardware") == "d250" else 6
+    if (not 0 < wheel_limit <= ceiling or len(j["peak_Nm"]) != 4 or
+            any(not math.isfinite(v) or abs(v) > limit + 1e-7
+                for v, limit in zip(j["peak_Nm"], limits))):
         raise ValueError("实际力矩越界")
     if suite == "impulses":
         for axis, applied in zip(("x", "y"), r["pulse_Ns"]):
@@ -496,7 +502,9 @@ def execute(job):
     args = job[-1]
     folder = Path(args[-1])
     with (folder.parent / (folder.name + ".log")).open("x") as log:
-        res = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, check=False)
+        # Run the original V1/V2 chassis without changing the archived plan.
+        res = subprocess.run([*args, "--hardware", "base"], stdout=log,
+                             stderr=subprocess.STDOUT, check=False)
     with (folder / "metrics.json").open() as f:
         j = json.load(f)
     if res.returncode != int(not j["pass"]):

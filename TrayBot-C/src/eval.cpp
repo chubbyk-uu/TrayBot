@@ -89,7 +89,8 @@ void RoadScore::observe(const Frame &f, const Params &p, Us duration) noexcept {
                   std::abs(t.wheelY[i]) > road.halfY() - .03;
         peakNormal[i] = std::max(peakNormal[i], t.normal[i]);
         // A single wheel must actually pass over its assigned feature.
-        double lateral = t.wheelY[i] - (i == 0 ? 1 : -1) * p.track / 2;
+        // The road owns the obstacle coordinates, even for a wider axle.
+        double lateral = t.wheelY[i] - (i == 0 ? 1 : -1) * road.track / 2;
         closest[i] = std::min(closest[i], std::hypot(t.wheelX[i] - road.targetCenter(i), lateral));
     }
     if (entry < 0)
@@ -245,8 +246,17 @@ void Evaluation::write(const Frame &f) noexcept {
         if (firstSaturation < 0)
             firstSaturation = f.t;
     }
-    for (auto v : t.slip)
-        slip.add(v);
+    double power = 0;
+    for (int i = 0; i < 2; ++i) {
+        slip.add(t.slip[i]);
+        if (t.normal[i] > 0)
+            contactSlip.add(t.slip[i]);
+        const double watts = app[i] * f.rates[i];
+        power += watts;
+        drivePeak = std::max(drivePeak, watts);
+        brakePeak = std::max(brakePeak, -watts);
+    }
+    netBrakePeak = std::max(netBrakePeak, -power);
     if (t.budget && firstExceed < 0)
         firstExceed = f.t;
     for (int j = 0; j < 10; ++j)
@@ -305,6 +315,10 @@ Json Evaluation::metrics(const Environment &env) const {
               {"yaw_mae", maybe(yawError)},
               {"stop_mae", maybe(stop)},
               {"max_slip_mps", slip.maximum},
+              {"contact_slip_rms_mps", contactSlip.rms()},
+              {"wheel_drive_peak_W", drivePeak},
+              {"wheel_brake_peak_W", brakePeak},
+              {"net_wheel_brake_peak_W", netBrakePeak},
               {"first_saturation_s", stamp(firstSaturation)},
               {"saturation_fraction", double(saturated) / std::max(1, samples)},
               {"first_budget_exceed_s", stamp(firstExceed)},
@@ -342,6 +356,11 @@ Json Evaluation::metrics(const Environment &env) const {
             j["pass"] = ok;
         }
     }
+    if (env.observeTilt) {
+        j["tilt_study"] = {{"first_35_s", stamp(env.firstTilt)}, {"other_checks_pass", ok}};
+        ok &= env.firstTilt < 0;
+        j["pass"] = ok;
+    }
     if (!ok) {
         j["failure_s"] = j.at("duration_s");
         j["first_violation_s"] = violation >= 0 ? stamp(violation) : j.at("duration_s");
@@ -353,6 +372,14 @@ Json Evaluation::metrics(const Environment &env) const {
             j["first_violation"] = "missed";
         else
             j["first_violation"] = "window";
+    }
+    if (env.observeTilt && env.firstTilt >= 0 &&
+        (env.firstTilt < env.last().t + env.last().dt || env.end == End::Time)) {
+        j["failure_s"] = stamp(env.firstTilt);
+        if (violation < 0 || violation > env.firstTilt) {
+            j["first_violation_s"] = stamp(env.firstTilt);
+            j["first_violation"] = "tilt";
+        }
     }
     for (int i = 0; i < 4; ++i) {
         j["peak_Nm"].push_back(torque[i].maximum);

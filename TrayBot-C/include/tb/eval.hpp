@@ -104,8 +104,10 @@ struct Evaluation : Sink {
     Moments pitch, speed, rad, velocityError, yawError, stop, tilt, slip, angleError, raw[2],
         estimate[2], estSpeed[2];
     Moments torque[4], request[4], envelope[10];
+    Moments contactSlip;
+    double drivePeak{}, brakePeak{}, netBrakePeak{};
     std::array<int, 10> exceed{};
-    std::array<double, 4> minReserve{4, 4, 4, 4};
+    std::array<double, 4> minReserve;
     Us firstInside = -1, settled = -1, firstExceed = -1, firstSaturation = -1;
     Us violation = -1;
     const char *violationMetric = nullptr;
@@ -117,7 +119,9 @@ struct Evaluation : Sink {
     int samples{}, saturated{}, degraded{}, limited{}, guarded{};
     double previousForward{}, previousYaw{};
     double maxGyroResidual{}, maxTravel{}, lastPeakTorque{};
-    Evaluation(const Params &par, Scenario s) : p(par), sc(s) {}
+    Evaluation(const Params &par, Scenario s)
+        : p(par), sc(s), minReserve{par.wheel.limit, par.wheel.limit, par.gimbal.limit,
+                                    par.gimbal.limit} {}
     void write(const Frame &) noexcept override;
     Json metrics(const Environment &) const;
 };

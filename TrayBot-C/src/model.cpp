@@ -20,7 +20,7 @@ const char *material(const std::string &n, char group) {
         return "blue";
     if (group == 'T')
         return "amber";
-    if (n == "drive_pack" || n == "mast")
+    if (n == "drive_pack" || n == "mast" || n == "axle_case")
         return "alloy";
     return "slate";
 }

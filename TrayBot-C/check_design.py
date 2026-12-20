@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.linalg import solve_discrete_are
 from scipy.signal import cont2discrete
-from geometry import HOME,read,need,assemble,sweep
+from geometry import HOME,read,need,assemble,sweep,hardware
 
 def composite(B,group):
     bodies=[b for b in B.values() if b[0]==group]
@@ -150,12 +150,16 @@ def csvfile(path,rows):
 
 def main():
     par=argparse.ArgumentParser(description=__doc__)
-    par.add_argument('--config',type=Path,default=HOME/'traybot.json')
+    par.add_argument('--config',type=Path,help='use an explicit input configuration')
+    par.add_argument('--hardware',help='mechanical variant from hardware.json')
+    par.add_argument('--wheel-nm',type=int,choices=[6,7,8],help='continuous rating per D250 wheel')
     par.add_argument('--height-mm',type=float)
     par.add_argument('--mode',choices=['fixed_mass','linear_density'])
     par.add_argument('--all',action='store_true')
     par.add_argument('--out',type=Path,default=HOME/'run')
-    args=par.parse_args(); c=json.loads(args.config.read_text(encoding='utf-8'))
+    args=par.parse_args(); c=json.loads((args.config or HOME/'traybot.json').read_text(encoding='utf-8'))
+    name=args.hardware or ('base' if args.config else 'd250')
+    c=hardware(c,name,args.wheel_nm)
     if args.all and (args.height_mm is not None or args.mode):par.error('--all conflicts with single run')
     cases=([(h,m) for m in ('fixed_mass','linear_density') for h in c['compare_mm']] if args.all else
         [(args.height_mm if args.height_mm is not None else c['tray_height_mm'],args.mode or c['mast_mass_mode'])])

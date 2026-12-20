@@ -1,24 +1,48 @@
 # TrayBot TB–01 · Rev C
 
-两轮倒立摆载着双轴托盘和一颗自由滚动的小球。车轮、托盘和球在 MuJoCo 中相互施力。控制器只读双 IMU、编码器、两组 160 束光幕的延迟估计、指令和设计参数。
+TrayBot 靠两个轮子保持平衡，用双轴托盘接住自由滚动的小球。控制器通过惯性传感器和编码器估计车身与托盘的姿态，再根据小球挡住了哪些光束估计球的位置。两组光幕各有 160 束光。仿真保留了传感器延迟，也保留了托盘转动对车身的反作用。
 
-新机器可先按[仓库首页](../README.md)执行 `bash restore.sh --apt --gui --reports`。已有构建时，进入 `TrayBot-C/` 后直接运行 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`，可看到从静止起步、上坡越坎、过槽坑、下坡和停车的完整过程。空格暂停，1～6 切换视角。首次安装见下方构建步骤。
+第一次运行请看[仓库首页](../README.md)。下面的命令都在 `TrayBot-C/` 中执行。每次试验都要用新的输出目录。
 
 ## V2.1 快速体验
 
-```bash
+先看一趟 8° 坡道演示。车会自动起步、过障、下坡并停车。按空格暂停，用 1～6 切换视角。
+
+~~~bash
+./build-ui/traybot demo --controller mpc21 --terrain route --grade-deg 8
+~~~
+
+想自己开，可以用手柄从场地中心出发，或用键盘从坡道起步。[驾驶场地图](docs/V21.md)里标出了 11 个起点，按键见[窗口操作](#窗口操作)。
+
+~~~bash
 ./build-ui/traybot drive --controller mpc21 --terrain arena --input gamepad --drive-profile sport
 ./build-ui/traybot drive --controller mpc21 --terrain arena --spawn slope --input keyboard
+~~~
+
+没有窗口或手柄也能复测。下面的命令会重放同一组 90 秒驾驶指令，方便比较改动前后的球距和车速。
+
+~~~bash
 ./build/traybot drive --controller mpc21 --drive-profile sport --headless --inputs reference/sport --duration-s 90 --out run/sport21
-```
+~~~
 
-[驾驶场和 V2.1 验收](docs/V21.md)给出 11 个起点、地图与手柄操作、同指令比较和逐局复现方法。新控制器通过 `mpc21` 显式选择。`classical` 和 `mpc` 继续分别对应 V1 和 V2。V2.1 复测只需源码内的参考清单和指令，历史报告包可选。
+## 怎么选底盘和控制器
 
-[逐轮离地诊断和泛化评估](docs/WheelContact.md)记录了上下台阶检测、35° 车体倾角门槛、独立盲测与去掉应急降速的对照。当前版本记录左右轮估计，不启用未能稳定泛化的力矩补偿。
+底盘和控制器可以分开选。当前默认底盘是 **D250**，默认控制器是 V1。要用 V2.1，请写上 `--controller mpc21`。
+
+| 想跑的配置 | 参数 |
+|---|---|
+| D250，轮径 250 mm，离地 100 mm，每轮最大连续扭矩 8 N·m | 默认，或写 `--hardware d250` |
+| D250，每轮上限改为 6 或 7 N·m | `--wheel-nm 6` 或 `--wheel-nm 7` |
+| 原车，轮径 220 mm，离地 80 mm，每轮上限 4 N·m | `--hardware base` |
+| V1 经典反馈、V2 预测控制、V2.1 带托盘惯性测量的预测控制 | `--controller classical`、`--controller mpc`、`--controller mpc21` |
+
+D250 搭配 V2.1 通过了原清单中的 2,385 场仿真（共 2,619 场，91.07%）。[底盘对照](docs/Chassis.md)解释了为什么加大车轮，[扭矩试验](docs/Torque.md)记录了车身纠偏变快后托盘的反应。两轴云台的最大连续扭矩一直是各 4 N·m。
+
+V2.1 会记录[左右轮离地的估计结果](docs/WheelContact.md)。根据离地判断调整力矩的试验在新路况上没有稳定收益，因此默认关闭。[冲击试验](docs/ImpactStudy.md)还记录了车身越过 35° 后的运动和两种轮端反馈的效果。
 
 ## V1、V2 已发布结果
 
-下面的本地链接需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。
+原发布数据使用 `--hardware base`。下面的本地链接需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。
 
 [打开本机验收网页](run/validated/index.html) · [按球距和速度选路况](run/validated/center.html) · [双版本实录](run/terrain/delivery/media/TrayBot.mp4) · [冲击恢复前后](run/validated/recovery/report.html) · [冲击对照视频](run/validated/recovery/media/TrayBot.mp4) · [验收摘要与各高度数据](docs/Validation.md) · [GPU 实测](run/validated/bench-recovery/report.md)
 
@@ -26,9 +50,12 @@ V1、V2 已通过平地 M3 全释放验收，以及每版 567 局常规与交叉
 
 计入压力档，4,502 局正式路测、448 局位置对照和 288 局新条件复验共通过 4,336/5,238。恢复控制比原控制新增 152 局通过，仍有 902 局失败。3 m/s 左轮撞 10 mm 直角凸台会碰框，极陡坡道会触地。冲击时的轮载和球盘接触力超出原非冲击选型范围，实车需要另行核验。详见 [冲击和凸台位置分析](run/validated/contact-delivery/report.md)。
 
-当前源码包 `TrayBot-V1-V2-Roads.zip` 内有静态摘要和复现代码。配套证据包为 `TrayBot-V1-V2-Final-Evidence.zip`。在同一外层目录用 `sha256sum -c TrayBot-V1-V2.sha256` 检查两个压缩包。离线查看时把证据包完整解压，双击 `打开报告.html` 即可。要在新目录复验，两包都解压到同一目录。证据包包含逐局指标和原生回放输入，包括 36 局路测样本与 8 局驾驶实录。覆盖两版上下坡、起伏路、凸台、槽、坑、连续路线、急停、左右 S 弯、倒车及极限失败。本地保留 44 局复验输入，其余路测逐帧数据通过源码和索引按需重建。按下文构建无窗口程序后，在 `TrayBot-C` 下执行复验命令，输出目录要使用新名称。重新生成整套网页需在包含完整测量结果的目录运行 `/usr/bin/python3 tools/overview.py`，依赖 Ubuntu 的 `python3-markdown-it`。查看网页和运行 C++ 都不需要该库。
+要核对历史回放，先用下面的第一条命令从 [v2.0.0](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 补齐报告和样本。后两条分别重放 36 场路测和 8 段驾驶实录，会写出完整轨迹。只想核对数字时，按[批量复验](docs/Restore.md#批量复验)操作更省空间。
+
+要重新生成网页，在数据齐全时运行 `/usr/bin/python3 tools/overview.py`。只有生成网页才用到 Ubuntu 的 `python3-markdown-it`。
 
 ~~~bash
+python3 tools/restore_reports.py
 python3 tools/evidence.py --verify-samples run/my-replays
 python3 tools/evidence.py --verify-drives run/my-drives
 ~~~
@@ -187,7 +214,7 @@ bash tools/video.sh run/demo830 run/my-movie
 
 ## 离线机械校核与绘图
 
-只用于预检和分析。也可以按[换机说明](docs/Restore.md#离线校核与分析)使用 venv。本机 conda 环境为 traybot。初次创建使用以下命令，已有环境先激活。
+离线校核默认 D250。复现原车机械基线需加 `--hardware base`。也可以按[换机说明](docs/Restore.md#离线校核与分析)使用 venv。本机 conda 环境为 traybot。初次创建使用以下命令，已有环境先激活。
 
 ~~~bash
 conda create -y -n traybot --override-channels -c conda-forge python=3.12 pip
@@ -213,8 +240,8 @@ python tools/curves.py run/demo830
 | 3 · [Runtime.md](Runtime.md) | 构建、线程、时序、接口、性能测量和命令行 |
 | 4 · [Roadmap.md](Roadmap.md) | 已完成 V1 接口、V2 线性 MPC 及同场对照。强化学习与组合实验留给后续版本 |
 | [reference/control.hpp](reference/control.hpp) · [reference/smoke.cpp](reference/smoke.cpp) | 可独立编译的 C++20 接口样例和测试，不含控制律 |
-| [traybot.json](traybot.json) · [boxes_mm.json](boxes_mm.json) | 参数源，机械图纸和配置保留 TB01-B 版本号 |
+| [traybot.json](traybot.json) · [boxes_mm.json](boxes_mm.json) · [hardware.json](hardware.json) | 参数源与车型配置，机械图纸和配置保留 TB01-B 版本号 |
 | [layout.png](layout.png) · [gimbal.png](gimbal.png) · [TrayBot-Axes.gif](TrayBot-Axes.gif) | 总图、云台图与非比例运动示意，另附 SVG |
-| [geometry.py](geometry.py) · [check_design.py](check_design.py) · [test_design.py](test_design.py) | 离线校核和 6 项回归测试 |
+| [geometry.py](geometry.py) · [check_design.py](check_design.py) · [test_design.py](test_design.py) | 离线校核和 8 项回归测试 |
 | [results/summary.csv](results/summary.csv) · [results/detail.json](results/detail.json) | 十组基线、惯量、K、构件位置和预算。逐对间隙与测试记录也在 results 下 |
 

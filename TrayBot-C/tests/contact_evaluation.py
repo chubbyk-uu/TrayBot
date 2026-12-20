@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from generalization import fingerprint, manifest
+from generalization import fingerprint, manifest, validation_v22
 from wheel_contact import changes, jobs, pairs, varied_jobs
 
 
@@ -31,6 +31,9 @@ class ContactEvaluation(unittest.TestCase):
 
     def test_blind_and_development_commands_are_frozen(self):
         values = [
+            (validation_v22(20261221), 480,
+             "7ec2c68495dfa718293ff3c166f1b5faf3ffa0dd952ba517b597db69d496aa73"),
+            (validation_v22(), 480, "a0a7a12a76d0b498c765256ac18220e0a6f157d10feaa06f695b0434fb7d9578"),
             (manifest(True), 240, "d81673210f5120edee679db97ca301866eb0df39787818df435c5d6fa8ecf72f"),
             (manifest(), 544, "9097103b266d55965e058dd370890e0eda8185030f46882b22ecf99738210b3d"),
             (dict(jobs()), 216, "5056b352c3274e3f7ee32510962aa9733c466a4a623a07c2070323fa8495d3b1"),

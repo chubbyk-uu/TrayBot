@@ -85,6 +85,12 @@ def manifest(development=False):
     return dict(itertools.chain(panel(), varied(648217, 40)))
 
 
+def validation_v22(seed=20261220):
+    """与早期清单同分布、不同种子。为 V2.2 首轮方法比较预留。"""
+    label = "validation22" if seed == 20261220 else f"validation22-{seed}"
+    return {key.replace("blind/", label + "/"): cmd for key, cmd in varied(seed, 40)}
+
+
 def fingerprint(jobs):
     return hashlib.sha256(json.dumps(jobs, sort_keys=True).encode()).hexdigest()
 
@@ -95,11 +101,18 @@ def main():
     parser.add_argument("--exe", type=Path, default=ROOT / "build/traybot")
     parser.add_argument("--tmp", type=Path)
     parser.add_argument("--jobs", type=int, default=8)
-    parser.add_argument("--development", action="store_true", help="使用独立开发样本")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--validation-v22", nargs="?", type=int, const=20261220, metavar="SEED",
+                       help="V2.2 独立 480 局，首轮种子 20261220")
+    group.add_argument("--development", action="store_true", help="使用独立开发样本")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--weighted-feedback", action="store_true", help="按负载与球偏移调节附加反馈")
+    modes.add_argument("--impact-feedback", action="store_true", help="评估附加俯仰反馈")
     parser.add_argument("--list", action="store_true", help="仅打印清单指纹")
     parser.add_argument("--baseline", type=Path, help="同一清单原版的 cases.csv")
     args = parser.parse_args()
-    jobs = manifest(args.development)
+    jobs = (manifest(args.development) if args.validation_v22 is None
+            else validation_v22(args.validation_v22))
     identifier = fingerprint(jobs)
     if args.list:
         print(len(jobs), identifier)
