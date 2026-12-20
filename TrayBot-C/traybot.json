@@ -70,6 +70,15 @@
     "a_stress": 2.0,
     "jerk_nominal": 2.0
   },
+  "sport_drive": {
+    "v_max": 1.9,
+    "a_max": 1.05,
+    "jerk": 3.6,
+    "yaw_rate": 2.0,
+    "yaw_accel": 5.0,
+    "yaw_jerk": 32.0,
+    "lateral_accel": 1.9
+  },
   "rates_hz": {
     "physics": 1000,
     "motor": 1000,

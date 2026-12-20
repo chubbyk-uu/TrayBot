@@ -25,20 +25,29 @@ Pad::~Pad() {
         SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
     }
 }
-Device Pad::sample() {
+PadSample Pad::sample() {
     SDL_PumpEvents();
     SDL_GameControllerUpdate();
     if (!device || !SDL_GameControllerGetAttached(device))
         return {};
-    return {-SDL_GameControllerGetAxis(device, SDL_CONTROLLER_AXIS_LEFTY) / 32768.,
-            -SDL_GameControllerGetAxis(device, SDL_CONTROLLER_AXIS_LEFTX) / 32768., true};
+    auto axis = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(device, a); };
+    PadSample s;
+    s.drive = {-axis(SDL_CONTROLLER_AXIS_LEFTY) / 32768., -axis(SDL_CONTROLLER_AXIS_LEFTX) / 32768.,
+               true};
+    s.rightX = axis(SDL_CONTROLLER_AXIS_RIGHTX) / 32768.;
+    s.rightY = axis(SDL_CONTROLLER_AXIS_RIGHTY) / 32768.;
+    s.lt = axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) / 32767.;
+    s.rt = axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) / 32767.;
+    s.home = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+    s.cycle = SDL_GameControllerGetButton(device, SDL_CONTROLLER_BUTTON_Y);
+    return s;
 }
 #else
 Pad::~Pad() = default;
 Pad::Pad(bool open, int) {
     require(!open, "SDL2 unavailable, use --input keyboard");
 }
-Device Pad::sample() {
+PadSample Pad::sample() {
     return {};
 }
 #endif

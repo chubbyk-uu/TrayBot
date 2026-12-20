@@ -14,6 +14,7 @@ void help() {
   --side both|left|right  --sharp  --cycles N  --mesh-mm MM  --mesh-y-mm MM  --yaw-radps W  --perturb
   road only: --payload-kg KG  --wheel-mu MU  --ball-mu MU  --push-x-ns J  --push-y-ns J
   demo | drive                   live simulation (--input keyboard|gamepad)
+  drive --drive-profile standard|sport   manual speed and steering response (default standard)
   sweep --all-heights --both-modes
   bench                          warm-up + 5 trials per mode, --headless skips GUI
   replay --run DIR               replay a recorded episode; --verify re-integrates
@@ -123,6 +124,11 @@ Options parse(int argc, char **argv, Json &c) {
         } else if (a == "--input") {
             o.input = next();
             require(o.input == "keyboard" || o.input == "gamepad", "unknown input");
+        } else if (a == "--drive-profile") {
+            require(o.command == "drive", "--drive-profile is for drive");
+            const auto profile = next();
+            require(profile == "standard" || profile == "sport", "unknown drive profile");
+            c["drive_profile"] = profile;
         } else if (a == "--duration-s") {
             o.duration = number<double>(next());
             require(o.duration >= .01 && o.duration <= 3600, "invalid duration");

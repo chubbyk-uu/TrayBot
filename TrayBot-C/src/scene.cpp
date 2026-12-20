@@ -1,10 +1,67 @@
+#include "tb/pad.hpp"
 #include "tb/ui.hpp"
 namespace traybot {
+namespace {
+constexpr double elevationDeg[] = {-27, -27, -10, -10, -89.9, -12, -12};
+}
 void VisualState::resetCamera(int n) {
     camera = n;
     zoom = 1;
     azimuth = elevation = 0;
+    cameraRates = {};
     hidden = n == 5;
+}
+void VisualState::adjustCamera(double horizontal, double vertical, double logZoom) {
+    azimuth = std::remainder(azimuth + horizontal, 360.);
+    const double base = elevationDeg[camera];
+    elevation = std::clamp(elevation + vertical, -89.9 - base, 20. - base);
+    zoom = std::clamp(zoom * std::exp(logZoom), .28, 4.);
+}
+void VisualState::updateCamera(const PadSample &s, double dt) {
+    if (!s.drive.connected) {
+        cameraRates = {};
+        homeHeld = cycleHeld = false;
+        return;
+    }
+    const bool home = s.home && !homeHeld, cycle = s.cycle && !cycleHeld;
+    homeHeld = s.home;
+    cycleHeld = s.cycle;
+    if (home) {
+        ++cameraUsage.homes;
+        resetCamera(1);
+    } else if (cycle && !s.home) {
+        ++cameraUsage.cycles;
+        resetCamera(camera % 6 + 1);
+    }
+    // Ignore accidental stick motion while pressing R3.
+    if (s.home || cycle)
+        return;
+
+    // Radial dead zone preserves diagonal direction and limits diagonal speed.
+    const double radius = std::hypot(s.rightX, s.rightY);
+    const double stick = std::clamp((radius - .15) / .85, 0., 1.);
+    const double gain = stick * (.4 + .6 * stick) / std::max(radius, .15);
+    const double x = s.rightX * gain, y = s.rightY * gain;
+    auto trigger = [](double t) { return std::clamp((t - .05) / .95, 0., 1.); };
+    const double lt = trigger(s.lt), rt = trigger(s.rt);
+    cameraUsage.orbitFrames += std::abs(x) > .01;
+    cameraUsage.tiltFrames += std::abs(y) > .01;
+    cameraUsage.ltFrames += lt > 0;
+    cameraUsage.rtFrames += rt > 0;
+
+    // Integrate a first-order rate filter on the UI clock. Bound long frame gaps.
+    dt = std::clamp(dt, 0., .05);
+    constexpr double tau = .045;
+    const double blend = 1 - std::exp(-dt / tau);
+    auto move = [&](double &rate, double target) {
+        const double delta = (target - rate) * blend;
+        rate += delta;
+        if (target == 0 && std::abs(rate) < .0001)
+            rate = 0;
+        return target * dt - tau * delta;
+    };
+    adjustCamera(move(cameraRates[0], -135 * x), move(cameraRates[1], -85 * y),
+                 move(cameraRates[2], 1.3 * (lt - rt)));
 }
 void VisualState::append(const Snapshot &s) {
     if (s.t < frame.t) {
@@ -52,7 +109,6 @@ void renderScene(VisualState &v, const mjModel *m, mjData *d, mjvScene &scene, m
     const bool left = v.road && v.road->side == "left";
     // Top view uses the dashboard convention: forward (+X) up, +Y left.
     double az[] = {145, 145, 90, 180, 0, 32, left ? -115. : 115.};
-    double el[] = {-27, -27, -10, -10, -89.9, -12, -12};
     V3 gaze = axle;
     gaze.z() = v.p.H * .515 + (v.road ? axle.z() - v.p.r : 0.);
     double range = (v.p.H + .18) * 1.59;
@@ -71,7 +127,7 @@ void renderScene(VisualState &v, const mjModel *m, mjData *d, mjvScene &scene, m
     }
     std::copy_n(gaze.data(), 3, camera.lookat);
     camera.azimuth = az[v.camera] + yaw + v.azimuth;
-    camera.elevation = std::clamp(el[v.camera] + v.elevation, -89.9, 20.);
+    camera.elevation = std::clamp(elevationDeg[v.camera] + v.elevation, -89.9, 20.);
     camera.distance = range * v.zoom;
     mjvOption opt;
     mjv_defaultOption(&opt);

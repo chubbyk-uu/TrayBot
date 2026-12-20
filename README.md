@@ -6,10 +6,10 @@
 
 ## 换机运行
 
-推荐 Ubuntu 24.04 x86_64 或对应的 WSL2。先用有仓库权限的账号登录 GitHub CLI。下面的命令下载固定版本的依赖，构建并测试无窗口版和桌面版，最后取回离线报告。
+推荐 Ubuntu 24.04 x86_64 或对应的 WSL2。安装 Git 后即可匿名克隆。下面的命令下载固定版本的依赖，构建并测试无窗口版和桌面版，最后取回离线报告。
 
 ~~~bash
-gh repo clone chubbyk-uu/TrayBot
+git clone https://github.com/chubbyk-uu/TrayBot.git
 cd TrayBot
 bash restore.sh --apt --gui --reports
 cd TrayBot-C
@@ -18,7 +18,19 @@ cd TrayBot-C
 
 - `--apt` 会调用 `sudo apt-get` 安装系统依赖。已有依赖可省略。`--gui` 需要支持 OpenGL 的 GPU，WSLg 上的私有 Mesa 构建方式见[换机与存储说明](TrayBot-C/docs/Restore.md)。
 - 只跑无窗口仿真可在仓库根目录执行 `bash restore.sh --apt`。不需要显示器、GPU、Conda 或历史实验数据。
-- `--reports` 从[私有 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 取回约 508 MiB 的证据包，校验后在根目录生成 `打开报告.html`。不加此项也可重跑全部路测。只看报告可直接下载并解压 `TrayBot-V1-V2-Final-Evidence.zip`。
+- `--reports` 从 [v2.0.0 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 取回约 508 MiB 的证据包，校验后在根目录生成 `打开报告.html`。不加此项也可重跑全部路测。只看报告可直接下载并解压[离线证据包](https://github.com/chubbyk-uu/TrayBot/releases/download/v2.0.0/TrayBot-V1-V2-Final-Evidence.zip)。
+
+## 手柄驾驶
+
+使用主分支的桌面版，在 `TrayBot-C/` 下接入 SDL2 支持的手柄，运行 90 秒 V2 自由驾驶。
+
+~~~bash
+./build-ui/traybot drive --controller mpc --input gamepad --drive-profile sport --duration-s 90
+~~~
+
+左摇杆驾驶，右摇杆调整视角。LT 拉远，RT 拉近，按下右杆恢复跟随，Y 切换六种视角。按 F1 查看操作提示。没有手柄时可改用 `--input keyboard`，通过 WASD 驾驶，鼠标拖动和滚轮调整镜头。
+
+默认 `standard` 档的直行和原地转向指令上限为 1.2 m/s 和 0.6 rad/s。`sport` 档提高到 1.9 m/s 和 2.0 rad/s，行驶中按车速和加减速状态限制转向。详见[操作说明](TrayBot-C/README.md#窗口操作)和[实体手柄测试](TrayBot-C/docs/Validation.md#实体手柄驾驶)。
 
 ## 复原一局
 
@@ -49,7 +61,7 @@ Git 保存六批共 10,476 局的[轻量索引](TrayBot-C/reference/road-cases.t
 | 想做什么 | 从这里开始 |
 |---|---|
 | 安装环境、恢复报告、控制磁盘占用 | [换机与存储](TrayBot-C/docs/Restore.md) |
-| 编译、键盘驾驶、切换视角、无窗口仿真 | [工程手册](TrayBot-C/README.md) |
+| 编译、键盘与手柄驾驶、切换视角、无窗口仿真 | [工程手册](TrayBot-C/README.md) |
 | 理解机构、坐标、传感器和运行时 | [机械方案](TrayBot-C/TrayBot-Design.md) · [运行方案](TrayBot-C/Runtime.md) |
 | 修改控制器、设计坡道和凸台测试 | [V2 预测控制](TrayBot-C/docs/MPC.md) · [道路试验](TrayBot-C/docs/Roads.md) |
 | 查看结果、失败边界和复现命令 | [验收报告](TrayBot-C/docs/Validation.md) · [实验记录](TrayBot-C/STATUS.md) |

@@ -39,6 +39,7 @@ cmake --build build-ui --parallel
 ./build-ui/traybot demo --height-mm 830 --speed 1 --out run/demo830
 ./build-ui/traybot drive --input keyboard
 ./build-ui/traybot drive --input gamepad
+./build-ui/traybot drive --input gamepad --controller mpc --drive-profile sport --duration-s 90
 ./build-ui/traybot replay --run run/demo830 --speed 0.25
 ~~~
 
@@ -100,6 +101,8 @@ cmake --build build-ui --parallel
 
 - 主视图提供跟随、正侧俯视与云台特写，切换隐藏托盘、光幕和坐标轴。俯视小窗叠加球轨迹、测量、估计及目标，真值单独标色。曲线显示车身俯仰、托盘绝对姿态与关节角、车速与转向、四路力矩余量、传感年龄、仿真倍率和 FPS。
 - 自动驾驶、键盘和手柄均走同一运动指令接口。给出键位、摇杆死区、方向校准和失联缓停。失联时保持平衡内环。禁止用手柄直接修改位姿。无手柄可用脚本验证输入映射，实体测试标未测。
+- 手动驾驶默认使用 `standard` 档。只有 `drive` 接受 `--drive-profile sport`。启用时从 `traybot.json` 的 `sport_drive` 读取指令上限，按装配惯量计算加速度余量，并在行驶中限制横向加速度请求。两档共用电机连续力矩限制，回放从记录的配置恢复档位。
+- 窗口线程将左摇杆映射为驾驶请求，右摇杆、扳机、R3 和 Y 仅调整视角。镜头按单调时钟平滑，单次更新最多计入 50 ms。暂停和仿真变速不改变镜头操作速度。相机操作统计见 `graphics.json` 的 `gamepad_camera`，物理回放可以自由选取镜头。
 - 每次输出 manifest.json、model.xml、metrics.json、telemetry.csv、events.csv 和带时间戳的回放。保存版本、编译选项、完整配置、种子、初值、扰动序列和用户输入。自动工况同构建复跑比较首次差异，跨平台按数值容差评估。回放轨迹和重新积分复测分别标识。
 - Release 模式下以相同 16 s 自动工况先预热，再重复至少 5 次。比较无窗口不限速、无窗口加记录、窗口实时三种模式。按实际调用计时，报告感知、估计、控制、物理、整步 P50/P95/P99 与最大耗时，以及 steps/s、实时倍率 RTF、CPU 占用、FPS、日志丢失数。RTF=实际推进仿真秒数/墙钟秒数，区分休眠和计算，提前失败单列。测量前不承诺特定硬件性能。
 - 对比同种子 GUI 与 headless 的自动模式、默认与 0.5 ms 复测。输出球 RMS 与峰值差、速度误差差、峰值转矩差和成功判定是否翻转。判定翻转要定位接触、时延和积分敏感性。

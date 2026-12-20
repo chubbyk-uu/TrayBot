@@ -20,7 +20,6 @@ if ((apt)); then
     if ((gui)); then
         packages+=(libglfw3-dev libgl1-mesa-dev libpng-dev libsdl2-dev fonts-noto-cjk fonts-lato ffmpeg)
     fi
-    if ((reports)); then packages+=(gh); fi
     sudo apt-get update
     sudo apt-get install "${packages[@]}"
 fi

@@ -105,6 +105,7 @@ void Classical::reset(const Reset &) noexcept {
     loadUntil = spinUntil = rejectUntil = -1;
     pivotResidual = extraAccel = 0;
     jointFeedRate = {};
+    turnCorrection = {};
     yawIntegral = yawBias = diff = path = tiltRate = wheelFF = axleSpeed = 0;
     steeringUntil = -1;
     course = {};
@@ -132,12 +133,15 @@ V2 Classical::feedback(const Observation &o) noexcept {
     info.degraded = mode == Mode::ClosedLoop && !have;
     if (mode == Mode::ClosedLoop && have) {
         double blend = o.now_us < loadUntil || o.now_us < spinUntil ? nominalBlend() : 0.;
-        const double wn = 2.0 + .5 * blend, zeta = .85;
+        const double wn = (p.sportDrive ? 2.6 : 2.0) + .5 * blend, zeta = .85;
         // The moving contact plane contributes -(5h/7+R) times the
         // angular acceleration to the local rolling equation.
         auto &gyro = o.sensors.tray.gyro;
         V2 compensated =
             eigen(o.ball.velocity) + (p.surface * 5. / 7 + p.radius) * V2(gyro[1], -gyro[0]);
+        // Damp inertial motion relative to the center, including rotation of the tray axes.
+        if (p.sportDrive)
+            compensated += o.yaw_radps * V2(-o.ball.xy[1], o.ball.xy[0]);
         force -= 1.4 * (wn * wn * eigen(o.ball.xy) + 2 * zeta * wn * compensated);
     }
     return force;
@@ -194,7 +198,8 @@ void Classical::tray(const Observation &o) noexcept {
     double rollRate = info.rollRecovery ? clip(gx + o.yaw_radps * std::tan(o.pitch_rad), 1.) : 0.;
     double lead = 1.25 * rollRate * std::min(1., rollImpact / .7);
     V3 n = ry(-o.pitch_rad) *
-           V3(correction.x() + axial, correction.y() + lead + (impulse ? .85 : .60) * lateral, p.g);
+           V3(correction.x() + axial + turnCorrection[0],
+              correction.y() + turnCorrection[1] + lead + (impulse ? .85 : .60) * lateral, p.g);
     if (std::abs(baseRoll) > 1e-7)
         n = rx(-baseRoll) * n;
     target = {std::atan2(n.x(), n.z()), std::atan2(-n.y(), std::hypot(n.x(), n.z()))};
@@ -273,7 +278,17 @@ MotionCommand Classical::shape(const Observation &o) noexcept {
         const double limit =
             stage == Stage::Drive || !p.adaptive ? p.vNom : std::max(p.vNom, std::abs(v));
         v = forward.advance(info.limited ? 0 : v, limit, p.aNom, p.jerk, dt, p.recovery);
-        yaw = turn.advance(info.limited ? 0 : yaw, p.yawNom, 1, 4, dt, p.recovery);
+        double yawAccel = p.yawAccel;
+        if (p.sportDrive) {
+            // Allow fast spins at rest. During braking the filtered speed can still be
+            // high after the stick returns to center. Reserve bank for that transient.
+            const double speed = std::max(std::abs(profile.back()), std::abs(v));
+            const double accel = std::max(std::abs(info.accel[0]), std::abs(forward.rate));
+            const double bound = p.yawNom / (1. + .25 * speed + .6 * std::min(1., accel / p.aNom));
+            yaw = clip(yaw, std::min(bound, p.lateralAccel / std::max(.01, speed)));
+            yawAccel /= 1. + .6 * speed;
+        }
+        yaw = turn.advance(info.limited ? 0 : yaw, p.yawNom, yawAccel, p.yawJerk, dt, p.recovery);
         // After recovery, hand a settled command back to the automatic
         // profile. Shaping it twice stretches the subsequent braking ramp.
         if (p.adaptive && stage != Stage::Drive && !info.limited &&
@@ -322,6 +337,13 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     yawIntegral = clip(yawIntegral + err * dt, .35);
     diff = p.turnDrag * clip(yaw / .41, 1) + .85 * err + .75 * yawIntegral +
            .11 * (yaw - info.demandYaw) / dt;
+    if (p.sportDrive && mode != Mode::Level) {
+        // O is h*lean ahead of the axle, whose speed is speed - L*w.
+        // Its turning acceleration includes centripetal, Coriolis and yaw ramp terms.
+        const double h = p.hO - p.r;
+        turnCorrection = {-h * lean * yaw * yaw,
+                          (2 * h - L) * w * yaw + h * lean * (yaw - info.demandYaw) / dt};
+    }
     info.demandV = v;
     info.demandYaw = yaw;
 }

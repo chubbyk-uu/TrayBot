@@ -352,3 +352,40 @@ V1、V2 平地 M0～M5 和本轮扩展路测的可执行项已完成。两版各
 - 清理后重新构建并运行两套 CTest，仍为 64/64 和 65/65。`python3 tools/reproduce.py audit` 通过。`tools/evidence.py --verify-samples` 与 `--verify-drives` 再次逐帧匹配 36 局路测和 8 局驾驶，包括 9 局原失败。当前目录的原生 GUI 同一路线平均 60.044 FPS，最低 59，实时率 0.999996。
 - WSL 文件系统内的空闲空间已恢复。Windows E 盘的动态 VHDX 仍约 626.73 GiB，宿主卷剩余约 46.02 GiB。压缩将中止目标发行版，本轮未主动关闭用户会话。离线压缩方法见 `docs/Restore.md`。
 - 下一条小规模复现命令为 `python3 tools/reproduce.py run delivery/routes/v2/route-10-both-v1.2-l6-g8 --out run/my-route`。输出已存在时取新名字。
+
+## 2026-12-20 手柄转向与加速档
+
+手动驾驶专项。默认 `standard` 保持原参数。`drive --drive-profile sport` 读取 `traybot.json` 的 `sport_drive`，键盘和 SDL 共用。仿真倍率仍为 1。控制器在行进和制动时收小转向目标，按车体质量和惯量计算加速度余量，补偿转弯时托盘支点的向心、科里奥利和角加速度项。V2 同步更新预测模型。原有电机、接触、传感、失败条件和自动工况不变。
+
+证据在本地 `run/pad-speed-GStrZUNJ/`。以下文件名相对该目录。真实原档记录为 `run/xbox-check-u4R34U88/drive/`，830 mm、固定质量、种子 0、V2。左摇杆已到顶，实测峰值 0.611 rad/s。原记录 30 秒时仍在运动。用无窗口程序对旧记录重新积分，30,000 帧无差异，见 `legacy.json`。
+
+- `sweep/summary.csv` 中只提高速度和转向参数的 fast 组在相同摇杆操作下球偏移峰值 172.53 mm，max 组碰框。保留失败回放。加上速度相关的限转和支点补偿后，630 mm 组斜向急换向仍超出 10° 估算条件，见 `formal/summary.csv`。只收纵向加速度时等线密度 630 mm V1 仍达 10.85°，见 `final/summary.csv`。按纵向余量的平方收小横向加速度目标，保留原地转速。
+- `confirmed/summary.csv` 为最终 300 组加速档和 12 组原档对照。通过原生 runCase 重算，积分 1 ms，无窗口同步求解。对比用原记录的死区后输入按新旧上限缩放，原时刻不变，追加 4 秒回中。V2 830 mm 原档与加速档的球 RMS 分别为 6.34、7.74 mm，峰值 25.39、29.74 mm，路程 10.07、14.65 m。独立阶跃测试从给指令计时，满杆原地一圈 10.893、3.411 秒，到各自 90% 转速耗时 0.634、0.442 秒。稳态直行 1.2、1.9 m/s。两轴同时满指令时测得稳态偏航约 0.60、1.00 rad/s。
+- 加速档包括两控制器、两立柱模式、630/730/780/830/930/1030 mm 六个高度各六种操作，另有固定质量 630/830/1030 mm 种子 0～19、等线密度 630 mm 种子 0～9 随机换向。固定质量 830 mm 两控制器另测 4° 上下坡以及 10 mm 起伏、凸台、槽、坑、粗糙和混合路，16 组都覆盖目标路面。确定性组种子 0。所有加速档工况正常到时，无倒地、碰框、落球和丢记录。各组球 RMS 最大 19.26 mm、峰值最大 66.85 mm，最大倾角 9.86°，最后 1 秒绝对速度及偏航角速度最大 0.0332 m/s、0.0115 rad/s。对照值依次为 30 mm、100 mm、10° 和停车 0.05 m/s。自由驾驶单列，不能据此推断自动轨迹跟踪通过。
+- 加速档超出原力矩估算的 1 rad/s 车体角速度等假设。实测四路最大力矩 4.00、4.00、1.125、1.195 N·m，轮电机在个别工况触及连续上限，单路最长累计饱和 0.106 秒出现在 V2 凸台。原摇杆记录重算未发生饱和。详见各组 JSON 的 over_budget_s、min_reserve_Nm 和 cost.saturation_s。
+- 实体 Xbox 通过 WSL XInput 和 SDL2 接入。加速档新开 60 秒窗口的 3,603 次采样均为零，`xbox-sport/` 只证明静止运行。另用本地 `virtual-test.py` 创建进程内 SDL 虚拟手柄，将原档操作反算为摇杆轴量后按单调时钟送入，运行 `virtual-pad drive --controller mpc --input gamepad --drive-profile sport --duration-s 35`。V2 真实时间窗口行驶 14.63 m，球 RMS 7.63 mm、峰值 30.93 mm，末秒平均绝对速度 0.00159 m/s、偏航 0.00083 rad/s。RTX 5080 平均 60.02 FPS，滚动最低 59 FPS，RTF 0.999998，无丢帧或指令丢失，35,000 帧重新积分一致。证据在 `virtual-drive/`、`virtual-summary.txt` 和 `virtual-replay.json`。实体手柄的加速档操作手感仍待复核。
+- 原生回归用 `cmake --build build --parallel` 和 `ctest --test-dir build --parallel 4 --output-on-failure`，对 build-ui 同样执行，65/65 和 66/66 通过。新增 Inputs.SportSpinCornerAndDisconnect。按 README 编译并运行接口自测通过。两控制器各用 `./build/traybot test --stage M3 --controller mpc --headless --out <新目录>` 和 classical 复测 low、nominal，均通过。短立柱限幅调整后，再次验证旧档重积分，四个自动工况复跑的回放摘要与调整前一致，见 `legacy-final.json` 和 `post-m3.log`。`python tools/reproduce.py audit` 核对 10,476 条历史归档计划及指标，并未重跑历史全量。保留原始失败与最终统计，部分大 CSV 使用 zstd 压缩。
+- 从工程根目录复现本地专项可用 `a=run/pad-speed-GStrZUNJ`，然后 `bash "$a/link.sh" && python "$a/final.py" repeat`，需已有原档输入和 NumPy。仅使用代码仓库时可执行 `ctest --test-dir build -R Inputs.SportSpinCornerAndDisconnect --output-on-failure`。下一条实体手柄复测命令为 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/0x028e ./build-ui/traybot drive --controller mpc --input gamepad --drive-profile sport --duration-s 90`，最后 5 秒松杆。
+
+### 2026-12-20 实体 Xbox 加速档复测
+
+已完成 90 秒实体手柄操作。默认 830 mm 固定质量、种子 0、平地、V2。运行 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/0x028e ./build-ui/traybot drive --controller mpc --input gamepad --drive-profile sport --duration-s 90 --out run/xbox-sport-RQZOmLJn/drive`。以下证据相对 `run/xbox-sport-RQZOmLJn/`。
+
+- 5,402 次采样中 5,051 次非零。路程 83.45 m，实测速度范围 −2.006 至 2.017 m/s，偏航角速度 −2.019 至 2.003 rad/s。球 RMS 12.28 mm、峰值 40.08 mm，最大倾角 9.21°，无碰框、落球、倒地、力矩饱和和指令丢失。RTX 5080 平均 60.01 FPS，滚动最低 59 FPS，RTF 0.999999。见 `summary.txt` 和 `drive/metrics.json`。
+- 最后回中在 88.853 秒，90 秒到时仍有 1.151 m/s。原局重积分 90,000 帧完全相同，见 `replay.json`。另用 `python run/xbox-sport-RQZOmLJn/stop.py` 保留原输入和 MPC 截止事件，回中续算 4 秒，逐字节比对原 90,000 帧一致。90.943 秒起速度与偏航绝对值持续低于 0.05 m/s、0.05 rad/s，松杆至停稳 2.09 秒，末秒球最大偏移 2.41 mm。续算见 `stop.json` 与 `stop.csv`，单列于实测窗口之外。
+- 下一条复现命令为 `./build/traybot replay --run run/xbox-sport-RQZOmLJn/drive --verify --headless --out run/xbox-sport-recheck`，输出目录需为新目录。
+
+### 2026-12-20 手柄控制跟随相机
+
+右摇杆调整相对车头的水平角和俯仰，LT 拉远，RT 拉近，R3 恢复默认跟随，Y 循环六个预设。左杆与相机同时采样，仅左杆生成驾驶指令。右杆圆形死区 15%，扳机 5%。渲染线程按单调时钟积分，平滑时间常数 45 ms，单次最大间隔 50 ms。暂停可调视角。相机不写入运动命令和物理回放，操作次数保存在 graphics.json 的 gamepad_camera。
+
+- 本地证据为 `run/camera-UfC2GVbG/`。使用 `cmake --build build --parallel` 和 `ctest --test-dir build --parallel 5 --output-on-failure`，对 build-ui 同样执行。无窗口 65/65，图形 68/68。关闭 SDL 的 pad.cpp 编译通过。SDL 虚拟手柄验证驾驶独立、死区、方向、缩放、断连、R3 复位、Y 长按防连跳。独立检查 30、60、120 FPS 下满杆一秒回中后转角均为 135°，长帧限幅及视角边界通过。
+- 实体 Xbox 用 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/0x028e ./build-ui/traybot drive --controller mpc --input gamepad --drive-profile sport --duration-s 90 --out run/camera-UfC2GVbG/drive`，830 mm 固定质量，平地，种子 0。水平与俯仰分别记录 828、577 帧，LT 和 RT 分别 71、40 帧，Y 切换 7 次。R3 无按下事件，实体复位尚未验证。RTX 5080 实时率 0.999999，平均 60.01 FPS、滚动最低 59 FPS，高于 30 FPS。见 `drive/graphics.json`。
+- 行驶 55.42 m，球 RMS 11.16 mm，峰值 38.26 mm，最大倾角 9.25°，无碰框、落球、倒地、饱和和指令丢失。末秒平均绝对速度 0.00167 m/s、偏航角速度 0.00016 rad/s。见 `summary.txt` 与 `drive/metrics.json`。无窗口重积分 90,000 帧完全相同，见 `verified.json`。下一条复测命令为 `ctest --test-dir build-ui -R Gamepad --output-on-failure`。实体可按上面的命令改用新输出目录，调整后按下右杆确认复位。
+
+### 2026-12-20 主分支使用与报告恢复
+
+仓库首页、工程手册、运行方案和验收说明已补充手柄驾驶与镜头控制。Git 只提交源码、配置、测试和文档。前文 `run/pad-speed-*`、`run/xbox-*`、`run/camera-*` 是本机调试和实测目录，未加入历史证据包。主分支的报告下载改用 HTTPS 和 curl，沿用 `TrayBot-V1-V2.sha256` 校验，并保留 `--archive` 离线入口。
+
+- `PYTHONPATH=tools python3 tests/restoration.py -v` 通过 6 项。用 `python3 tools/restore_reports.py --archive` 指定已校验的发布包，再次安装时补齐 0 项，未覆盖现有文件。`python3 tools/reproduce.py audit` 对齐 10,476 条记录。这是历史记录核对，不计作新增仿真。
+- 复测 `ctest --test-dir build -R Inputs.SportSpinCornerAndDisconnect --output-on-failure` 与 `ctest --test-dir build-ui -R Gamepad --output-on-failure`，1/1 和 3/3 通过。日志位于 `run/camera-UfC2GVbG/`。从新检出目录复现整套构建和报告恢复的命令为 `bash restore.sh --apt --gui --reports`。

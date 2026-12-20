@@ -106,6 +106,19 @@ Design assemble(Json c, const Json &geom) {
     p.yawNom = positive(motion, "yaw_rate_nominal");
     p.vStress = positive(motion, "v_stress");
     p.aStress = positive(motion, "a_stress");
+    // Old recordings have neither the selector nor the optional sport settings.
+    p.sportDrive = c.value("drive_profile", "standard") == "sport";
+    if (p.sportDrive) {
+        const auto &sport = c.at("sport_drive");
+        p.vNom = positive(sport, "v_max");
+        p.aNom = positive(sport, "a_max");
+        p.jerk = positive(sport, "jerk");
+        p.yawNom = positive(sport, "yaw_rate");
+        p.yawAccel = positive(sport, "yaw_accel");
+        p.yawJerk = positive(sport, "yaw_jerk");
+        p.lateralAccel = positive(sport, "lateral_accel");
+        require(p.vNom <= p.vStress && p.aNom <= p.aStress, "sport exceeds stress limits");
+    }
     auto motor = [](const Json &m, double inertia) {
         Motor a{positive(m, "continuous"), positive(m, "knee_rpm") / rpm,
                 positive(m, "no_load_rpm") / rpm, inertia};
@@ -199,6 +212,16 @@ Design assemble(Json c, const Json &geom) {
     p.jointI = {P.I.y() + T.I.y() + p.offsetMass * T.center.z(), T.I.x() + p.offsetMass * T.center.z()};
     p.lqr =
         solveLqr(p.mass, p.ml, p.inertia, p.r, p.wheelI, p.wheel.armature, p.g, seconds(p.rate.inner));
+    if (p.sportDrive) {
+        // Short masts need more pitch per unit acceleration. Leave 9% of the sizing
+        // angle for transients in the same lean model used by Classical::track.
+        const double C = p.lqr.D(1, 0) + p.r * p.lqr.D(0, 0);
+        const double scale = std::min(1., .91 * p.bodyLimit * p.ml * p.g / (C * p.aNom));
+        p.aNom *= scale;
+        // Diagonal stick reversals also load the pivot laterally. Derate v*yaw
+        // more than straight acceleration without reducing the in-place spin.
+        p.lateralAccel *= scale * scale;
+    }
     return d;
 }
 Params Design::controllerParams() const {

@@ -57,6 +57,8 @@ struct Params {
     Motor wheel{}, gimbal{};
     double H{}, hO{}, r{}, track{}, g{}, surface{}, radius{}, clear{}, pitch{}, beamHeight{}, first{};
     double turnDrag{}, vNom{}, aNom{}, yawNom{}, jerk{}, vStress{}, aStress{};
+    double yawAccel{1.}, yawJerk{4.}, lateralAccel{};
+    bool sportDrive = false;
     double soft{}, hard{}, jointSpeed{}, jointAccel{}, ml{}, inertia{}, mass{}, wheelI{}, ballMass{},
         offsetMass{};
     double bodyLimit{}, bodyRate{}, bodyAccel{}, axleAccel{}, ballForce{};
@@ -160,7 +162,7 @@ struct Classical : Controller {
     double centerSpeed{}, loadTorque{};
     double pivotResidual{}, extraAccel{};
     Us loadUntil = -1, spinUntil = -1, rejectUntil = -1;
-    Vec2 jointFeedRate{};
+    Vec2 jointFeedRate{}, turnCorrection{};
     double yawIntegral{}, yawBias{}, diff{}, path{}, tiltRate{}, wheelFF{}, axleSpeed{};
     Us steeringUntil = -1;
     struct Course {

@@ -82,6 +82,7 @@ ctest --test-dir build-ui --output-on-failure
 ./build-ui/traybot demo --height-mm 830 --speed 1 --screenshot --out run/demo830
 ./build-ui/traybot drive --input keyboard
 ./build-ui/traybot drive --input gamepad
+./build-ui/traybot drive --controller mpc --input gamepad --drive-profile sport --duration-s 60
 ~~~
 
 SDL2 仅用于手柄，缺失时可以用键盘，也可指定 `-DTRAYBOT_GAMEPAD=OFF`。窗口采用 GLFW、MuJoCo mjv 场景、OpenGL 3.3 实例化、Dear ImGui 1.91.9b 和 ImPlot 0.16。可用 `--renderer native` 复核 MuJoCo mjr 原生绘制，本机 WSL 上此路径低于 30 FPS。默认 GPU 视图识别并拒绝常见软件渲染器，实际驱动、管线、帧间隔和内存写入 graphics.json 与 display.csv。MuJoCo Studio 可独立打开生成的 model.xml 检查装配，它不会运行本项目控制器。
@@ -123,14 +124,23 @@ bash tools/video.sh run/my-round-trip/route/v2 run/my-round-trip/v2-return
 | 输入 | 动作 |
 |---|---|
 | W / S，A / D，方向键 | 前进、后退、左转、右转。松开平滑减速。自动演示中驾驶会记接管失败，重新开始手动局 |
-| Xbox 类手柄左摇杆 | 向上为正车速，向左为正偏航，轴死区 12%，余下线性映射至 ±1.2 m/s 和 ±0.6 rad/s。用小幅操作核对方向。断开或超过 250 ms 未收到指令则缓停，保留平衡 |
+| Xbox 类手柄左摇杆 | 向上为正车速，向左为正偏航，轴死区 12%，余下线性映射至当前档位的指令上限。用小幅操作核对方向。断开或超过 250 ms 未收到指令则缓停，保留平衡 |
+| 右摇杆 | 左右环绕，前后调整俯仰。中心死区 15%，推得越大转得越快，松开后保持相对车身的角度 |
+| LT / RT | LT 拉远，RT 拉近。扳机前 5% 为死区，按压深度控制缩放速度 |
+| R3 / Y | 按下右摇杆恢复默认跟随角度和距离。Y 按一次切换一个视角，六种视角循环 |
 | 空格，句号，R，Esc | 暂停或继续，单个积分步，重置，退出。手动中断原局保留失败记录 |
 | [ / ] | 高度减或加 50 mm，限于 630～1030，自动重建。命令行支持任意合法小数高度 |
 | 1～6，鼠标拖动，滚轮 | 跟随、侧视、正视、俯视、机头特写、轮地特写，旋转，缩放 |
 | H，B，X，Z | 隐藏盘面、光束、轴向、俯视小窗放大。小窗橙色为真值，蓝色为遮挡中点，青色为估计 |
 | − / =，F1，F12 | 调速，键位与实际力矩余量，保存 PNG。回放可拖动进度条 |
 
-`--speed` 接受 0.1、0.25、1、5、10、unlimited。快放尽力执行，不跳物理步。自由驾驶可用 `--duration-s` 指定时长，默认 600 s，长时间高频记录需留磁盘空间。驾驶窗口失焦会将键盘指令归零。
+`drive` 的键盘和手柄都支持 `--drive-profile standard|sport`。默认 `standard` 档的指令上限为 ±1.2 m/s 和 ±0.6 rad/s。`sport` 档直行可请求 ±1.9 m/s，原地转向可请求 ±2.0 rad/s。行进中根据速度和加减速状态收小转向请求，匀速 1.9 m/s 时约为 ±1.0 rad/s。松杆后平滑减速，建议预留 4 秒观察停车。两档均使用原有连续力矩限制。参数见 `traybot.json` 的 `motion` 和 `sport_drive`，实际档位随配置写入记录。
+
+在 `drive --input gamepad` 窗口中，驾驶和调镜头可以同时进行，暂停时也能调镜头。右摇杆、扳机和视角按键只作用于显示。引导见 F1，操作统计见 `graphics.json` 的 `gamepad_camera`。回放保留车辆运动和驾驶指令，镜头可以重新选择。
+
+本机 WSL 使用相邻的 `gamepad` 项目时，可通过 `gamepad status` 确认 Xbox 已连接。若同时存在其他虚拟手柄，在启动命令前加 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/0x028e`，仅选用该项目的 Xbox 虚拟设备。
+
+`--speed` 设置仿真时间倍率，接受 0.1、0.25、1、5、10、unlimited。快放尽力执行，不跳物理步。自由驾驶可用 `--duration-s` 指定时长，默认 600 s，长时间高频记录需留磁盘空间。驾驶窗口失焦会将键盘指令归零。
 
 ## 验收和复现
 

@@ -436,6 +436,71 @@ TEST(Experiment, PartialAndCompleteLoss) {
     EXPECT_FALSE(j["pass"].get<bool>());
 }
 #include "tb/mpc.hpp"
+TEST(Inputs, SportSpinCornerAndDisconnect) {
+    auto config = readJson("traybot.json");
+    auto boxes = readJson("boxes_mm.json");
+    auto legacy = config;
+    legacy.erase("sport_drive");
+    auto standard = assemble(legacy, boxes).p;
+    EXPECT_FALSE(standard.sportDrive);
+    EXPECT_EQ(standard.yawAccel, 1.);
+    EXPECT_EQ(standard.yawJerk, 4.);
+    EXPECT_EQ(mapDevice({1, -1, true}, standard).yaw_radps, -.6);
+    config["drive_profile"] = "sport";
+    auto d = assemble(config, boxes);
+    auto p = d.controllerParams();
+    p.adaptive = p.recovery = true;
+    ASSERT_TRUE(p.sportDrive);
+    auto low = config;
+    low["tray_height_mm"] = 630;
+    auto shortMast = assemble(low, boxes).p;
+    EXPECT_LT(shortMast.aNom, p.aNom);
+    EXPECT_LT(shortMast.lateralAccel, p.lateralAccel);
+    EXPECT_EQ(shortMast.yawNom, p.yawNom);
+    Model m(d, Fixture::Free);
+    Scenario sc;
+    sc.stage = Stage::Drive;
+    sc.duration = 16000000;
+    for (bool mpc : {false, true}) {
+        SCOPED_TRACE(mpc);
+        Environment env(m);
+        Evaluation score(p, sc);
+        env.sink = &score;
+        std::unique_ptr<Classical> policy;
+        if (mpc)
+            policy = std::make_unique<Predictive>(p, sc.stage, MpcSettings{});
+        else
+            policy = std::make_unique<Classical>(p, sc.stage, sc.mode);
+        auto reset = env.reset(p, sc).metadata;
+        policy->reset(reset);
+        while (env.end == End::None) {
+            Us t = env.observation().now_us;
+            if (p.rate.at(t).outer) {
+                Device stick{t >= 4000000 ? 1. : 0., 0., t < 12000000};
+                if ((t >= 1000000 && t < 3000000) || (t >= 8000000 && t < 10000000))
+                    stick.left = 1.;
+                if (t >= 10000000)
+                    stick.left = -1.;
+                env.setReference(mapDevice(stick, p));
+            }
+            env.tick(*policy, true);
+            const auto &body = env.last().truth;
+            if (t == 1600000)
+                EXPECT_NEAR(body.yaw, 2., .1);
+            if (t == 7800000)
+                EXPECT_NEAR(body.forward, 1.9, .1);
+            if (t == 9800000 || t == 11800000)
+                EXPECT_NEAR(body.yaw, t < 10000000 ? 1. : -1., .1);
+        }
+        EXPECT_EQ(env.end, End::Time);
+        EXPECT_LT(score.rad.maximum, .1);
+        EXPECT_LT(score.rad.rms(), .03);
+        EXPECT_LT(std::abs(env.last().truth.forward), .05);
+        EXPECT_LT(std::abs(env.last().truth.yaw), .05);
+        policy->reset(reset);
+        EXPECT_EQ(policy->turnCorrection, Vec2{});
+    }
+}
 TEST(Predictive, CommandAndEstimatorOnly) {
     auto d = nominal();
     auto &p = d.p;

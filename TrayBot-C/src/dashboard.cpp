@@ -388,18 +388,25 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
         else
             v.factor = val;
     }
-    c.label(19 * k, row + 41 * k,
-            language("空格 暂停    ·    R 重置    ·    1–6 视角    ·    B 光幕    ·    F12 截图",
-                     "Space  Pause    R  Reset    1-6  Camera    B  Beams    F12  Capture"),
-            soft, 13);
+    const char *hint =
+        v.gamepad
+            ? language("左杆 驾驶    ·    右杆 视角    ·    LT / RT 远近    ·    R3 跟随    ·    Y 切换",
+                       "LS  Drive    RS  Orbit    LT / RT  Zoom    R3  Follow    Y  Camera")
+            : language("空格 暂停    ·    R 重置    ·    1–6 视角    ·    B 光幕    ·    F12 截图",
+                       "Space  Pause    R  Reset    1-6  Camera    B  Beams    F12  Capture");
+    c.label(19 * k, row + 41 * k, hint, soft, 13);
     if (c.button(right - 95 * k, row + 36 * k, 75 * k, language("按键", "Keys"), v.guide))
         v.guide = !v.guide;
     if (v.guide) {
         c.box(18 * k, ty + 45 * k, 380 * k, 217 * k, IM_COL32(11, 23, 33, 242), 10 * k);
         const char *help[] = {
-            language("W / S   前进和后退    A / D   向左和向右",
-                     "W / S   Forward / reverse    A / D   Steer"),
-            language("方向键   驾驶     自动模式下接管单独记分", "Arrow keys   Drive / take over"),
+            v.gamepad ? language("左杆 驾驶    右杆 旋转和俯仰", "LS   Drive     RS   Orbit and tilt")
+                      : language("W / S   前进和后退    A / D   向左和向右",
+                                 "W / S   Forward / reverse    A / D   Steer"),
+            v.gamepad
+                ? language("LT 拉远    RT 拉近    R3 跟随    Y 切换视角",
+                           "LT / RT   Out / in     R3   Follow     Y   Next")
+                : language("方向键   驾驶     自动模式下接管单独记分", "Arrow keys   Drive / take over"),
             language("空格   暂停     .   单步     + / -   播放倍率",
                      "Space   Pause     .   Step     + / -   Speed"),
             language("R   重置     [ / ]   改变高度后重置",
@@ -417,11 +424,10 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
                     series[i], 17, true);
     }
     if (io.MousePos.x < right && io.MousePos.y > ty + 38 * k && io.MousePos.y < lower - 80 * k) {
-        v.zoom = std::clamp(v.zoom * float(std::exp(-.1 * io.MouseWheel)), .28f, 4.f);
-        if (ImGui::IsMouseDragging(0)) {
-            v.azimuth -= io.MouseDelta.x * .35f;
-            v.elevation -= io.MouseDelta.y * .35f;
-        }
+        const bool drag = ImGui::IsMouseDragging(0);
+        if (drag || io.MouseWheel)
+            v.adjustCamera(drag ? -.35 * io.MouseDelta.x : 0, drag ? -.35 * io.MouseDelta.y : 0,
+                           -.1 * io.MouseWheel);
     }
     ImGui::End();
     ImGui::Render();

@@ -61,8 +61,9 @@ def main():
         archive = args.archive
         if archive is None:
             archive = work / ASSET
+            url = f"https://github.com/{REPO}/releases/download/{RELEASE}/{ASSET}"
             subprocess.run(
-                ["gh", "release", "download", RELEASE, "--repo", REPO, "--pattern", ASSET, "--dir", work],
+                ["curl", "-q", "-fsSL", "--proto", "=https", "--retry", "3", "--output", archive, url],
                 check=True,
             )
         count = unpack(archive, expected[ASSET], ROOT, work)

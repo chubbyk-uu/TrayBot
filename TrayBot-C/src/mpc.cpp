@@ -112,7 +112,7 @@ class Planner {
             // Local bounded extrapolation of already issued motion commands.
             if (k) {
                 goal = extrapolate(goal, r.baseA, vmax, jerk);
-                desiredYaw = extrapolate(desiredYaw, r.baseYawRate, p.yawNom, 4.);
+                desiredYaw = extrapolate(desiredYaw, r.baseYawRate, p.yawNom, p.yawJerk);
             }
             const auto &u = basis[k];
             Row a = Row::Zero(), lateral = Row::Zero(), accelO = Row::Zero(), alpha = Row::Zero();
@@ -129,11 +129,11 @@ class Planner {
                 cost(u[0], .26);
                 cost(u[1], .05);
                 cost(requestA - lastA, jerk * dt, .045);
-                cost(requestYawRate, 1., .12);
+                cost(requestYawRate, p.yawAccel, .12);
                 limit(speed, vmax, .008, QP::Speed);
                 limit(yaw, p.yawNom, .008, QP::Rate);
                 limit(requestA, amax, .08, QP::Accel);
-                limit(requestYawRate, 1., .16, QP::AngularAccel);
+                limit(requestYawRate, p.yawAccel, .16, QP::AngularAccel);
                 limit((requestA - lastA) / dt, jerk, .65, QP::Jerk);
 
                 // Causal speed filter and feasible reference for the closed wheel loop.
@@ -197,6 +197,15 @@ class Planner {
                     servoRate[0] -= Classical::pitchRateGain * (pitchW - refW);
                 }
                 baseTilt[1] = ayCommand / p.g;
+                if (p.sportDrive) {
+                    // Match the turning pivot in Classical::track. Freeze yaw rate at the
+                    // nominal midpoint to keep the predicted accelerations affine.
+                    const double w = mid[N];
+                    accelO -= h * w * w * pitch;
+                    lateral += h * (2 * w * pitchW + pitch[N] * yawAcceleration);
+                    baseTilt[0] -= h * w * w * refTilt / p.g;
+                    baseTilt[1] += ((2 * h - L) * w * refW + h * refTilt[N] * requestYawRate) / p.g;
+                }
                 tilt = refTilt;
                 tiltRate = refW;
                 prevYaw = yaw;
@@ -430,7 +439,7 @@ void Predictive::outer(const Observation &o) noexcept {
     request.residualAccel = clip(extraAccel, 1.3);
     request.command = ref;
     request.baseA = clip((ref.forward_mps - current.command.forward_mps) / dt, accel);
-    request.baseYawRate = clip((ref.yaw_radps - current.command.yaw_radps) / dt, 1.);
+    request.baseYawRate = clip((ref.yaw_radps - current.command.yaw_radps) / dt, p.yawAccel);
     current.headingError = clip(current.headingError + dt * (o.yaw_radps - ref.yaw_radps), .25);
     request.heading = current.headingError;
     request.profile = profile;
@@ -483,7 +492,8 @@ void Predictive::outer(const Observation &o) noexcept {
             return clip(value + dt * rate, vmax);
         };
         MotionCommand cmd{advance(info.demandV, current.lastA, targetV, vmax, accel, jerk),
-                          advance(info.demandYaw, current.lastYawRate, targetYaw, p.yawNom, 1, 4)};
+                          advance(info.demandYaw, current.lastYawRate, targetYaw, p.yawNom,
+                                  p.yawAccel, p.yawJerk)};
         track(o, cmd);
     }
     current.command = ref;

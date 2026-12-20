@@ -4,6 +4,7 @@
 #include <deque>
 struct GLFWwindow;
 namespace traybot {
+struct PadSample;
 struct VisualState {
     Snapshot frame{};
     double duration{}, fps{}, factor = 1, rtf{};
@@ -15,6 +16,11 @@ struct VisualState {
     std::string outcome, algorithm;
     int camera = 1;
     float azimuth = 0, elevation = 0, zoom = 1;
+    std::array<double, 3> cameraRates{};
+    bool homeHeld{}, cycleHeld{};
+    struct {
+        int orbitFrames{}, tiltFrames{}, ltFrames{}, rtFrames{}, homes{}, cycles{};
+    } cameraUsage;
     double seek = -1;
     std::string badge;
     std::optional<Road> road;
@@ -24,6 +30,8 @@ struct VisualState {
     explicit VisualState(const Params &params) : p(params) {}
     void append(const Snapshot &);
     void resetCamera(int number);
+    void adjustCamera(double horizontal, double vertical, double logZoom);
+    void updateCamera(const PadSample &, double dt);
 };
 struct Layout {
     int width, height, viewWidth, top, bottom;

@@ -163,6 +163,7 @@ struct View {
 };
 struct Inputs {
     bool restart = false, takeover = false;
+    Clock::time_point lastCamera = Clock::now();
     bool edge(GLFWwindow *w, int key) {
         auto &n = static_cast<Presses *>(glfwGetWindowUserPointer(w))->pending[key];
         if (!n)
@@ -225,9 +226,13 @@ struct Inputs {
         if (!live)
             return;
         Device input{};
-        if (v.gamepad)
-            input = pad->sample();
-        else if (glfwGetWindowAttrib(w, GLFW_FOCUSED)) {
+        if (v.gamepad) {
+            const auto sample = pad->sample();
+            const auto now = Clock::now();
+            v.updateCamera(sample, std::chrono::duration<double>(now - lastCamera).count());
+            lastCamera = now;
+            input = sample.drive;
+        } else if (glfwGetWindowAttrib(w, GLFW_FOCUSED)) {
             input = {double(pressed(w, GLFW_KEY_W) || pressed(w, GLFW_KEY_UP)) -
                          double(pressed(w, GLFW_KEY_S) || pressed(w, GLFW_KEY_DOWN)),
                      double(pressed(w, GLFW_KEY_A) || pressed(w, GLFW_KEY_LEFT)) -
@@ -295,9 +300,16 @@ struct Monitor {
             v.rtf = (v.frame.t - sim) / interval;
         }
     }
-    Json finish(const fs::path &dir, const View &window) {
+    Json finish(const fs::path &dir, const View &window, const VisualState &v) {
         save(dir / "display.csv", csv.str());
         auto gpu = window.gpu;
+        if (v.gamepad) {
+            const auto &usage = v.cameraUsage;
+            gpu["gamepad_camera"] = {
+                {"orbit_frames", usage.orbitFrames}, {"tilt_frames", usage.tiltFrames},
+                {"lt_frames", usage.ltFrames},       {"rt_frames", usage.rtFrames},
+                {"r3_presses", usage.homes},         {"y_presses", usage.cycles}};
+        }
         gpu["fps"] = frames / (micros(start, last) * 1e-6);
         gpu.update({{"scene_us", window.sceneTime.mean()},
                     {"panel_us", window.panelTime.mean()},
@@ -361,7 +373,8 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         VisualState v(p);
         if (d.config.contains("road"))
             v.road = Road::load(d.config.at("road"));
-        v.badge = drive ? "DRIVE   /   MANUAL" : "LIVE   /   AUTO";
+        v.badge =
+            drive ? (p.sportDrive ? "DRIVE   /   SPORT" : "DRIVE   /   MANUAL") : "LIVE   /   AUTO";
         v.duration = seconds(sc.duration);
         v.factor = opts.speed;
         v.driving = drive;
@@ -418,7 +431,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         physics.join();
         if (failure)
             std::rethrow_exception(failure);
-        score["graphics"] = monitor.finish(dir, w);
+        score["graphics"] = monitor.finish(dir, w, v);
         score["fps"] = score.at("graphics").at("fps");
         score["frame_drops"] = live.drops.load();
         score["coalesced_snapshots"] = live.skipped;
@@ -527,6 +540,6 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
     }
     if (frames)
         save(opts.out / "frame_times.csv", timeline.str());
-    return monitor.finish(opts.out, w);
+    return monitor.finish(opts.out, w, v);
 }
 } // namespace traybot
