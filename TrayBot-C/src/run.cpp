@@ -1,0 +1,292 @@
+#include "tb/run.hpp"
+#include "tb/mpc.hpp"
+#include "tb/pacing.hpp"
+#include <ctime>
+#include <dlfcn.h>
+#include <iostream>
+namespace traybot {
+namespace {
+Json manifest(const Design &d, const Model &m, const fs::path &dir, const Options &opts) {
+    fs::create_directories(dir);
+    save(dir / "model.xml", m.xml);
+    auto verify = m.verify(d);
+    auto &r = d.p.rate;
+    std::cout << mj_versionString() << " H=" << d.p.H * 1000 << " mm " << d.mode
+              << " O=" << verify["O_m"] << " m mass=" << d.p.mass << "/" << verify["mass"].get<double>()
+              << " kg cg=" << verify["cg_m"].get<double>()
+              << " m axes=+Y,+Y,+Y,+X dt/motor/imu/inner/ir/outer(us)=" << r.dt << "/" << r.motor << "/"
+              << r.imu << "/" << r.inner << "/" << r.ir << "/" << r.outer << "\n";
+    Dl_info lib{};
+    dladdr(reinterpret_cast<void *>(mj_version), &lib);
+    Json meta = {{"sdk", mj_versionString()},
+                 {"header", mjVERSION_HEADER},
+                 {"compiler", __VERSION__},
+                 {"build", TB_BUILD},
+                 {"cli", opts.args},
+                 {"schema", Observation::schema},
+                 {"config", d.config},
+                 {"boxes", d.envelopes},
+                 {"derived", d.summary()},
+                 {"loaded", verify},
+                 {"model_sha256", digest(dir / "model.xml")},
+                 {"library", lib.dli_fname},
+                 {"library_sha256", digest(lib.dli_fname)},
+                 {"executable_sha256", digest("/proc/self/exe")}};
+    return meta;
+}
+} // namespace
+Json preflight(const Design &d, const fs::path &dir, const Options &opts) {
+    Model m(d, Fixture::Free);
+    auto meta = manifest(d, m, dir, opts);
+    save(dir / "manifest.json", meta.dump(2));
+    auto checks = checkPhysics(d, m);
+    save(dir / "pairs.json", checks["clearance"]["rows"].dump(2));
+    checks["clearance"].erase("rows");
+    save(dir / "metrics.json", checks.dump(2));
+    std::cout << "M0 " << checks.at("pass") << " gap_mm=" << checks["clearance"]["bound_mm"]
+              << " slope=" << checks["slope"]["m_s2"] << "\n";
+    return checks;
+}
+Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &opts, bool record,
+             Session *live) {
+    Params p = d.controllerParams();
+    require(validStabilization(opts.stabilization), "invalid stabilization");
+    p.adaptive = opts.stabilization != "standard";
+    p.recovery = opts.stabilization == "recovery";
+    Model model(d, sc.stage == Stage::M1   ? Fixture::Locked
+                   : sc.stage == Stage::M2 ? Fixture::Base
+                                           : Fixture::Free);
+    auto meta = manifest(d, model, dir, opts);
+    if (d.config.contains("challenge")) {
+        meta["challenge"] = d.config.at("challenge");
+        meta["challenge"]["policy_mass_kg"] = p.mass;
+        meta["challenge"]["plant_mass_kg"] = d.p.mass;
+        meta["challenge"]["policy_turn_drag_Nm"] = p.turnDrag;
+        meta["challenge"]["plant_wheel_mu"] = d.muWheel;
+        meta["challenge"]["plant_ball_mu"] = d.muBall;
+        meta["challenge"]["pulse_start_us"] = model.pulse.start;
+        meta["challenge"]["pulse_duration_us"] = model.pulse.duration;
+        meta["challenge"]["pulse_force_world_N"] = model.pulse.force;
+        meta["challenge"]["pulse_site"] = "O on F";
+    }
+    if (sc.reuseGain) {
+        auto base = d.config;
+        base.erase("challenge");
+        base["tray_height_mm"] = 830.;
+        base["mast_mass_mode"] = "fixed_mass";
+        p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
+    }
+    bool useMpc = opts.controller == "mpc" && sc.stage != Stage::M1 && sc.mode == Mode::ClosedLoop;
+    MpcSettings cfg{opts.speed > 0 && opts.speed <= 1 && !opts.verify,
+                    sc.stress,
+                    sc.maneuver == Maneuver::Brake,
+                    opts.budget,
+                    {},
+                    opts.margin};
+    std::vector<DeadlineEvent> deadlines;
+    if (useMpc && opts.verify && fs::exists(opts.run / "mpc.csv")) {
+        std::ifstream input(opts.run / "mpc.csv");
+        std::string line;
+        std::getline(input, line);
+        if (line.ends_with(",submitted")) {
+            while (std::getline(input, line)) {
+                DeadlineEvent event;
+                if (line.find(",timeout,") != std::string::npos)
+                    event.unavailable = SolveStatus::Timeout;
+                else if (line.find(",stale,") != std::string::npos)
+                    event.unavailable = SolveStatus::Stale;
+                event.submitted = line.ends_with(",1");
+                deadlines.push_back(event);
+            }
+            cfg.deadlines = deadlines;
+        }
+    }
+    meta["trial"] = {{"stage", stageName(sc.stage)},
+                     {"stabilization", opts.stabilization},
+                     {"controller", useMpc ? "mpc" : "classical"},
+                     {"maneuver", maneuverName(sc.maneuver)},
+                     {"budget_us", cfg.budget},
+                     {"margin_m", cfg.margin},
+                     {"async_mpc", useMpc && cfg.paced},
+                     {"mode", modeName(sc.mode)},
+                     {"seed", sc.seed},
+                     {"tilt_deg", sc.tilt / deg},
+                     {"offset_m", sc.offset},
+                     {"speed", sc.speed},
+                     {"yaw", sc.yaw},
+                     {"stress", sc.stress},
+                     {"duration_us", sc.duration},
+                     {"delay_us", p.latency},
+                     {"drop", sc.drop},
+                     {"edge", sc.edgeError},
+                     {"jitter_us", sc.jitter},
+                     {"gain", sc.reuseGain ? "830" : "recomputed"},
+                     {"K", {p.lqr.K[0], p.lqr.K[1], p.lqr.K[2], p.lqr.K[3]}},
+                     {"logging", record}};
+    {
+        auto initial = model.data();
+        model.reset(initial.get(), p, sc.tilt, eigen(sc.offset));
+        for (int i = 0; i < initial->ncon; ++i)
+            require(initial->contact[i].dist >= -1e-8, "initial penetration");
+        meta["initial"] = {{"qpos", std::vector<double>(initial->qpos, initial->qpos + model.m->nq)},
+                           {"qvel", std::vector<double>(initial->qvel, initial->qvel + model.m->nv)}};
+        meta["trial"]["tilt_rad"] = sc.tilt;
+    }
+    save(dir / "manifest.json", meta.dump(2));
+    Environment env(model);
+    Evaluation eval(p, sc);
+    if (d.config.contains("road"))
+        eval.road.emplace().road = Road::load(d.config.at("road"));
+    std::unique_ptr<Recorder> recorder;
+    if (record) {
+        recorder = std::make_unique<Recorder>(dir, p, Recorder::bufferSize(p.rate.dt));
+        eval.log = recorder.get();
+    }
+    env.sink = &eval;
+    std::unique_ptr<Classical> algorithm;
+    if (useMpc)
+        algorithm = std::make_unique<Predictive>(p, sc.stage, cfg);
+    else
+        algorithm = std::make_unique<Classical>(p, sc.stage, sc.mode);
+    auto &control = *algorithm;
+    control.reset(env.reset(p, sc).metadata);
+    InputLog inputs(sc.duration);
+    if (opts.verify)
+        inputs.load(opts.run);
+    size_t next = 0;
+    bool pause = false, single = false;
+    MotionCommand target{};
+    auto last = Clock::now();
+    if (live) {
+        eval.display = live;
+        live->factor = opts.speed;
+    }
+    auto realStart = std::chrono::system_clock::now();
+    auto start = Clock::now();
+    auto cpu = std::clock();
+    double factor = opts.speed;
+    Pacer pacer(factor);
+    while (env.end == End::None) {
+        Us t = env.observation().now_us;
+        auto command = [&](Command c) {
+            switch (c.action) {
+            case Action::Input:
+                target = c.motion;
+                break;
+            case Action::Reset:
+                env.interrupt(End::Reset);
+                break;
+            case Action::Takeover:
+            case Action::Quit:
+                env.interrupt(End::Takeover);
+                break;
+            case Action::Pause:
+                pause = !pause;
+                break;
+            case Action::Rate:
+                factor = c.speed;
+                break;
+            case Action::Step:
+                single = true;
+                pause = true;
+                break;
+            }
+        };
+        if (live) {
+            Command cmd;
+            while (live->commands.pop(cmd)) {
+                inputs.record(t, cmd);
+                command(cmd);
+                if (cmd.action == Action::Input)
+                    last = live->origin + std::chrono::microseconds(cmd.wall_us);
+                else
+                    pacer.reset(factor);
+            }
+            if (live->stop.load())
+                env.interrupt(End::Takeover);
+            if (env.end != End::None)
+                break;
+            live->paused = pause;
+            live->factor = factor;
+            if (pause && !single) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                continue;
+            }
+            auto now = Clock::now();
+            if (now - last > std::chrono::milliseconds(250) &&
+                (target.forward_mps || target.yaw_radps)) {
+                target = {};
+                inputs.record(t, {Us(micros(live->origin, now)), Action::Input, {}, 0});
+            }
+        }
+        if (opts.verify) {
+            while (next < inputs.commands.size() && inputs.commands[next].tick == t)
+                command(inputs.commands[next++].command);
+            if (env.end != End::None)
+                break;
+        }
+        if (sc.stage == Stage::Drive && p.rate.at(t).outer)
+            env.setReference(target);
+        auto r = env.tick(control, live != nullptr || opts.verify);
+        if (!single)
+            pacer.advance(r.steps * p.rate.dt);
+        single = false;
+    }
+    double wall = micros(start, Clock::now()) * 1e-6;
+    double realSeconds =
+        std::chrono::duration<double>(std::chrono::system_clock::now() - realStart).count();
+    double cpuTime = double(std::clock() - cpu) / CLOCKS_PER_SEC;
+    auto metrics = eval.metrics(env);
+    int impact = env.last().truth.groundGeom;
+    if (impact >= 0) {
+        auto label = [&](mjtObj type, int id) -> std::string {
+            auto name = mj_id2name(model.m.get(), type, id);
+            return name ? std::string(name) : std::to_string(id);
+        };
+        metrics["ground_contact"] = {{"geom", label(mjOBJ_GEOM, impact)},
+                                     {"body", label(mjOBJ_BODY, model.m->geom_bodyid[impact])}};
+    }
+    if (record) {
+        inputs.save(dir);
+        metrics["inputs_sha256"] = digest(dir / "inputs.csv");
+    }
+    metrics["realtime_minus_monotonic_s"] = realSeconds - wall;
+    metrics["sleep_s"] = pacer.sleepSeconds;
+    metrics["compute_rtf"] =
+        seconds(env.observation().now_us) / std::max(1e-9, wall - pacer.sleepSeconds);
+    metrics["command_drops"] = live ? live->commandDrops.load() : 0;
+    if (inputs.overflow || (live && live->commandDrops.load())) {
+        metrics["valid"] = false;
+        metrics["pass"] = false;
+        metrics["error"] = "incomplete inputs";
+    }
+    metrics["input_count"] = inputs.commands.size();
+    if (recorder) {
+        recorder->close(env.end, env.observation().now_us);
+        metrics["log_capacity"] = Recorder::bufferSize(p.rate.dt);
+        metrics["log_frames"] = recorder->written;
+        metrics["log_drops"] = recorder->drops;
+        if (recorder->failed || recorder->drops || recorder->written != size_t(env.counts.steps)) {
+            metrics["valid"] = false;
+            metrics["pass"] = false;
+            metrics["error"] = "incomplete log";
+        }
+        if (useMpc && !recorder->failed)
+            metrics["mpc_sha256"] = digest(dir / "mpc.csv");
+        if (!recorder->failed)
+            metrics["replay_sha256"] = digest(dir / "replay.bin");
+    }
+    metrics["timings_us"] = performance(env.times);
+    metrics["wall_s"] = wall;
+    metrics["cpu_percent"] = 100 * cpuTime / wall;
+    metrics["steps_s"] = env.counts.steps / wall;
+    metrics["rtf"] = seconds(env.observation().now_us) / wall;
+    metrics["trial"] = meta["trial"];
+    metrics["model_sha256"] = meta["model_sha256"];
+    metrics["log_flush_s"] = micros(start, Clock::now()) * 1e-6 - wall;
+    save(dir / "metrics.json", metrics.dump(2));
+    std::cout << dir << " " << metrics["end"] << " pass=" << metrics["pass"]
+              << " peak_Nm=" << metrics["peak_Nm"] << " ball_mm=" << metrics["ball_peak_mm"] << "\n";
+    return metrics;
+}
+} // namespace traybot

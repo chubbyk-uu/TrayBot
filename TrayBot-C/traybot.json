@@ -1,0 +1,120 @@
+{
+  "revision": "TB01-B",
+  "tray_height_mm": 830,
+  "range_mm": [
+    630,
+    1030
+  ],
+  "compare_mm": [
+    630,
+    730,
+    830,
+    930,
+    1030
+  ],
+  "mast_mass_mode": "fixed_mass",
+  "units": "SI except fields suffixed _mm, _deg, _rpm, _hz. Envelope file boxes_mm.json in mm and kg.",
+  "g": 9.81,
+  "physics_dt": 0.001,
+  "axis": "X forward, Y left, Z up. Neutral world ground z=0. COM coordinates in upright world.",
+  "wheel_radius": 0.11,
+  "wheel_width": 0.055,
+  "track": 0.42,
+  "reflected_inertia_per_wheel": 0.0015,
+  "joint_order": [
+    "pitch_y",
+    "roll_x"
+  ],
+  "tray": {
+    "outer": 0.424,
+    "clear": 0.4,
+    "deck_thickness": 0.012,
+    "rim_height": 0.012,
+    "soft_deg": 20,
+    "hard_deg": 30,
+    "pitch_to_surface_mm": 90
+  },
+  "ball_radius": 0.025,
+  "ir": {
+    "beam_z_above_deck": 0.01,
+    "pitch": 0.0025,
+    "count_per_axis": 160,
+    "first": -0.19875,
+    "rate_hz": 200,
+    "latency": 0.005
+  },
+  "sliding_mu": {
+    "wheel_floor": 0.8,
+    "ball_deck": 0.6
+  },
+  "wheel_motor": {
+    "continuous": 4.0,
+    "peak": 6,
+    "peak_duration": 0.3,
+    "knee_rpm": 270,
+    "no_load_rpm": 360
+  },
+  "tray_motor_each": {
+    "continuous": 4.0,
+    "peak": 6.0,
+    "peak_duration": 0.3,
+    "knee_rpm": 40,
+    "no_load_rpm": 60,
+    "armature": 0.0002
+  },
+  "motion": {
+    "v_nominal": 1.2,
+    "a_nominal": 0.8,
+    "yaw_rate_nominal": 0.6,
+    "v_stress": 3.0,
+    "a_stress": 2.0,
+    "jerk_nominal": 2.0
+  },
+  "rates_hz": {
+    "physics": 1000,
+    "motor": 1000,
+    "balance": 500,
+    "tray": 500,
+    "encoder": 500,
+    "imu": 500,
+    "ir": 200,
+    "ball_control": 100,
+    "motion": 100,
+    "display": 60
+  },
+  "sizing_only": {
+    "rolling_coefficient": 0.02,
+    "axis_speed": 2.0,
+    "axis_acceleration": 20.0,
+    "body_tilt_deg": 10.0,
+    "body_speed_norm": 1.0,
+    "body_alpha_norm": 2.0,
+    "axle_accel_norm": 2.0,
+    "ball_force_cap": 2.0,
+    "joint_drag_allowance": 0.08,
+    "reserve": 1.2
+  },
+  "column_reference": {
+    "kg": 2.2,
+    "length_mm": 330,
+    "section_mm": [
+      100,
+      120
+    ]
+  },
+  "drive_pack": {
+    "mass": 7.0,
+    "size_mm": [
+      250,
+      300,
+      230
+    ],
+    "bottom_mm": 80
+  },
+  "wheel_mass": 1.1,
+  "ball_mass": 0.1,
+  "sweep": {
+    "step_deg": 0.5,
+    "min_clearance_mm": 3.0
+  }
+}

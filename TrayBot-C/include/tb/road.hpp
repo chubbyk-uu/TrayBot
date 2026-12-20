@@ -1,0 +1,32 @@
+#pragma once
+#include "tb/design.hpp"
+namespace traybot {
+// Road geometry stays in the simulation library. No road data is exposed
+// through the estimator or policy interfaces.
+struct Road {
+    std::string kind = "flat", side = "both";
+    double speed = 1.2, grade = 4, amplitude = .01, length = 0, start = 0, dx = 0;
+    int cycles = 2;
+    bool sharp = false;
+    int surfaces() const { return sharp ? (side == "both" ? 3 : 5) : 1; }
+    static std::string surfaceName(int i) { return i == 0 ? "floor" : "floor_" + std::to_string(i); }
+    double track = .42;
+    double halfWidth{}, dy{};
+    void configure(double wheelTrack);
+    Json config() const;
+    double height(double x, double y) const;
+    int rows() const { return 1 + 2 * int(std::round(halfWidth / dy)); }
+    double halfY() const { return halfWidth; }
+    int cols() const {
+        return 1 + int(std::ceil((std::max({14., speed * 10 + 3., end() + .5}) + 2.) / dx));
+    }
+    double lastX() const { return (cols() - 1) * dx - 2.; }
+    bool mixed() const { return kind == "rough" || kind == "route"; }
+    double targetCenter(int sideIndex) const {
+        return mixed() ? start + (sideIndex == 0 ? .38 : .58) * length + .14 : .5 * (start + end());
+    }
+    double end() const;
+    static Road load(const Json &);
+    std::string generate(std::string xml) const;
+};
+} // namespace traybot

@@ -1,0 +1,17 @@
+# 本地交付物与实验数据
+/*.zip
+/打开报告.html
+/.restore*/
+/.venv/
+/out/
+/logs/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.cache/
+*.swp
+*~
+.DS_Store
+/TrayBot-C/.idea/
+/TrayBot-C/.vscode/

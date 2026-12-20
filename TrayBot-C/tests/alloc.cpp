@@ -1,0 +1,100 @@
+#include "tb/eval.hpp"
+#include "tb/mpc.hpp"
+#include <cstdlib>
+#include <iostream>
+#include <new>
+namespace {
+thread_local bool active = false;
+thread_local int cppAlloc = 0, cAlloc = 0, mjAlloc = 0;
+} // namespace
+extern "C" void *__real_malloc(size_t);
+extern "C" void *__wrap_malloc(size_t n) {
+    if (active)
+        ++cAlloc;
+    return __real_malloc(n);
+}
+void *operator new(size_t n) {
+    if (active)
+        ++cppAlloc;
+    if (void *p = std::malloc(n ? n : 1))
+        return p;
+    throw std::bad_alloc();
+}
+void *operator new[](size_t n) {
+    return ::operator new(n);
+}
+void operator delete(void *p) noexcept {
+    std::free(p);
+}
+void operator delete(void *p, size_t) noexcept {
+    std::free(p);
+}
+void operator delete[](void *p) noexcept {
+    std::free(p);
+}
+void operator delete[](void *p, size_t) noexcept {
+    std::free(p);
+}
+using namespace traybot;
+int main(int argc, char **argv) {
+    auto design = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    auto &p = design.p;
+    p.adaptive = argc > 2;
+    p.recovery = p.adaptive && std::string_view(argv[2]) == "recovery";
+    const bool recoil = p.recovery && argc > 3 && std::string_view(argv[3]) == "recoil";
+    Road road;
+    if (p.adaptive) {
+        road.kind = "rough";
+        if (recoil) {
+            road.kind = "step";
+            road.side = "right";
+            road.speed = 2.2;
+        } else if (p.recovery) {
+            road.kind = "pit";
+            road.side = "left";
+            road.speed = p.vStress;
+            road.amplitude = .04;
+        }
+        road.configure(p.track);
+        design.config["road"] = road.config();
+    }
+    Model model(design, Fixture::Free);
+    Environment env(model);
+    Scenario sc;
+    sc.stress = p.recovery;
+    sc.speed = p.adaptive ? road.speed : p.vNom;
+    sc.yaw = p.adaptive ? 0 : p.yawNom;
+    if (p.adaptive)
+        sc.maneuver = Maneuver::Straight;
+    Evaluation eval(p, sc);
+    if (p.adaptive)
+        eval.road.emplace().road = road;
+    env.sink = &eval;
+    Classical base(p, sc.stage, sc.mode);
+    MpcSettings settings{};
+    settings.stress = sc.stress;
+    Predictive next(p, sc.stage, settings);
+    Classical &control =
+        argc > 1 && std::string_view(argv[1]) == "mpc" ? static_cast<Classical &>(next) : base;
+    control.reset({0, p.H});
+    env.reset(p, sc);
+    mju_user_malloc = [](size_t n) -> void * {
+        ++mjAlloc;
+        return std::aligned_alloc(64, (n + 63) / 64 * 64);
+    };
+    mju_user_free = std::free;
+    bool rollRecovery = false, pitchRecovery = false;
+    active = true;
+    while (env.end == End::None) {
+        env.tick(control);
+        rollRecovery |= control.info.rollRecovery;
+        pitchRecovery |= control.info.pitchRecovery;
+    }
+    active = false;
+    mju_user_malloc = nullptr;
+    mju_user_free = nullptr;
+    std::cout << env.counts.steps << " steps; allocations new=" << cppAlloc
+              << " linked malloc=" << cAlloc << " MuJoCo=" << mjAlloc << "\n";
+    return cppAlloc || cAlloc || mjAlloc || p.recovery != rollRecovery || (recoil && !pitchRecovery) ||
+           !eval.metrics(env).at("pass").get<bool>();
+}

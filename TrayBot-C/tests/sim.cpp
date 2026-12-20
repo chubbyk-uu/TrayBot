@@ -1,0 +1,494 @@
+#include "tb/model.hpp"
+#include <gtest/gtest.h>
+using namespace traybot;
+TEST(Assembly, Load) {
+    auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    for (auto f : {Fixture::Free, Fixture::Locked, Fixture::Base, Fixture::Slope}) {
+        Model m(d, f);
+        EXPECT_NO_THROW(m.verify(d));
+    }
+}
+TEST(Assembly, Golden) {
+    auto c = readJson("traybot.json");
+    auto boxes = readJson("boxes_mm.json");
+    auto cases = readJson("results/detail.json");
+    if (fs::exists("run/h780/detail.json"))
+        cases.push_back(readJson("run/h780/detail.json").at(0));
+    for (auto &item : cases) {
+        c["tray_height_mm"] = item.at("H_mm");
+        c["mast_mass_mode"] = item.at("mode");
+        Design d = assemble(c, boxes);
+        auto v = d.summary();
+        Model m(d, Fixture::Free);
+        m.verify(d);
+        auto compare = [&](auto &&self, const Json &a, const Json &b) -> void {
+            if (a.is_number())
+                EXPECT_NEAR(a.get<double>(), b.get<double>(), 1e-8 + 1e-6 * std::abs(b.get<double>()));
+            else if (a.is_object()) {
+                for (auto &[k, t] : a.items())
+                    if (k != "residual")
+                        self(self, t, b.at(k));
+            } else if (a.is_array()) {
+                ASSERT_EQ(a.size(), b.size());
+                for (size_t i = 0; i < a.size(); ++i)
+                    self(self, a.at(i), b.at(i));
+            } else
+                EXPECT_EQ(a, b);
+        };
+        compare(compare, v, item);
+    }
+}
+TEST(Assembly, Physical) {
+    auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    auto v = checkPhysics(d, Model(d, Fixture::Free));
+    EXPECT_EQ(v["clearance"]["pairs"], 238);
+    EXPECT_NEAR(v["clearance"]["bound_mm"].get<double>(), 4.2798030029, 1e-6);
+    v["clearance"].erase("rows");
+    EXPECT_TRUE(v.at("pass")) << v;
+}
+#include "tb/eval.hpp"
+namespace {
+Design nominal(bool half = false) {
+    auto c = readJson("traybot.json");
+    if (half) {
+        c["physics_dt"] = .0005;
+        c["rates_hz"]["physics"] = 2000;
+    }
+    return assemble(c, readJson("boxes_mm.json"));
+}
+struct Probe final : Controller {
+    int calls = 0;
+    void reset(const Reset &) noexcept override { calls = 0; }
+    MotorCommand update(const Observation &, Due) noexcept override {
+        calls++;
+        return {.1, .2, .3, -.4};
+    }
+};
+} // namespace
+TEST(Experiment, HoldResetAndDelay) {
+    for (bool half : {false, true}) {
+        Design d = nominal(half);
+        Model m(d, Fixture::Free);
+        Environment e(m);
+        Scenario sc;
+        sc.duration = 1000000;
+        auto initial = e.reset(d.p, sc);
+        EXPECT_FALSE(initial.observation.ball.last_measurement.valid);
+        EXPECT_EQ(initial.rates.dt, half ? 500 : 1000);
+        EXPECT_EQ(initial.metadata.seed, sc.seed);
+        EXPECT_THROW(e.step({}, 0), std::invalid_argument);
+        int k = half ? 20 : 10;
+        auto r = e.step({}, k / 2);
+        EXPECT_EQ(r.observation.now_us, 5000);
+        EXPECT_EQ(r.observation.ball.last_measurement.sample_us, 0);
+        EXPECT_TRUE(r.observation.ball.last_measurement.valid);
+        auto next = e.step({}, k / 2);
+        EXPECT_EQ(next.observation.now_us, 10000);
+        EXPECT_EQ(next.observation.ball.last_measurement.sample_us, 5000);
+        auto tail = e.step({}, 2000);
+        EXPECT_TRUE(tail.truncated());
+        EXPECT_FALSE(tail.terminated());
+        EXPECT_EQ(e.counts.steps, 100 * k);
+        EXPECT_EQ(e.counts.motors, 1000);
+        EXPECT_EQ(e.counts.imu, 500);
+        EXPECT_EQ(e.counts.ir, 200);
+        EXPECT_EQ(e.counts.arrivals, 199);
+        EXPECT_EQ(e.counts.inner, 500);
+        EXPECT_EQ(e.counts.outer, 100);
+        Probe probe;
+        probe.reset({});
+        e.reset(d.p, sc);
+        e.tick(probe);
+        EXPECT_EQ(probe.calls, 1);
+        const MotorCommand expected{.1, .2, .3, -.4};
+        EXPECT_EQ(e.last().applied, expected);
+        auto step = e.step({8, -8, 8, -8}, k);
+        EXPECT_EQ(step.steps, k);
+        EXPECT_EQ(probe.calls, 1);
+        const MotorCommand limits{4, -4, 4, -4};
+        EXPECT_EQ(e.last().applied, limits);
+        auto clean = e.reset(d.p, sc).observation;
+        EXPECT_EQ(clean.previous_applied, MotorCommand{});
+        EXPECT_EQ(e.counts.steps, 0);
+        EXPECT_FALSE(clean.ball.last_measurement.valid);
+    }
+}
+TEST(Experiment, HalfStepHoldsControlDiagnostics) {
+    Design d = nominal(true);
+    Model m(d, Fixture::Free);
+    Environment env(m);
+    Scenario sc;
+    env.reset(d.p, sc);
+    Classical policy(d.p, sc.stage, sc.mode);
+    policy.reset({});
+    env.tick(policy, true);
+    ASSERT_TRUE(env.last().info.degraded);
+    env.tick(policy, true);
+    EXPECT_TRUE(env.last().info.degraded);
+    ControlInfo current;
+    current.angles = {.03, -.01};
+    current.demandV = 1.1;
+    current.limited = true;
+    current.prediction.status = SolveStatus::Solved;
+    current.descentDrive = {1., 0.};
+    env.step({.3, .1, 0., 0.}, 1, current);
+    // With no motor update due, the incoming action and diagnostics must wait.
+    env.step({}, 1, {});
+    EXPECT_DOUBLE_EQ(env.last().applied.left, .3);
+    EXPECT_TRUE(env.last().info.limited);
+    EXPECT_EQ(env.last().info.angles, current.angles);
+    EXPECT_EQ(env.last().info.demandV, current.demandV);
+    EXPECT_EQ(env.last().info.prediction.status, SolveStatus::Solved);
+    EXPECT_EQ(env.last().info.descentDrive, current.descentDrive);
+    env.step({}, 1, {});
+    EXPECT_FALSE(env.last().info.limited);
+    EXPECT_EQ(env.last().info.angles, Vec2{});
+}
+TEST(Experiment, TruthIsolationAndDrop) {
+    auto d = nominal();
+    Model m(d, Fixture::Base);
+    Environment e(m);
+    Scenario sc;
+    sc.stage = Stage::M2;
+    sc.offset = {.06, 0};
+    Classical a(d.p, sc.stage, sc.mode), b = a;
+    a.reset({});
+    b.reset({});
+    e.reset(d.p, sc);
+    for (int i = 0; i < 105; i++) {
+        Observation obs = e.observation();
+        auto tick = d.p.rate.at(obs.now_us);
+        auto result = a.update(obs, tick);
+        Frame hidden = e.last();
+        hidden.truth.ball = {-.18, .1};
+        hidden.qpos[0] = 1000;
+        EXPECT_EQ(result, b.update(obs, tick));
+        e.step(result, 1);
+    }
+    EXPECT_FALSE(a.info.degraded);
+    sc.drop = 1;
+    sc.offset = {0, -.05};
+    a.reset({});
+    e.reset(d.p, sc);
+    for (int j = 0; j < 80; j++)
+        e.tick(a);
+    EXPECT_TRUE(a.info.degraded);
+    EXPECT_FALSE(e.observation().ball.last_measurement.valid);
+    EXPECT_EQ(e.counts.dropped, 17);
+}
+TEST(Experiment, FirstFailureWins) {
+    auto d = nominal();
+    Model m(d, Fixture::Base);
+    Environment e(m);
+    Scenario sc;
+    sc.stage = Stage::M2;
+    sc.offset = {.18, 0};
+    sc.duration = 1000;
+    e.reset(d.p, sc);
+    auto r = e.step({}, 10);
+    EXPECT_EQ(r.steps, 1);
+    EXPECT_EQ(r.end, End::Rim);
+    EXPECT_TRUE(r.terminated());
+    EXPECT_FALSE(r.truncated());
+}
+TEST(Assembly, Seats) {
+    auto d = nominal();
+    Model m(d, Fixture::Base);
+    auto a = m.data();
+    m.reset(a.get(), d.p);
+    for (int i = -40; i <= 40; i++) {
+        a->qpos[m.axes[2].q] = i * .0001;
+        mj_forward(m.m.get(), a.get());
+        for (int k = 0; k < a->ncon; k++)
+            EXPECT_TRUE(a->contact[k].geom[0] == m.deck || a->contact[k].geom[1] == m.deck);
+    }
+}
+#include "tb/session.hpp"
+TEST(Inputs, DeadzoneAndDisconnect) {
+    auto p = nominal().p;
+    auto cmd = mapDevice({1, -1, true}, p);
+    EXPECT_EQ(cmd.forward_mps, p.vNom);
+    EXPECT_EQ(cmd.yaw_radps, -p.yawNom);
+    EXPECT_EQ(mapDevice({-.11, .1, true}, p).forward_mps, 0);
+    EXPECT_EQ(mapDevice({1, 1, false}, p).yaw_radps, 0);
+}
+TEST(Ring, RecorderHoldsFullTrialWithoutConsumer) {
+    for (Us dt : {500, 1000}) {
+        Ring<Us> ring(Recorder::bufferSize(dt));
+        for (Us t = 0; t < 16000000; t += dt)
+            ASSERT_TRUE(ring.push(t));
+        Us sample = -1;
+        for (Us t = 0; t < 16000000; t += dt) {
+            ASSERT_TRUE(ring.pop(sample));
+            ASSERT_EQ(sample, t);
+        }
+        EXPECT_FALSE(ring.pop(sample));
+    }
+}
+TEST(Ring, ConcurrentOwnedSnapshots) {
+    Ring<Snapshot> ring(13);
+    std::atomic<bool> corrupt = false;
+    std::jthread producer([&] {
+        for (int i = 0; i < 100000; i++) {
+            Snapshot s;
+            s.t = i;
+            s.qpos.fill(i * 2);
+            s.qvel.fill(-i);
+            while (!ring.push(s))
+                std::this_thread::yield();
+            s.qpos.fill(-1);
+        }
+    });
+    for (int i = 0; i < 100000; i++) {
+        Snapshot s;
+        while (!ring.pop(s))
+            std::this_thread::yield();
+        if (s.t != i || s.qpos[17] != 2 * i || s.qvel[15] != -i)
+            corrupt = true;
+    }
+    producer.join();
+    EXPECT_FALSE(corrupt);
+}
+TEST(Experiment, DifferentGeometrySameHistory) {
+    auto d = nominal();
+    auto &p = d.p;
+    BallFilter a, b;
+    Classical left(p, Stage::M2, Mode::ClosedLoop), right = left;
+    Observation u, v;
+    int nonzero = 0;
+    // Hidden centers move differently inside the same quantization cell.
+    for (Us t = 0; t < 500000; t += 1000) {
+        if (t % 5000 == 0) {
+            double center = std::round(std::sin(t * 1.e-5) * 15) * p.pitch;
+            V3 x{center + .0002, .015, p.radius}, y{center - .0004, .0151, p.radius};
+            Stamp stamp{t, t, true};
+            auto f = intersect(p, x, stamp), g = intersect(p, y, stamp);
+            ASSERT_NE(x, y);
+            ASSERT_EQ(f.along_x, g.along_x);
+            ASSERT_EQ(f.along_y, g.along_y);
+            EstimateInfo one, two;
+            a.ingest(p, f, t, one);
+            b.ingest(p, g, t, two);
+        }
+        u.ball = a.predict(t);
+        v.ball = b.predict(t);
+        u.now_us = v.now_us = t;
+        auto l = left.update(u, p.rate.at(t)), r = right.update(v, p.rate.at(t));
+        nonzero += l.pitch != 0;
+        ASSERT_EQ(l, r);
+    }
+    EXPECT_GT(nonzero, 100);
+}
+TEST(Experiment, AgeDegradesWithoutDisablingBalance) {
+    auto d = nominal();
+    auto &p = d.p;
+    Classical policy(p, Stage::M3, Mode::ClosedLoop);
+    Observation o;
+    o.pitch_rad = 2 * deg;
+    o.reference = {.6, .3};
+    BallFilter filter;
+    EstimateInfo info;
+    auto b = intersect(p, {.04, 0, p.radius}, {0, 5000, true});
+    filter.ingest(p, b, 5000, info);
+    for (Us t = 10000; t <= 60000; t += 1000) {
+        o.ball = filter.predict(t);
+        o.now_us = t;
+        auto m = policy.update(o, p.rate.at(t));
+        if (t == 50000) {
+            EXPECT_FALSE(policy.info.degraded);
+        }
+        if (t == 60000) {
+            EXPECT_TRUE(policy.info.degraded);
+            EXPECT_TRUE(policy.info.limited);
+            EXPECT_GT(std::abs(m.left + m.right), .1);
+        }
+    }
+}
+TEST(Assembly, RejectBadInput) {
+    auto c = readJson("traybot.json");
+    auto boxes = readJson("boxes_mm.json");
+    for (double h : {629., 1031., std::numeric_limits<double>::infinity(),
+                     std::numeric_limits<double>::quiet_NaN()}) {
+        auto input = c;
+        input["tray_height_mm"] = h;
+        EXPECT_ANY_THROW(assemble(input, boxes));
+    }
+    auto input = c;
+    input["rates_hz"]["inner"] = 200;
+    input["rates_hz"]["balance"] = 333;
+    EXPECT_ANY_THROW(assemble(input, boxes));
+    input = c;
+    input["mast_mass_mode"] = "unknown";
+    EXPECT_ANY_THROW(assemble(input, boxes));
+}
+
+TEST(Assembly, IndependentHeight) {
+    auto c = readJson("traybot.json");
+    c["tray_height_mm"] = 780;
+    c["mast_mass_mode"] = "linear_density";
+    auto boxes = readJson("boxes_mm.json");
+    auto d = assemble(c, boxes);
+    // Independent values from check_design.py (SciPy 1.17.0). Also checked without run/.
+    EXPECT_NEAR(d.p.hO, .69, 1e-10);
+    EXPECT_NEAR(d.mast, .28, 1e-10);
+    EXPECT_NEAR(d.cg, .3396218181818182, 1e-9);
+    EXPECT_NEAR(d.p.mass, 14.666666666666668, 1e-8);
+    EXPECT_NEAR(d.p.inertia, 1.6527582111111114, 1e-9);
+    EXPECT_NEAR(d.p.ml, 3.367786666666667, 1e-9);
+    Gain gain;
+    gain << -6.156067082001905, -65.881180922298, -11.571265859308856, -13.354764559805938;
+    EXPECT_TRUE(gain.isApprox(d.p.lqr.K, 1e-7));
+    Model m(d, Fixture::Free);
+    EXPECT_NO_THROW(m.verify(d));
+    c["tray_height_mm"] = 781.25;
+    auto fractional = assemble(c, boxes);
+    EXPECT_NEAR(fractional.p.hO, .69125, 1e-12);
+    EXPECT_NEAR(fractional.mast, .28125, 1e-12);
+    EXPECT_GT(fractional.p.inertia, d.p.inertia);
+    EXPECT_LT(fractional.p.lqr.K[1], d.p.lqr.K[1]);
+}
+
+TEST(Assembly, HiddenAssistanceAndBadContactsRejected) {
+    auto d = nominal();
+    Model m(d, Fixture::Free);
+    m.m->body_gravcomp[m.base] = .1;
+    EXPECT_THROW(m.verify(d), std::runtime_error);
+    m.m->body_gravcomp[m.base] = 0;
+    m.m->pair_friction[0] *= .1;
+    EXPECT_THROW(m.verify(d), std::runtime_error);
+    Model bad(d, Fixture::Free);
+    bad.m->geom_contype[bad.deck] = 0;
+    EXPECT_THROW(bad.verify(d), std::runtime_error);
+}
+
+TEST(Experiment, SameSeedAfterReset) {
+    auto d = nominal(true);
+    auto &p = d.p;
+    Model model(d, Fixture::Free);
+    Environment env(model);
+    Scenario s;
+    s.duration = 2000000;
+    s.seed = 14;
+    s.tilt = -deg;
+    s.offset = {.019, .013};
+    s.drop = .09;
+    s.jitter = 5000;
+    s.edgeError = .05;
+    Classical policy(p, s.stage, s.mode);
+    std::vector<Snapshot> first;
+    for (int pass = 0; pass < 2; pass++) {
+        auto start = env.reset(p, s);
+        policy.reset(start.metadata);
+        Evaluation score(p, s);
+        env.sink = &score;
+        while (env.end == End::None) {
+            auto r = env.tick(policy);
+            ASSERT_EQ(r.steps, 2);
+            auto snap = snapshot(env.last(), p);
+            if (!pass)
+                first.push_back(snap);
+            else {
+                auto i = env.counts.steps / 2 - 1;
+                ASSERT_EQ(std::memcmp(&snap, &first.at(i), sizeof(Snapshot)), 0) << i;
+            }
+        }
+        ASSERT_EQ(env.end, End::Time);
+        EXPECT_GT(env.counts.dropped, 0);
+        EXPECT_GT(env.counts.late, 0);
+        EXPECT_EQ(score.raw[0].n, env.counts.arrivals - env.counts.late);
+        EXPECT_EQ(score.raw[0].n, score.raw[1].n);
+        EXPECT_EQ(env.counts.steps, 4000);
+        env.sink = nullptr;
+    }
+}
+
+TEST(Experiment, PartialAndCompleteLoss) {
+    auto d = nominal();
+    auto &p = d.p;
+    BallFilter filter;
+    EstimateInfo stats;
+    auto b = intersect(p, {.012, .19, p.radius}, {0, 5000, true});
+    ASSERT_EQ(filter.ingest(p, b, 5000, stats), Arrival::Invalid);
+    Observation o;
+    o.ball = filter.predict(10000);
+    o.now_us = 10000;
+    EXPECT_TRUE(o.ball.axis_valid[0]);
+    EXPECT_FALSE(o.ball.axis_valid[1]);
+    Classical cmd(p, Stage::M2, Mode::ClosedLoop);
+    auto act = cmd.update(o, p.rate.at(o.now_us));
+    EXPECT_TRUE(cmd.info.degraded);
+    EXPECT_EQ(act, MotorCommand{});
+    Model m(d, Fixture::Base);
+    Environment env(m);
+    Scenario s;
+    s.stage = Stage::M2;
+    s.drop = 1;
+    s.duration = 100000;
+    Evaluation score(p, s);
+    env.sink = &score;
+    cmd.reset(env.reset(p, s).metadata);
+    while (env.end == End::None)
+        env.tick(cmd);
+    auto j = score.metrics(env);
+    EXPECT_EQ(j.at("loss_fraction"), 1);
+    EXPECT_TRUE(j["raw_rms_mm"][0].is_null());
+    EXPECT_TRUE(j["estimate_rms_mm"][1].is_null());
+    EXPECT_FALSE(j["pass"].get<bool>());
+}
+#include "tb/mpc.hpp"
+TEST(Predictive, CommandAndEstimatorOnly) {
+    auto d = nominal();
+    auto &p = d.p;
+    Predictive one(p, Stage::M2, {}), two(p, Stage::M2, {});
+    one.reset({9, p.H});
+    two.reset({9, p.H});
+    Observation obs;
+    obs.ball.xy = {.04, -.03};
+    obs.ball.axis_valid = {true, true};
+    bool responded = false;
+    for (Us t = 0; t < 250000; t += 1000) {
+        obs.now_us = t;
+        if (t == 150000)
+            obs.ball.axis_valid[1] = false;
+        auto a = one.update(obs, p.rate.at(t)), b = two.update(obs, p.rate.at(t));
+        EXPECT_EQ(a, b);
+        if (t == 50000) {
+            EXPECT_EQ(one.info.prediction.status, SolveStatus::Solved);
+            EXPECT_EQ(one.info.prediction.sample, 40000);
+            EXPECT_LT(one.info.prediction.action[2], 0);
+            EXPECT_GT(one.info.prediction.action[3], 0);
+            responded = true;
+        }
+        if (t >= 150000) {
+            EXPECT_EQ(one.info.prediction.status, SolveStatus::Missing);
+        }
+    }
+    EXPECT_TRUE(responded);
+    one.reset({9, p.H});
+    EXPECT_EQ(one.info.prediction.status, SolveStatus::Off);
+}
+TEST(Predictive, TightDeadlineNeverBlocksBalance) {
+    auto d = nominal();
+    auto &p = d.p;
+    MpcSettings cfg;
+    cfg.paced = true;
+    cfg.budget = 1;
+    Predictive control(p, Stage::M3, cfg);
+    control.reset({1, p.H});
+    Observation obs;
+    obs.ball.axis_valid = {true, true};
+    obs.pitch_rad = .05;
+    obs.ball.xy = {.05, 0};
+    for (Us t = 0; t < 40000; t += 1000) {
+        obs.now_us = t;
+        auto torque = control.update(obs, p.rate.at(t));
+        EXPECT_GT(std::abs(torque.left), .1);
+        EXPECT_NE(control.info.prediction.status, SolveStatus::Solved);
+        if (t == 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (t == 10000) {
+            EXPECT_TRUE(control.info.prediction.status == SolveStatus::Timeout ||
+                        control.info.prediction.status == SolveStatus::Stale);
+        }
+    }
+}

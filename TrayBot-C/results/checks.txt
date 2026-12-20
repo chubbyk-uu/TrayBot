@@ -1,0 +1,11 @@
+fixed_mass     H=630 O=540 mast=130 CG=295.1 mm  M=15.000 kg  Nm: wheel 1.960, P 3.025, R 2.936  gap>=4.280 mm
+fixed_mass     H=730 O=640 mast=230 CG=326.4 mm  M=15.000 kg  Nm: wheel 1.960, P 3.055, R 2.966  gap>=4.280 mm
+fixed_mass     H=830 O=740 mast=330 CG=357.7 mm  M=15.000 kg  Nm: wheel 1.960, P 3.084, R 2.995  gap>=4.280 mm
+fixed_mass     H=930 O=840 mast=430 CG=389.1 mm  M=15.000 kg  Nm: wheel 1.960, P 3.114, R 3.025  gap>=4.280 mm
+fixed_mass     H=1030 O=940 mast=530 CG=420.4 mm  M=15.000 kg  Nm: wheel 1.960, P 3.144, R 3.055  gap>=4.280 mm
+linear_density H=630 O=540 mast=130 CG=287.3 mm  M=13.667 kg  Nm: wheel 1.799, P 3.025, R 2.936  gap>=4.280 mm
+linear_density H=730 O=640 mast=230 CG=321.8 mm  M=14.333 kg  Nm: wheel 1.880, P 3.055, R 2.966  gap>=4.280 mm
+linear_density H=830 O=740 mast=330 CG=357.7 mm  M=15.000 kg  Nm: wheel 1.960, P 3.084, R 2.995  gap>=4.280 mm
+linear_density H=930 O=840 mast=430 CG=394.9 mm  M=15.667 kg  Nm: wheel 2.041, P 3.114, R 3.025  gap>=4.280 mm
+linear_density H=1030 O=940 mast=530 CG=433.0 mm  M=16.333 kg  Nm: wheel 2.121, P 3.144, R 3.055  gap>=4.280 mm
+PASS: box envelopes, specified torque budgets, ideal IR grid and planar checks only.

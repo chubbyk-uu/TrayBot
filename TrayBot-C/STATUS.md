@@ -1,0 +1,334 @@
+# TrayBot V1 开发与验收记录
+
+工程根目录为 TrayBot-C。2026-12-19 首次实施，Ubuntu 24.04 WSL2，GCC 13.3，CMake 3.28，Ninja，24 个逻辑核。原始解压目录无 Git 元数据。保留 results/，原始文件摘要见 run/setup/baseline.sha256。
+
+## 环境与预检
+
+已阅读项目约定、PROMPT、设计与运行规格，开始环境搭建。下一条复现命令为 README 中的 C++20 接口自测。尚无整车实测结果。
+
+预检通过。官方 4.2.0 Linux x86_64 发布包在 .deps/mujoco-4.2.0，来源与摘要见 run/setup/mujoco-release.json，校验通过。执行 `conda create -y -n traybot --override-channels -c conda-forge python=3.12 pip` 后使用该环境 `python -m pip install -r requirements-check.txt numpy==2.3.5 scipy==1.17.0 matplotlib clang-format`。版本见 run/setup/requirements.txt。
+
+- `g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/interface-test && run/interface-test` 通过，run/setup/smoke.log，仅验证接口。
+- `python -m unittest -v test_design` 6/6，run/setup/unittest.log。
+- `python check_design.py --all --out run/preflight` 十组 detail.json 对原始基线逐字段通过（绝对 1e-8、相对 1e-6）。
+- `python check_design.py --height-mm 780 --mode linear_density --out run/h780` 通过，轴高 690 mm，立柱 280 mm，总质量 14.667 kg。下一步构建 M0 原生程序。
+
+## M0 装配与物理检查
+
+首次 Release 构建命令 `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMUJOCO_ROOT="$PWD/.deps/mujoco-4.2.0" -DTRAYBOT_GUI=OFF -DBUILD_TESTING=ON`，`cmake --build build --parallel && ctest --test-dir build --output-on-failure`，5/5 通过。含纯控制、接口、各夹具加载、十组及 780 mm 离线对照与原生物理测试。
+
+默认 830 mm，fixed_mass，无扰动。run/setup/m0.json 与 verify.xml 记录第一版物理检查。全释放 nq/nv/nu 为 18/16/4，总重 15 kg，重心高 357.741 mm，O 高 740 mm。25 组姿态、238 对连续角域间隙下界 4.279803 mm ≥3 mm；静止各轮法向力 73.575 N，4 路脉冲方向通过；5° 下坡 0.610620 m/s²（理论 0.610713，允许相差 10%），末滑移 0.0000373 m/s。WSLg 上 Studio 的 OpenGL 后端先后出现 Wayland 限制与 GLXBadFBConfig，改用软件 Vulkan。首个视图隐藏托盘，已将盘面与边框调整到默认可见的显示组 2。下一步默认 H 锁盘固球，四组释放 10 s。
+
+## M1 默认高度双轮站立通过
+
+原始平面 K 不变。首次 `./build/stand run/stand-01` 四组均站立 10 s，但 ±5° 在 2 ms 时估计为 ±8.365°，每轮请求 4.979 N·m，实发限至 4。首拍加计近零，接触建立时垂直比力达 12.27 m/s²。修订前使用固定 g 做首拍归一化，修订后跳过尚未建立比力的区间，按测得的竖直比力归一化。未注入初始角或外力。`./build/stand run/stand-02` 峰值 2.831 N·m。诊断数据保存在 run/stand-01、run/stand-02。
+
+正式复现 `./build/traybot test --stage M1 --headless --height-mm 830 --out run/M1-first`，`python tools/curves.py run/M1-first`。锁盘、球固定在托盘中心，fixed_mass、种子 0、1 ms。4×10000 帧，日志无丢失、无饱和。run/M1-first/summary.json，tilt±3、tilt±5 各子目录含命令、模型、轨迹、曲线、回放。末 2 s 的绝对最大值如下。
+
+| 初始角 | 俯仰 °（<0.5） | 速度 m/s（<0.05） | 末段轮矩 N·m | 全程峰值 N·m |
+|---|---:|---:|---:|---:|
+| ±3° | 0.000620 | 0.00000984 | 0.0000589 | 1.693 |
+| ±5° | 0.001028 | 0.00001506 | 0.0000976 | 2.831 |
+
+M0 Studio 整车截图 run/setup/studio.png。下一条命令为 `./build/traybot test --stage M2 --headless`，固定底座验证。
+
+## M2 固定底座、双轴和自由球通过
+
+`./build/traybot test --stage M2 --headless --out run/M2-first`，830 mm fixed_mass，种子 0，1 ms。五初位均回中，但 +60 mm 首次异常在 65 ms，关节角加速度尖峰达 174.53 rad/s²。固定底座与世界焊接后出现 fork_left/stub_left、fork_right/stub_right 的零距摩擦（run/setup/contact-inspection.log）。按装配表仅为四对同轴配合面分配互斥碰撞位，保留其他碰撞与独立 238 对检查。没有更改增益、额定扭矩或装配尺寸。
+
+`./build/traybot test --stage M2 --headless --out run/M2-seats` 五局通过（run/M2-seats/summary.json）。依次 ±X、±Y、对角的 15 mm 内持续 2 s 进入时刻为 1.154、1.154、1.698、1.698、1.677 s，均 <5 s。最大角加速度 7.192 rad/s²，最大球接触力 1.330 N。原始单轴最差 RMS 0.723 mm ≤2 mm，当前估计最差 RMS 0.739 mm，速度 0.0261 m/s。11/11 CTest 通过，见 run/setup/m2tests.log。下一步全释放低速 16 s 轨迹。
+
+## M3 全释放首轮
+
+`./build/traybot test --stage M3 --headless --out run/M3-first`。默认 H=830，fixed_mass，种子 0，启停 2/11 s，6/9 s 按 1 rad/s²、4 rad/s³ 进入左转和回到零偏航角速度。两局存活 16 s，但两局偏航 MAE 都约 0.597（要求 ≤0.1 rad/s）。标称速度 MAE 0.126，末秒 0.091 m/s，球 RMS 42.09 mm。首次低速失败原始数据在 run/M3-first/low/，标称见 nominal/。6 s 后两轮差模约 0.77 N·m，实测偏航仅 0.0034 rad/s。圆柱两端接触的转向阻力需验证。
+
+### M3 排查与复测（默认高度，种子 0）
+
+以下均为 `./build/traybot test --stage M3 --headless --out run/目录名` 的独立数据。每次仅改变所述项，原始调试快照在 run/tuning。所有 16 s 验收窗口不变。
+
+- M3-yaw 按两边缘接触的摩擦矩给差模前馈 μMgw r/(2b)，b 为轮距。标称偏航 MAE 降至 0.0198 rad/s，但速度仍失败。
+- M3-equilibrium 加入持续加速度对应的车身俯仰与轮矩平衡点，首次两局同时通过。但低速峰值 82.64 mm，标称车身角加速度达到 30.74 rad/s²，最大滑移约 0.09 m/s。
+- M3-imp1 将 impratio 10 降至 1，标称滑移仍 0.074 m/s。M3-contact 仅将轮地 solimp 从 .95 .99 .001 改为 .55 .65 .001，标称滑移降至 0.0085 m/s。M3-ramp 将转向摩擦前馈的线性过渡由 0.01 放宽到 0.255 rad/s。摩擦系数未改。
+- M3-gyro 用盘面陀螺补偿局部球速中转动项，低速球峰值 47.46 mm。M3-gain2 将球环 ωn/ζ 从 2.5/0.9 调为 2.0/0.85，低速 37.15 mm，标称仍 43.93 mm。
+- M3-flat 依据平面 D 改用 s=x+Lθ 规划姿态和轮轴运动，三阶因果平滑，低速与标称峰值为 20.11/28.04 mm。M3-trans 加偏心平移力矩补偿，标称球 RMS 从 10.53 降至 9.43 mm。
+- M3-c009 仅轮地 solref 时间常数由 5 ms 延至 9 ms，标称车身角加速度峰值从 10.24 降至 1.70 rad/s²。M3-c009-ramp 适应轮胎切向柔度将摩擦过渡改为 0.41 rad/s，标称偏航 MAE 从 0.0154 降至 0.00539。M1-c009 调整接触后观测到启动滑移使估计过冲，M1-align 将姿态初始化改为先积累 10 ms、一次校正再切入低增益融合。四组均通过，峰值 3.222 N·m。
+- early-lowNom 低速/标称均通过，球 RMS 5.88/9.19 mm，峰值 24.11/24.32 mm。标称速度/偏航/末秒误差 0.00296、0.00539、0.00096。early-half 仅加 `--dt-ms 0.5`，两局仍通过。early-level 与 early-feedforward 分别加 `--tray-mode level`、`--tray-mode feedforward`，标称分别在 3.336/8.488 s 碰框。early-stress 加 `--stress`，3 m/s 和 2 m/s²，球 RMS 21.96 mm，峰值 64.96 mm。首轮结论待最终版本复核。
+
+## M4 首轮
+
+`./build/traybot test --stage M4 --headless --seed-range 0:19 --out run/early-M4` 20/20 通过（目标 ≥18）。圆盘 30 mm 内面积均匀，初始 ±1° 等概率，延迟 5～15 ms 离散均匀，偶数左转、奇数右转。球最差 RMS 11.225 mm、峰值 32.185 mm。下一步五档高度两立柱模式和两组 K 独立验证。
+
+`./build/traybot sweep --headless --all-heights --both-modes --out run/sweep-01` 10 个配置、190 局动态测试，全部通过，峰值 3.578 N·m，无饱和。见 run/sweep-01/sweep.json 及各配置的 recomputed、defaultK 目录。固定底座没有轮端反馈，M2 每配置只做一组。各高度重算 K 标称球 RMS 9.19～9.61 mm。下一步实时窗口、回放与性能对照。
+
+## M5 图形与运行时首测
+
+- 根据本机 4WIDS_agv/docs/MESA_SETUP.md、docs/issues/CAPTURE_MEMORY_GROWTH.md、slam/docs/acceptance.md、climbot_sim 2026-08-27 归档核对。WSL 上的桌面程序在子进程启动环境选择已部署的私有 Mesa 25.2.8，核验实际 GL_RENDERER、进程映射、构建收据。没有改动系统库和其他工程。原生 Linux 保留正常驱动。
+- `./build-ui/traybot demo --out run/gui-first --speed 5 --screenshot` 物理记录与无窗口相同，但 mjr 逐件绘制只有 8.31 FPS。去阴影约 21 FPS。隔离检查 run/setup/rendercheck.log 显示 90 几何体约 35 ms，减少到 29 件约 10 ms；单独改抗锯齿、去轨迹未解决。保留 `--renderer native` 对照。默认沿用 mjv 场景、MuJoCo 相机和物理状态，以 OpenGL 实例化提交同类几何体，加上跟随车身的投影阴影。图形依赖仅 GUI 构建启用。
+- `cmake --build build --target clock_step` 后将 `LD_PRELOAD="$PWD/build/libclock_step.so"` 仅用于测试进程。`./build/traybot demo --speed 1 --headless --out run/clock-checked` 与 `./build-ui/traybot demo --speed 1 --out run/gui-clock` 各模拟 CLOCK_REALTIME 后跳 3 秒。真实耗时 16.000095/16.000072 s，图形 60 FPS，RTX 5080 D3D12，回放逐帧等同正常时钟。测试没有改主机时钟。下一项为连续窗口内存观察和多次性能验收。
+
+- 20/20 CTest 通过。run/setup/alloc.log 中独立运行 `./build/allocation_test`，16,000 步控制、估计、物理、评分的 C++ new、链接期 malloc 包装与 MuJoCo 分配钩子计数均为 0。队列压力测试 100,000 帧，逐帧检查内容和所有权。两个不同几何中心的光幕位图和历史相同，控制输出逐次相同。
+
+### WSL 窗口稳定性与交互复核
+
+- `./build-ui/traybot replay --run run/gui-clock --speed 0.1 --out run/soak-160` 使用 RTX 5080 D3D12，共显示 9584 帧，160 s 内平均约 59.9 FPS，含启动最低滑动秒 43 帧，帧间隔 P99 为 19.67 ms。run/soak-160/display.csv 中 2 s 后进程 RSS 最大与最小均 205096 KiB。该观测限于本次时长和 Linux 进程，不能排除更久运行或宿主显存增长。
+- `bash run/setup/input-test.sh input-1` 通过窗口 ID 和进程号定向发送测试按键。15 s 前进、左转、松键和倒车无碰框或倒地，峰值球偏距 29.01 mm。`./build/traybot replay --run run/input-1 --verify --out run/input-1-verify` 重新积分 15000 帧无差异。轮询漏掉部分短按，改为 GLFW 按下回调与长按状态分开处理。SDL2 检查 `./build-ui/traybot drive --input gamepad --duration-s 1 --out run/gamepad-1` 提示没有可用手柄，未测实体输入。
+
+- `./build-ui/traybot bench --out run/bench-01` 各预热一次，正式 5 次。无记录、带异步记录、GUI 实时平均倍率分别 105.79、103.69、0.999995。每局 16 s，RTX 5080 上平均约 60 FPS，最低滑动秒 59 帧。全部记录逐帧相同，无丢失。基准增加 GPU 软件后端拒绝、滑动秒 30 FPS 下限，实时倍率另用 1±1% 检查。
+- `bash run/setup/input-test.sh input-2` 复测短按，742 ms 暂停、单步一次至 743 ms、恢复，两张视图 run/input-2/view-8741.png 和 view-9601.png，重新积分 run/input-2-verify/ 逐帧一致。`./build-ui/pad_tests` 通过 SDL2 虚拟手柄左摇杆和拔线，行驶 5 s 时断开，峰值速度 1.276 m/s，峰值偏航 0.616 rad/s，末秒 0.00143 m/s，球峰值 25.83 mm。虚拟手柄不是实体测试。
+- `./build/traybot test --stage M3 --headless --seed 0` 分别加 `--edge-error 0.1`、`--drop 0.1` 和 `--jitter-ms 5`，见 run/noise-*/summary.json。标称球 RMS 分别 9.22、9.30、9.36 mm，低速与标称均通过。抖动时丢弃 382 个迟到样本。额外 `--drop 1` 无有效观测，60 ms 开始限速，全程保持平衡，标称速度 MAE 1.2 m/s，判为失败，未将无测量的感知误差记为零。
+- 状态误差窗口按积分前的 t 严格取左闭右开，新增轴心加速度包络计时、各电机即时可用力矩余量、每次光幕采样的 320 位遮挡信息和每次起步的 qpos/qvel。增加初态无穿透、摩擦、连接关系与四对配合面碰撞掩码检查。下一项为窗口重置与换高、独立构建复测。
+
+### 复位与继续改善球的偏距
+
+- `bash run/setup/rebuild-test.sh rebuild-1` 全释放 0.5 ms，825 ms 暂停、单步至 825.5 ms，1.142 s 按 R。下一局 0.9275 s 时切换高度。两局终止皆为 reset 与失败，第三局 780 mm fixed_mass 16 s 通过，球峰值 25.07 mm。三份 `replay --verify` 在 run/verify-run-rebuild-1*，无差异。发现 R 使用米换算毫米时末位漂移，已改为保留配置原值。Clang 18 AddressSanitizer 和 UndefinedBehaviorSanitizer 19 项（排除另行验证的分配钩子）与 M3 两局通过，见 run/setup/san-*.log 及 run/san-m3。追加同种子和抖动重置、任意高度、隐藏扶正、部分缺测测试后，Release 24 项通过。
+- `./build/traybot test --stage M3 --headless --out run/center-0` 确认标称 Y 峰值 24.186 mm 出现在约 7 s，偏航建立时盘面横滚滞后。仅在前馈与闭环计算指令法向的横滚角速度，给定角速率乘原 PD 阻尼增益，未对量化测量作差分。run/center-bank 标称 Y 峰值 12.360 mm，球 RMS 9.191 降至 7.221 mm。低速 Y 峰值 5.821 降至 3.054 mm。下一项为分项验证纵向轴心加速度补偿。实验源码与数值保存在 run/tuning。
+
+### V1 控制参数冻结
+
+2026-12-20，依据起步、制动、入弯轨迹改动前馈。见 run/tuning/pilot.py、lead、pivot、roll、bank2、cross、timeconst 等独立参数实验日志与 tsv，未改变运动要求、传感周期或评分门槛。单纯给纵向前馈正的相位超前，+45 ms 时低速峰值从 24.1 增至 27.7 mm，舍弃。默认高度按 0.18 m 的等效臂长补轴心转动，低速峰值降至 16.9 mm，0.36 m 时反而为 23.9 mm。最终用实际高度和质量矩阵计算等效臂长 hO−r−L，乘规划俯仰角加速度，不使用未来参考。依据指令计算俯仰目标关节速度和横滚速度，后者系数 1.75。三阶参考滤波单级时间常数由 85 ms 调至 120 ms，折中交互延迟和峰值，保留原 LQR、反馈增益与额定力矩。
+
+`./build/traybot test --stage M3 --headless --out run/center-nominal` 两局通过，低速 RMS/峰值 2.301/8.187 mm，标称 3.312/8.778 mm。run/center-seed 20/20，run/center-stress 3 m/s 通过。新建 build-v1-core 和 build-v1 重跑，纯控制 7/7，完整无窗口 24/24，见 run/v1/logs。无环境变量与可用 PATH 也能通过 M3，回放摘要相同。首次桌面干净构建发现曲线坐标范围引用循环外变量，按历史负向最小值自动决定坐标范围，已修正。桌面重建目录为 build-v1-window。
+
+`BIN=./build-v1/traybot bash tools/acceptance.sh run/v1/tests` 共 26 条命令均返回预期状态，含 100% 丢帧验收必败的反例、五档两模式、压力、积分半步、回放和不限速基准。命令与实际退出码见 run/v1/tests/logs。下一步复核 GUI 及生成汇总。用户已明确要求 V1 冻结后继续 Roadmap 第 2 节线性 MPC，之后两版均测试上坡、下坡与起伏路。实体手柄暂缓。
+
+### V1 交付复核
+
+- 2026-12-20，`build-v1-window` 全新 Release GUI，25/25 CTest 通过。`./build-v1-window/traybot demo --speed 1 --height-mm 830 --screenshot --out run/v1/demo830` 与 `./build-v1-window/traybot bench --out run/v1/realtime` 通过。RTX 5080 D3D12，1440×900，正式五局平均约 60.05 FPS，最低滑动秒 59，RTF 0.999996。无窗口不限速 107.08×，异步记录 104.75×。记录均相同，日志丢失 0。
+- 用 build-v1/libclock_step.so 注入进程内后跳 3 秒，run/v1/clock RTF 0.999994，逐帧一致。用 `GUI=./build-v1-window/traybot bash tests/rebuild.sh v1/rebuild` 和 `GUI=./build-v1-window/traybot bash tests/input.sh v1/drive` 验证暂停、半步单步、重建、改高度、驾驶、两组截图。两次重置按失败记录；同高度重置模型摘要一致，780 mm 新局峰值 8.705 mm 通过，键盘自由行驶 15 s 峰值 10.14 mm。各段回放重新积分无差异。虚拟手柄测试见 run/v1/logs/pad.log，断开后末秒速度均值 0.00261 m/s。未连接实体手柄，不推断实体通过。
+- `python tools/curves.py run/v1/tests run/v1/demo830` 282 组图。`python tools/v1_report.py run/v1` 生成 [验收表](run/v1/report.md)，包含全部 20 个种子和所有高度。十组动态共 190/190，轮矩最差 3.57775 N·m，最小余量 0.42225 N·m，最大轮滑 0.01458 m/s。选型包络越界与接触建立瞬态见报告。标称 level / feedforward 分别于 3.384 / 8.356 s 碰框，共同窗口内 RMS 42.496 / 5.437 / 2.810 mm，闭环完整 RMS 3.312 mm，半步差 −0.0243 mm。默认 M3 已满足全部门槛，结论仅限模拟。
+- `GUI=./build-v1-window/traybot bash tools/video.sh run/v1/demo830 run/v1/media/full` 同样导出 kinematics（--illustrate）及两组速度的 level、feedforward 失败实录，共 6 部 MP4，30 FPS，已逐帧解码。V1 原生程序摘要见 run/v1/native.sha256。原始 results 校验未变。V1 实施完成，保留此版本进入 V2。
+
+## V2 闭环预测与首次直行
+
+`python tools/identify.py run/v1/tests/M3/nominal run/v1/tests/M3/low run/v1/tests/M4/seed11 run/v1/tests/stress/stress` 的拟合见 run/v2/identification.json。10 ms 偏航跟踪系数约 0.017，指令差分系数约 1.05，标称一步预测 RMS 由 0.00482 降至 0.00085 rad/s。闭环车身由离散 Ad、Bd、K 与规划三阶滞后线性化。保持 V1 内环，重构后 run/v2/first/classical 同种子标称回放逐帧相同。C++ 固定 40 步、4 个插值节点共 16 个变量的凸 QP，用消去独立非负松弛后的活动集牛顿法，预分配、热启动、限迭代。另有解析最优点与非有限值测试。
+
+`./build-v2/traybot test --stage M3 --headless --controller mpc --maneuver straight --out run/v2/first/straight`，首轮标称球 RMS 9.56 mm，但速度 MAE 0.41839 m/s，停车 MAE 0.159，失败。1598 次求解均收敛，P99 约 105 µs。轨迹在 2.3 s 时参考已 0.09 m/s，下发只有 0.0212。原因是对已整形的下一拍速度目标再应用静止端点刹停距离，限速过早。改为只对速度边界计算刹停距离，运动目标受加速度和加加速度约束。保留 run/v2/first/solver.cpp 与失败数据。
+
+- `./build-v2/traybot test --stage M3 --headless --controller mpc --maneuver straight --out run/v2/straight02` 速度 MAE 0.00360，停车 0.00116，两局通过。run/v2/turn02、m202、brake02、slalom02、stress02 分别为转向、固定底座、急停、换向与压力。各自通过，但标称球 RMS 4.247 mm，比 V1 的 3.312 mm 高。`python tools/prediction.py run/v2/turn02/nominal run/v2/brake02/nominal` 计算 10/400 ms 时域预测误差，标称 0.935 / 4.790 mm，急停 0.966 / 6.731 mm。
+- 原本将恒加速度预测直接截到速度上限，造成预测加加速度瞬变。改为在可用的制动距离内平滑趋近限值。run/v2/forecast 的标称最大预测加加速度松弛从 75.81 降至 0.1735 m/s³，实发仍走单独的硬限幅。待按球误差和关节加速度选择代价权重。
+
+### V2 参数与实测
+
+- 40 步线性预测、4 节点，V1 内环和执行器保持。参数分组对照在 run/v2/tune/{position,speed,slew,gyro,robust,strong}.tsv。最终球位尺度 9 mm、速度 38 mm/s、相邻法向修正 5 mrad。先离线 run/v2/weights，再 `./build-v2/traybot demo --headless --speed 1 --controller mpc --out run/v2/clock`。异步求解 1598 次，P99 233 µs，RTF 0.999995，逐帧等于离线。1 µs 强制预算实验 run/v2/deadline 全部 1598 次超时，回退完成 16 s，RMS 3.312 mm。`replay --verify` 只恢复提交与超时事件，16,000 帧相同。
+- `cmake -S . -B build-v2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRAYBOT_GUI=OFF -DBUILD_TESTING=ON`，`cmake --build build-v2 --parallel`，`ctest --test-dir build-v2 --output-on-failure` 28/28。热路径分配三项计数为零。工程中的控制器实现、约束、速度边界和复测方法见 [MPC 说明](docs/MPC.md)。
+- `BIN=./build-v2/traybot bash tools/mpc-acceptance.sh run/v2/final/tests` 25 条命令通过，含 190/190 批测、20/20 扰动及成对直行、弯道、急停与换向。V1 的两组标称自动轨迹与冻结版逐帧一致。V2 标称低速/正常 RMS 2.531/2.784 mm，峰值 8.004/8.695 mm；M4 最差 RMS 6.403 mm、峰值 32.319 mm；3 m/s 压力 5.214/11.347 mm。标称换向峰值从 14.193 降至 12.734 mm。急停从 25.107 增到 25.821 mm，未宣称全面优于 V1。400 ms 预测误差标称 4.213 mm，急停 6.729 mm。下一项为 V2 窗口基准及从实体碰撞几何生成坡道、起伏路、凸台、凹槽和凹坑的对照。
+- 全新 `build-v2-window` Release GUI，29/29 测试通过。`./build-v2-window/traybot bench --controller mpc --out run/v2/final/realtime` 正式五局 RTF 0.999995，平均 60.05 FPS，最低滑动秒 59，5/5 与离线回放相同，无超时、过期或日志丢失。run/v2/final/media/mpc.mp4 已解码验证，279 组曲线与 [V2 对照报告](run/v2/final/report.md) 已生成。V2 平地阶段完成。保留 build-v1*、build-v2* 及两份源包，接着验证上坡、下坡、连续起伏、小凸台、凹槽及凹坑。
+
+## 真实路面扩展
+
+应用户补充要求，先跑保留的两版，再根据真实仿真修订。默认沿 +X 直行，两轮圆柱、自由车身和自由球；路面几何写入 MJCF 并替换平面，几何参数不传给控制器。比较上坡、下坡、波浪、凸台、横槽、局部坑和同生成器平地。目标仍然执行 M3 的全部角度、球位和运动跟踪条件，另检查是否真实越过特征。测试会故意提高速度和障碍幅度直至有失败，范围以实测为准，不把极限探索计为常规全部通过。
+
+- 第一轮 run/terrain/{first,first-mpc}。4° 上下坡、10 mm 起伏、10 mm 圆底坑均通过。10 mm 高、240 mm 长凸台，两版速度 MAE 0.128/0.132 m/s。10 mm 深、100 mm 宽直边槽，V1 峰值 148.19 mm，V2 在 6.313 s 碰框。配置均为 830 mm 固定质量、1 ms、种子 0、目标 1.2 m/s。保存全部原始记录。
+- 加入物理表面射线、单侧覆盖、实际通过距离测试及离地、轮载、姿态诊断，`ctest --test-dir build-road --output-on-failure` 31/31。扩展原控制器对照 run/terrain/raw/{classical,mpc} 共 28/44 通过。V1 过双轮凸台 5.35 s 时，编码器速度 3.49 m/s，真值 1.05 m/s，估计俯仰误差 +0.206 rad。单侧凸台一轮先失载，空转反馈加大扭矩，继发偏航失稳。下一条复现 `./build-road/traybot road --terrain step --side left --stabilization standard --out run/terrain/check-raw-left`。将仅依靠现有传感器改进抗冲击能力并与同组原始记录配对。
+- 抗冲击分组对照均为种子 0。run/terrain/gyro 在大轮速残差时暂时保留陀螺积分，同组 14/16。momentum 用俯仰角动量传播车速，isolate 用左右轮残差决定融合权重，均 16/16。只加滑移阻尼的 slip 反降为 15/16。加入横滚、偏航加速度补偿后的 roll 为 16/16。扩为 48 组后，roll_extra 37/48，heading 41/48，lever 对齐光幕速度与支点横移的频带，42/48。separate 解耦悬空轮与接地轮的力矩余量，43/48。
+- 发现 V2 触发安全减速时对输入指令和 MPC 修正后输出作差，错误产生偏航率。例 `run/terrain/separate/mpc/step20right` 在 6.6 s 直行命令下请求 -0.60 rad/s。safety 单独修正压力工况恢复限速 43/48，derivative 使用相邻原始输入的差分，45/48。heading2 增强冲击后偏航阻尼，46/48。traction 过强的滑移阻尼使通过数降至 44/48，traction2 降低后回到 46/48。未通过的 2 组为 2 m/s 左轮过 10 mm 凸台，速度 MAE、偏心峰值均超限。
+- 坡阻对照 `run/terrain/slopes_raw` 48/60，load 用观测的合成速度变化与俯仰重力矩估计持续负载，53/60。pivot 加入支点运动补偿，10° 上坡 V1 峰值从 50.36 降至 20.1 mm，V2 的 50 mm 高 1 m 波长起伏反而超过门槛，继续修正 V2 的预测方程。回归测试已扩充到 33 项，含失载、减速恢复与伪偏航。
+- V2 加入持续负载平衡点、支点速度与伺服前馈后，run/terrain/loadedmpc 共 54/60，10° 上下坡峰值 10.0/8.7 mm，短波 50 mm 峰值 41.2 mm。26° 下坡和 30° 上坡发生触地，两版均计失败。加大横滚伺服带宽到 32 rad/s 的 bankfast 从 46/48 退至 45/48，未采用。tune 下的独立控制参数对照程序只读取同一 manifest，在原生环境完整积分 16 s 或到首次终止，另存冲击段浮点轨迹。早期 tune/damp 临时程序沿用旧的路面结构定义，连接新库后失败，结果全部作废。同步头文件后先核对两局完整结果，随后 tune/damp2 全部 220 局正常执行。临时对照不作为验收结果。
+- 修正 V2 压力轨迹剩余加加速度分配以及偏航控制后，budget 48/48。resolution0 80/84，仅 2 m/s 单侧 10 mm 凸台提前 110 mm 后未满足车速跟踪。失载后适当让出差动转矩、按俯仰角速度抑制车身翻转，保持四路统一 4 N·m 执行限幅。完整原生日志 run/terrain/air，158/158 包含上述 84 组、48 组调试工况、转弯和连续颠簸等 26 组。run/terrain/flat-again 中两版低速、标称平路转向与改动前的回放哈希相同。run/terrain/repeat-original 对原始单侧凸台失败复现，首次帧差均为空。
+- 加入独立的连续颠簸路径、路面横向网格、带符号转向、M4 初始扰动与 GPU 路面绘制，34 项 CTest 通过。已核对 GPU 斜面、单轮凸台图像和网格对角线交点。新一轮命令为 `python3 tools/roads.py --bin ./build-road/traybot --suite nominal combined geometry disturbed --out run/terrain/pilot --jobs 10`。
+- pilot 592/594，只有 V1 的左右 12° 上坡转弯未过。持续横坡不能用横滚角修正球位目标。centerbank、bankmodel 对照中保留托盘真实中心作为目标，只在速度通道做支点运动的频带匹配，并让 V2 预测保留已测横倾。loadbank 和 splitbank 对照后，改为轮速差与偏航观测不一致时暂停坡阻估计。pilot2 的步长、网格和碰撞位置组 140/140，复合运动 57/58。V2 以 1.8 m/s 通过连续颠簸，最后一秒车速 MAE 0.19017 m/s，失败。压力轨迹没有可用的加加速度余量时保留前一拍修正量，run/terrain/jerk/mpc/rough10L6v1.8 降到 0.00258，峰值由 25.93 增到 30.20 mm。
+- run/terrain/shockgain 的 2 m/s 左轮过 10 mm 高、240 mm 长凸台，起点提前 110 mm，V2 车速 MAE 0.10043867 m/s 判失败，峰值 88.96 mm。保持同一积分、碰撞和限幅，用 run/terrain/tune/contact 和 crossA、crossB、crossC 比较失载阻尼、横滚速度反馈和差动力矩。新增持续横坡、连续颠簸停车、单轮失载和抗冲击模式动态分配回归测试。下一项运行 `ctest --test-dir build-road --output-on-failure` 和原生全记录成对复验。
+
+- 失载俯仰阻尼的饱和值从 6 增至 9 N·m 请求，按执行器连续能力最终限幅。单侧受冲击时加入车身陀螺滚速反馈并调整差动阻尼，run/terrain/inertialroll 66/66（含重复的提前撞台调试局）。`python3 tools/roads.py --bin ./build-road/traybot --suite nominal combined geometry disturbed resolution --out run/terrain/pilot3 --jobs 9` 两版各 367/367。常规各 60 局，最大 RMS 7.278/7.359 mm，峰值 27.914/34.771 mm。极端位置与网格中最差车速 MAE 达 0.09998 m/s，余量不足。
+- 同版 `--suite limits --out run/terrain/edge1` 执行 1144 局，V1 为 368/572，V2 为 365/572。1.2 m/s 到 26° 上坡、24° 下坡通过，下一挡出现底盘触地。叠加坡道连续路面以及 Roadmap 第 5 节的 S 弯、急停、50 ms 定时外扰、盘内均匀附载和未知摩擦变化。仅在专用 road 测试中施加开环扰动，不传给控制器。run/terrain/logs/dyn.log 的冲量单测初版只取了电机周期末样本，漏掉半步积分的第一帧，并直接比较浮点数。改为逐物理步采样、核对每拍力与累计冲量，dyn2-build.log 42/42。定时扰动不参与任何常规验收。
+- `python3 tools/roads.py --bin ./build-dyn/traybot --suite routes maneuvers impulses uncertainty --out run/terrain/extra --jobs 6`。坡道叠加颠簸 49/64、53/64，急停和 S 弯 24/30、30/30，冲量各 32/52，载荷和摩擦各 74/90。V1 在平面高度场以 3 m/s 换向，10.8 s 偏航指令 −0.60，实测 −0.923 rad/s，球峰值 135.42 mm。对照 tune/yawA、yawB 后，在 60 ms 低通偏航误差超过 0.06 rad/s 时保持 4 s 较强的速率反馈。tune/pitchA、B、C 分别对比双轮冲击、斜面和连续颠簸。降低轮速微分对支点补偿的增益至 0.20，俯仰陀螺反馈乘 1.5。发现 18 局 3 m/s 压力测试单独因停车超限，修正安全缓停后已重新追上平稳指令时仍二次平滑的问题。复测不更改接触参数、速度窗口、门槛和历史记录。
+
+
+- 将左右轮失载差动力矩增益从 10 调至 11 N·m/(rad/s)，横滚惯性阻尼系数改为 1.5，侧倾极值附近按滚速给同向力矩留出最多 24% 的差动请求，依据 tune/crossD 单变量组合。43 项 CTest 全部通过。`python3 tools/roads.py --bin ./build-dyn/traybot --suite nominal combined geometry disturbed resolution routes maneuvers impulses uncertainty limits --out run/terrain/pilot4 --jobs 12`，常规及交叉验证 734/734，制动与 S 弯各 30/30，3 m/s 左向 S 弯球峰值 17.998/16.854 mm，第二转向误差 0.023/0.018 rad/s。此前仅停车失败的 18 局全部恢复，新增 5 局极限失败，净增加 30 局通过。单项极限 383/572、380/572，坡道叠加颠簸 51/64、53/64，未知参数 81/90、79/90，冲量均 32/52。保留 `--stabilization standard` 在 run/terrain/standard 对照，常规 47/60、49/60，坡道叠加颠簸均 8/64。
+- 在 16° 坡道叠加 15 mm 颠簸的 1.2 m/s 工况，V1、V2 于 6.889、6.870 s 出现 drive_pack 触地。V1 在 6.19 s 已进入斜坡，地面负荷估计仍近零，取样到 6.61 s 车速 0.26 m/s，双轮均限幅。保留失败数据，比较轮速差抑制时间和坡阻估计保持。留出种子 1100～1119 尚未运行。
+
+
+- `run/terrain/tune/loadA` 和 `loadB` 表明单纯缩短检测到轮速不一致后的负载冻结时间仍有触地。`liftA`、`liftB`、`liftC` 与 `match` 对照后，把负载拒收时间从 600 调到 25 ms，横滚阻尼仍保留 600 ms。垂直比力低于 5 m/s² 且沿当前行驶方向估出的持续阻力矩超过 1.5 N·m 时，按失载程度保留抗阻力矩。轮端请求仍经转速和连续 4 N·m 双重限幅。V2 预测与伺服中的支点、俯仰角速度增益同步。`build-dyn` 45 项 CTest 都通过。`python3 tools/roads.py --bin ./build-dyn/traybot --suite nominal combined geometry disturbed resolution routes maneuvers impulses uncertainty limits --out run/terrain/pilot5 --jobs 12`，V1/V2 均通过常规和交叉验证 367/367，制动和 S 弯各 30/30，16° 叠加 15、20 mm 颠簸在 1.2 m/s 均恢复通过。坡道叠加颠簸各 57/64，单项极限 383/572、381/572，未知参数 81/90、79/90，冲量各 32/52。60 局常规路况平均球 RMS 3.98/3.34 mm，最大球偏心 26.10/27.36 mm。时间、网格和撞入位置组最差球峰值 87.67/86.07 mm。
+- 实现 `--sharp` 垂直边沿。实际 MuJoCo 分块箱体替代高度场，在单侧车道保留另一侧的完整平面。物理射线和动态测试已加入，`build-box` 46 项、`build-road-ui` 47 项 CTest 通过。`python3 tools/roads.py --bin ./build-box/traybot --suite sharp --out run/terrain/sharp0 --jobs 6` 直角台阶和槽共 552 局，187/276、194/276。10 mm 在 0.6、1.2、2 m/s 含提前、延后和减半步长的全部样本各 63/63。3 m/s 单轮撞击 10 mm 直角台阶均碰框。`run/terrain/sharp0/sharp/v2/step-10-left-v3` 左轮最长连续失载 530 ms，5.68 s 时右轮重新着地，偏航速度 1.80 rad/s，6.018 s 球越过 100 mm，6.131 s 碰框。`run/terrain/graphics-check/{sharp,route}/frames` 已检查实际离线绘制。下一步对照腾空时轮速分配，保留原始失败局和未使用的留出种子。
+- 节约临时试验空间，`run/terrain/compress-lab.py` 使用 tar 和 zstd 无损保存早期调参批次中的 telemetry、ir、mpc、replay，`tar --compare` 逐项校验后才移除相同的临时副本。每局分数、事件、配置和命令保留在原目录。需要展开时例如 `tar --zstd --keep-old-files -xf run/terrain/pilot3/records.tar.zst -C run/terrain/pilot3`。基线、正式批次不受影响。汇总器已修正 V2 的最大松弛量数组长度，历史逐拍 mpc.csv 里原有全部 8 路，早期 metrics.json 仅汇总其中前 7 路。
+
+
+- `run/terrain/tune-high` 同步 `build-box` 的头文件、库和控制器。`tune/high00` 中两版各 3 局和原始记录逐项一致。`airD` 中 96 组空中差速和俯仰分配都未解决 3 m/s 左轮撞 10 mm 直角凸台问题。`airB` 的 120 组附加制动中碰框 102，超倾角 18，未采用。`airC` 调托盘横滚反馈带宽附近的前馈与阻尼，没找到能让两版同时改善的参数。
+- 对 3 m/s 通过长 220 mm 的左轮直角槽，`sharp0/sharp/v1/groove-10-left-v3-l0.22` 的左轮在 5.660 s 从 27.32 降到 24.66 rad/s，槽沿撞击后偏航速度达到 1.73 rad/s。V2 的对应速度为 30.16、1.35。`tune/dropA～E` 逐项比较悬空轮补偿、相邻轮耦合和限幅。给另一轮同步补偿虽能改善更深的槽，部分凹坑反而超过球距门槛，故只保留下落轮补偿。`dropE/8_3` 采用 8 倍轮距 × 滚速作为滑移目标、3 N·m/(m/s) 和最多 3 N·m 的请求增量。高难 50 局通过 33→42，最坏成功局峰值 96.36 mm。未放宽最终连续转矩和转速限幅。`cmake --build build-gap --parallel 10` 和 `ctest --test-dir build-gap --output-on-failure` 48/48，含前进、倒车与轮侧符号检查。
+- `python3 tools/roads.py --bin ./build-gap/traybot --suite nominal combined geometry disturbed resolution routes maneuvers impulses uncertainty limits sharp --out run/terrain/pilot6 --jobs 12` 已启动。冻结后另测 `approach` 1200 局单轮细速度复验、`holdout` 400 局，均不参与调参。复核程序独立读取模型与回放，计算四路力矩 RMS 与峰值、1 ms 执行拍的可用量、半步保持、球距半径与在 5、10、15、30 mm 内占比，并按区间起点复算速度、偏航和停车。`run/terrain/logs/score-audit.log` 已独立核对 sharp0 和 pilot5 两批 43,382,366 步，原生与复算一致。
+
+
+- `pilot6` 的常规与交叉验证各 367/367，常规 60 局最大 RMS 7.185/4.479 mm，最大球距 25.279/26.198 mm。坡道叠加颠簸 58/64、59/64，单项极限 393/572、395/572。直角组 6 局半步长运行虽到 16 s，但各丢 210～3331 帧，原生程序置 valid=false 并判失败，编排脚本以 2 退出，整批不当作交付验收。保留 `run/terrain/logs/pilot6.log` 与失败现场。根因是缓冲容量固定为 16,384 帧，半步积分时只够约 8 s，12 局并发写盘可能积压更多。
+- 日志容量按仿真时间 16.384 s 预分配，增加无消费者完整存储测试，`build-gap` CTest 49/49。`python3 tools/roads.py --bin ./build-gap/traybot --suite sharp --out run/terrain/sharp1 --jobs 12` 整组重跑 552 局零丢帧，原有 546 个有效回放的哈希与新回放逐一相等，6 局原先无效的记录本次均完整通过。直角组 197/276、194/276。下落轮补偿相对 pilot5、sharp0 在常规组和探索组的全部 2902 局里恢复了 37 局，无通过转失败。10 mm 单轮直角槽长 220 mm 在 3 m/s 的默认位置可通过，10 mm 单轮直角凸台同速仍碰框。
+- 在窗口和离线导出新增 6 号轮地特写，`--from-s` 和 `--until-s` 可截取实录局部，逐帧索引见 frame_times.csv，离线最高 240 个样本/s 供 1/8 倍慢放。`tools/road_video.py` 将同工况下两版 GPU 回放并排，读取原始二进制曲线与指标，终止时明确标注保留末帧。`run/terrain/movie-check1` 和 `movie-check2` 是编码解码检查。将 4 号俯视相机方位角从 90° 改为 0° 与托盘小图一致，`run/terrain/graphics-check/reframe` 已对照 6.200 s 的局部坐标 X −29.85、Y −17.67 mm，画面与小图都位于右下方。未改变任何运动数据。
+
+
+- `run/terrain/tune-center` 对照 8 局与 pilot6 相同。`freqA` 在 V1 有持续负载时改变纵向稳球自然频率与阻尼比。对照 16 个代表工况，原参数平均 RMS/峰值 7.04/24.70 mm，2.3 rad/s、0.85 得 6.90/24.60 mm，但下坡峰值增大，继续提高到 3.5 rad/s 后存在新的失败。`freqB`、`freqC` 试验支点速度补偿和角速率带宽匹配，部分平均量改善，但上坡转弯与连续颠簸峰值增大，保留原控制律。`mpcRoad` 试验 12 种位置与速度代价尺度，现有 9 mm 和 38 mm/s 的平均 RMS 最低，为 5.05 mm。未用新种子调参。
+- 正式复验。`run/release/logs/preflight.log` 的 `python -m unittest -v test_design` 6/6、`python check_design.py --all --out run/release/preflight` 与 `python check_design.py --height-mm 780 --mode linear_density --out run/release/h780` 通过，十组 detail.json 与原始文件字节相同。独立接口 `g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/release/interface-test` 已运行通过。`run/setup/baseline.sha256` 复验通过。`run/release/engine.sha256` 为正式批次开始前的原生源代码、配置、测试和工况生成器摘要。干净构建目录 `build-final`、`build-final-ui`、`build-final-core`。
+- 整组复现命令为 `python3 tools/roads.py --bin ./build-final/traybot --suite nominal combined geometry disturbed resolution routes maneuvers impulses uncertainty limits sharp approach holdout --out run/terrain/release --jobs 12`。共 2251 对，其中单轮细速度复验为首次执行，另有独立扰动种子 1100～1119。当前尚未获得该正式批次结果。
+
+
+## 发布复验与路测结果
+
+- 第一次完整构建的独立核心、无窗口、窗口分别通过 8、49、50 项 CTest。两版正式验收脚本在 `run/release/v1/tests`、`run/release/v2/tests` 内完成，分别 26、25 条命令。检查既有 `run/terrain/pilot6/impulses/v2/flat-0-both-v1.2-x+3-half` 的逐行复验时，发现半步积分的第二个 0.5 ms 记录未保持前半拍的控制诊断。`run/release/logs/diagnostic-before.log` 收录新增的 `Experiment.HalfStepHoldsControlDiagnostics` 首次失败。只有逐步复验模式的诊断标志错误，物理状态与下发动作一致。
+- 在 `src/experiment.cpp` 于执行器更新时保存该拍的控制信息，补上 `tests/sim.cpp` 回归。控制器、动力学与评分未改，摘要见 `run/release/engine.sha256` 和 `run/release/corrected.sha256`。原失败局在 `run/validated/verify-pulse` 重新积分 32,000 步，模型、回放、日志、输入、光幕与事件逐字节一致。原版本的六局含一局碰框也在 `run/validated/frozen` 保持一致。Clang 18 地址及未定义行为检查通过 46 项测试，并在半步 V2 坡道颠簸上完成 32,000 步复验，见 `run/validated/logs/sanitize.log`。
+- `build-proof` 与 `build-proof-ui` 是修正后的全新 Release 构建，50/50 和 51/51，日志 `run/terrain/logs/build-proof*.log`。其可执行程序分别和 `build` 及 `build-ui` 的 SHA-256 完全相同。`ldd build-proof/traybot` 无窗口、Python 和手柄依赖。`BIN=./build-proof/traybot bash tools/acceptance.sh run/validated/v1/tests` 和 `BIN=./build-proof/traybot bash tools/mpc-acceptance.sh run/validated/v2/tests` 已重新运行，26、25 条命令退出码均符合预期，包含规定失败的全丢帧对照。
+- 正式路测 `run/terrain/release` 完成全部 4,502 局，退出码 0。每版常规 60、复合 29、装配变化 48、初始与传感扰动 160、网格与积分 70、未参与调参的 1100～1119 号种子 200 均全过，共 567/567。急停与左右 S 弯各版 30/30。V1、V2 在 60 局常规中平均球位 RMS 3.973 / 3.343 mm，最差瞬时偏心 25.279 / 26.198 mm，半径 15 mm 内时间占比均值 99.26% / 99.79%。
+- 含全部压力档时通过数为 1791/2251 与 1794/2251。坡道与颠簸连续行驶 58/64、59/64，50 ms 冲量各 32/52，未知载荷和摩擦 81/90、79/90，全路面幅值扫描 393/572、395/572，直角箱体 197/276、194/276，单轮越障细分速度扫描 433/600、438/600。10 mm 凸台在 1.8 m/s 的少数组合失败，2.0 m/s 的 12 种入射组合在两种边沿和两套控制中又都通过。禁止把偶然通过的高速档解释为连续安全区间。1.2 m/s 时坡度每 2° 扫描到上 26°、下 24° 通过，再增 2° 车体触地。
+- 运行 `python tools/road_report.py run/terrain/release --baseline run/terrain/standard` 和 `python3 tools/road_repeat.py run/terrain/release --out run/validated/road-replay --bin ./build-proof/traybot --jobs 12 --ram` 复核。在 16 局小组上两种复验模式已核对 256,000 步，无差异。复验目录保留对照结果，只删除本次生成且已比对相同的重复记录。WSL 对应 E 盘剩余约 46 GiB，使用内存临时文件并在本次生成的批次间用硬链接共享逐字节相同的文件。未通过有效性核对的记录、耗时差异和失败现场保留，原始 `results/` 摘要复核无变化。
+
+
+## 冲击、位置与复验工具
+
+- 正式路测的 `verification.json` 复核 2,251 对共 76,274,742 步。模型与回放摘要、初态、试验参数、参考指令、时间戳、下发限制、半步保持、速度和偏航窗口及全部评分均相符。用离线 Chromium 在 1440 和 390 像素宽度检查选择行、分页、按结果与地形筛选、排序、放大峰值、切换曲线、命令和空结果。无脚本错误，移动页无横向溢出。截图在 `run/terrain/logs/final-{desktop,mobile}.png`。
+- `python tools/road_video.py run/terrain/release --gui build-proof-ui/traybot --out run/terrain/release/media` 输出 11 段同步 GPU 实录，共 72 s、1920×1080、30 FPS、2,160 帧，逐段和合成后完整解码，SHA-256 见 `media/receipt.json`。`GUI=./build-proof-ui/traybot bash tools/video.sh run/terrain/release/routes/v2/route-10-both-v1.2-l6-g8 run/terrain/release/media/v2-route --camera 1` 及对应 V1 各导出 480 帧。`python tools/curves.py run/validated/v1/tests run/validated/v2/tests` 生成 560 组轨迹。预测与实测时刻对照在 `run/validated/v2/tests/mpc-*/nominal/prediction.json`。
+- `./build-proof/traybot demo --controller mpc --headless --speed 1 --mpc-budget-us 1 --out run/validated/v2/deadline` 触发 1,598 次超时，降级后全程通过，球 RMS 3.312 mm、峰值 8.778 mm。`./build-proof/traybot replay --run run/validated/v2/deadline --verify --out run/validated/v2/deadline-verify` 完整 16,000 步无差异。
+- 正式速度扫描中 1.8 m/s 的 14 局失败均只超速度门槛，且都使用提前 90 mm 与 2201 号种子的组合。新增独立 phase 组拆分两个因素。原版生成器留在 `run/release/frozen/tools/roads.py`，`sha256sum -c run/release/frozen.sha256` 一致。重建命令与原 plan.json 的 4,502 条逐一相同，控制、评分和动力学冻结。
+- `python3 tools/roads.py --bin ./build-proof/traybot --suite phase --out run/terrain/phase --jobs 5`，8 种车速 × 2 种边沿 × 2 种初态与传感组合 × 7 个障碍起点 × 2 版。V1、V2 完成 182/224、186/224，1.6 m/s 及以下五个离散档各 28/28。1.8 与 2 m/s 失败只超速差门槛，2.2 m/s 时有触地和偏心超限。`python tools/road_report.py run/terrain/phase` 和 `python3 tools/road_repeat.py run/terrain/phase --bin ./build-proof/traybot --jobs 6 --ram --out run/validated/phase-replay` 通过，448/448 局、7,127,217 步、354,327 个 MPC 周期，含 80 局物理或评分失败。与正式速度扫描重复的 48 局模型、种子和状态摘要相同。
+- `python tools/road_impact.py run/terrain/release --phase run/terrain/phase --out run/validated/contact --jobs 4` 复算 708 局。V2 连续 10 mm 颠簸的原步长球接触力峰值 23.29 N、半步 20.38 N，10 ms 最大平均力 9.03 / 8.79 N。常规 71/120 局超过 2 N 的非冲击选型假设。`docs/Validation.md` 汇总各高度与冲击结果。`python3 tools/traces.py run/terrain/phase --jobs 4 --compress` 对 telemetry.csv 与 ir.csv 逐文件无损压缩，解压后逐字节复核再移除同内容展开本。C++ 回放依赖不变。`run/validated/packed-check` 在硬链接与压缩组合下，曲线、预测、辨识输出和 16 局原生复验均一致。
+- 正式路测的第一次全量重新积分在 4,252 局后进程返回 143，保留 `run/validated/road-interrupted` 与 12 份未完成复验现场。内核日志无 OOM，无法根据退出码认定原因。没有完整总结文件，不作为全量通过证明。已在 `tools/road_repeat.py` 增加逐局回执、恢复检查和终止信号处理。当前在单独执行 `GUI=./build-proof-ui/traybot bash tools/benchmarks.sh run/validated/bench`，不和大批量计算同时跑。下一项在小组用主动中断验证恢复，再从全新目录复测 4,502 局。
+
+
+## WSL 真实显示、计时与恢复
+
+- `GUI=./build-proof-ui/traybot bash tools/benchmarks.sh run/validated/bench` 全部退出 0。使用 NVIDIA GeForce RTX 5080，D3D12，私有 Mesa 25.2.8。两种控制器分别在平地与 8° 连续坡道颠簸先预热，再运行计算、记录、窗口各五局。20 个正式窗口均符合平均和最低滑动秒 ≥30 FPS、RTF 误差 ≤1%。平地平均 60.05，颠簸 60.04，最低滑动秒均 59，RTF 均值 0.999995～0.999996。与对应无窗口全记录一致 20/20。V2 十局采用 15,980 次预测，无超时、过期、无解、无效。
+- `bash run/validated/wsl-test.sh` 用 `LD_PRELOAD="$PWD/build-proof/libclock_step.so"` 只在测试进程注入墙钟后退 3 秒，坡道 V2 实测最大偏差 3.000000 s，RTF 0.999996、59.93 FPS，最低滑动秒 57，回放与正常时钟逐字节一致。实际驱动采样和自检命令见 `run/validated/clock`。未修改 Windows 时钟和设置。
+- `./build-proof-ui/traybot drive --input keyboard --duration-s 300 --controller mpc --terrain route --grade-deg 8 --out run/validated/soak`，键盘无非零指令，测连续渲染与计时，不计为路面通行。300,000 物理步、18,015 帧，RTF 1.000000，60.00 FPS，最低滑动秒 59。回放复积分 300,000 步零差异。`python3 tools/performance.py run/validated/bench --clock run/validated/clock --soak run/validated/soak --device-csv run/validated/device/samples.csv` 输出 66 行分项计时和报告。`python tools/v1_report.py run/validated/v1` 和 `python tools/v2_report.py run/validated/v2` 读取 `realtime` 指向的本轮平地基准，并复核两版各 190 个高度工况。
+- 去除前 10 秒，观察进程 RSS 的首尾 20 点均值，差为 +13.646 MiB。编译 `tests/sample_size.cpp` 核实一条 TimeSample 和一条 InputLog::Entry 都是 48 字节。按物理计时、键盘输入、显示帧间隔记录，预计增加 13.739 MiB。显存第一个样本 1,246 MiB，其余 150 点均为 1,359 MiB。下一项做同一条轨迹的等长只读回放，量化无在线控制和输入记录时的 RSS。
+- `python3 run/validated/interrupt-check.py` 在写完 4 条核对记录后发送 SIGTERM，程序保存状态并返回 130，改用另一可执行文件被拒，原文件加 `--resume` 恢复余下 12 局，16/16 无遗漏或重复。再次尝试续做完成的目录被拒。`python3 tools/road_repeat.py run/terrain/release --out run/validated/road-replay --bin ./build-proof/traybot --jobs 16 --ram` 从新目录重做 4,502 局。`run/validated/verification-tools.sha256` 记录本次复验工具与程序版本。
+
+
+### 同轨内存对照和最终复现
+
+- `GUI=./build-proof-ui/traybot bash tools/display-test.sh run/validated/display run/validated/soak run/validated/device/samples.csv` 对上述 300 s 记录按 `--speed 1` 做等长只读回放。平均 59.94 FPS，滑动一秒最低 40，常驻内存首尾均值差 +0.016 MiB。两次各 145 个稳定段整卡显存样本都为 1,359 MiB。在线常驻内存增加与写入记录的量相符，未看到持续的额外增长。结论限于本机和本次时长，未实测锁屏或关闭显示器。对照数据、图表和计算口径见 `run/validated/display/memory/report.md`。
+- `python3 tools/road_repeat.py run/terrain/release --out run/validated/road-replay --bin ./build-proof/traybot --jobs 16 --ram` 新目录完整重跑 4,502/4,502 一致，含 917 次失败。附加批次 `run/terrain/phase` 在 `run/validated/phase-replay` 同样复现 448/448，含 80 次失败。两批共 83,401,959 个物理步、3,648,092 个 MPC 周期。逐局核对模型、输入、回放、光幕、事件、遥测和求解记录，只排除 `solve_us` 与 `turnaround_us` 两列机器耗时。原失败 997 次全部计入统计。两批分别保留 `summary.json` 和 `matches.csv`。
+- `run/release/frozen.sha256` 固定正式控制和评分版本。`run/validated/verification-tools.sha256` 对应首次核对工具。后续为离线读写工具加入压缩读取和损坏识别，版本保存在 `run/validated/verified-tools`、`before-pack.sha256`、`after-pack.sha256`。没有调整控制、阈值、种子或评分窗口。用最终生成器复建 4,950 条计划命令全部相同。`run/validated/report-validation` 重新从原生回放复算，两批 12 个表格和图件逐字节一致。正式页曲线和评分相同，HTML 唯一差异是后来给附加组加了一个正式页不使用的菜单标签。附加页完全相同。详见 `run/validated/logs/report-comparison-final.log`、`report-comparison.log`、`film-proof.log`，11 个视频章节共 2,160 帧的时间线、曲线及字幕也复核一致。
+- 离线校验执行 `PYTHONPATH=tools python3 tests/records.py -v` 通过 5/5。`.deps/dev/bin/ruff check --no-cache tools tests/records.py`、脚本语法和 Python 编译检查均通过。最终工具上执行 `python3 run/validated/interrupt-final.py` 再测 4+12 局中断恢复，拒绝换程序续算和重复续算。`python3 run/validated/check-archive-failure.py` 仅对拷贝截掉一个光幕压缩文件末尾 5 字节，准确拒绝该局并保留异常，其他 15 局一致，见 `run/validated/damaged-test`。`python3 tools/roads.py --bin ./build-proof/traybot --suite smoke --out run/validated/final-smoke --jobs 4` 两版各 8/8，见 `run/validated/logs/record-final.log`。
+
+### 发布包与记录保存
+
+- `bash tools/archive.sh TrayBot-C/run/validated/precheck.zip` 候选源码解到 `run/validated/unpacked`，复用现有 SDK，分别从空目录构建 `build-off` 和 `build-on`。无窗口 50/50、图形 51/51。`env -u DISPLAY -u WAYLAND_DISPLAY -u PYTHONPATH ./build-off/traybot road --controller mpc --terrain route --grade-deg 8 --out run/portable` 与正式 `route-10-both-v1.2-l6-g8` 回放逐字节一致。无窗口二进制也相同。图形模块嵌入了本机备用字体目录，统一 `TB_FONTS` 路径后目标文件一致。解压版 `./build-on/traybot demo --controller mpc --terrain route --grade-deg 8 --screenshot --out run/portable-gui` 在 RTX 5080 上 59.93 FPS，最低滑动秒 57，RTF 0.999996，记录与无窗口一致。见 `run/validated/logs/package-build.log`、`path-check.log`、`package-gui.log`。
+- `python3 tools/evidence.py ../TrayBot-V1-V2-Evidence.zip` 生成证据包，含 5,115 个文件和入口 `打开报告.html`。解压后用 Chromium 检查 9 个页面、桌面及手机宽度、视频跳转、逐局数值和失败展示。用干净构建从包内回放重新积分两版 8° 连续路线与 3 m/s 左轮撞 10 mm 直角台，成功与碰框共 4 局 44,245 个物理步一致，见 `run/validated/logs/evidence.log`。证据包保留所有局的指标及上述 4 局的原生复现输入，其余原始记录保留在工程 `run/`。
+- 只对本次生成的 `telemetry.csv` 和 `ir.csv` 做无损存储。附加组 896 个文件从 11,597,151,758 字节变为 3,297,143,734 字节。`python3 tools/traces.py run/terrain/release/{limits,sharp,approach} run/terrain/pilot6/limits run/terrain/sharp1/sharp --compress --jobs 6` 涉及 9,184 条路径、5,792 个文件，原 66,632,047,167 字节，压缩后 21,417,364,879 字节。已逐字节校对解压内容，保留相同记录的硬链接关系。再次预览剩余 0 条。二进制原生回放不变。`sha256sum -c --quiet run/setup/baseline.sha256` 确认只读基线未变。`run/` 当前约 301 GiB，WSL 内部可用约 482 GiB，宿主 E 盘剩余约 46 GiB。虚拟磁盘文件不会随这些操作立即缩小，未对宿主做压缩、关机或改设置。
+- 压缩后附加组 `python3 tools/road_repeat.py run/terrain/phase --out run/validated/phase-packed --bin ./build-proof/traybot --jobs 16 --ram` 再次 448/448 一致。正式批次在 `run/validated/release-packed` 复测。
+
+### 极限工况的横向偏移排查
+
+- 对照同条件的两版原始记录发现，附加组 `step-10-left-v2.2-l0.24-grid-0-x-600` 在 5.077 s 入台、5.343 s 离开，V2 小球 5.561 s 偏心 131.94 mm，首次球距超限 5.480 s。6.626 s 已开始稳定回到半径 15 mm 内，之后仍有约 3° 航向残差。13.0 s 球距仅约 3 mm，车身横向偏移已达 1.312 m。左轮越过路面边缘，13.334 s 底部触地。相同输入 V1 也超过球距和速度门槛，16 s 跑满，横向最大偏移 0.866 m。原始证据 `run/terrain/phase/phase/{v1,v2}/step-10-left-v2.2-l0.24-grid-0-x-600`。
+- `PYTHONPATH=tools python run/course/lab/offline.py` 从原轨迹核对越界时刻，197 个触地或越界记录见 `run/course/first-boundary.csv`。原两批共 100 次触发地图边界判据，全部为横向，94 次已经过完障碍。182 次底部触地中 85 次在轮心越过实际路面侧边缘之后，另 97 次发生在地图内。附加组 V2 的全部 10 次触地均先越界。保留原地图宽度、判定、打分窗口和所有失败。
+- `run/course/anchor.sha256` 记录已发布实现。用 `python3 run/course/lab/build.py` 在独立目录做变量对照，完整使用原生场景与执行器，实际积分工作目录用 `/dev/shm`，留每局摘要、参数和异常附近逐帧记录。`python3 run/course/lab/compare.py` 检查 12 局原始实验二进制回放哈希一致。只用陀螺、俯仰横滚估计与当前指令恢复冲击后的航向，`run/course/pilot1` 中 P1 将越界 6 次降为 0，触地从 5 降为 0，碰框 2 次不变，均仍有超限。扩展对照初次读取通过局缺失的首异常字段报错，`run/course/pilot2` 留存，改为允许该可选字段缺省，在 `pilot2b` 从头重做。
+
+- `python3 tools/road_repeat.py run/terrain/release --out run/validated/release-packed --bin ./build-proof/traybot --jobs 16 --ram` 退出 0。压缩后正式 4,502 局再次复现，含 917 次原失败。`python3 run/validated/compare-pack.py` 比对两批压缩前后统计 JSON 逐字节相同，逐局核对 4,950 个唯一键、通过判定、哈希、步数、MPC 周期及复验结果均一致。见 `run/validated/logs/compare-pack.log`。
+- `python3 run/course/lab/p2.py` 覆盖原 100 次越界、59 次横移较大的直线通过和 16 次有横滚的转向通过。实际模拟 525 局。仅航向闭环使 100 次越界减为 17 次，再加入估计横向位移后降为 13 次。原 75 次通过不变，余下仍有球位和跟踪失败，见 `run/course/pilot2b/compare.csv`。
+
+### 基于冲击轨迹的恢复控制候选
+
+- 固定已验收抗冲击版到 `run/course/anchor.zip`，原冻结文件集在 `run/course/original`，执行 `(cd run/course/original && sha256sum -c --quiet frozen.sha256)`。原 `adaptive` 和更早的 `standard` 都保留原路径。控制器共享的候选改动只在 `recovery` 下触发，进入状态和退出状态在 `events.csv` 以 `recovery_mask` 记录，低三位依次代表航向恢复、保护减速、快速横滚补偿。无地图输入，所有轮端和盘端请求仍经过原公共限幅。
+- `python3 run/course/lab/p3.py` 选 49 局曾越界的条件，限偏航纠正速率至标称 0.60 rad/s，保留冲击期原单轮分配，横滚恢复后才接入。仅用航向误差已把越界从 49 降为 6，与额外估计横向位移相同，因此去掉横向积分。6 局余下都是 0.6 m/s 左右单轮顶住 40 mm 凸台后出现近 90° 非指令转向，机器人向侧面冲出。`p4.py` 和 `p5.py` 复核 30、40 mm 凸台的 16 个失败条件。偏角达到 0.2 rad 就减速时，越界虽清零但碰框从 4 增为 6。0.5 rad 组无越界，碰框 4 局不变，原 16 局仍未过评分。自动减速走原有整形和限幅，名义参考及评分不动。
+- `python3 run/course/lab/roll1.py` 对 26 局试验横滚前馈与反馈。只补横滚角会使平均峰值从 97.74 mm 增至 102.32 mm。`roll2.py` 试验冲击后约 300 ms 内增大受限目标速率的前馈，并用陀螺横滚速率修正托盘法向。`p6.py` 90 局，原 65 局通过，联合补偿中 `slide` 组为 71 局通过，但 V2 在 1.6 m/s 的凸台峰值有增大。`p7.py` 保留真实估速大于 1.6 m/s 的瞬态补偿，70 局高速对照从 45 局通过增至 51 局，球距峰值均值从 88.70 mm 降到 81.71 mm。以上在 `run/course/` 各 `pilot*` 和 `roll*` 子目录，实际参数与逐局指标在 `options.json` 和 `compare.csv`。这些均为开发样本。
+- `python3 run/course/lab/p8.py` 用含全部历史越界样本的 709 个条件，航向单项与航向加托盘联合对照各跑一遍。原通过 433、提前终止 188、越界 100。仅航向恢复为 433、102、0，联合补偿为 470、100、0。原通过未丢，8 局从碰框变成倾角超限，仍保留为失败。新旧局时长不同时不直接比较全局 RMS。`run/course/steering/proof.py` 和 `run/course/steering/` 保存单独航向修正的二进制及四个原生复积分实例，V2 的 2.2 m/s 附加左轮对照横移 1.343 m 降至 0.570 m，偏心峰值仍超过 100 mm。
+- `cmake -S . -B build-course -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRAYBOT_GUI=OFF` 后编译。`ctest --test-dir build-course -R 'Recovery|FastRoll|CorrectHeading' --output-on-failure` 通过 5/5，含 3 m/s 左轮过 40 mm 深坑两版零在线堆分配测试。`PYTHONPATH=tools python3 tests/records.py -v` 6/6，原 4,950 个命令逐个校对相同，另在 `run/course/transfer-plan.json` 固定种子 3600～3671 的未测条件，留到参数冻结后做两步长对照。`python3 run/course/lab/native.py native1` 实测新控制在原两批的全量表现，程序与源文件留在 `run/course/lab/native1`。
+- 新增临时落盘工具 `run/course/lab/batch.py`。首次试验发现经典控制没有求解摘要字段，改为核验其求解记录只有表头，并继续核对 V2 的摘要。用原始与压缩两类输入进行 3 组 16 局自测，均通过。新运行逐个积分，字节相同的自产文件可用硬链接，新的遥测和光幕文件无损压缩后逐字节复核。`tools/recovery_report.py` 用其中两组小样本验证，另核对旧基准报告与 11 个视频章节保持一致。
+
+### 全量对照发现的退步与修正
+
+- 首个原生候选 `python3 run/course/lab/native.py native1` 跑完原 4,950 局，1,521 局轨迹变化。`run/course/native1/compare.csv` 通过 3,953 → 4,047，新增 101，丢失 7。跑满 4,313 → 4,425，触地 182 → 97，碰框 290 → 230，倾角超限 165 → 198。原 100 个地图越界全部解除，另 1 个极限样本先前碰框，现越界。退步包括 V2 的 `resolution/step-10-left-v2-early`，速度 MAE 0.100747 m/s 大于 0.10。这一版不能作为发布默认。`python3 run/course/lab/regress.py` 实际复跑 14 局，逐一核对回放摘要一致，完整失败轨迹保留在 `run/course/regress`。
+- V2 的 `approach/pit-20-right-v3-l0.24-grid-2201-dt0.5` 跨坑后 564、594、596～602 号外环周期触发短暂保护。连续时间的刹停估计在离散周期内反复跨过 3 m/s 目标，11 s 仍有约 −2.08e−5 m/s² 的微小变化率，未能释放保护整形器，导致后续正常制动被重复整形。对 `recovery` 采用分段常值速率的离散求和反解，保持原速度、加速度、加加速度约束。`ctest --test-dir build-course -R 'DiscreteStop|ShortSafety' --output-on-failure` 两项回归通过。同种子和步长下末秒平均速度误差 0.064806 → 0.001928 m/s，门槛 0.05。证据 `run/course/wheel-native/current/approach/v2/pit-20-right-v3-l0.24-grid-2201-dt0.5`。
+- `python3 run/course/lab/w0.py` 验证 46 个条件的原生程序与单变量试验默认参数回放逐项相同。`w0.py`、`w1.py`、`w2.py` 各试验 552、828、400 局，`high.py`、`alignment.py` 各 468、240 局。增大单轮差动分配或提前减慢空转轮会把部分碰框改为倾角终止，也可能增大速度偏差。在 16 局排查样本中，仅将快速冲击时的横滚速率过渡范围从 0.4 扩展到 0.75 rad/s 就恢复所有原通过，尚需扩大样本验证。详见 `run/course/{wheel0,wheel1,wheel2,high,align}/compare.csv`。
+
+- `python3 run/course/lab/w3.py` 对原生复现后的 619 个开发条件重测 3 组，共 1,857 局。原 346 局通过，43 局越界。快速冲击下将横滚速率过渡范围改为 0.75 rad/s 后，`soft` 保留所有原通过，新增 78，越界 0。增大差动请求的 `stiff` 有 439 局通过，但 V1 右轮 1.8 m/s 直角凸台种子 2201 半步长的速度 MAE 达 0.100067，未通过。原始对照在 `run/course/wheel3/compare.csv`。
+- `python3 run/course/lab/land2.py` 检查失载时降轮速、回落时额外压盘与按航向误差调差动。用 `python3 run/course/lab/dir1.py` 对 32 个条件各测 19 组，按估计车速调节差动优于只按航向偏角触发。`python3 run/course/lab/dir2.py` 在 619 条件上对比估速与指令调节。估速组通过 441，未丢原通过，跑满 542，原先和现在都跑满的条件下球距峰值均值 74.22 → 61.60 mm，RMS 均值 14.16 → 13.30 mm。V2 右轮 2.8 m/s 撞直角台种子 2202 半步长的一局越界并碰框。下一轮 `python3 run/course/lab/dir3.py` 缩小高速差动分配上限，并检查全量中受影响的条件。
+- `PYTHONPATH=tools python run/course/lab/test-report.py` 用人工构造的判定检查新尺寸报告的两步长配对、缺步、重复和条件不一致，未运行保留测试。计划摘要 SHA-256 为 `2df79ab25877697d6a315ea98eacb6c8989dade347b1da4b1ad2653679883bcd`。`PYTHONPATH=tools python3 tests/records.py -v` 6/6，另对 16 对小批实录试生成网页并确认控制方式、图像引用正确。`tools/evidence.py` 在未生成新批次网页时仍选中与原证据包相同的 5,115 个路径。
+
+### 恢复策略冻结与干净构建
+
+- `python3 run/course/lab/dir3.py` 覆盖原生候选更改轨迹的 1,521 局。高速差动请求分配的增量上限 1.3 N·m 时，保住原 877 个通过，另有 106 局转好，跑满 1,117 → 1,253。仍有一局 V2 右轮 2.6 m/s 过 10 mm 直角台（种子 2201）越界。`dir4.py` 在 72 个困难工况下试验纠偏等待时间、增益和分配上限。`python3 run/course/lab/check3.py` 核验 72 个候选与原生版本回放相同。正式控制代码回归含提前上台速度、2.6 m/s 凹槽球距、误差与保护释放、零堆分配等 8 项全部通过。在 `run/course/default-road` 用无显示的默认命令跑 16 局，`run/course/default-repeat` 全部重新积分一致，共 256,000 步。
+- `dir5.py` 对比 851 个条件，分配增量上限 1.6 N·m 时，航向反馈增益从 2.8 提到 4.0 s⁻¹ 消除剩余越界，但 V2 右轮以 2.2 m/s 过 20 mm 凹坑的峰值从 97.20 增至 103.60 mm。`drifts.py` 复跑六局核对哈希并留存完整事件。在 `dir6.py` 中用 21 个边界样本对照六组，取航向时间尺度为 80 ms 接入时间的四倍，即 0.32 s，对应 3.125 s⁻¹。此组 21 局均跑满、无越界，严格评分仅 7 局通过。上述凹坑峰值 99.17 mm，仍接近 100 mm 上限。所有参数、摘要和异常附近数据在 `run/course/dir3` 至 `dir6`。
+- 固定默认 `recovery`。横滚快速补偿期间，差动请求分配上限在估速 1.85 m/s 以上按每 m/s 增加 4 N·m，最多增加 1.6 N·m。仅影响两轮请求混合，实际扭矩仍严格执行原连续 4 N·m 及速度包络。保留 `--stabilization adaptive` 和 `standard`。`run/course/controller.sha256` 清单 SHA-256 为 `6383141ce78b9e3bf2a1de400eea5ccc767e0fe56894348bbc0f9b6cf0bfc95f`，包含控制代码、试验计划、装配和验证工具。`sha256sum -c --quiet run/setup/baseline.sha256` 与历史冻结清单均通过。`reference/smoke.cpp`、机械测试 6/6、记录测试 6/6 和格式检查见 `run/course/logs/preflight.log`。
+- `bash run/course/lab/clean.sh build-recovery -DTRAYBOT_GUI=OFF` 干净 Release 构建，58/58。`bash run/course/lab/clean.sh build-recovery-core -DTRAYBOT_CORE_ONLY=ON` 独立控制核心 9/9。无窗口二进制 SHA-256 为 `97cf859be7eab8e4cbbc17e68ea39d2a1cc9998d59ccb972ed93d93480fea02b`。下一步并行运行 `bash run/course/lab/collect.sh recovery-phase recovery` 和 `bash run/course/lab/flat-check.sh v1 v2`，前者全局逐点重跑，后者核验 `tools/acceptance.sh`、`tools/mpc-acceptance.sh` 与历史平地批次。
+
+- `bash run/course/lab/clean.sh build-recovery-ui -DTRAYBOT_GUI=ON` 干净图形构建 59/59，二进制 SHA-256 为 `f315835ef0b92b07853ee11fd3db5c397e2fda3b3d78cf498f375a735c87f8ab`。`bash run/course/lab/sanitize.sh` 采用 Clang 18、ASan 和 UBSan，在 `build-recovery-sanitized` 排除单独拦截分配器的六项测试，52/52。另对左右轮中的左轮 3 m/s、40 mm 深坑两版 1 ms 与 0.5 ms 各跑并重新积分，V1 峰值 77.948 / 78.013 mm，V2 为 81.451 / 63.092 mm。四局都过原门槛，时步影响明显。见 `run/course/sanitize`。
+- `bash run/course/lab/flat-check.sh v1 v2` 26 和 25 条命令退出状态全部符合预期，更新后平地轨迹在 `run/validated/recovery-v{1,2}/tests`。M3 标称 V1 的 RMS / 峰值 3.312 / 8.778 mm，速度与偏航 MAE 0.00346 m/s 和 0.00540 rad/s。V2 为 2.784 / 8.695 mm、0.00328 m/s 和 0.00567 rad/s。M4 两步长两版均 20/20，十个设计组合的扫高记录相同。V1 的 281 份回放中 280 份不变，V2 的 279 份中 278 份不变。两处区别都是低速纯前馈对照在开始保护整形后有差异，峰值只差约 0.000005 mm，均在 10.118 s 碰框，无判定翻转。见各目录 `matches.csv`、`comparison.json`。`python tools/curves.py run/validated/recovery-v{1,2}/tests` 生成 560 张图。`PYTHONPATH=tools python3 run/course/lab/store-flat.py --store` 核对后将本批 1,674 个新生成的重复文件与已验证的同内容文件共用数据块，逐项校验，等效少占 14,923,858,830 字节，路径及原始数据保留。
+- `python tools/road_report.py run/terrain/recovery-phase` 复算全部 7,168,000 步。`python tools/recovery_report.py --pair run/terrain/phase run/terrain/recovery-phase --out run/course/report-phase` 对比位置组，V1 182 → 190/224，V2 186 → 187/224。原先通过的没有退步，全部 448 局都跑满且无越界，另 71 局跟踪或球距超限。共同窗口下 V1 平均球距峰值 43.44 → 35.71 mm，V2 47.28 → 44.16 mm。V2 处在 15 mm 内的时间占比从约 94.7% 到 94.4%，存在改进空间。以 `step-10-left-v2.2-l0.24-grid-0-x-600` 为例，5.5 s 处偏心明显减少，6.2 s 左右车身回摆时再次偏离。另建 `run/course/lab/axis1.py` 在已知开发工况中做俯仰轴单变量对照，保留上述固定版本和未用过的复验条件。
+
+### 4,950 局第一次恢复控制全量实测
+
+- `bash run/course/lab/collect.sh recovery-phase recovery` 保持原模型、初始条件、扰动及指令，按每局原始工况实跑。`python tools/road_report.py run/terrain/recovery` 核算 4,502 局、77,547,930 步，含位置组共 84,715,930 步。`python tools/road_impact.py run/terrain/recovery --phase run/terrain/recovery-phase --jobs 5 --out run/validated/contact-recovery` 复核 708 份过障记录，48 份重合记录相符。`python3 run/course/lab/sums.py recovery release` 见 `run/course/logs/sums-official.log`。V1 和 V2 常规与交叉测试各 567/567，单独制动与绕行均 30/30。连贯路面扫速 58/64 和 59/64。1.2 m/s 连贯路面各 16/16。常规 60 局每局球距 RMS 的均值为 3.973 / 3.343 mm，最坏峰值 25.279 / 26.198 mm，与改动前相同。
+- `python tools/recovery_report.py --pair run/terrain/release run/terrain/recovery --pair run/terrain/phase run/terrain/recovery-phase --out run/course/report-main` 新旧配对。主组 V1 1791 → 1850/2251、V2 1794 → 1837/2251。共同运行时间内平均峰值 47.75 → 42.80 / 47.26 → 42.77 mm，平均 RMS 9.593 → 9.027 / 9.008 → 8.518 mm。但 V2 15 mm 内占比 95.71% → 95.58%。加上位置组，共 3953 → 4064/4950，无通过转失败。越界 100 → 0，跑满 4313 → 4451，机身触地 182 → 97，碰框 290 → 211，倾角超限 165 → 191（包括 26 次由碰框转为倾角超限）。尚有 886 次未达标。V1、V2 以 3 m/s 左轮过 40 mm 凹坑的峰值分别 109.01 → 77.95 / 110.89 → 81.45 mm。以 3 m/s 左轮碰 10 mm 直角凸台，单轮失载 547 / 578 ms，依然在 6.148 / 6.179 s 碰框。
+- 下一步 `TRAYBOT_RUNNERS=13 bash run/course/lab/confirm.sh recovery-phase recovery` 无窗口独立重新积分全部成功和失败。用 `python3 run/course/lab/axis3.py` 在已知工况中对比碰撞后短时俯仰加速度补偿。复验集在确定最终参数之前不跑。
+
+
+### 直接检查过障段，补偿高速侧倾后的俯仰回摆
+
+- `TRAYBOT_RUNNERS=13 bash run/course/lab/confirm.sh recovery-phase recovery` 成功。4,950 / 4,950 重新积分逐帧一致，含全部 886 次失败，共 84,715,930 步、3,710,029 次 MPC 周期。见 `run/validated/recovery{,-phase}-replay`。首轮恢复控制封存于 `run/course/first`，包含原清单以及 `recovery-snapshot.zip`，压缩包 SHA-256 为 `44a33d9278c347e25ceec46d8f6b496145ca87f65ecb91203c25e6c0e7e163fc`。初版控制、只读离线基线和首轮恢复清单重新核对无差异。
+- `PYTHONPATH=tools python run/course/lab/recheck.py run/terrain/recovery run/course/report-crossing` 按步末时间复算 4,502 局球距，额外验证每局从进入到驶离后 0.5 s（含两端）的 RMS 和峰值。1.2 m/s 常规 30 局这段时间的 15 mm 内占比 94.7% / 96.2%，16 条连续坡道为 70.4% / 89.6%，60 种单轮入射为 72.2% / 85.3%。改进空间集中在物理过障段。`tools/road_report.py` 增加这张表和各局 5、10、15、30 mm 占比，原有完整评分不变。`PYTHONPATH=tools python tests/reports.py -v` 步长、边界、提前停止、无到达与坏记录校验 4/4。
+- `python3 run/course/lab/axis{1,2}.py`（分别运行）先对 34 个已知工况检查额外的角速率和支点加速度项。基准轨迹全部与首轮原生二进制相符。无条件增强俯仰会使部分横槽偏心增大，改用冲击时侧倾角峰值作为权重。`axis3.py` 的 324 局中，0.05 至 0.08 rad 渐增至 0.8 增益可新增 25 局通过，但 V2 一处 1.8 m/s 轻微超出 0.1 m/s 速度门槛。采用更温和的增益继续，未采用退步版本。
+- `python3 run/course/lab/axis4.py` 对首轮全部 1,255 局触发快速横滚补偿的记录重算。0.05～0.08 rad 渐增至 0.5 的方案，原 796 局通过全部保住，新增 30 局通过，轨迹改变 658 局。`axis5.py` 再比较 658 局，采用 0.05～0.10 rad 渐增至 0.8，两版再增合计 32 局通过、无通过转失败或越界。434 局双方均跑满时，平均峰值、RMS 分别降低 6.76、1.97 mm，15 mm 内占比增加 0.63 个百分点。增量作用于已有 55 ms 滤波、裁剪到 ±1.3 m/s² 的支点加速度，在横滚快速响应结束后再保持 700 ms。反馈只用已到达的传感和当前估计，`events.csv` 的 `recovery_mask` 新增位 8。下一条 `bash run/course/delivery/clean.sh build-ramp -DTRAYBOT_GUI=OFF`，随后核验候选和实际二进制。
+
+
+### 标称速度的过障反馈与附加载荷对照
+
+- `python3 run/course/lab/axis6.py` 用干净无窗口构建 `build-ramp/traybot` 核验 658 局，实际轨迹与选定回摆补偿逐帧相同。V2 右轮 2.2 m/s 撞 10 mm 高度场凸台球距峰值 105.29 → 86.56 mm，车速 MAE 0.0984 m/s，通过。同速左轮提前 600 mm，V2 球距 108.54 → 81.71 mm，但车速 MAE 0.1867 m/s，仍然失败。新增长时回摆复位、2.2 m/s 过台和两版无堆分配测试。`ctest --test-dir build-ramp -R AllocationFree --output-on-failure` 8/8。`run/course/ramp/source.sha256` 及同目录源码保留这个中间对照，二进制 SHA-256 为 `acd34c2c39d68eb2f3077b8a49591764358310a06b51ba945a6f7ada0edaa840`。
+- `python run/course/lab/center.py` 分开检查 32 次过障的纵横球距和轮载。标称速度下，8° 上下坡连续 10 mm 颠簸，进入到离开后半秒的 X / Y 轴 RMS 为 V1 9.83 / 2.02 mm、V2 6.88 / 1.94 mm。`mild1.py`、`mild2.py` 改变负载响应时的角速度前馈、球位反馈带宽和支点补偿。只提高球位带宽到 4 rad/s，16 局 V1 都失败。`mild3.py` 的 293 个对照中，在已有负载响应期间增加 60% 参考俯仰速度，支点加速度增益从 0.20 降到 0.10，经典反馈频率从 2 调到 2.5 rad/s。0.8 与 1.2 m/s 的 32 局连续路面局部球距 RMS 降至 V1 10.45 mm、V2 7.48 mm。
+- `python run/course/lab/mild4.py` 加上 1.2 至 1.6 m/s 之间平滑撤出增量的处理，2,020 局中新增 1 次通过，但 V1 额外 3～4 kg 有 5 次从通过变成碰框。故未采用无条件增益。`mild5.py`、`weight.py` 证实额外惯量会使加速段出现反向阻力估计，加载 3 kg 的平地转弯在 2.8 s 显示参考加速度 0.69 m/s²、等效阻力矩 −0.52 N·m，原配置同一时刻约 −0.02 N·m。单纯提高反馈频率在这些条件下有不稳定风险。`mild6.py` 比较八组保护方式，选用实际阻力估计与加速方向不符时回到基准增益直到复位，条件见 `docs/Roads.md`。不读取真实附加质量、坡度和试验标签。
+- `python3 run/course/lab/load_sweep.py loads-native build-ramp/traybot build-check/traybot` 额外测 1.25 到 4 kg 每 0.25 kg 一档、平地转弯、8° 上下坡、连续颠簸。96 对中通过 81 → 82，无通过转失败。原生试验与前一轮候选 `run/course/weights/compare.csv` 文件完全相同，14 次失败仍然保留。`bash run/course/delivery/clean.sh build-check -DTRAYBOT_GUI=OFF` 64/64。两版低速和标称转弯、S 弯 M3 8/8，见 `run/course/quick-load`。初次复验误把含两种车速的父目录作为单局，改用各自的 `low`、`nominal` 子目录后全部通过。
+- 计划清单 `run/course/delivery.sha256` 的 SHA-256 为 `4baa30ae4d4a4f7c8325d03f356660cb7cdf55ea0fe3ccf6919f36bc65b94df1`，预检和独立样例验证已补齐，未触碰原 `results/`。`tools/evidence.py --verify-samples` 用原先四份记录回归成功。下一步 `bash run/course/delivery/build-delivery.sh freeze off` 及 `bash run/course/delivery/build-delivery.sh core on sanitize`，完成后全量重新积分。新尺寸和速度复验条件的原始清单与 144 个输入逐项相符。
+
+
+- `python run/course/lab/mild7.py` 用保护后的版本比较 2,354 局，覆盖常规、复合、极限、附加载荷与摩擦、高低立柱、两种积分步长及多档速度。相对首轮恢复新增 V1 / V2 各 13 / 11 次通过，原通过全部保住，未出现新越界或原先跑满改为提前结束。轨迹改变且双方都跑满的 1,443 局，平均球距峰值降低 2.885 mm，平均 RMS 降低 0.855 mm。并非每局偏心都下降，V1 14 局、V2 7 局局部峰值增加 3 mm 以上。详情 `run/course/logs/mild7-rank.log`。正式版本固定为 `run/course/delivery.sha256`，干净构建 `build-delivery/traybot` 的 SHA-256 为 `5075f8b0cc81202412be17d688c1f2d35ae150f32c7c39e892af403b357cf144`，64/64，和 `build-check/traybot` 相同。无窗口动态库检查无图形、Python 或缺失依赖。
+- `TRAYBOT_RUNNERS=16 bash run/course/delivery/assemble.sh main` 已启动，按原计划重新跑位置组与主组。在获取额外复验数据之前固定上述源文件与二进制。接下来 `TRAYBOT_RUNNERS=6 bash run/course/delivery/assemble.sh transfer replay-transfer`，核验新尺寸、速度、误差与步长的泛化。不得把这批曾经试过的条件重新称为未使用过的条件，也不以该组结果选择参数。
+
+
+### 发布验收、复验批次与交互报告
+
+- 独立控制核心 9/9，含图形构建 65/65，无窗口 64/64。图形二进制 SHA-256 为 `90e587894ddb04498f0690ddd7a799fd39cd4b6c94fedc86fe8102512f8b89ee`。Clang 18 ASan + UBSan 56/56，分配拦截的 8 项在常规构建另测。另跑两版 3 m/s 左轮过 40 mm 凹坑、两种步长、逐局复验，见 `run/course/sanitize-final`。`bash run/course/delivery/current.sh` 中无窗口原目录构建通过，图形编译时进程收到终止信号 143，未见内存耗尽记录。`TB_COMPILE_JOBS=5 bash run/course/lab/current-retry.sh` 续编图形和独立核心，分别 65/65、9/9。`build/traybot` 与 `build-ui/traybot` 均已更新，逐字节等于本轮干净构建。
+- `bash run/course/delivery/build-delivery.sh flat curves` 26 + 25 条验收命令退出状态符合预期，560 份轨迹及曲线，556 份回放和基准控制完全相同。两份低速前馈负对照仍在 10.118 s 碰框。V2 1030 mm 固定质量的 3 m/s 压力工况，重算增益时峰值 12.679 → 16.191 mm，沿用默认增益时 12.602 → 15.987 mm，速度与偏航评分不变且两次都通过。各组回放与证据位于 `run/validated/delivery-v{1,2}`，逐局差异保存在 `matches.csv`。两版高度扫描判定表未变。仅对本次新生成且字节一致的 1,668 个大文件复用原始盘块，共 14,855,042,897 字节。
+- `bash run/course/delivery/post.sh delivery-phase` 核对 448 局、7,168,000 步。V1 197/224，V2 194/224；相对首版恢复 377 局、原控制 368 局均改善。没有越界或提前结束。57 局失败中，54 局只有速度误差超限、1 局只有球峰值超限、2 局二者均超限。1.6 m/s 及以下各位置和两种边缘均通过。`tools/road_dashboard.html` 为新版实测增加“看过障段”和局部各半径占比。首次跨书签切换时浏览器仅改变片段，已加同页事件。首次过障缩放光标可能落到全程峰值，改为寻找可见区段的球距峰值。`run/course/lab/check-cross3.py` 在 1500 与 390 像素宽度测试 8 对实录，两种视口均通过，见 `run/course/chart-test3`。
+- `bash run/course/delivery/post.sh transfer-old transfer-new` 两批各 288 局分别核对 6,368,193 和 6,544,603 步。原控制 231/288，当前 239/288，新增 8 局通过，无原通过转失败，越界从 6 降至 0。1.2 和 1.5 m/s 各版各 24/24，1.75 m/s 在种子 3625 过右轮 12 mm 高台速度不合格，更高档有碰框和倾角超限。双步长同时通过 V1 59/72，V2 58/72。另有 V1 一组、V2 四组仅 0.5 ms 通过。不以这批复验结果调参。
+- 可复核的原始冻结文件放在 `run/course/preregistered`，在该目录执行 `sha256sum -c --quiet run/course/logs/before-transfer.sha256` 与 `sha256sum -c --quiet run/course/delivery.sha256` 均通过，内含取得额外复验数据之前的二进制与源码。其后 GCC 提示 `tests/road.cpp` 的单行 `if` 套用 GoogleTest 断言宏可能涉及悬空 else。仅为该条断言补花括号，修改前后对照 `run/course/logs/receipt-update.diff`，脚本检查原清单和新清单只有该测试文件发生变化。无控制、模型、评分或条件变化。带花括号的发布清单 `run/course/delivery.sha256` 为 `1e1f494f50bc012720dcf5b2648270887edb394bc4ede6297421872de0333525`，运行中的仿真二进制与冻结件逐字节一致。下一步 `bash run/course/delivery/retest.sh` 重建测试并核对全部已用构建。
+
+
+### 5,238 局恢复控制与极限工况汇总
+
+- `bash run/course/delivery/retest.sh` 复测通过。两套无窗口 64/64、两套图形 65/65、独立控制核心 9/9，Clang ASan + UBSan 56/56。原生程序与冻结件一致。`bash tools/archive.sh TrayBot-C/run/course/precheck.zip` 后，`TB_COMPILE_JOBS=3 bash run/course/lab/portable.sh portable run/course/precheck.zip` 在新目录、仅还原三个依赖下载包的条件下，完成机械和接口校核、编译、64/64、65/65 以及无窗口 V2 连续颠簸和复验。新构建嵌入的本地依赖路径不同，仿真记录逐字节相同。日志见 `run/course/logs/retest-all.log`、`portable*.log`。
+- `bash run/course/delivery/post.sh delivery contact`、`bash run/course/delivery/post.sh compare sample`。1 ms 与 0.5 ms 保持相同传感、控制与执行节拍。读回正式 4,502 局、77,625,353 步核对，同参数的 2,354 份原试验逐帧一致。正式组 V1 1,858/2,251、V2 1,848/2,251，合计 3,706。另有位置组 391/448 和新条件组 239/288。V1 共 2,174/2,619，V2 共 2,162/2,619。恢复控制从 4,184 增加到 4,336 局通过，没有原通过转失败。越出路面 106 → 0。5,238 局包括故意重复的交叉条件，不能作为实车通过概率。见 `run/validated/recovery/changes.csv`，`run/course/logs/assess.log`。`run/validated/final-samples/matches.json` 中 36 局原生复验都一致，含 9 局原失败。
+- 4,722 局跑满 16 s，386 局未达到任务要求。提前结束 516 局，含 98 次车体触地、221 次碰框和 197 次倾角超限。正式组与位置组中原触地 182 → 98，原碰框 290 → 201，倾角超限 165 → 192，有 28 局由碰框转为倾角超限。仍然是失败。3 m/s 左轮撞 10 mm 直角凸台时，最长失载 535 / 555 ms，于 6.136 / 6.156 s 碰框。3 m/s 左轮过 40 mm 凹坑两版则通过，球距峰值 77.95 / 81.45 mm。1.2 m/s 每 2° 一档，上 26°、下 24° 通过，再陡一档均底部触地。实测触地、碰框和超出稳球或跟踪门槛均如实保留。
+- 两版各 567/567 常规与交叉复验。常规 60 局的 RMS 等权均值 3.712 / 3.215 mm，最坏峰值 25.763 / 26.241 mm。1.2 m/s 坡道和颠簸 16 局两版全过，整局 RMS 均值 7.798 / 4.994 mm，过障段 9.81 / 7.12 mm，过障段 15 mm 内时间占比均值 87.2% / 93.3%。V2 在部分场景峰值略高。`run/validated/contact-delivery` 核对 708 局原始接触、速度和时刻。常规组 72/120 的球盘接触超过原非冲击选型假设 2 N，最大 22.76 N。全部压力档最高 78.27 N。轮端达 4 N·m，未启用短时峰值。实物仍需复核强度及接触参数。
+- `PYTHONPATH=tools python run/course/lab/endurance.py` 用记录指令预演 120 s 平地驾驶，两版分别 120,000 步，实际仿真与无窗口复验一致。32 次指令变化含前进、倒车、左右转圈、连续变向和停车。V1 RMS 3.727 mm、峰值 9.092 mm，V2 RMS 2.504 mm、峰值 8.733 mm，见 `run/course/endurance`。这是指令预演。后续 `python tools/drive_endurance.py run/validated/endurance` 用真实窗口输入与实际到达时刻测量。实体手柄按用户意见暂不测。
+- 本轮正式组重新积分时任务在 1,737 条完整回执后退出，日志无错误内容，内核未发现 OOM 或段错误。按原程序、计划、源数据摘要和校验器继续，命令 `python3 tools/road_repeat.py run/terrain/delivery --out run/validated/delivery-replay --bin ./build-delivery/traybot --jobs 14 --ram --resume`。另以同一程序复核原控制。待无窗口批量复验完成后，`bash run/course/delivery/gpu.sh bench deadline clock memory report` 复测真实窗口。
+
+
+### 全部路测重新积分和往返驾驶预演
+
+- 原控制用 `TRAYBOT_RUNNERS=9 bash run/course/delivery/post.sh legacy`。当前正式组续做正常结束，最初 1,737 局与续做部分合并后 4,502 份逐局回执全部匹配。`run/validated/legacy-release`、`legacy-phase`、`transfer-old-replay` 分别是 4,502 / 448 / 288 局，合计 89,770,152 个物理步和 3,859,806 个 MPC 周期，含原失败 1,054 局。`run/validated/delivery-replay`、`delivery-phase-replay`、`transfer-new-replay` 分别是 4,502 / 448 / 288 局，合计 91,337,956 步和 3,932,077 个 MPC 周期，含当前失败 902 局。六批使用同一个干净构建的二进制，共 10,476/10,476 局，181,108,108 步一致，7,791,883 个预测周期只剔除两项机器用时。完整表见 `docs/Validation.md`。验收前机械基线和发布源清单再次检查通过。
+- `PYTHONPATH=tools python run/course/lab/pilot-return.py`。在相同动力学库上额外跑 8° 上坡、下坡各 39 s，坡中与坡外都停车，并原路倒车。连续路线 30 s，8° 上下坡加 10 mm 连续障碍。分别按 1.2 m/s 与 −1.2 m/s 给指令，不反馈车轮真值，不改测量、模型或策略。六局均完整返回，216,000 个物理步与无窗口复验一致。连续路线返程左、右轮到指定坑心的最近水平距离最差 16.17 mm，坡上及平地各次停车最后一秒平均绝对车速最差 0.00956 m/s。见 `run/course/return` 和 `run/course/logs/pilot-return.log`。此为记录指令预演，另用 `python tools/drive_return.py run/validated/round-trip` 对真实窗口做独立复核。
+- 新增 `tests/driving.py` 四项输入和测量回归。`PYTHONPATH=tools python tests/driving.py -v` 通过。`tools/evidence.py --verify-drives` 用于复核 8 份现场驾驶输入。手柄未纳入，所有补测与 M3 和 5,238 局计数分开。等待 GPU 批次后，下一条命令 `bash run/course/delivery/motion.sh window endurance moving round-trip`。
+
+
+### GPU 峰值冲击、时间回拨与横滚保护
+
+- `bash run/course/delivery/gpu.sh bench deadline clock memory report` 已完成前三项。`run/validated/bench-recovery` 对两版分别在平地、8° 坡道连续颠簸、3 m/s 左轮过 40 mm 凹坑测试。RTX 5080、WSLg D3D12、私有 Mesa 25.2.8，1440×900。每个条件每种模式预热后五次，30 局实时窗口平均 60.04～60.05 FPS，最低滑动秒 59，实时倍率 0.999995～0.999996，均与不限速记录逐帧相同，日志与快照队列无丢失。不限速的平地计算倍率 V1 / V2 为 103.82 / 58.53，坡道为 9.81 / 9.14，过坑为 9.54 / 8.73。
+- 15 局实时 V2 的 24,000 份逐周期结果用 `tools/road_repeat.py` 中 `same_plan` 核对，均与对应无窗口记录一致。采用 23,920 次，超时、无效和无解均为零。过坑时每局 8 次缺测或保护含首拍 1 次，另外 7 次触发保护。每局 3 次 stale 均为保护后重新提交时上一拍没有请求，发生在 5.680、5.770 和 6.180 s。无窗口和五次窗口一致。`run/validated/delivery-v2/deadline` 强制预算 1 µs 的对照中 1,598 次全部超时，经典回退峰值 8.778 mm、RMS 3.312 mm，16,000 步复验全同。
+- 两个测试进程内分别用 `build-delivery/libclock_step.so` 回拨墙钟 3 s。`run/validated/clock-recovery` 坡道实测平均 59.93、最低 57 FPS，RTF 0.999995。`run/validated/clock-recovery-pit` 高速左轮过坑平均 59.95、最低 57 FPS，RTF 0.999996。两局的仿真轨迹与相同输入不回拨时逐字节相同，重新积分也一致。没有修改主机设置。
+- 额外核对普通路测中的短时回退。V2 1.2 m/s 右轮过 10 mm 凸台，5.58、5.59 和 5.60 s 光幕两轴有效，横滚关节实测速率超过 2 rad/s，保护暂停预测。5.61 s 重提、5.62 s 采用新解。见 `docs/MPC.md` 和 `run/course/guard-pilot/guard.csv`。新增 `tools/road_mpc.py`，`PYTHONPATH=tools python3 tests/forecast.py -v` 四项通过。无窗口完整审计命令 `python3 tools/road_mpc.py run/terrain/delivery run/terrain/delivery-phase run/terrain/transfer-new --out run/validated/forecast --jobs 4` 计划在窗口实时率实测后运行。
+- 新增 `tools/center_lookup.py` 和 `tools/center_lookup.html`，读取速度组 1,200、复合坡道 128、极限组去除平地 1,136 局，共 2,464 局。更改期望球距只影响可视标记。`run/validated/center.html` 在最终打包时与实测 CSV 逐格核验。当前尚在完成真实显示与内存长测。
+
+
+### 窗口长测与连续操作
+
+- `bash run/course/delivery/gpu.sh bench deadline clock memory report` 全部退出 0。`run/validated/display-recovery/memory/report.md` 对比相同轨迹连续各 300 秒。V2 零移动输入实际窗口在线 18,015 帧，平均 60.00、最低 59 FPS。回放 17,985 帧，平均 59.95、最低 43 FPS。预热后常驻内存首尾均值变化 +13.641 / +0.020 MiB。按相同编译参数的类型尺寸估计计时、输入和显示日志分别增加 13.739 / 0.128 MiB。稳定段整卡显存在线 1,338～1,339 MiB，回放 1,339 MiB。本机时长内未发现额外的持续增长，其他 Mesa 版本、显示器断电、Windows 锁屏、睡眠和驱动重置仍未测。
+- `bash run/course/delivery/flat-reports.sh` 与 `python run/course/delivery/check_center.py run run/course/center-qa` 通过。两版平地各 190/190 高度组合和五次窗口复验。第一版球距图八类工况在 5 / 30 / 100 mm 半径下与源 CSV 逐格核对。1.2 m/s 单轮速度组最坏整局峰值都约 28.8 mm，均出现在种子 2202 的第 2 ms。新加过障时段切换，同时给出整局峰值、峰值时刻和过障峰值。仅改变浏览与分析，没有更改任何原始判定。
+- `bash run/course/delivery/motion.sh window endurance moving round-trip` 按顺序运行。先测按键、暂停、单步、截图和 830 → 830 → 780 mm 重置。短驾驶 V1 / V2 最低滑动秒 55，五次积分复验一致，两次有意重置均保留失败判定。见 `run/validated/manual-recovery/summary.json`。
+- 真窗口按键驾驶各 120 s，均 32 次指令变化。行驶 116.52 / 116.55 m，球距 RMS 3.738 / 2.548 mm，峰值 8.911 / 8.612 mm，5 mm 内时间 88.3% / 94.5%。均为平均 60.01 FPS、最低滑动秒 59、RTF 0.999999。原始按键为阶跃，包含切换的速度 MAE 0.10622 / 0.10777 m/s，命令保持至少 3 s 后为 0.00188 / 0.00230 m/s。末秒平均绝对车速 0.00061 / 0.00136 m/s。V2 共 11,998 次采用，首拍无观测、首次等待各 1 次。各自 120,000 步原生复验完全相同。证据 `run/validated/endurance`。跟踪按实际命令评估，不使用 M3 固定时间窗口为驾驶模式打分。下一步完成运动时内存对照和坡道往返，并对所有驾驶记录、V2 求解和视频核验。
+
+### 坡道往返、窗口重建、控制器逐拍验证
+
+- `bash run/course/delivery/motion.sh window endurance moving round-trip` 退出 0。`run/validated/moving/memory/report.md` 以实际两分钟 V2 驾驶轨迹在线 / 回放配对，包含 5,820 条非零输入。在线平均 60.01、最低 59 FPS，回放 59.86、最低 43 FPS。常驻内存均值增长 4.876 / 0.000 MiB，按记录量预期 4.922 / 0.046 MiB。两次稳定段的整卡显存均为 1,334 MiB。运动时也未观察到额外持续增长。
+- `run/validated/round-trip/report.md` 保留 6 局真实窗口记录，8° 上坡和下坡各版均在去程和返程的恒坡段停车并再起步。每局 39 s、进退各一次。坡中各次停车末秒平均绝对车速最差 0.00304 m/s，纵向位置波动最差 1.17 mm。全程球距 RMS / 峰值，上坡 V1 5.070 / 21.166、V2 3.475 / 11.243 mm，下坡 V1 5.116 / 20.619、V2 3.616 / 11.724 mm。
+- 另按正负 1.2 m/s 控制前进和倒车，30 s 内两次驶过 8° 上下坡叠加 10 mm 连续颠簸。V1 球距 RMS / 峰值 7.266 / 35.569 mm，V2 为 5.430 / 25.211 mm。按各自真实到达时刻独立核验每轮到对应凹坑中心的最近水平距离，最差 23.7 mm，要求 ≤100 mm。六局均未倒地、碰框或复位。平均 60.02 FPS、最低滑动秒 59，RTF 0.999997～0.999998。最终轮轴中点距出发点最远 48.7 mm。`bash run/course/delivery/motion.sh verify-drives` 两分钟驾驶与往返 8 局共 456,000 步、22,800 个预测周期均通过，见 `run/validated/drive-samples/matches.json`。
+- `python3 tools/road_mpc.py run/terrain/delivery run/terrain/delivery-phase run/terrain/transfer-new --out run/validated/forecast --jobs 4` 通过。恢复控制的 2,619 局 V2 中，3,932,077 拍采用预测 3,907,784，等待 2,619，缺测或保护 19,809，过期 1,865。无效和无解均为零。3,383 拍尚未收到首个有效观测，16,278 拍是观测有效但触发保护，148 拍两者同时发生。每次无请求都逐拍核对限幅保护和传感有效位。所有过期状态都发生在上一拍没有提交、本拍恢复的时刻。`run/validated/forecast/guard.csv` 与早先单局导出结果逐字节一致。同步求解的时间统计与图形实时模式分开。
+- `python run/course/delivery/check_center.py run run/course/center-qa-final` 浏览器验证通过。对 2,464 条正式记录对照两个显示时段、3 个半径、8 类路况。检查滚动与手机、桌面视口。视频用 `bash run/course/delivery/movies.sh pair v1 v2 impact` 及 `bash run/course/delivery/motion.sh return-video drive-video` 从本轮轨迹导出。下一步以 `bash tools/archive.sh TrayBot-C/run/course/prepack.zip` 建立源码候选，在独立目录重新构建并检查。
+
+
+## 2026-12-20 07:17 CST　交付复验
+
+V1、V2 平地 M0～M5 和本轮扩展路测的可执行项已完成。两版各 567/567 项常规与交叉验证通过。从证据包的六份逐局表重新配对，原来通过的 4,184 局全部保留，新增 152 局通过。启用冲击恢复的 5,238 局中通过 4,336 局，V1 为 2,174/2,619，V2 为 2,162/2,619。统计含刻意重复的诊断项。失败的 902 局包括 98 局车身触地、221 局碰框、197 局倾角提前终止、386 局跑到结束但至少一项门槛未满足。所有失败均保留。复核见 `run/course/lab/audit-shipment.py` 与 `run/course/logs/audit-shipment.log`。
+
+- 首次在新目录生成首页时，链接检查误把稍后生成的 `recovery/report.html` 当成缺失文件。首错见 `run/course/logs/overview-first-failure.log`。只修改了 `tools/overview.py`，已知报告目标检查其 Markdown 来源，其他链接仍要求目标存在。使用 `/usr/bin/python3 tools/overview.py` 生成 23 个报告页与 1 个球距查询页。从两压缩包中排除这 24 个网页，在 `run/course/blank-render` 重建并逐个核对，内容完全一致。前后源码清单仅此脚本的散列变化。无动力学、采样、增益、评分与试验配置变更。
+- `bash tools/archive.sh TrayBot-C/run/course/prepack2.zip`、`python3 run/course/delivery/distribution.py run/course/prepack2.zip`、`TB_COMPILE_JOBS=5 bash run/course/delivery/portable.sh distribution2 run/course/prepack2.zip` 在新目录完成。只复用依赖下载档。离线预检、接口自测、十种组合与 780 mm 校核均通过。无窗口 64/64、图形 65/65，空环境无窗口运行和原生回放与已测的 V2 坡道轨迹一致。见 `run/course/logs/distribution2*.log`。`run/validated/recovery/frozen.sha256` 覆盖包内除本交接记录外的 121 个文件，含外层项目约定。
+- 独立用 ffprobe 检查并用 ffmpeg 完整解码六段 H.264 实录，全部为 30 FPS。双版对照与恢复前后为 1080p，分别 72 秒和 31.5 秒。两段原界面路线各 16 秒，往返 30 秒、连续驾驶 120 秒，均为 1440 × 900。见 `run/course/logs/check-clips.log`。离线浏览器从单独解压的 `打开报告.html` 正常跳转、打开视频与球距页。`python run/course/delivery/browser.py run/course/evidence-only/TrayBot-C/run run/course/browser-final` 通过桌面、手机、4 个分章播放器与 6 组交互曲线检查，见 `run/course/logs/browser-final.log`。
+- `python3 tools/evidence.py ../TrayBot-V1-V2-Final-Evidence.zip` 写入 11,999 项。解压到 `run/course/distribution2` 后，在其 `TrayBot-C` 中执行三份清单的 `sha256sum -c --quiet`，再执行 `python3 tools/evidence.py --verify-samples run/rechecked` 与 `python3 tools/evidence.py --verify-drives run/driving-rechecked`。36 局路测共 529,755 步，含原判失败 9 局，8 局驾驶共 456,000 步，全部逐帧复现。两份 `matches.json` 与包内原件逐字节一致。见 `run/course/logs/copy-recheck.log`。整套路测逐步复验见前文。精简包提供每局指标，完整原始轨迹保留在实验机。
+- 在该独立构建里运行 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8 --out run/packaged-demo`。默认 830 mm、固定立柱质量、种子 0、1.2 m/s、8° 上下坡与 10 mm 连续颠簸通过。球距 RMS 4.886 mm，峰值 26.311 mm。RTX 5080、D3D12、私有 Mesa 25.2.8，60.044 FPS，最低滑动秒 59 FPS，最长帧间隔 20.33 ms，实时率 0.999996。`replay.bin` 与独立无窗口结果逐字节一致。见 `run/course/distribution2/TrayBot-C/run/packaged-demo/{graphics,metrics}.json`。
+- 2,568 份早期调试轨迹无损压缩，逐份核对解压内容与校验值，节省 20,273,289,421 字节。清单在 `run/course/diagnostics-compression.csv`。含新解压复验目录，`du -sh run` 约 405 GiB。只读 `results/` 与原始基线散列一致。
+- 结论限于本机仿真。建议从 V2、1.2 m/s 开始。急剧单轮撞击需要降低速度，3 m/s 左轮撞 10 mm 陡边凸台时两版均碰框。两版合计 120 局标称道路中有 72 局球盘接触峰值超过原 2 N 选型假设，实物定型前还需校核接触模型与结构承载。按用户安排暂缓实体手柄。未测实体车、真实锁屏、关显示器和主机休眠。时钟注入、窗口帧率和内存结果见前文。
+- 交付源码 `../TrayBot-V1-V2-Roads.zip` 和证据 `../TrayBot-V1-V2-Final-Evidence.zip`。外层目录执行 `sha256sum -c TrayBot-V1-V2.sha256` 校验，打开 `打开报告.html` 查看。下一条复现命令可用 `./build-ui/traybot demo --controller mpc --terrain route --grade-deg 8`。需要复查样本时可用 `python3 tools/evidence.py --verify-samples run/verify-road-copy`，输出使用未占用目录。

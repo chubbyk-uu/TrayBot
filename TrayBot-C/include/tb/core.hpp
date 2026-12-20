@@ -1,0 +1,193 @@
+#pragma once
+#include "control.hpp"
+#include <Eigen/Core>
+#include <Eigen/Geometry>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <string_view>
+
+namespace traybot {
+constexpr double deg = std::numbers::pi / 180., rpm = 30 / std::numbers::pi;
+using V2 = Eigen::Vector2d;
+using V3 = Eigen::Vector3d;
+using M3 = Eigen::Matrix3d;
+using Gain = Eigen::RowVector4d;
+inline M3 ry(double q) {
+    return Eigen::AngleAxisd(q, V3::UnitY()).toRotationMatrix();
+}
+inline M3 rx(double q) {
+    return Eigen::AngleAxisd(q, V3::UnitX()).toRotationMatrix();
+}
+inline M3 rz(double q) {
+    return Eigen::AngleAxisd(q, V3::UnitZ()).toRotationMatrix();
+}
+inline double clip(double v, double limit) {
+    return std::clamp(v, -limit, limit);
+}
+inline double seconds(Us t) {
+    return t * 1e-6;
+}
+struct Rates {
+    Us dt{}, motor{}, imu{}, inner{}, ir{}, outer{};
+    Due at(Us t) const noexcept {
+        return {t % motor == 0, t % imu == 0, t % inner == 0, t % ir == 0, t % outer == 0};
+    }
+};
+struct Motor {
+    double limit{}, knee{}, noLoad{}, armature{};
+    double capacity(double speed, double request) const noexcept {
+        if (speed * request <= 0)
+            return limit;
+        return limit * std::clamp((noLoad - std::abs(speed)) / (noLoad - knee), 0., 1.);
+    }
+};
+struct Lqr {
+    Eigen::Matrix2d D{};
+    Eigen::Matrix4d Ad{};
+    Eigen::Vector4d Bd{};
+    Gain K{};
+    double radius{}, residual{};
+};
+Lqr solveLqr(double mass, double ml, double inertia, double r, double wheelI, double jr, double g,
+             double dt);
+struct Params {
+    bool adaptive = false, recovery = false;
+    Rates rate{};
+    Motor wheel{}, gimbal{};
+    double H{}, hO{}, r{}, track{}, g{}, surface{}, radius{}, clear{}, pitch{}, beamHeight{}, first{};
+    double turnDrag{}, vNom{}, aNom{}, yawNom{}, jerk{}, vStress{}, aStress{};
+    double soft{}, hard{}, jointSpeed{}, jointAccel{}, ml{}, inertia{}, mass{}, wheelI{}, ballMass{},
+        offsetMass{};
+    double bodyLimit{}, bodyRate{}, bodyAccel{}, axleAccel{}, ballForce{};
+    Us latency{};
+    Vec2 jointI{};
+    Lqr lqr;
+};
+} // namespace traybot
+namespace traybot {
+enum class Mode { Level, Feedforward, ClosedLoop };
+enum class Stage { M1, M2, M3, M4, Drive };
+enum class Maneuver { Turn, Straight, Brake, Slalom };
+struct Scenario {
+    Maneuver maneuver = Maneuver::Turn;
+    Stage stage = Stage::M3;
+    Mode mode = Mode::ClosedLoop;
+    std::uint64_t seed = 0;
+    Us duration = 16000000;
+    double tilt = 0;
+    Vec2 offset{};
+    double speed = 0, yaw = 0;
+    bool stress = false, reuseGain = false;
+    double drop = 0, edgeError = 0;
+    Us jitter = 0;
+};
+inline std::array<double, 4> values(MotorCommand m) {
+    return {m.left, m.right, m.pitch, m.roll};
+}
+inline MotorCommand motorsOf(const std::array<double, 4> &v) {
+    return {v[0], v[1], v[2], v[3]};
+}
+inline V2 eigen(Vec2 a) {
+    return {a[0], a[1]};
+}
+inline Vec2 pairOf(V2 v) {
+    return {v.x(), v.y()};
+}
+// Drive requests pass through the same acceleration and jerk bounds as automatic runs.
+struct Shaper {
+    double value{}, rate{};
+    double advance(double desired, double speed, double accel, double jerk, double dt,
+                   bool discreteStop = false) noexcept;
+};
+enum class SolveStatus { Off, Waiting, Solved, Missing, Timeout, Infeasible, Invalid, Stale };
+struct Prediction {
+    SolveStatus status{};
+    Us sample{};
+    double solveUs{}, residual{}, objective{};
+    int iterations{};
+    std::array<double, 8> slack{};
+    bool submitted{};
+    double turnaroundUs{};
+    // forward, yaw, body, relative pitch and roll, ball x and y
+    std::array<double, 7> near{}, far{};
+    std::array<double, 4> action{};
+    double blend{};
+};
+struct ControlInfo {
+    Prediction prediction{};
+    Vec2 angles{}, accel{};
+    double desiredPitch{}, distance{}, demandV{}, demandYaw{};
+    bool degraded{}, limited{};
+    bool steeringRecovery{}, brakingRecovery{}, rollRecovery{}, pitchRecovery{}, loadResponse{};
+    double bank{}, load{}, axial{}, lateral{}, unloading{};
+    Vec2 spinTrim{}, descentDrive{};
+};
+struct EstimateInfo {
+    Vec2 measured{};
+    std::array<int, 2> width{};
+    std::array<bool, 2> truncated{};
+    Stamp ir{};
+    int validMask{};
+    bool delivered{};
+};
+// Hardware-facing estimator. No fixture state, pose, or contact is supplied.
+class Attitude {
+    double theta{}, yaw{}, vprev{}, distance{}, pitchRate{}, yawRate{};
+    Us last = -1, aligned = -1;
+    Us impactUntil = -1;
+    double wheelPrev{}, roll{}, rollRate{};
+
+  public:
+    void update(const Params &, Observation &) noexcept;
+    bool inertial(Us t) const noexcept { return t < impactUntil; }
+};
+struct Classical : Controller {
+    // Shared with the predictive model of the closed tray servo.
+    static constexpr double pivotGain = .20, pitchRateGain = 1.5;
+    Params p;
+    Stage stage;
+    Mode mode;
+    MotorCommand held{};
+    ControlInfo info{};
+    V2 target = V2::Zero(), rate = V2::Zero(), correction = V2::Zero();
+    double pivotCorrection{};
+    Us lateralUntil = -1;
+    Us rollUntil = -1;
+    double rollImpact{}, peakBank{};
+    bool loadMismatch{};
+    double bank{}, leverRate{}, leverDerivative{};
+    double centerSpeed{}, loadTorque{};
+    double pivotResidual{}, extraAccel{};
+    Us loadUntil = -1, spinUntil = -1, rejectUntil = -1;
+    Vec2 jointFeedRate{};
+    double yawIntegral{}, yawBias{}, diff{}, path{}, tiltRate{}, wheelFF{}, axleSpeed{};
+    Us steeringUntil = -1;
+    struct Course {
+        double error{}, previousRate{}, blend{};
+        Us activeUntil = -1, settlingUntil = -1, brakingUntil = -1;
+    } course;
+    std::array<double, 3> profile{};
+    Shaper forward{}, turn{};
+    bool slowing = false;
+    MotionCommand shape(const Observation &) noexcept;
+    void track(const Observation &, MotionCommand) noexcept;
+    void observeBank(const Observation &) noexcept;
+    double recoverHeading(const Observation &, double) noexcept;
+    double loadCompensation(const Observation &) noexcept;
+    double nominalBlend() const noexcept;
+    void wheels(const Observation &) noexcept;
+    Observation compensate(const Observation &) const noexcept;
+    V2 feedback(const Observation &) noexcept;
+    virtual void outer(const Observation &) noexcept;
+    void tray(const Observation &) noexcept;
+    Classical(const Params &params, Stage s, Mode m) : p(params), stage(s), mode(m) {}
+    void reset(const Reset &) noexcept override;
+    MotorCommand update(const Observation &, Due) noexcept override;
+};
+MotorCommand applyLimits(const Params &, MotorCommand requested,
+                         const std::array<double, 4> &rate) noexcept;
+} // namespace traybot
+namespace traybot {
+MotionCommand trajectory(const Params &, const Scenario &, Us t) noexcept;
+}

@@ -1,0 +1,72 @@
+"""以合成序列检查离线报告的时间窗口。整车验收另用真实积分记录。"""
+
+import unittest
+
+import numpy as np
+from road_report import crossing_stats
+
+
+class CrossingStats(unittest.TestCase):
+    def test_crossing_includes_entry_and_last_half_second_tick(self):
+        for dt in (0.001, 0.0005):
+            with self.subTest(dt=dt):
+                steps = round(0.5 / dt) + 2
+                radius = np.zeros(steps + 2)
+                radius[0] = radius[-1] = 90
+                radius[1], radius[-2] = 15, 20
+                r = {
+                    "dir": "crossing",
+                    "entry_s": 2 * dt,
+                    "clear_s": 3 * dt,
+                    "local_ball_peak_mm": 20.0,
+                    "local_ball_rms_mm": 25.0 / np.sqrt(steps),
+                }
+                crossing_stats(r, radius, dt)
+                self.assertAlmostEqual(r["local_inside_5_fraction"], 1 - 2 / steps)
+                self.assertAlmostEqual(r["local_inside_15_fraction"], 1 - 1 / steps)
+                self.assertEqual(r["local_inside_30_fraction"], 1.0)
+
+    def test_stopped_before_clearing(self):
+        r = {
+            "dir": "early",
+            "entry_s": 0.002,
+            "clear_s": None,
+            "local_ball_peak_mm": 10.0,
+            "local_ball_rms_mm": 10.0,
+        }
+        crossing_stats(r, np.array([50, 10, 10]), 0.001)
+        self.assertEqual(r["local_inside_10_fraction"], 1.0)
+
+    def test_missing_crossing_is_not_perfect_centering(self):
+        r = {
+            "dir": "none",
+            "entry_s": None,
+            "clear_s": None,
+            "local_ball_rms_mm": None,
+            "local_ball_peak_mm": None,
+        }
+        crossing_stats(r, np.array([0]), 0.001)
+        self.assertNotIn("local_inside_5_fraction", r)
+
+    def test_reject_inconsistent_timestamps_or_values(self):
+        base = {
+            "dir": "bad",
+            "entry_s": 0.002,
+            "clear_s": 0.003,
+            "local_ball_peak_mm": 1.0,
+            "local_ball_rms_mm": 1.0,
+        }
+        for change in (
+            {"entry_s": 0},
+            {"entry_s": 0.0015},
+            {"clear_s": 0.004},
+            {"clear_s": 0.001},
+            {"local_ball_peak_mm": 0.9},
+            {"local_ball_rms_mm": 1.1},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                crossing_stats({**base, **change}, np.ones(3), 0.001)
+
+
+if __name__ == "__main__":
+    unittest.main()

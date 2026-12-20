@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稳球与车速 · TrayBot</title>
+<style>
+:root{color-scheme:light;--ink:#173d4a;--text:#234553;--teal:#006d6b;--edge:#d5e2e3}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:#f2f6f6;font:15px/1.65 "Microsoft YaHei UI","Noto Sans CJK SC",sans-serif}
+main,nav{width:min(1320px,95%);margin:auto}
+header{background:#0d2d39;color:white}
+nav,.heading,.options,.status,.controls,.summary,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+nav{padding:13px 0}
+nav a{color:#e6f6f5;font-size:14px;text-decoration:none}
+a{color:#006b6a;text-underline-offset:3px}
+a:hover{text-decoration:underline}
+nav a:first-child{font-size:21px;font-weight:750;letter-spacing:.2px}
+nav a:last-child,.heading span{margin-left:auto}
+main{padding:22px 0 52px}
+.heading{margin-bottom:12px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3vw,36px);color:var(--ink);line-height:1.35}
+h2{font-size:19px;color:var(--ink)}
+p,.heading span,small{font-size:14px;color:#486371}
+.panel{border:1px solid var(--edge);border-radius:14px;background:#fff;padding:19px 22px;margin-top:16px}
+.controls{justify-content:space-between;border-bottom:1px solid var(--edge);padding-bottom:14px}
+label{font-weight:600}
+select,input,button{font:inherit;cursor:pointer;color:inherit}
+select{border:1px solid #9fbabb;padding:7px 30px 7px 13px;border-radius:8px;background:white;font-weight:600}
+input{accent-color:var(--teal);width:clamp(128px,20vw,290px);margin:0}
+output{font:700 19px/1.2 Consolas,monospace;color:var(--teal);min-width:4em}
+.options{gap:6px 10px}
+.status{margin:14px 0 10px;justify-content:space-between;gap:10px}
+.legend{font-size:13px;gap:10px 14px}
+.legend span:before{content:"";background:var(--shade);display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 6px -1px 0}
+.yes{--shade:#b2e6de;--tone:#005452}
+.over{--shade:#ffe6b8;--tone:#754a06}
+.fail{--shade:#f8d3cc;--tone:#842e23}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroller{max-height:min(59vh,620px);overflow:auto;border:1px solid var(--edge);border-radius:9px;scrollbar-color:#93b3b4 #edf4f5}
+th,td{text-align:center;padding:7px 11px;border-bottom:1px solid #e2e9e9}
+th{background:#f5f9f9;color:#264552;text-align:left}
+thead th{position:sticky;top:0;z-index:3;background:#eaf1f2;text-align:center}
+thead th:first-child,tbody th:first-child{position:sticky;left:0;text-align:left}
+thead th:first-child{z-index:5}
+tbody th:first-child{z-index:2}
+#matrix{--label:166px}
+#matrix th[scope="rowgroup"],#matrix thead th:first-child{width:var(--label);min-width:var(--label);max-width:var(--label)}
+#matrix thead th:nth-child(2){left:var(--label);z-index:4}
+#matrix tbody th{font-size:13px;line-height:1.55}
+#matrix tbody th small{display:block;font-size:13px;font-weight:400}
+#matrix tbody td{min-width:76px;padding:3px}
+#matrix th[scope="rowgroup"]{border-right:1px solid #dfe7e7}
+#matrix .version{position:sticky;left:var(--label);z-index:2;color:#526b77;font:600 13px/1.2 Consolas,monospace}
+#matrix tr.change>th,#matrix tr.change>td{border-top:2px solid #cfdddd}
+#matrix button{background:var(--shade);color:var(--tone);display:block;min-height:38px;width:100%;border:0;border-radius:5px;font-size:15px;font-weight:650}
+#matrix button:hover{box-shadow:inset 0 0 0 2px #53858c}
+#matrix button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px #113e4d}
+:focus-visible{outline:3px solid #1a718c;outline-offset:1px}
+#context{margin:11px 0 3px}
+.summary{gap:10px 24px;margin:7px 0 14px;font-variant-numeric:tabular-nums}
+.summary b{color:var(--teal);font-size:20px;margin-left:6px}
+#runs{font-size:13px}
+#runs td:first-child{position:sticky;left:0;background:white;border-right:1px solid #dae8e8}
+#runs td:last-child{text-align:left}
+#runs .issue{color:#892d25}
+#runs tr:hover td{background:#f5f9f9}
+#detail{scroll-margin-top:10px}
+.help{display:flex;flex-wrap:wrap;align-items:baseline;gap:7px;justify-content:space-between;margin-top:10px}
+.help p{flex:1;min-width:min(380px,100%)}
+@media(max-width:760px){
+main{width:96%;padding-top:16px}
+.panel{padding:12px 11px;border-radius:10px}
+nav{gap:7px 12px}
+nav a:last-child,.heading span{margin-left:0}
+#matrix td{min-width:66px!important}
+th,td{padding:6px 8px}
+#matrix tbody th,#matrix tbody th small{font-size:12px}
+#matrix{--label:103px}
+#matrix th[scope="rowgroup"]{white-space:normal}
+#matrix th small{line-height:1.25}
+#matrix thead th{font-size:12px}
+#matrix button{font-size:14px;min-height:41px}
+.summary{gap:6px 14px}
+.legend{gap:4px 9px}
+.options{gap:5px 7px}
+output{font-size:17px}
+}
+</style>
+</head>
+<body>
+<header><nav><a href="index.html">TrayBot</a><a href="index.html">验收总览</a>
+<a href="@ROAD@">逐局曲线</a><a href="../terrain/delivery/limits.html">逐挡极限</a>
+<a href="round-trip/report.html">坡道往返 ↗</a></nav></header>
+<main>
+<div class="heading"><h1>小球离中心多远</h1><span>V1 与 V2　·　@COUNT@ 局越障实测</span></div>
+<p>先选路面，再调希望小球保持的半径。数值为所选时段内的球距峰值，单位 mm，多局取最坏一次。原始验收判定始终保留。</p>
+<section class="panel">
+<div class="controls">
+<div class="options"><label for="group">路面</label><select id="group"></select></div>
+<div class="options"><label for="window">时段</label><select id="window"><option value="whole">整局</option><option value="local">只看过障</option></select></div>
+<div class="options"><label for="radius">期望半径</label>
+<input type="range" id="radius" min="5" max="100" step="1" value="30"><output id="limit" for="radius">30 mm</output></div>
+</div>
+<div class="status"><h2>目标车速 <small>m/s</small></h2><div class="legend"><span class="yes">通过且在半径内</span><span class="over">通过但超出半径</span><span class="fail">未全过，显示通过数</span></div></div>
+<div class="scroller" tabindex="0" id="speedView">
+<table id="matrix" aria-label="各挡球距峰值及未全过的局数"></table>
+</div>
+<div class="help"><p id="context"></p><a href="#detail">查看所选数据 ↓</a></div>
+<p id="windowNote"></p><p>表格可横向滚动。选择任一格查看轮迹条件、过障球距与原始曲线。按未舍入数值判断半径，显示值保留一位小数。</p>
+</section>
+<section class="panel" id="detail">
+<h2 id="selection"></h2>
+<div class="summary" id="description" aria-live="polite"></div>
+<div class="scroller" tabindex="0"><table id="runs">
+<thead><tr><th>实测曲线</th><th>位置 / 种子</th><th>步长 ms</th><th>入射 m/s</th><th>整局峰值 mm</th><th>峰值时刻 s</th><th>过障峰值 mm</th><th>过障 RMS mm</th><th>车速 MAE m/s</th><th>失载 ms</th><th>整局判定</th></tr></thead>
+<tbody></tbody></table></div>
+<div class="help"><p>过障段从首轮接近障碍一个轮半径起，至两轮离开一个轮半径后再计 0.5 s。提前结束的失败局只显示已观测到的数据。失载列为单轮最长连续失载时长。</p><a href="#speedView">返回表格 ↑</a></div>
+</section>
+<section class="panel">
+<h2>怎样理解这些速度档</h2>
+<p>每格只对应明确测过的速度、尺寸与输入。碰撞时的实际车速可能与目标不同。较慢档失败、较快档通过的现象在部分凸台和凹槽上都出现过，不能把两个通过点之间的速度一概视作安全。查看单轮速度扫描时，优先比较所有位置和步长都通过的点。</p>
+<p>四路电机按同一连续力矩包络限幅。机械冲击仍需单独核算。<a href="contact-delivery/report.html">查看球盘接触力与轮载</a></p>
+</section>
+</main>
+<script>
+"use strict";
+const groups=@DATA@;
+const q=s=>document.querySelector(s);
+const group=q("#group"), radius=q("#radius"), grid=q("#matrix");
+const current=()=>groups[group.value];
+let chosen=[0,"1.2","v2"];
+const localMode=()=>q("#window").value==="local";
+const distance=r=>r[localMode()?10:5];
+const peek=rs=>Math.max(...rs.map(distance));
+const valid=rs=>rs.filter(r=>!r[1]);
+const cellInfo=(rs)=> {
+ const n=valid(rs).length, peak=peek(rs);
+ if(n!==rs.length)return ["fail", "× "+n+"/"+rs.length];
+ return [peak<=Number(radius.value)?"yes":"over",peak.toFixed(1)];
+};
+for(const [key,g] of Object.entries(groups))group.add(new Option(g.name,key));
+function updateDetail(){
+ const [i,v,name]=chosen, row=current().rows[i],rs=row.cells[v][name];
+ const inside=valid(rs).filter(r=>distance(r)<=Number(radius.value)).length;
+ q("#selection").textContent=[current().name,row.hint,row.label,name.toUpperCase(),v+" m/s"].join("　·　");
+ const stats=[["整局通过",valid(rs).length+"/"+rs.length],["通过且在期望半径内",inside+"/"+rs.length],[localMode()?"过障最大球距":"整局最大球距",peek(rs).toFixed(2)+" mm"]];
+ q("#description").innerHTML=stats.map(([k,s])=>"<span>"+k+"<b>"+s+"</b></span>").join("");
+ const ordered=rs.slice().sort((a,b)=>Number(!!b[1])-Number(!!a[1]) || distance(b)-distance(a));
+ q("#runs tbody").replaceChildren();
+ for(const r of ordered){
+   const [slug,issue,side,seed,dt,peak,local,entry,mae,lift,localPeak,peakTime,shift]=r;
+   const tr=q("#runs tbody").insertRow(),link=document.createElement("a");
+   link.textContent=side+" ↗";
+   link.href="@ROAD@#"+slug;
+   link.target="_blank";link.rel="noopener";
+   link.title="打开 V1 和 V2 配对记录　"+slug;
+   tr.insertCell().appendChild(link);
+   const start=shift?((shift>0?"+":"")+shift+" mm"):"默认";
+   for(const val of [start+" / "+seed,dt,entry.toFixed(3),peak.toFixed(2),peakTime.toFixed(4),localPeak.toFixed(2),local.toFixed(2),mae.toFixed(4),lift.toFixed(1),issue||"通过"])
+     tr.insertCell().textContent=val;
+   if(issue)tr.lastChild.className="issue";
+ }
+}
+function refresh(){
+ q("#limit").textContent=radius.value+" mm";
+ q("#windowNote").textContent=localMode()?"只看接近障碍至驶离后 0.5 秒的球距。原始判定仍按完整任务。":
+   current().tip||"整局峰值包含初始偏心和起停。切到“只看过障”可分辨冲击造成的偏移。";
+ for(const b of grid.querySelectorAll("button")){
+   const {row,speed,name}=b.dataset;
+   const rs=current().rows[row].cells[speed][name], [flag,text]=cellInfo(rs);
+   const rowData=current().rows[row];
+   b.title=rowData.hint+" "+rowData.label+"，"+name.toUpperCase()+"，"+speed+" m/s，峰值 "+peek(rs).toFixed(2)+" mm";
+   b.className=flag;b.textContent=text;
+   b.setAttribute("aria-pressed",String(chosen[0]===Number(row)&&chosen[1]===speed&&chosen[2]===name));
+   b.setAttribute("aria-label",b.title+"，"+(flag==="fail"?"通过 "+valid(rs).length+" / "+rs.length:flag==="yes"?"符合期望半径":"超过期望半径"));
+ }
+ updateDetail();
+}
+function load(){
+ const g=current();
+ chosen=[0,"1.2","v2"];
+ const head=document.createElement("thead"),body=document.createElement("tbody");
+ const h=head.insertRow();
+ for(const text of ["工况","版本",...g.speeds]){
+   const th=document.createElement("th");th.scope="col";th.textContent=text;h.appendChild(th);
+ }
+ for(const [i,row] of g.rows.entries())for(const name of ["v1","v2"]){
+   const tr=body.insertRow();
+   if(name==="v1"){
+     const th=document.createElement("th");th.scope="rowgroup";th.rowSpan=2;
+     const hint=document.createElement("small");hint.textContent=row.label;th.append(row.hint,hint);tr.append(th);
+     if(i&&g.rows[i-1].hint!==row.hint)tr.className="change";
+   }
+   const th=document.createElement("th");th.className="version";th.textContent=name.toUpperCase();th.scope="row";tr.append(th);
+   for(const v of g.speeds){
+      const b=document.createElement("button");
+      Object.assign(b.dataset,{row:i,speed:v,name});
+      b.addEventListener("click",()=>{chosen=[i,v,name];refresh();q("#detail").scrollIntoView({block:"nearest"});});
+      tr.insertCell().appendChild(b);
+   }
+ }
+ grid.replaceChildren(head,body);
+ q("#context").textContent=g.note;
+ const viewport=q("#speedView");viewport.scrollTop=0;viewport.scrollLeft=0;
+ refresh();
+}
+group.addEventListener("change",load);
+radius.addEventListener("input",refresh);
+q("#window").addEventListener("change",refresh);
+load();
+</script>
+</body>
+</html>
+

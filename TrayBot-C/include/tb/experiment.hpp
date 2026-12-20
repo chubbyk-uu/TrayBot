@@ -1,0 +1,141 @@
+#pragma once
+#include "tb/curtain.hpp"
+#include "tb/model.hpp"
+#include <chrono>
+#include <cstdint>
+#include <limits>
+#include <random>
+namespace traybot {
+using Clock = std::chrono::steady_clock;
+inline double micros(Clock::time_point a, Clock::time_point b) {
+    return std::chrono::duration<double, std::micro>(b - a).count();
+}
+enum class End { None, Time, Angle, Ground, Rim, Lost, Numeric, Reset, Takeover };
+constexpr const char *reasons[] = {"running", "time",    "tilt",  "fallen",  "rim",
+                                   "lost",    "numeric", "reset", "takeover"};
+inline const char *reason(End x) {
+    return reasons[int(x)];
+}
+enum Budget : unsigned {
+    Lean = 1,
+    BodyW = 2,
+    BodyA = 4,
+    AxleA = 8,
+    Contact = 16,
+    JointAngle = 32,
+    JointW = 64,
+    JointA = 128,
+    BallPos = 256,
+    PivotA = 512
+};
+inline double pivotLimit(const Params &p) {
+    return p.axleAccel + (p.hO - p.r) * (p.bodyAccel + p.bodyRate * p.bodyRate);
+}
+struct Truth {
+    Vec2 push{};
+    double pitch{}, lean{}, forward{}, yaw{}, x{}, y{}, z{}, roll{};
+    Vec2 ball{}, velocity{}, absolute{}, angle{}, slip{}, normal{}, wheelX{}, wheelY{};
+    double ballHeight{}, ballForce{}, bodyRate{}, bodyAccel{}, axleAccel{}, pivotAccel{}, jointRate{},
+        jointAccel{};
+    unsigned budget{};
+    int groundGeom = -1;
+    bool rim{}, ground{};
+};
+struct Frame {
+    Us t{}, dt{};
+    Observation obs{};
+    ControlInfo info{};
+    EstimateInfo ir{};
+    LightCurtain scan{}, generated{};
+    bool dropped{}, inertial{};
+    Vec2 sampledTruth{};
+    // Several delayed measurements may arrive on one tick. Keep all errors for scoring.
+    Vec2 rawSquares{};
+    std::array<int, 2> rawCount{};
+    double prePitch{}, gyroResidual{};
+    MotorCommand request{}, limited{}, applied{};
+    std::array<double, 4> rates{};
+    Truth truth{};
+    std::array<double, 18> qpos{};
+    std::array<double, 16> qvel{};
+    End end{};
+    bool sampled{};
+    Vec2 scanTruth{}, preBall{}, preVelocity{};
+};
+struct Cost {
+    double ball{}, ballSpeed{}, tilt{}, speed{}, yaw{}, torque{}, slew{};
+    std::array<double, 4> saturations{}, positive{}, negative{};
+    int touches{}, falls{};
+    void add(const Frame &, bool actuator, double period) noexcept;
+};
+struct StepResult {
+    Observation observation{};
+    Cost cost{};
+    End end{};
+    int steps{};
+    bool terminated() const { return end != End::None && end != End::Time; }
+    bool truncated() const { return end == End::Time; }
+};
+struct ResetResult {
+    Observation observation;
+    Reset metadata;
+    Rates rates;
+};
+struct TimeSample {
+    double sense{}, estimate{}, control{}, physics{}, step{}, solve{};
+};
+struct Counts {
+    int steps{}, motors{}, imu{}, inner{}, ir{}, outer{}, arrivals{}, invalid{}, late{}, duplicate{},
+        dropped{};
+};
+class Sink {
+  public:
+    virtual ~Sink() = default;
+    virtual void write(const Frame &) noexcept = 0;
+};
+class Environment {
+    const Model &model;
+    DataPtr d;
+    int sphereGeom, sphereV;
+    Attitude attitude;
+    BallFilter filter;
+    struct Packet {
+        LightCurtain scan{};
+        Vec2 truth{};
+    };
+    std::array<Packet, 64> queue{};
+    size_t queued{};
+    std::mt19937_64 rng;
+    EstimateInfo latest{};
+    LightCurtain beams{};
+    Vec2 opticalTruth{};
+    void scan() noexcept;
+    void deliver() noexcept;
+    Frame frame{};
+    Frame pending{};
+    Observation obs{};
+    MotorCommand limited{}, previousRequest{};
+    Scenario scenario;
+    Params p;
+    TimeSample timing{};
+    Clock::time_point start;
+    void sample() noexcept;
+    void contact() noexcept;
+    void truth() noexcept;
+    void integrate(MotorCommand, const ControlInfo &) noexcept;
+
+  public:
+    Counts counts{};
+    End end = End::None;
+    Sink *sink = nullptr;
+    std::vector<TimeSample> times;
+    explicit Environment(const Model &);
+    ResetResult reset(const Params &, const Scenario &);
+    const Observation &observation() const { return obs; }
+    const Frame &last() const { return frame; }
+    StepResult step(MotorCommand, int K, const ControlInfo &info = {});
+    StepResult tick(Controller &, bool single = false);
+    void setReference(MotionCommand command) { obs.reference = command; }
+    void interrupt(End why) { end = why; }
+};
+} // namespace traybot

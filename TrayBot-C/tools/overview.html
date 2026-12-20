@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@TITLE@ · TrayBot</title>
+<style>
+:root {--ink:#123342;--text:#294a58;--dim:#56717b;--sea:#007a76;--line:#d6e4e6;--warm:#d07825;--night:#0e2e3b}
+* {box-sizing:border-box}
+body {margin:0;background:#f3f7f7;color:var(--text);font:16px/1.75 "Microsoft YaHei UI","Noto Sans CJK SC",sans-serif}
+a {color:var(--sea);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover {color:#985013}
+button:focus-visible,a:focus-visible,video:focus-visible {outline:3px solid #e29948;outline-offset:2px}
+header {color:white;background:var(--night)}
+nav,main,footer {width:min(1260px,94vw);margin:auto}
+nav {display:flex;flex-wrap:wrap;align-items:center;gap:7px 18px;padding:14px 0}
+nav a {display:inline-flex;align-items:center;color:#d4ebeb;text-decoration:none;font-size:14px}
+nav a:hover {color:#fff;text-decoration:underline}
+nav .brand {margin-right:auto;color:#f5fafb;font-weight:800;font-size:21px;letter-spacing:.4px;gap:12px}
+main {padding:32px 0 24px}
+h1,h2,h3,h4 {color:var(--ink);line-height:1.4;scroll-margin-top:20px}
+h1 {margin:0;font-size:clamp(24px,2.2vw,36px)}
+h2 {margin:40px 0 15px;font-size:24px;border-bottom:1px solid var(--line);padding-bottom:10px}
+h3 {margin:30px 0 8px;font-size:20px}
+p {margin:10px 0 14px}
+strong {color:var(--ink)}
+ul {padding-left:1.4em}
+li+li {margin-top:8px}
+img {display:block;margin:22px auto;max-width:100%;border-radius:8px}
+.toc {display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:20px 0}
+.toc a {font-size:14px;color:var(--sea);background:white;border:1px solid #cedfe0;border-radius:6px;padding:5px 11px;text-decoration:none}
+.toc a:hover {background:#e7f3f2}
+.scroll {width:100%;overflow:auto;border-radius:9px;border:1px solid var(--line);max-height:80vh;background:white;margin:18px 0}
+table {width:100%;border-spacing:0;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;line-height:1.55}
+th,td {padding:10px 14px;border-bottom:1px solid #e2ebed;white-space:nowrap;text-align:right}
+th:first-child,td:first-child {text-align:left}
+th {color:#40616a;background:#e7f0f0;position:sticky;top:0;z-index:1;font-weight:600}
+td:last-child {max-width:540px;white-space:normal;min-width:85px}
+tr:last-child td {border-bottom:none}
+tr:hover td {background:#f0f9f9}
+pre {max-width:100%;overflow:auto;padding:16px 18px;color:#e3f3f7;background:#123644;border-radius:8px;line-height:1.65;font-size:14px}
+code {font-family:Consolas,monospace}
+:not(pre)>code {color:#265a67;word-break:break-word;background:#e5eff0;padding:1px 4px;border-radius:4px;font-size:.93em}
+.cinema {display:grid;grid-template-columns:minmax(0,1fr) clamp(224px,22%,270px);align-items:stretch;background:#0b161e;border-radius:12px;overflow:hidden;margin:24px 0 22px;box-shadow:0 5px 16px #112d3a14}
+video {display:block;aspect-ratio:16/9;width:100%;align-self:center;background:#0b161e}
+.chapters {background:#11323f;padding:11px 10px;display:flex;flex-direction:column}
+.chapters b {display:flex;justify-content:space-between;align-items:center;padding:6px 12px;color:#f2f9fa;font-size:15px}
+.chapters small {color:#a3c2c9;font-size:12px;font-weight:500}
+.chapters button {display:flex;align-items:center;gap:13px;flex-grow:1;color:#d8e9ee;border:0;border-left:3px solid transparent;background:transparent;line-height:1.5;font-family:inherit;font-size:14px;cursor:pointer;padding:5px 12px;text-align:left;border-radius:4px}
+.chapters button span {color:#9ebbc3;font:13px Consolas,monospace}
+.chapters button:hover {background:#224d5a}
+.chapters button[aria-current="true"] {color:white;border-left-color:#f8ad59;background:#235261}
+.chapters button[aria-current="true"] span {color:#ffc680}
+.quick {display:flex;gap:10px;flex-wrap:wrap}
+.quick a {font-size:15px;color:white;text-decoration:none;border-radius:6px;background:#027976;padding:8px 15px}
+.quick a:hover {background:#085e63}
+.quick a+a {background:#e0eeee;color:#18505a}
+.quick a+a:hover {background:#d4e4e6}
+footer {display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--dim);border-top:1px solid var(--line);padding:20px 0 35px}
+@media(max-width:950px){
+.cinema {grid-template-columns:1fr}
+.chapters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.chapters b {grid-column:1/-1}
+.chapters button {padding:8px 5px;gap:6px}
+}
+@media(max-width:620px){
+body {font-size:15px}
+main {padding-top:23px}
+nav {gap:7px 15px}
+nav .brand {width:100%}
+.chapters {grid-template-columns:repeat(2,minmax(0,1fr));padding:6px}
+.chapters button {font-size:12px}
+.chapters button span {font-size:11px}
+h2 {font-size:21px;margin-top:30px}
+.toc a {font-size:13px;padding:4px 7px}
+.quick a {font-size:14px}
+th,td {padding:9px}
+}
+@media print {body {background:white;font-size:12px}nav,footer,.toc,.quick,.cinema{display:none}main{width:100%}.scroll{max-height:none;overflow:visible}td,th{font-size:9px;white-space:normal;padding:5px}tr,p,img{break-inside:avoid}}
+</style>
+<header id="top"><nav>
+<a class="brand" href="@HOME@"><svg width="36" height="32" viewBox="0 0 36 32" fill="none" aria-hidden="true"><circle cx="18" cy="4" r="3.6" fill="#ffb566"/><path d="M1 9H35 M18 9V23M7 23H29" stroke="#70d6c6" stroke-width="2.7"/><g stroke="#f5fafb" stroke-width="2.8"><rect x="3" y="19" width="7" height="11" rx="3"/><rect x="25" y="19" width="7" height="11" rx="3"/></g></svg> TrayBot</a>
+@NAV@
+</nav></header>
+<main>
+<h1>@TITLE@</h1>
+@LEAD@
+@CINEMA@
+<div class="toc">@TOC@</div>
+@BODY@
+</main>
+<footer><span>TB–01　 /　MuJoCo 4.2.0　 /　仿真记录</span><a href="#top">回到顶部 ↑</a></footer>
+<script>
+const video=document.querySelector("video"),buttons=[...document.querySelectorAll(".chapters button")];
+if(video){
+ const update=()=>{
+   const current=buttons.filter(b=>Number(b.dataset.time)<=video.currentTime+0.001).pop();
+   buttons.forEach(b=>b.setAttribute("aria-current",b===current?"true":"false"));
+ };
+ for(const b of buttons)b.addEventListener("click",()=>{
+   video.currentTime=Number(b.dataset.time);
+   video.play().catch(()=>{document.querySelector(".chapters small").innerText="可直接打开 MP4";});update();
+ });
+ video.addEventListener("timeupdate",update);update();
+}
+</script>
+</html>
