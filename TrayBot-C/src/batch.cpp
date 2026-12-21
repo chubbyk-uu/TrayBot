@@ -1,7 +1,32 @@
 #include "tb/run.hpp"
+#include <fstream>
 #include <iostream>
 namespace traybot {
 namespace {
+// Recompute every prediction and action. Only CPU timings depend on the host.
+void checkPlans(const fs::path &source, const fs::path &rerun) {
+    std::ifstream left(source / "mpc.csv"), right(rerun / "mpc.csv");
+    std::string x, y;
+    auto fields = [](std::string &row) {
+        if (row.ends_with('\r'))
+            row.pop_back();
+        auto view = std::string_view(row);
+        auto submitted = view.rfind(',');
+        auto turnaround = view.rfind(',', submitted - 1);
+        auto solve = view.find(',', view.find(',', view.find(',') + 1) + 1);
+        auto iterations = view.find(',', solve + 1);
+        require(iterations < turnaround && turnaround < submitted && submitted < view.size(),
+                "malformed MPC row");
+        return std::array{view.substr(0, solve), view.substr(iterations, turnaround - iterations),
+                          view.substr(submitted)};
+    };
+    size_t row = 0;
+    while (std::getline(left, x)) {
+        require(bool(std::getline(right, y)) && fields(x) == fields(y),
+                "MPC prediction or action differs at row " + std::to_string(++row));
+    }
+    require(left.eof() && !std::getline(right, y) && right.eof(), "MPC records differ in length");
+}
 Scenario restore(const Json &meta) {
     const auto &t = meta.at("trial");
     Scenario sc;
@@ -103,6 +128,10 @@ Json replay(const Options &o) {
         const int sensors = meta.at("trial").value("sensor_version", 1);
         require(sensors == 1 || sensors == 2, "unknown sensor version");
         opts.legacySensors = sensors == 1;
+        auto study = meta.at("trial").value("control_study", "default");
+        auto choice = std::find(std::begin(studyNames), std::end(studyNames), study);
+        require(choice != std::end(studyNames), "unknown control study");
+        opts.study = ControlStudy(choice - std::begin(studyNames));
         opts.rollingYaw = meta.at("trial").value("rolling_yaw", false);
         opts.scaledLoad = meta.at("trial").value("scaled_load", false);
         opts.controller = meta.at("trial").value("controller", std::string("classical"));
@@ -116,6 +145,8 @@ Json replay(const Options &o) {
         opts.budget = meta.at("trial").value("budget_us", 6000);
         opts.speed = 0;
         auto fresh = runCase(d, sc, o.out / "rerun", opts);
+        if (sensors >= 2 && (controller == "mpc" || controller == "mpc21"))
+            checkPlans(o.run, o.out / "rerun");
         auto delta = firstDifference(o.run, o.out / "rerun");
         bool ok = delta.is_null() && fresh.at("end") == old.at("end") &&
                   fresh.at("valid") == old.at("valid") && fresh.at("pass") == old.at("pass") &&
@@ -217,7 +248,8 @@ Json benchmark(const Design &d, const Options &o) {
             if ((gui || std::string_view(name) == "record") && dir != base && full) {
                 Json reference = readJson(base / "metrics.json");
                 result["delta"] = difference(reference, result);
-                bool match = reference["replay_sha256"] == result["replay_sha256"];
+                bool match = reference.at("replay_sha256").get<std::string>() ==
+                             result.at("replay_sha256").get<std::string>();
                 result["identical"] = match;
                 if (!match) {
                     result["first_difference"] = firstDifference(base, dir);

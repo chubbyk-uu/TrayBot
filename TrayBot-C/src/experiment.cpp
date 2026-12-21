@@ -196,6 +196,8 @@ void Environment::sample() noexcept {
         scan();
     auto sensed = Clock::now();
     timing.sense = micros(start, sensed);
+    if (p.study == ControlStudy::Observer && obs.now_us > 0)
+        attitude.accumulate(obs.previous_applied, p.rate.dt);
     if (due.imu_encoder)
         attitude.update(p, obs);
     if (p.enhanced && due.imu_encoder && scenario.stage != Stage::M1)

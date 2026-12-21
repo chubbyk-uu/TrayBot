@@ -40,13 +40,14 @@ function measure_display() {
     end_measurement
 }
 if (( $# < 2 )); then
-    measure_display "$first" drive --input keyboard --duration-s 300 --controller mpc \
+    measure_display "$first" drive --input keyboard --duration-s 300 --controller "${CONTROLLER:-mpc21}" --hardware "${HARDWARE:-d250}" \
         --terrain route --grade-deg 8 --out "$live" >"$out/live.log" 2>&1
 fi
 measure_display "$out/replay-device.csv" replay --run "$live" --speed 1 --out "$out/replay" >"$out/replay.log" 2>&1
 args=(--live "$live" --playback "$out/replay" --out "$out/memory" --sizes "$out/sizes.json")
 if [[ -s "$first" && -s "$out/replay-device.csv" ]]; then
     args+=(--gpu "$first" "$out/replay-device.csv")
+    if [[ -n ${GPU_INDEX:-} ]]; then args+=(--gpu-index "$GPU_INDEX"); fi
 fi
 "$py" tools/display_memory.py "${args[@]}"
 

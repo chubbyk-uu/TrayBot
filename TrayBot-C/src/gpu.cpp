@@ -27,7 +27,7 @@ void main(){
  vec4 point=model*vec4(position,1);
  gl_Position=camera*point;
  world=point.xyz;
- n=normalize(mat3(model)*normal);
+ n=normalize(transpose(inverse(mat3(model)))*normal);
  loc=position;tint=color;surface=style;
  shadow=(light*point).xyz*0.5+0.5;
 }
@@ -339,13 +339,20 @@ struct GraphicsObjects {
 };
 struct Gpu::Impl : GraphicsObjects {
     Mesh boxes, cylinders, spheres, lines, tips, road;
+    GLint cameraLocation, shadowCameraLocation, lightLocation, eyeLocation, arenaLocation, depthMapLocation;
     int surfaces{};
     bool arena{};
     explicit Impl(const mjModel *m) {
         main = program(fragment);
         depth = program("#version 330 core\nvoid main(){}");
+        cameraLocation = glGetUniformLocation(main, "camera");
+        shadowCameraLocation = glGetUniformLocation(depth, "camera");
+        lightLocation = glGetUniformLocation(main, "light");
+        eyeLocation = glGetUniformLocation(main, "eye");
+        arenaLocation = glGetUniformLocation(main, "arena");
+        depthMapLocation = glGetUniformLocation(main, "depthMap");
         surfaces = m->body_geomnum[0];
-        arena = m->nhfield == 1 && surfaces == 4;
+        arena = m->nhfield == 1 && mj_name2id(m, mjOBJ_GEOM, "floor_1") >= 0;
         if (m->nhfield)
             road.init(terrain(m));
         boxes.init(box());
@@ -362,6 +369,8 @@ struct Gpu::Impl : GraphicsObjects {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution, resolution, 0,
                      GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glGenFramebuffers(1, &fbo);
@@ -449,8 +458,8 @@ struct Gpu::Impl : GraphicsObjects {
         }
         for (auto mesh : {&boxes, &cylinders, &spheres, &lines, &tips, &road})
             mesh->upload();
-        auto uniform = [](GLuint p, const char *name, const Matrix &m) {
-            glUniformMatrix4fv(glGetUniformLocation(p, name), 1, GL_FALSE, m.data());
+        auto uniform = [](GLint location, const Matrix &m) {
+            glUniformMatrix4fv(location, 1, GL_FALSE, m.data());
         };
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
@@ -462,7 +471,7 @@ struct Gpu::Impl : GraphicsObjects {
         glViewport(0, 0, resolution, resolution);
         glClear(GL_DEPTH_BUFFER_BIT);
         glUseProgram(depth);
-        uniform(depth, "camera", light);
+        uniform(shadowCameraLocation, light);
         boxes.draw();
         cylinders.draw();
         spheres.draw();
@@ -470,21 +479,23 @@ struct Gpu::Impl : GraphicsObjects {
         glViewport(rect.left, rect.bottom, rect.width, rect.height);
         glClear(GL_DEPTH_BUFFER_BIT);
         glUseProgram(main);
-        glUniform1i(glGetUniformLocation(main, "arena"), arena);
-        uniform(main, "camera", camera);
-        uniform(main, "light", light);
-        glUniform3fv(glGetUniformLocation(main, "eye"), 1, eye.data());
+        glUniform1i(arenaLocation, arena);
+        uniform(cameraLocation, camera);
+        uniform(lightLocation, light);
+        glUniform3fv(eyeLocation, 1, eye.data());
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture);
-        glUniform1i(glGetUniformLocation(main, "depthMap"), 0);
+        glUniform1i(depthMapLocation, 0);
         road.draw();
         boxes.draw();
         cylinders.draw();
         spheres.draw();
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
         tips.draw();
         lines.draw();
+        glDepthMask(GL_TRUE);
         glBindTexture(GL_TEXTURE_2D, 0);
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -497,6 +508,7 @@ Gpu::Gpu(const mjModel *m) : data(std::make_unique<Impl>(m)) {
 }
 Gpu::~Gpu() = default;
 void Gpu::draw(const mjvScene &s, mjrRect r, const double *x, double wheelRadius) {
-    data->submit(s, r, x, wheelRadius);
+    if (r.width > 0 && r.height > 0)
+        data->submit(s, r, x, wheelRadius);
 }
 } // namespace traybot

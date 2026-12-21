@@ -61,7 +61,7 @@ class Planner {
         const auto &D = p.lqr.D;
         const double C = D(1, 0) + p.r * D(0, 0), L = (D(1, 1) + p.r * D(0, 1)) / C;
         const double h = p.hO - p.r, hBall = 5. * p.surface / 7 + p.radius;
-        const double filter = 1 - std::exp(-dt / .120);
+        const double filter = 1 - std::exp(-dt / ControlGains::profileTime);
         const double vmax = options.stress ? p.vStress : p.vNom;
         const double amax = options.stress || options.brake ? p.aStress : p.aNom;
         const double jerk = options.brake ? 8 : p.jerk;
@@ -86,7 +86,8 @@ class Planner {
             lastCorr[] = {scalar(r.previousCorrection[0]), scalar(r.previousCorrection[1])};
         Row additional = scalar(r.residualAccel);
         double loadGain = 1 + p.lqr.K[1] / (p.ml * p.g);
-        double feedLoad = loadGain * clip(r.load - clip(r.load, .25), p.loadLimit());
+        double feedLoad =
+            loadGain * clip(r.load - clip(r.load, ControlGains::loadDeadband), p.loadLimit());
         // For a constant resistance, pitch=load/(ml*g) and total motor torque
         // equals load. This equilibrium fixes the discrete disturbance column.
         Eigen::Vector4d loadEffect =
@@ -159,9 +160,11 @@ class Planner {
                 Row common = .5 * (drive - p.lqr.K * x);
                 Row yawError = yaw - omega;
                 integral += dt * yawError;
-                Row drag = std::abs(yaw[N]) < .41 ? Row(p.turnDrag / .41 * yaw)
-                                                  : scalar(std::copysign(p.turnDrag, yaw[N]));
-                Row differential = drag + .85 * yawError + .75 * integral + .11 * requestYawRate;
+                Row drag = std::abs(yaw[N]) < ControlGains::dragSpeed
+                               ? Row(p.turnDrag / ControlGains::dragSpeed * yaw)
+                               : scalar(std::copysign(p.turnDrag, yaw[N]));
+                Row differential = drag + p.gains.yawP * yawError + p.gains.yawI * integral +
+                                   p.gains.yawFF * requestYawRate;
                 for (int side : {-1, 1}) {
                     Row motor = common + side * differential;
                     double wheelRate = (x(2, N) + side * .5 * p.track * omega[N]) / p.r - x(3, N);
@@ -177,7 +180,7 @@ class Planner {
 
                 // Linearize v*omega at the current nominal point. Closed yaw
                 // response coefficients were measured on V1, 10 ms samples.
-                Row deltaOmega = .017 * yawError + 1.05 * (yaw - prevYaw);
+                Row deltaOmega = p.gains.response * yawError + p.gains.change * (yaw - prevYaw);
                 yawAcceleration = deltaOmega / dt;
                 Row mid = omega + .5 * deltaOmega;
                 Row v = .5 * (x.row(2) + next.row(2));
@@ -186,13 +189,15 @@ class Planner {
                 heading += dt * (omega - scalar(desiredYaw));
                 Row ayCommand = z[N] * yaw + yaw[N] * z - scalar(z[N] * yaw[N]);
                 servoRate[0] = (a - ax) / (p.g * dt) - refW;
-                servoRate[1] = 1.75 * (ayCommand - ay) / (p.g * dt);
+                servoRate[1] = ControlGains::rollLead * (ayCommand - ay) / (p.g * dt);
                 ax = a;
                 ay = ayCommand;
                 baseTilt[0] = (a + (h - L) * refAlpha) / p.g;
                 if (r.loadActive) {
-                    additional += (dt / .055) * (accelO - a - (h - L) * refAlpha - additional);
-                    additional[N] = clip(additional[N], 1.3);
+                    additional +=
+                        (dt / ControlGains::pivotTime) * (accelO - a - (h - L) * refAlpha - additional);
+                    QP::clampPrediction(additional, ControlGains::pivotLimit,
+                                        p.study == ControlStudy::Gradient);
                     baseTilt[0] += Classical::pivotGain * additional / p.g;
                     servoRate[0] -= Classical::pitchRateGain * (pitchW - refW);
                 }
@@ -387,7 +392,11 @@ struct Predictive::State {
         Answer response;
         auto &log = response.trace;
         log.status = requested ? SolveStatus::Stale : SolveStatus::Waiting;
-        if (slot.load(std::memory_order_acquire) == Ready) {
+        const size_t k = r.obs.now_us / 10000;
+        const auto *event = k < settings.deadlines.size() ? &settings.deadlines[k] : nullptr;
+        // Offline solving finishes immediately. Keep the result in its slot until
+        // the same decision tick that actually received it, even if it is stale.
+        if ((!event || !event->deferReady) && slot.load(std::memory_order_acquire) == Ready) {
             response = answer;
             slot.store(Empty, std::memory_order_release);
             if (log.sample + 10000 != r.obs.now_us)
@@ -404,12 +413,10 @@ struct Predictive::State {
         bool submitted = have && slot.load(std::memory_order_acquire) == Empty;
         // Replay reconstructs only the external CPU availability events.
         // Successful actions are still recomputed by the optimizer.
-        size_t k = r.obs.now_us / 10000;
-        if (k < settings.deadlines.size()) {
-            auto event = settings.deadlines[k];
-            submitted &= event.submitted;
-            if (event.unavailable != SolveStatus::Off)
-                log.status = event.unavailable;
+        if (event) {
+            submitted &= event->submitted;
+            if (event->unavailable != SolveStatus::Off)
+                log.status = event->unavailable;
         }
         log.submitted = submitted;
         if (submitted) {

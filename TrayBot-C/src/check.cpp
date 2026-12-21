@@ -91,13 +91,19 @@ Json checkPhysics(const Design &design, const Model &sim) {
     int v = slope.m->jnt_dofadr[index(slope.m.get(), mjOBJ_JOINT, "sphere")];
     V3 downhill = ry(5 * deg).col(0);
     double first = 0, last = 0;
+    Us firstTime = 0, lastTime = 0;
     for (Us t = 0; t < 250000; t += p.rate.dt) {
         mj_step(slope.m.get(), sd.get());
         last = downhill.dot(xyz(sd->qvel + v));
-        if (t + p.rate.dt == 50000)
+        lastTime = t + p.rate.dt;
+        if (!firstTime && lastTime >= 50000) {
             first = last;
+            firstTime = lastTime;
+        }
     }
-    double acc = (last - first) / .2, target = 5. / 7 * p.g * std::sin(5 * deg);
+    require(firstTime > 0 && lastTime > firstTime, "insufficient samples for slope check");
+    double acc = (last - first) / seconds(lastTime - firstTime),
+           target = 5. / 7 * p.g * std::sin(5 * deg);
     double slip = std::abs(last - p.radius * sd->qvel[v + 4]);
     ok &= std::abs(acc - target) <= .1 * target && slip < .005;
     result["slope"] = {{"m_s2", acc}, {"theory", target}, {"slip_m_s", slip}};

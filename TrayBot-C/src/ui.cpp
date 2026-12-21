@@ -3,8 +3,10 @@
 #include <GLFW/glfw3.h>
 #include <cctype>
 #include <climits>
+#include <future>
 #include <iomanip>
 #include <iostream>
+#include <link.h>
 #include <mutex>
 #include <png.h>
 #include <set>
@@ -35,6 +37,7 @@ struct View {
     int width, height;
     bool ready = false;
     Json gpu;
+    std::future<void> capture;
     Moments sceneTime, panelTime, presentTime;
     const Options &opts;
     View(std::string xml, const Options &o)
@@ -44,6 +47,10 @@ struct View {
             [](int code, const char *error) { std::cerr << "GLFW " << code << " " << error << "\n"; });
         require(glfwInit(), "cannot open display. Use --headless for tests.");
         try {
+            // Native MuJoCo also uses fixed-function OpenGL.
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+            glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
             glfwWindowHint(GLFW_SAMPLES, 4);
             if (!o.frames.empty())
                 glfwWindowHint(GLFW_VISIBLE, 0);
@@ -55,9 +62,9 @@ struct View {
             glfwSetWindowSizeLimits(window, 1060, 680, GLFW_DONT_CARE, GLFW_DONT_CARE);
             glfwMakeContextCurrent(window);
             glfwSwapInterval(0);
-            graphics();
             mjv_defaultScene(&scene);
             mjr_defaultContext(&context);
+            graphics();
             mjv_makeScene(m.get(), &scene, 1800);
             if (!o.native)
                 renderer = std::make_unique<Gpu>(m.get());
@@ -100,12 +107,16 @@ struct View {
             require(name.find(software) == std::string::npos,
                     "software OpenGL detected: " + str(GL_RENDERER) +
                         ". Check GPU driver or use --headless.");
-        std::ifstream maps("/proc/self/maps");
-        std::string line;
         std::set<std::string> libs;
-        while (std::getline(maps, line))
-            if (line.find("/libgallium") != std::string::npos)
-                libs.insert(line.substr(line.find('/')));
+        dl_iterate_phdr(
+            [](dl_phdr_info *entry, size_t, void *list) {
+                fs::path file(entry->dlpi_name);
+                if (file.filename().string().starts_with("libgallium"))
+                    static_cast<std::set<std::string> *>(list)->insert(
+                        fs::weakly_canonical(file).string());
+                return 0;
+            },
+            &libs);
         gpu["gallium"] = libs;
         if (auto root = std::getenv("TB_MESA_ACTIVE"); root && *root) {
             const auto *selected = std::getenv("TB_GALLIUM");
@@ -123,18 +134,30 @@ struct View {
         }
         std::cout << gpu << "\n";
     }
-    void savePng(const fs::path &f) {
+    void finishCapture() {
+        if (capture.valid())
+            capture.get();
+    }
+    void savePng(const fs::path &f, bool background = false) {
         std::vector<unsigned char> pixels(size_t(width) * height * 3);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-        png_image img{};
-        img.version = PNG_IMAGE_VERSION;
-        img.width = width;
-        img.height = height;
-        img.format = PNG_FORMAT_RGB;
-        bool ok = png_image_write_to_file(&img, f.c_str(), 0, pixels.data(), -width * 3, nullptr);
-        png_image_free(&img);
-        require(ok, "screenshot write failed");
+        auto encode = [file = f, w = width, h = height, data = std::move(pixels), background] {
+            png_image img{};
+            img.version = PNG_IMAGE_VERSION;
+            img.width = w;
+            img.height = h;
+            img.format = PNG_FORMAT_RGB;
+            if (background)
+                img.flags |= PNG_IMAGE_FLAG_FAST;
+            bool ok = png_image_write_to_file(&img, file.c_str(), 0, data.data(), -w * 3, nullptr);
+            png_image_free(&img);
+            require(ok, "screenshot write failed");
+        };
+        if (background)
+            capture = std::async(std::launch::async, std::move(encode));
+        else
+            encode();
     }
     bool render(VisualState &v, Session *live, const fs::path &dir, int sequence = -1) {
         glfwGetFramebufferSize(window, &width, &height);
@@ -155,8 +178,11 @@ struct View {
         auto t1 = Clock::now();
         panel.draw(v, layout(logicalWidth, logicalHeight), live);
         auto t2 = Clock::now();
-        if (v.snapshot) {
-            savePng(dir / ("view-" + std::to_string(int(v.frame.t * 1000)) + ".png"));
+        // Only the context owner reads pixels. Coalesce repeated requests while encoding.
+        if (capture.valid() && capture.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            finishCapture();
+        if (v.snapshot && !capture.valid()) {
+            savePng(dir / ("view-" + std::to_string(int(v.frame.t * 1000)) + ".png"), true);
             v.snapshot = false;
         }
         if (sequence >= 0) {
@@ -194,6 +220,14 @@ struct Inputs {
         glfwPollEvents();
         if (edge(w, GLFW_KEY_ESCAPE))
             glfwSetWindowShouldClose(w, 1);
+        if (glfwWindowShouldClose(w)) {
+            quit = true;
+            if (live)
+                live->stop = true;
+            return;
+        }
+        if (v.bench)
+            return;
         if (edge(w, GLFW_KEY_SPACE)) {
             if (live)
                 live->send(Action::Pause);
@@ -223,17 +257,20 @@ struct Inputs {
             v.guide = !v.guide;
         if (edge(w, GLFW_KEY_F12))
             v.snapshot = true;
-        int direction = int(edge(w, GLFW_KEY_EQUAL)) - int(edge(w, GLFW_KEY_MINUS));
+        int direction = int(edge(w, GLFW_KEY_EQUAL) || edge(w, GLFW_KEY_KP_ADD)) -
+                        int(edge(w, GLFW_KEY_MINUS) || edge(w, GLFW_KEY_KP_SUBTRACT));
         if (direction) {
-            constexpr double rates[] = {.1, .25, 1, 5, 10};
+            constexpr double rates[] = {.1, .25, 1, 5, 10, 0};
             int i = int(std::find(std::begin(rates), std::end(rates), v.factor) - std::begin(rates));
-            double rate = rates[std::clamp(i + direction, 0, 4)];
+            double rate = rates[std::clamp(i + direction, 0, 5)];
             if (live)
                 live->send(Action::Rate, {}, rate);
             else
                 v.factor = rate;
         }
         int height = int(edge(w, GLFW_KEY_RIGHT_BRACKET)) - int(edge(w, GLFW_KEY_LEFT_BRACKET));
+        if (!live || (height > 0 && v.p.H >= 1.030) || (height < 0 && v.p.H <= .630))
+            height = 0;
         if (edge(w, GLFW_KEY_R) || height) {
             if (live) {
                 v.changeMm = height * 50;
@@ -257,9 +294,9 @@ struct Inputs {
             v.updateCamera(sample, std::chrono::duration<double>(now - lastCamera).count());
             lastCamera = now;
             input = sample.drive;
-            if (arena && armed) {
+            if (armed) {
                 resetButton = sample.reset;
-                if (sample.next != sample.previous)
+                if (arena && sample.next != sample.previous)
                     laneStep = sample.next ? 1 : -1;
             }
             // A fresh episode must see a release before accepting a held button.
@@ -282,10 +319,6 @@ struct Inputs {
             takeover = true;
             live->send(Action::Takeover);
         }
-        if (!quit && glfwWindowShouldClose(w)) {
-            quit = true;
-            live->send(Action::Quit);
-        }
     }
 };
 struct Monitor {
@@ -293,7 +326,8 @@ struct Monitor {
     std::chrono::system_clock::time_point real = std::chrono::system_clock::now();
     long rssMin = LONG_MAX, rssMax = 0;
     double maxSkew = 0, maxGap = 0;
-    double lastSim = 0;
+    double lastSim = 0, lastWall = 0;
+    int recorded = 0;
     std::ostringstream csv;
     int frames = 0, minFps = INT_MAX;
     std::deque<std::pair<Clock::time_point, double>> completions;
@@ -321,18 +355,10 @@ struct Monitor {
         }
         double actual = std::chrono::duration<double>(std::chrono::system_clock::now() - real).count();
         maxSkew = std::max(maxSkew, std::abs(actual - elapsed));
-        if (frames % 30 == 0) {
-            std::ifstream f("/proc/self/statm");
-            long total{}, rss{};
-            f >> total >> rss;
-            rss *= sysconf(_SC_PAGESIZE) / 1024;
-            if (elapsed > 2)
-                rssMin = std::min(rssMin, rss);
-            rssMax = std::max(rssMax, rss);
-            csv << std::setprecision(12) << elapsed << ',' << actual << ',' << v.frame.t << ',' << rss
-                << ',' << frames << '\n';
-        }
+        lastWall = actual;
         ++frames;
+        if (frames == 1 || frames % 30 == 0)
+            sample();
         auto [past, sim] = completions.front();
         double interval = micros(past, now) * 1e-6;
         if (interval > .25) {
@@ -340,7 +366,23 @@ struct Monitor {
             v.rtf = (v.frame.t - sim) / interval;
         }
     }
+    void sample() {
+        double elapsed = micros(start, last) * 1e-6;
+        std::ifstream f("/proc/self/statm");
+        long total{}, rss{};
+        if (!(f >> total >> rss))
+            return;
+        rss *= sysconf(_SC_PAGESIZE) / 1024;
+        if (elapsed > 2)
+            rssMin = std::min(rssMin, rss);
+        rssMax = std::max(rssMax, rss);
+        csv << std::setprecision(12) << elapsed << ',' << lastWall << ',' << lastSim << ',' << rss << ','
+            << frames << '\n';
+        recorded = frames;
+    }
     Json finish(const fs::path &dir, const View &window, const VisualState &v) {
+        if (recorded != frames)
+            sample();
         save(dir / "display.csv", csv.str());
         auto gpu = window.gpu;
         if (v.gamepad) {
@@ -395,6 +437,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
     Design d = original;
     bool drive = opts.command == "drive";
     int episode = 0;
+    std::unique_ptr<View> window;
     for (;;) {
         auto &p = d.p;
         auto sc = standard(d, opts);
@@ -407,7 +450,11 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
             sc.duration = std::llround((opts.duration > 0 ? opts.duration : 600.) * 1e6);
         fs::path dir = episode ? opts.out / ("reset-" + std::to_string(episode)) : opts.out;
         fs::create_directories(dir);
-        View w(makeModel(d, Fixture::Free), opts);
+        if (!window)
+            window = std::make_unique<View>(makeModel(d, Fixture::Free), opts);
+        View &w = *window;
+        w.sceneTime = w.panelTime = w.presentTime = {};
+        w.presses = {};
         Pad pad(drive && opts.input == "gamepad");
         Session live(p);
         VisualState v(p);
@@ -418,6 +465,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         v.duration = seconds(sc.duration);
         v.factor = opts.speed;
         v.driving = drive;
+        v.bench = bench;
         v.gamepad = drive && opts.input == "gamepad";
         v.resetCamera(opts.camera);
         v.algorithm = algorithmLabel(opts.controller, modeName(sc.mode));
@@ -441,7 +489,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         try {
             auto due = Clock::now();
             while (true) {
-                bool last = live.finished.load();
+                bool last = live.completed.load() || live.finished.load();
                 input.update(w.window, v, &live, &pad);
                 v.paused = live.paused.load();
                 v.factor = live.factor.load();
@@ -470,12 +518,13 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         physics.join();
         if (failure)
             std::rethrow_exception(failure);
+        w.finishCapture();
         score["graphics"] = monitor.finish(dir, w, v);
         score["fps"] = score.at("graphics").at("fps");
         score["frame_drops"] = live.drops.load();
         score["coalesced_snapshots"] = live.skipped;
         save(dir / "metrics.json", score.dump(2));
-        if (bench || (!input.restart && !input.takeover))
+        if (bench || input.quit || (!input.restart && !input.takeover))
             return score;
         if (input.takeover)
             drive = true;
@@ -489,6 +538,8 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
             if (v.changeMm)
                 c["tray_height_mm"] =
                     std::clamp(c.at("tray_height_mm").get<double>() + v.changeMm, 630., 1030.);
+            if (input.laneStep || v.changeMm)
+                window.reset();
             d = assemble(c, d.envelopes);
         }
         ++episode;
@@ -599,6 +650,7 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
     }
     if (frames)
         save(opts.out / "frame_times.csv", timeline.str());
+    w.finishCapture();
     return monitor.finish(opts.out, w, v);
 }
 } // namespace traybot

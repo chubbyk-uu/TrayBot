@@ -76,6 +76,9 @@ def simulate(item, args, stop, command=None):
             if (m["trial"].get("impact_feedback", False) != args.impact_feedback or
                     m["trial"].get("weighted_feedback", False) != args.weighted_feedback):
                 raise ValueError("冲击反馈配置与试验计划不同")
+            requested = cmd[cmd.index("--control-study")+1] if "--control-study" in cmd else None
+            if m["trial"].get("control_study") != requested:
+                raise ValueError("控制试验与计划不符")
             for option in ("rolling-yaw", "scaled-load"):
                 if m["trial"].get(option.replace("-", "_"), False) != ("--" + option in cmd):
                     raise ValueError("模型开关与试验计划不同")

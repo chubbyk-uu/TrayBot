@@ -77,6 +77,7 @@ Design assemble(Json c, const Json &geom) {
     auto &s = c.at("sizing_only");
     auto &motion = c.at("motion");
     p.rate = schedule(c);
+    require(p.rate.imu * 512 >= 250000, "IMU history shorter than filter reset window");
     double h = positive(c, "tray_height_mm");
     require(h >= 630 && h <= 1030 && h >= c.at("range_mm").at(0).get<double>() &&
                 h <= c.at("range_mm").at(1).get<double>(),
@@ -109,6 +110,9 @@ Design assemble(Json c, const Json &geom) {
     double latency = ir.at("latency");
     require(latency >= 0 && latency <= .1, "invalid delay");
     p.latency = std::llround(latency * 1e6);
+    // Worst-case optical jitter is 100 ms. Scans are enqueued before delivery.
+    require((p.latency + 100000 + p.rate.motor - 1) / p.rate.ir < 64,
+            "optical latency and sample rate exceed delivery queue capacity");
     require(ir.at("count_per_axis") == 160 && close(p.pitch * 160, p.clear) &&
                 close(p.first, -(p.clear - p.pitch) / 2) && p.beamHeight < 2 * p.radius,
             "invalid light curtain");
@@ -280,6 +284,8 @@ Design assemble(Json c, const Json &geom) {
     const auto &frame = d.group('F');
     const double arm = p.hO + frame.center.z() - p.r;
     const double wheels = 2 * w * ((3 * p.r * p.r + d.width * d.width) / 12 + p.track * p.track / 4);
+    const double spin = .5 * (p.wheelI + p.wheel.armature) * std::pow(p.track / p.r, 2);
+    p.yawEffort = (frame.I.z() + P.I.z() + T.I.z() + d.ballI + wheels + spin) * p.r / p.track;
     p.support = {frame.mass + 2 * w,
                  frame.mass * arm,
                  frame.I.x() + frame.mass * arm * arm + wheels,

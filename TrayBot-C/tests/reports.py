@@ -4,9 +4,40 @@ import unittest
 
 import numpy as np
 from road_report import crossing_stats, present
+from model_study import summarize
 from pathlib import Path
 from run_paths import ROOT, new_run_target
 import tempfile
+
+
+class Study(unittest.TestCase):
+    def test_compare_only_shared_successes(self):
+        def case(key, passed, rms):
+            return dict(id=key, kind="uphill", grade_deg=23, maneuver="", suite="transfer",
+                        **{"pass": passed}, ball_rms_mm=rms, ball_peak_mm=5., speed_mae=None, yaw_mae=None)
+        before = {r["id"]: r for r in [case("a", True, 2.), case("b", True, 5.), case("c", False, 10.)]}
+        after = [case("a", True, 1.), case("b", False, 11.), case("c", True, 4.)]
+        result = summarize({"model": "gradient"}, after, before, "checksum")
+        self.assertEqual(result["gained"], ["c"])
+        self.assertEqual(result["lost"], ["b"])
+        self.assertEqual(result["all"]["ball_rms_mm"], [2., 1.])
+        self.assertEqual(result["steep"]["shared"], 1)
+        self.assertNotIn("speed_mae", result["all"])
+        self.assertEqual(result["evidence_sha256"], "checksum")
+
+    def test_gpu_samples_ignore_na_and_other_card(self):
+        try:
+            from display_memory import memory_samples
+        except ModuleNotFoundError as exc:
+            if exc.name == "matplotlib":
+                self.skipTest("未安装绘图依赖")
+            raise
+        with tempfile.TemporaryDirectory() as name:
+            gpu = Path(name) / "g.csv"
+            gpu.write_text("time,id,name,used,total\n" + "t,0,gpu,[N/A],0\nt,1,gpu,512,0\n" * 40)
+            self.assertIsNone(memory_samples(gpu, 0))
+            self.assertEqual(memory_samples(gpu, 1), (512, 512, 34))
+            self.assertIsNone(memory_samples(gpu, None))
 
 
 class Commands(unittest.TestCase):

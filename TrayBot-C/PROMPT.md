@@ -5,7 +5,7 @@
 ## 开始工作
 
 1. 先看仓库指令、版本控制状态和已有代码。阅读 README.md、TrayBot-Design.md、Runtime.md、Roadmap.md 第 1 节，检查 traybot.json、boxes_mm.json、geometry.py、check_design.py、test_design.py、results 和 reference。查看 layout.png、gimbal.png 和 TrayBot-Axes.gif。保留用户改动。若有此前版本，保留有效的机械和测试资产，按本版迁移运行代码。
-2. Rev C 更新软件，机械仍是 TB01-B。参数以 JSON 为准，装配和量化门槛看设计文档第 2～7 节，工程与 CLI 看 Runtime.md。原始 results 只读，新结果写到 run 下的独立目录。复跑 README 的 C++20 接口测试、6 项离线测试、十组预检及 780 mm 非预设高度。发现差异先排查单位、数值库和输入，不能用改写基线消除差异。
+2. Rev C 更新软件，机械仍是 TB01-B。参数以 JSON 为准，装配和量化门槛看设计文档第 2～7 节，工程与 CLI 看 Runtime.md。原始 results 只读，新结果写到 run 下的独立目录。复跑 README 的 C++20 接口测试、test_design 中的全部离线测试、十组预检及 780 mm 非预设高度。发现差异先排查单位、数值库和输入，不能用改写基线消除差异。
 3. 建立 STATUS.md，记录环境、实际命令、当前通过的最高阶段、证据路径、首个失败、修复与下一条复现命令。每个阶段更新。先完成可运行的无窗口程序，在工具或显示受限时继续所有独立工作。
 
 ## 技术决定

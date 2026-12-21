@@ -183,7 +183,9 @@ void renderScene(VisualState &v, const mjModel *m, mjData *d, mjvScene &scene, m
     } else if (m->nhfield) {
         double start[] = {axle.x(), axle.y(), axle.z() + .5}, ray[] = {0., 0., -1.};
         double hit = mj_rayHfield(m, d, id(mjOBJ_GEOM, "floor"), start, ray, nullptr);
-        ground.z() = hit >= 0 ? start[2] - hit + .002 : axle.z() - v.p.r;
+        ground.z() = hit >= 0 ? start[2] - hit + .002 : axle.z() - v.p.r + .002;
+        if (v.road && v.road->arena() && axle.y() >= 24)
+            ground.z() = std::max(.002, ground.z());
     }
     if (v.trail.empty() || (v.trail.back() - ground).norm() > .025)
         v.trail.push_back(ground);

@@ -49,7 +49,8 @@ for ax, (scene, label) in zip(axs, names.items()):
     mpc = summary("mpc-" + scene)
     for j, k in enumerate(["low", "nominal"]):
         v = mpc[j]
-        assert v["pass"] and classical[j]["pass"]
+        if not (v['pass'] and classical[j]['pass']):
+            raise ValueError("报告输入未通过校验 v['pass'] and classical[j]['pass']")
         rows.append(
             [
                 label,
@@ -62,7 +63,10 @@ for ax, (scene, label) in zip(axs, names.items()):
         )
     for algo, color in [("classical", "#c77122"), ("mpc", "#007f80")]:
         f = base / f"{algo}-{scene}/nominal/telemetry.csv"
-        t, x, y = np.loadtxt(f, delimiter=",", skiprows=1, usecols=[1, 8, 9], unpack=True)
+        with f.open() as stream:
+            header = stream.readline().strip().split(",")
+            indices = [header.index(key) for key in ("end_us", "ball_x", "ball_y")]
+            t, x, y = np.loadtxt(stream, delimiter=",", usecols=indices, unpack=True)
         ax.plot(t * 1e-6, np.hypot(x, y) * 1000, label=algo.upper(), lw=1.5, color=color)
     ax.text(0.01, 0.83, scene.upper(), transform=ax.transAxes, fontsize=10, weight="bold", color="#234062")
     ax.set_ylim(bottom=0)
@@ -157,7 +161,8 @@ rows = []
 for name in ["compute", "record", "gui"]:
     jobs = bench[name]["jobs"]
     s = [j["timings_us"]["mpc"] for j in jobs]
-    assert all(j["valid"] and j["pass"] for j in jobs)
+    if not (all((j['valid'] and j['pass'] for j in jobs))):
+        raise ValueError("报告输入未通过校验 all((j['valid'] and j['pass'] for j in jobs))")
     rows.append(
         [
             name,
@@ -181,7 +186,8 @@ data = root.parent if root == Path("run/v2/final") else root
 if (data / "deadline/metrics.json").exists():
     fault = json.loads((data / "deadline/metrics.json").read_text())
     replay = json.loads((data / "deadline-verify/replay.json").read_text())
-    assert fault["valid"] and fault["pass"] and replay["pass"] and replay["first_difference"] is None
+    if not (fault['valid'] and fault['pass'] and replay['pass'] and (replay['first_difference'] is None)):
+        raise ValueError("报告输入未通过校验 fault['valid'] and fault['pass'] and replay['pass'] and (replay['first_difference'] is None)")
     out.append(
         f"在 `{data}/deadline` 将求解预算压缩至 {fault['trial']['budget_us']} µs，"
         f"实测 {fault['mpc']['status']['timeout']} 次超时。经典回退完成全程，重新积分无差异。"

@@ -5,6 +5,8 @@ MotionCommand mapDevice(Device d, const Params &p) noexcept {
         return {};
     auto axis = [](double value) {
         constexpr double dead = .12;
+        if (std::abs(value) <= dead)
+            return 0.;
         return std::copysign(std::clamp((std::abs(value) - dead) / (1 - dead), 0., 1.), value);
     };
     return {axis(d.forward) * p.vNom, axis(d.left) * p.yawNom};

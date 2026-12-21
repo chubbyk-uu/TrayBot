@@ -92,6 +92,7 @@ struct RoadScore {
     std::array<Us, 3> unload{}, longest{}, current{};
     Vec2 peakNormal{}, closest{100, 100};
     Moments speedError, yawError, ball;
+    double priorSpeed{}, priorYaw{};
     Moments reversal, pushBall;
     Us pushingUntil = -1, pushStable = -1, pushRecovery = -1, brakeBegin = -1, brakeEnd = -1;
     double pushPitch{}, brakeDistance{}, firstStopDistance{}, brakeSpeed{};

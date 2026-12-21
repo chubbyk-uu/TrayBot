@@ -538,6 +538,38 @@ TEST(Predictive, CommandAndEstimatorOnly) {
         EXPECT_EQ(one.info.prediction.status, SolveStatus::Off);
     }
 }
+TEST(Predictive, LateAnswerKeepsOriginalDeliveryTickInReplay) {
+    auto d = nominal();
+    auto &p = d.p;
+    std::array<DeadlineEvent, 5> events{};
+    events[1].submitted = true;
+    events[2] = {false, SolveStatus::Stale, true};
+    events[3] = {true, SolveStatus::Stale, false};
+    events[4].submitted = true;
+    MpcSettings cfg;
+    cfg.deadlines = events;
+    Predictive control(p, Stage::M3, cfg);
+    control.reset({1, p.H});
+    Observation o;
+    for (Us t = 0; t <= 40000; t += p.rate.motor) {
+        o.now_us = t;
+        o.ball.axis_valid = {t > 0, t > 0};
+        control.update(o, p.rate.at(t));
+        const auto &trace = control.info.prediction;
+        if (t == 20000) {
+            EXPECT_EQ(trace.status, SolveStatus::Stale);
+            EXPECT_EQ(trace.sample, 0);
+            EXPECT_FALSE(trace.submitted);
+        } else if (t == 30000) {
+            EXPECT_EQ(trace.status, SolveStatus::Stale);
+            EXPECT_EQ(trace.sample, 10000);
+            EXPECT_TRUE(trace.submitted);
+        } else if (t == 40000) {
+            EXPECT_EQ(trace.status, SolveStatus::Solved);
+            EXPECT_EQ(trace.sample, 30000);
+        }
+    }
+}
 TEST(Predictive, TightDeadlineNeverBlocksBalance) {
     auto d = nominal();
     auto &p = d.p;
@@ -886,4 +918,38 @@ TEST(Mpc, PacedResetWhileComputing) {
         while (env.observation().now_us <= 20000)
             env.tick(controller);
     }
+}
+
+TEST(DriveInput, PausedSamplesDoNotFillTheCommandQueue) {
+    Session s(nominal().p);
+    s.accepting = true;
+    s.paused = true;
+    for (int i = 0; i < 1000; ++i)
+        s.send(Action::Input);
+    s.send(Action::Pause);
+    Command c;
+    ASSERT_TRUE(s.commands.pop(c));
+    EXPECT_EQ(c.action, Action::Pause);
+    EXPECT_EQ(s.commandDrops.load(), 0u);
+    EXPECT_FALSE(s.commands.pop(c));
+    EXPECT_FALSE(std::signbit(mapDevice({-.01, -.02, true}, s.p).forward_mps));
+}
+TEST(RoadTiming, HeldCommandComparedToIntervalStart) {
+    auto d = nominal();
+    RoadScore score{};
+    score.road.kind = "flat";
+    score.road.configure(d.p.track);
+    score.entry = 1;
+    Frame f{};
+    f.dt = 1000;
+    f.truth.forward = 1.;
+    f.truth.yaw = .2;
+    score.observe(f, d.p);
+    f.obs.reference = {1., .2};
+    f.t = 1000;
+    f.truth.forward = 1.5;
+    f.truth.yaw = -.5;
+    score.observe(f, d.p);
+    EXPECT_DOUBLE_EQ(score.speedError.mean(), 0.);
+    EXPECT_DOUBLE_EQ(score.yawError.mean(), 0.);
 }

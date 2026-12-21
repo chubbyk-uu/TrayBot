@@ -209,3 +209,88 @@ TEST(PhysicalModel, YawAndGradeLimits) {
     EXPECT_DOUBLE_EQ(p.yawPositionGain() - p.yawVelocityGain(), -1.);
     EXPECT_NEAR(1. - p.yawPositionGain(), 2. / 7, 1e-14);
 }
+
+#include "tb/qp.hpp"
+
+TEST(Attitude, HeadingIsDistinctFromWorldSpin) {
+    Params p{};
+    p.g = 9.81;
+    p.configureStudy(ControlStudy::Observer);
+    Observation o{};
+    Attitude filter{};
+    o.sensors.body.gyro[1] = .2;
+    for (int i = 0; i <= 1000; ++i) {
+        o.now_us = i * 2000;
+        o.sensors.body.gyro[2] = .6 * std::cos(.0004 * i);
+        filter.update(p, o);
+    }
+    auto &q = o.world_from_body;
+    double heading = std::atan2(2 * (q[0] * q[3] + q[1] * q[2]), 1 - 2 * (q[2] * q[2] + q[3] * q[3]));
+    EXPECT_NEAR(heading, 1.2, 1e-12);
+    EXPECT_NEAR(o.yaw_radps, .6 * std::pow(std::cos(.4), 2), 1e-12);
+}
+TEST(Attitude, WheelImpulseUsesBothMotorTicks) {
+    Params p{};
+    p.adaptive = true;
+    p.ml = 4.;
+    p.g = 9.81;
+    p.r = .125;
+    p.rate.imu = 2000;
+    p.configureStudy(ControlStudy::Observer);
+    Observation o{};
+    Attitude filter{};
+    for (int i = 0; i <= 30; ++i) {
+        o.now_us = i * 2000;
+        o.sensors.body.specific_force[2] = p.g;
+        filter.update(p, o);
+    }
+    o.now_us += 2000;
+    o.sensors.body.specific_force[2] = 0.;
+    filter.accumulate({2., 2., 0., 0.}, 1000);
+    filter.accumulate({}, 1000);
+    filter.update(p, o);
+    EXPECT_NEAR(o.forward_mps, -.001, 1e-14);
+    o.now_us += 2000;
+    filter.update(p, o);
+    EXPECT_NEAR(o.forward_mps, -.001, 1e-14);
+}
+TEST(PhysicalModel, OneControlStudyAtATime) {
+    Params p;
+    p.yawEffort = 2. * .0791918166017316;
+    p.configureStudy(ControlStudy::Yaw);
+    EXPECT_DOUBLE_EQ(p.gains.response, .0085);
+    EXPECT_DOUBLE_EQ(p.gains.change, 1.025);
+    EXPECT_DOUBLE_EQ(p.gains.yawP, .85);
+    p.configureStudy(ControlStudy::Steering);
+    EXPECT_DOUBLE_EQ(p.gains.response, .017);
+    EXPECT_DOUBLE_EQ(p.gains.yawP, 1.70);
+    p.wheel.limit = 8.;
+    p.configureStudy(ControlStudy::Impact);
+    EXPECT_DOUBLE_EQ(p.impactScale(), 2.);
+    EXPECT_DOUBLE_EQ(p.gains.yawP, .85);
+}
+TEST(Prediction, SaturatedAffineSlope) {
+    QP::Row x = QP::Row::Ones();
+    QP::clampPrediction(x, 1.3, true);
+    EXPECT_EQ(x[0], 1.);
+    x[QP::N] = -2.;
+    QP::clampPrediction(x, 1.3, true);
+    EXPECT_EQ(x[QP::N], -1.3);
+    EXPECT_TRUE(x.head<QP::N>().isZero());
+}
+TEST(Contact, DegenerateGeometryAndDelayedSamplesAreInvalid) {
+    SupportObserver observer;
+    Params p{};
+    p.support.chassisMass = 12.;
+    Observation o{};
+    o.sensors.body.time = o.sensors.tray.time = o.sensors.wheels.time =
+        o.sensors.gimbal.time = {0, 0, true};
+    EXPECT_FALSE(observer.update(p, o).valid);
+    p.track = .42;
+    p.r = .125;
+    p.hO = .74;
+    p.surface = .09;
+    p.jointI[1] = .02;
+    o.now_us = 1000;
+    EXPECT_FALSE(observer.update(p, o).valid);
+}

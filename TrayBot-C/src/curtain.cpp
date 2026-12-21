@@ -35,7 +35,7 @@ EstimateInfo decode(const Params &p, const LightCurtain &b) noexcept {
         r.measured[k] = p.first + .5 * p.pitch * (hi + lo);
         // A clipped or split shadow has an ambiguous midpoint. Predict that axis independently.
         if (b.time.valid && !r.truncated[k] && r.width[k] == hi - lo + 1 && r.width[k] >= 2 &&
-            r.width[k] <= 1 + int(2 * p.radius / p.pitch))
+            r.width[k] <= 1 + int(2 * p.radius / p.pitch + 1e-9))
             r.validMask |= 1 << k;
     }
     return r;

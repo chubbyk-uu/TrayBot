@@ -113,12 +113,12 @@ sudo apt-get install python3-venv
 unset PYTHONPATH
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-analysis.txt
-python -m pip check
-python -m unittest -v test_design
-python check_design.py --all --out run/precheck
-python check_design.py --height-mm 780 --mode linear_density --out run/extra780
-PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'
+python3 -m pip install -r requirements-analysis.txt
+python3 -m pip check
+python3 -m unittest -v test_design
+python3 check_design.py --all --out run/precheck
+python3 check_design.py --height-mm 780 --mode linear_density --out run/extra780
+PYTHONPATH=tools python3 -m unittest discover -v -s tests -p '*.py'
 ~~~
 
 ## WSLg 的私有 Mesa

@@ -37,6 +37,7 @@ struct Options {
     std::string stabilization = "recovery";
     bool perturb = false, observeTilt = false, legacySensors = false;
     bool rollingYaw{}, scaledLoad{};
+    ControlStudy study{};
     ImpactFeedback impactFeedback = ImpactFeedback::Off;
     std::optional<double> roadYaw;
     int camera = 1, fps = 30, width = 1440, height = 900;

@@ -92,10 +92,16 @@ def device_usage(folder):
                 process.terminate()
 
 
-def drive(gui, controller, folder, *, seconds=SECONDS, keys=KEYS, options=()):
+def version_label(version):
+    return "V2.1" if version == "v21" else version.upper()
+
+
+def drive(gui, controller, folder, *, seconds=SECONDS, keys=KEYS, options=(), hardware="d250"):
     args = [
         gui,
         "drive",
+        "--hardware",
+        hardware,
         "--input",
         "keyboard",
         "--duration-s",
@@ -206,7 +212,7 @@ def measure(folder, *, seconds=SECONDS, commands=KEYS):
         "final_speed": float(np.mean(abs(trace[-1000:, 54]))),
         "peak_Nm": max(m["peak_Nm"]),
         "rtf": m["rtf"],
-        "mpc": m["mpc"]["status"] if m["trial"]["controller"] == "mpc" else None,
+        "mpc": m["mpc"]["status"] if m["trial"]["controller"] in ("mpc", "mpc21") else None,
     }
     for k, col, lag in (("speed", 54, 3.0), ("yaw", 55, 1.5)):
         error = abs(trace[:, col] - trace[:, col + 2])
@@ -229,9 +235,9 @@ def plot(data, dest):
     grid = fig.add_gridspec(3, 2, width_ratios=[1, 1.7])
     top = fig.add_subplot(grid[:, 0])
     axes = [fig.add_subplot(grid[i, 1]) for i in range(3)]
-    for version, color in zip(CONTROLLERS, ("#c86921", "#057f80")):
+    for version, color in zip(CONTROLLERS, ("#c86921", "#057f80", "#8044ac")):
         _, a, r = data[version]
-        top.plot(*a[::25, 1:3].T, lw=1.7, color=color, label=version.upper(), alpha=0.85)
+        top.plot(*a[::25, 1:3].T, lw=1.7, color=color, label=version_label(version), alpha=0.85)
         top.scatter(*a[-1, 1:3], s=46, marker="s", color=color, zorder=4)
         axes[0].plot(a[:, 0], r, color=color, lw=1.0)
         for i, col in enumerate((54, 55), start=1):
@@ -280,7 +286,7 @@ def report(dest):
         check_window(dest / v, s, CONTROLLERS[v])
         body.append(
             [
-                v.upper(),
+                version_label(v),
                 f"{s['distance_m']:.2f}",
                 f"{s['rms_mm']:.3f}",
                 f"{s['peak_mm']:.3f}",
@@ -292,7 +298,7 @@ def report(dest):
         )
         tracking.append(
             [
-                v.upper(),
+                version_label(v),
                 *(
                     f"{s[k]:.5f}"
                     for k in (
@@ -328,23 +334,23 @@ def report(dest):
                     [v, *a[i + 49, :3], r[i : i + 50].max(), *a[i : i + 50, 54:58].mean(axis=0)]
                 )
     plot(data, dest)
-    mpc = data["v2"][0]["mpc"]
+    inputs = " · ".join(f"[{version_label(v)} 原始输入]({v}/inputs.csv)" for v in data)
     text = [
         "# 两分钟连续前进、倒车和转向",
-        "两版分别用 GPU 驾驶窗口在平地跑 120 s。按键只发送到本次创建的窗口。先前进并向左右各绕一圈，停车后倒车转向，再连续变向，最后倒车转向并停稳。全程没有复位。每版实际进入控制器的 32 次指令变化逐项核对，键盘到达时刻可能有差异。没有连接实体手柄。",
+        "各版分别用 GPU 驾驶窗口在平地跑 120 s。按键只发送到本次创建的窗口。先前进并向左右各绕一圈，停车后倒车转向，再连续变向，最后倒车转向并停稳。全程没有复位。每版实际进入控制器的 32 次指令变化逐项核对，键盘到达时刻可能有差异。没有连接实体手柄。",
         "![平面轨迹和指令](motion.png)",
-        "两版轨迹接近时线条重叠。橙色为 V1，青色为 V2。灰色虚线显示 V2 收到的原始键盘目标。路程按轮轴中点的水平轨迹累计。最低帧率按滑动一秒统计。",
+        "橙色为 V1，青色为 V2，选择 V2.1 时另画紫色。灰色虚线显示 V2 收到的原始键盘目标。路程按轮轴中点的水平轨迹累计。最低帧率按滑动一秒统计。",
         table(
             ["版本", "路程 m", "RMS mm", "峰值 mm", "≤5 mm", "≤15 mm", "实时倍率", "平均 / 最低 FPS"], body
         ),
         "## 跟踪与停车",
         "这是连续驾驶补测，独立于 16 s 的 M3 评分。键盘目标为突变指令，仿真中的控制器仍限制加速度和加加速度。全程 MAE 包含指令切换。稳态列分别统计速度指令已保持至少 3 s、偏航指令已保持至少 1.5 s 的采样。末秒统计实际车速绝对值的均值。速度单位 m/s，偏航单位 rad/s，力矩单位 N·m。",
         table(["版本", "速度全程", "速度稳态", "偏航全程", "偏航稳态", "末秒车速", "实发峰值"], tracking),
-        (
-            f"V2 采用 {mpc['solved']:,} 次预测结果。等待 {mpc['waiting']} 次，缺测或保护 {mpc['no_measurement']} 次，"
+        *[(
+            f"{version_label(v)} 采用 {mpc['solved']:,} 次预测结果。等待 {mpc['waiting']} 次，缺测或保护 {mpc['no_measurement']} 次，"
             f"超时 {mpc['timeout']} 次，过期 {mpc['stale']} 次，无效 {mpc['invalid']} 次，无解 {mpc['no_solution']} 次。"
-        ),
-        "[测量摘要](summary.json) · [50 ms 分段数据](motion.csv) · [V1 原始输入](v1/inputs.csv) · [V2 原始输入](v2/inputs.csv)",
+        ) for v, (stats, _, _) in data.items() if (mpc := stats["mpc"])],
+        f"[测量摘要](summary.json) · [50 ms 分段数据](motion.csv) · {inputs}",
         "按实际指令与求解时序重新积分，每版 120,000 步。已核对物理回放、遥测、光幕、事件与控制输入。分段数据使用末帧位置，球距取峰值，速度、偏航和原始指令取区间均值。",
     ]
     (dest / "report.md").write_text("\n\n".join(text) + "\n")
@@ -364,16 +370,20 @@ def main():
     p.add_argument("--bin", type=Path, default=Path("build/traybot"))
     p.add_argument("--gui", type=Path, default=Path("build-ui/traybot"))
     p.add_argument("--report-only", action="store_true")
+    p.add_argument("--hardware", default="d250")
+    p.add_argument("--include-mpc21", action="store_true")
     a = p.parse_args()
+    if a.include_mpc21:
+        CONTROLLERS["v21"] = "mpc21"
     dest = a.out.resolve()
-    if not dest.is_relative_to(Path("run").resolve()):
+    if Path(__file__).resolve().parents[1] / "run" not in dest.parents:
         p.error("请指定 run/ 之下的目录")
     if not a.report_only:
         if not shutil.which("xdotool"):
             p.error("此项需要 xdotool 和可见的 X11 窗口")
         dest.mkdir(parents=True)
         for version, controller in CONTROLLERS.items():
-            drive(a.gui.resolve(), controller, dest / version)
+            drive(a.gui.resolve(), controller, dest / version, hardware=a.hardware)
             verify(a.bin.resolve(), dest / version, dest / (version + "-verify"))
     report(dest)
 

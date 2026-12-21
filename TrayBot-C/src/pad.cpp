@@ -35,6 +35,8 @@ PadSample Pad::sample() {
     if (!enabled)
         return {};
     SDL_PumpEvents();
+    // This module owns SDL input. GLFW handles window events separately.
+    SDL_FlushEvents(SDL_JOYAXISMOTION, SDL_CONTROLLERDEVICEREMAPPED);
     SDL_GameControllerUpdate();
     if (device && !SDL_GameControllerGetAttached(device)) {
         SDL_GameControllerClose(device);

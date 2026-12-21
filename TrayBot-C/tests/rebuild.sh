@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-set -eu
+set -euo pipefail
+command -v xdotool >/dev/null || { echo "xdotool is required" >&2; exit 2; }
 root=$1
+mkdir -p run
+[[ $(realpath -m "run/$root") == "$PWD/run/"* && ! -e "run/$root" && ! -e "run/$root-window.log" ]] || exit 2
 "${GUI:-./build-ui/traybot}" demo --dt-ms 0.5 --speed 1 --out "run/$root" >"run/$root-window.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 function target_window(){
   window=
   for attempt in {1..150}; do
-    window=$(xdotool search --all --onlyvisible --pid "$pid" --name 'TrayBot' 2>/dev/null | head -1)
+    window=$(xdotool search --all --onlyvisible --pid "$pid" --name 'TrayBot' 2>/dev/null | head -1 || true)
     if [[ -n $window ]];then break;fi
     sleep .1
   done

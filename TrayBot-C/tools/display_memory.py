@@ -8,6 +8,7 @@ from pathlib import Path
 
 import matplotlib
 import numpy as np
+from run_paths import new_run_target
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -52,6 +53,9 @@ def usage(folder, sizes, live=False):
         raise ValueError("显示时序不连续")
     x, y, expected = steady[mask], rss[mask], written[mask] / 1024**2
 
+    if len(y) < 40:
+        raise ValueError("预热后不足 40 个样本，无法比较两个独立区间")
+
     def change(v):
         return float(np.mean(v[-20:]) - np.mean(v[:20]))
 
@@ -77,15 +81,15 @@ def usage(folder, sizes, live=False):
     return summary, (x, y - y[:20].mean(), expected - expected[:20].mean())
 
 
-def memory_samples(filename):
+def memory_samples(filename, index):
     with filename.open() as stream:
         rows = list(csv.reader(stream))[1:]
     values = [
-        int(row[3]) for row in rows if len(row) == 5 and row[3].strip().isdigit() and row[1].strip() == "0"
+        int(row[3]) for row in rows if len(row) == 5 and row[3].strip().isdigit() and row[1].strip() == str(index)
     ]
     # 每 2 s 采一次。排除启动和退出时刻以免把创建设备时的一次性占用计为运行中增长。
     if len(values) < 20:
-        raise ValueError("显存样本不足")
+        return None
     sample = values[5:-1]
     return min(sample), max(sample), len(sample)
 
@@ -95,10 +99,11 @@ def main():
     p.add_argument("--live", type=Path, required=True)
     p.add_argument("--playback", type=Path, required=True)
     p.add_argument("--sizes", type=Path, required=True)
+    p.add_argument("--gpu-index", type=int, help="多卡时指定 nvidia-smi 的设备编号")
     p.add_argument("--gpu", type=Path, nargs=2)
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
-    if not a.out.resolve().is_relative_to(Path("run").resolve()):
+    if not new_run_target(a.out):
         p.error("使用 run/ 下的新目录")
     sizes = read(a.sizes)
     if any(
@@ -149,7 +154,7 @@ def main():
         "# WSL 图形内存对照",
         "",
         (
-            "先实时运行带键盘输入记录的 V2 驾驶模式，再按原速只读回放同一条轨迹。两次使用相同 GPU、显示管线和地图。"
+            "先实时运行带键盘输入记录的驾驶模式，再按原速只读回放同一条轨迹。两次使用相同 GPU、显示管线和地图。"
             f"驾驶输入中非零移动指令共 {live['nonzero_commands']} 条。坡道运动的实时性另按 16 s 轨迹多次测量。"
         ),
         "",
@@ -178,16 +183,28 @@ def main():
         ),
     ]
     if a.gpu:
-        windows = [memory_samples(path) for path in a.gpu]
-        result["device_MiB"] = windows
-        text += [
-            "",
-            (
-                "按约 2 s 间隔采集整张卡的显存，略去前五个及末个样本。"
-                f"在线 {windows[0][0]}～{windows[0][1]} MiB，回放 {windows[1][0]}～{windows[1][1]} MiB。"
-                "包含宿主桌面与其他应用的用量。"
-            ),
-        ]
+        index = a.gpu_index
+        if index is None:
+            with a.gpu[0].open() as f:
+                devices = {int(row[1]) for row in csv.reader(f) if len(row) == 5 and
+                           row[1].strip().isdigit() and row[2].strip() in live["renderer"]}
+            if len(devices) == 1:
+                index = devices.pop()
+        windows = [memory_samples(path, index) for path in a.gpu]
+        result["gpu_index"] = index
+        if None in windows:
+            result["device_MiB"] = None
+            text += ["", "未能唯一匹配显卡或显存样本不足。保留进程内存和帧率测量。"]
+        else:
+            result["device_MiB"] = windows
+            text += [
+                "",
+                (
+                    "按约 2 s 间隔采集整张卡的显存，略去前五个及末个样本。"
+                    f"在线 {windows[0][0]}～{windows[0][1]} MiB，回放 {windows[1][0]}～{windows[1][1]} MiB。"
+                    "包含宿主桌面与其他应用的用量。"
+                ),
+            ]
     text += [
         "",
         "这组实验用于区分运行记录的增长与渲染进程的额外增长。有限时长的对照无法排除其他配置下的泄漏。",

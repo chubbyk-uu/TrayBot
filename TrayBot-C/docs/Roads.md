@@ -45,7 +45,7 @@
 2. 使用 `s = x + Lθ`，将车身动力学合成 `C·s̈ = ml·g·sinθ − T`。由速度差分估计持续负载 T。左右轮速残差超过 0.15 m/s 后短时拒绝污染样本。载荷估计在失载后比横向抑振更早恢复。支点运动残差低通 55 ms，配合俯仰角速度抵消支架运动。
 3. 横倾由车身陀螺与低频重力参考估计。横向支点速度按光幕速度估计的带宽滤波。球的目标始终是托盘几何中心。差速反馈在持续偏航偏差和单轮受冲击时加强。观察到上坡阻力并失载时，保留抗负载的同向请求，避免轮胎再次接地时车身继续前翻。
 4. 高于标称速度且偏航跟踪误差小于 0.15 rad/s 时，若车身向外横滚、角速度超过 0.1 rad/s、横滚角小于 0.08 rad 且垂直比力介于 5 和 9 m/s²，视为可能有一轮下落。用轮速差扣除偏航后的残差估计该轮滑移，沿行驶方向最多增加 3 N·m 请求，避免悬空轮在遇到下一处边沿前失速。另一轮不加此项。补偿记录在 descent_L_Nm、descent_R_Nm，属于限幅前请求。
-5. 所有请求均走公共限幅器，实际可用力矩由执行拍的转速和符号决定，连续上限 4 N·m。请求值可以大于限值，实际施加值须单列检查。0.5 ms 步长在每个 1 ms 电机周期中途保持原值，瞬时转速继续变化。无短时峰值、隐藏支撑、姿态复位或闭环外力扶正。V2 仅替换 100 Hz 外环，预测、松弛和回退见 [MPC](MPC.md)。
+5. 所有请求均走公共限幅器，实际可用力矩由执行拍的转速和符号决定，这批原车试验的四轴连续上限均为 4 N·m。默认 D250 把轮端上限提高到每轮 8 N·m，云台不变。请求值可以大于限值，实际施加值须单列检查。0.5 ms 步长在每个 1 ms 电机周期中途保持原值，瞬时转速继续变化。无短时峰值、隐藏支撑、姿态复位或闭环外力扶正。V2 仅替换 100 Hz 外环，预测、松弛和回退见 [MPC](MPC.md)。
 
 ### 单轮冲击后如何恢复
 
@@ -68,7 +68,7 @@
 
 ~~~bash
 python3 tools/roads.py --bin ./build/traybot --suite smoke --jobs 6 --out run/small-road
-python tools/road_report.py run/small-road
+python3 tools/road_report.py run/small-road
 ~~~
 
 完整复现实验前准备约 190 GiB 可用空间，或只选所需组。`tools/roads.py` 在首局开始前写出 plan.json。每局由独立 C++ 进程执行，按原始计划汇总到 summary.csv。原控制对照包含预期失败，先单独运行并检查日志，退出码 1 表示存在未通过的非极限工况，退出码 2 表示记录或执行异常。下列目录需使用新路径。
@@ -76,7 +76,7 @@ python tools/road_report.py run/small-road
 ~~~bash
 python3 tools/roads.py --suite nominal combined maneuvers routes --stabilization standard --out run/before --jobs 8
 python3 tools/roads.py --suite nominal combined geometry disturbed resolution routes maneuvers impulses uncertainty limits sharp approach holdout --stabilization adaptive --out run/after --jobs 8
-python tools/road_report.py run/after --baseline run/before
+python3 tools/road_report.py run/after --baseline run/before
 python3 tools/road_repeat.py run/after --out run/after-verified --jobs 8 --ram
 ~~~
 
@@ -106,9 +106,9 @@ python3 tools/road_repeat.py run/after --out run/after-verified --jobs 8 --ram
 
 ~~~bash
 python3 tools/roads.py --suite phase --stabilization adaptive --out run/arrival --jobs 8
-python tools/road_report.py run/arrival
+python3 tools/road_report.py run/arrival
 python3 tools/road_repeat.py run/arrival --out run/arrival-verified --jobs 8 --ram
-python tools/road_impact.py run/after --phase run/arrival --out run/contact-review
+python3 tools/road_impact.py run/after --phase run/arrival --out run/contact-review
 ~~~
 
 ### 原控制与恢复控制的逐局对照
@@ -126,9 +126,9 @@ for batch in new-road new-phase transfer-old transfer-new; do
     python tools/road_report.py "run/$batch"
     python3 tools/road_repeat.py "run/$batch" --out "run/$batch-verified" --jobs 8 --ram
 done
-python tools/recovery_report.py --pair run/after run/new-road --pair run/arrival run/new-phase --pair run/transfer-old run/transfer-new --out run/recovery-review
-python tools/road_impact.py run/new-road --phase run/new-phase --out run/new-contact
-python tools/road_video.py run/after --recovery run/new-road --out run/recovery-review/media
+python3 tools/recovery_report.py --pair run/after run/new-road --pair run/arrival run/new-phase --pair run/transfer-old run/transfer-new --out run/recovery-review
+python3 tools/road_impact.py run/new-road --phase run/new-phase --out run/new-contact
+python3 tools/road_video.py run/after --recovery run/new-road --out run/recovery-review/media
 ~~~
 
 ### 复验与磁盘用量
@@ -161,7 +161,7 @@ python tools/road_video.py run/after --recovery run/new-road --out run/recovery-
 src=run/terrain/delivery/sharp/v2/step-10-left-v2
 ./build-ui/traybot replay --run "$src" --camera 6 --speed 0.25
 ./build-ui/traybot replay --run "$src" --out run/clip --frames run/clip/frames --camera 6 --fps 240 --from-s 5.2 --until-s 5.95
-python tools/road_video.py run/terrain/delivery --out run/video --gui ./build-ui/traybot
+python3 tools/road_video.py run/terrain/delivery --out run/video --gui ./build-ui/traybot
 ~~~
 
 `--from-s` 和 `--until-s` 限定离线导出时段，默认整局。`frame_times.csv` 保存导出帧号、目标时刻和实际采用的记录时刻。FFmpeg 按 30 帧/秒播放每仿真秒的 240 个样本即为 1/8 倍，未插值生成姿态。成对视频需要带 libass、libx264 的 FFmpeg、ffprobe、Noto Sans CJK SC 字体、NumPy 与可用的 GPU 显示。命令可追加 `--shots step center edge` 只合成所选片段。主画面、轮子与俯视图都由 C++ 按记录的全关节位置和速度重建。指标取自各局 metrics.json，球距曲线按水平像素分桶保留最大值。冻结的末帧带有提示，失败局曲线在终止点截断。源回放哈希与输出视频信息在视频目录内的 receipt.json。导出程序逐段做完整解码检查。

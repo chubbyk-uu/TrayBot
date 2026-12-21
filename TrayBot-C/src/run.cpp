@@ -83,6 +83,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                   sc.mode == Mode::ClosedLoop;
     p.enhanced = useMpc && opts.controller == "mpc21";
     p.impactFeedback = opts.impactFeedback;
+    p.configureStudy(opts.study);
     p.rollingYaw = opts.rollingYaw;
     p.scaledLoad = opts.scaledLoad;
     MpcSettings cfg{opts.speed > 0 && opts.speed <= 1 && !opts.verify,
@@ -109,6 +110,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
             auto pos = line.find(',');
             require(line.substr(0, pos) == std::to_string(deadlines.size() * p.rate.outer),
                     "missing or unordered MPC timestamps");
+            const bool noSource = line.compare(pos + 1, 2, "0,") == 0;
             pos = line.find(',', pos + 1) + 1;
             auto status = line.substr(pos, line.find(',', pos) - pos);
             DeadlineEvent event;
@@ -122,6 +124,13 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                         "unknown MPC status");
             require(line.ends_with(",1") || line.ends_with(",0"), "invalid MPC submission flag");
             event.submitted = line.ends_with(",1");
+            // A missed tick has no source or iterations. A late answer also
+            // reports stale, but contains the old request's time and prediction.
+            auto solve = line.find(',', pos) + 1;
+            auto iterations = line.find(',', solve) + 1;
+            event.deferReady = !event.submitted && noSource &&
+                               (status == "stale" || status == "no_measurement") &&
+                               line.compare(iterations, 2, "0,") == 0;
             deadlines.push_back(event);
         }
         const auto frames = readJson(opts.run / "metrics.json").at("log_frames").get<Us>();
@@ -172,6 +181,11 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     if (opts.impactFeedback == ImpactFeedback::Pitch)
         meta["trial"]["impact_feedback"] = true;
+    if (p.study != ControlStudy::Default) {
+        meta["trial"]["control_study"] = studyNames[int(p.study)];
+        meta["trial"]["yaw_effort"] = p.yawEffort;
+        meta["trial"]["yaw_response"] = {p.gains.response, p.gains.change};
+    }
     if (p.rollingYaw)
         meta["trial"]["rolling_yaw"] = true;
     if (p.scaledLoad)
@@ -267,8 +281,11 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                 command(cmd);
                 if (cmd.action == Action::Input)
                     last = live->origin + std::chrono::microseconds(cmd.wall_us);
-                else
+                else {
+                    if (cmd.action == Action::Pause || cmd.action == Action::Step)
+                        last = Clock::now();
                     pacer.reset(factor);
+                }
             }
             if (live->stop.load() && env.end == End::None) {
                 Command stop{Us(micros(live->origin, Clock::now())), Action::Takeover};
@@ -303,8 +320,10 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
             pacer.advance(r.steps * p.rate.dt);
         single = false;
     }
-    if (live)
+    if (live) {
         live->accepting = false;
+        live->completed = true;
+    }
     double wall = std::max(1e-9, micros(start, Clock::now()) * 1e-6);
     double realSeconds =
         std::chrono::duration<double>(std::chrono::system_clock::now() - realStart).count();

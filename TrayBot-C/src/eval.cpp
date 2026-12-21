@@ -5,6 +5,10 @@ void RoadScore::observe(const Frame &f, const Params &p, Us duration) noexcept {
     const auto &t = f.truth;
     Us now = f.t + f.dt;
     double r = eigen(t.ball).norm();
+    // The held reference belongs to the start of the interval.
+    double forward = priorSpeed, yaw = priorYaw;
+    priorSpeed = t.forward;
+    priorYaw = t.yaw;
     elapsed += f.dt;
     if (r <= .015)
         inside15 += f.dt;
@@ -13,7 +17,7 @@ void RoadScore::observe(const Frame &f, const Params &p, Us duration) noexcept {
     if (f.t >= duration - 1000000)
         finalSecond.add(1000 * r);
     if (f.t >= 10800000 && f.t < 11200000)
-        reversal.add(std::abs(t.yaw - f.obs.reference.yaw_radps));
+        reversal.add(std::abs(yaw - f.obs.reference.yaw_radps));
     // Measure distance along the horizontal path until the first interval
     // of 0.5 s that stays below 5 cm/s. Never treat a zero crossing as a stop.
     if (f.t >= 11000000 && brakeEnd < 0) {
@@ -86,7 +90,7 @@ void RoadScore::observe(const Frame &f, const Params &p, Us duration) noexcept {
     }
     for (int i = 0; i < 2; i++) {
         offMap |= t.wheelX[i] < -2 + p.r || t.wheelX[i] > road.lastX() - p.r ||
-                  std::abs(t.wheelY[i]) > road.halfY() - .03;
+                  std::abs(t.wheelY[i]) > road.halfY() - .5 * p.support.wheelWidth - .0025;
         peakNormal[i] = std::max(peakNormal[i], t.normal[i]);
         // A single wheel must actually pass over its assigned feature.
         // The road owns the obstacle coordinates, even for a wider axle.
@@ -96,8 +100,8 @@ void RoadScore::observe(const Frame &f, const Params &p, Us duration) noexcept {
     if (entry < 0)
         return;
     if (exit < 0 || now - exit <= 500000) {
-        speedError.add(std::abs(t.forward - f.obs.reference.forward_mps));
-        yawError.add(std::abs(t.yaw - f.obs.reference.yaw_radps));
+        speedError.add(std::abs(forward - f.obs.reference.forward_mps));
+        yawError.add(std::abs(yaw - f.obs.reference.yaw_radps));
         ball.add(r);
         speedMin = std::min(t.forward, speedMin);
         speedMax = std::max(t.forward, speedMax);

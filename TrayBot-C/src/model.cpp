@@ -102,6 +102,9 @@ std::string makeModel(const Design &d, Fixture f) {
         x << "<inertial pos=\"" << vec(pos) << "\" mass=\"" << m << "\" diaginertia=\"" << vec(i)
           << "\"/>\n";
     };
+    const auto &mating = d.envelopes.at("mating_faces_only");
+    require(mating.is_array() && mating.size() <= 30, "too many mating groups");
+    const unsigned mask = (1u << (mating.size() + 1)) - 1;
     auto group = [&](char g, V3 offset) {
         auto a = d.group(g);
         inertial(a.center + offset, a.mass, a.I);
@@ -109,16 +112,16 @@ std::string makeModel(const Design &d, Fixture f) {
             if (b.group == g) {
                 bool hideable = n == "deck" || n.starts_with("edge");
                 // A fixture welded to world is not covered by the normal parent filter.
-                // Only the four analytically verified coaxial mating pairs share a bit.
-                int bit = 2;
-                for (const auto &pair : d.envelopes.at("mating_faces_only")) {
-                    if (pair.at(0) == n || pair.at(1) == n)
-                        break;
-                    bit *= 2;
+                // Only the verified coaxial mating pairs share a bit.
+                unsigned bit = 1;
+                for (size_t i = 0; i < mating.size(); ++i) {
+                    const auto &pair = mating.at(i);
+                    if (pair.at(0) == n || pair.at(1) == n) {
+                        require(bit == 1, "multiple mating groups for one body");
+                        bit = 2u << i;
+                    }
                 }
-                if (bit > 16)
-                    bit = 1;
-                x << "<geom contype=\"" << bit << "\" conaffinity=\"" << (bit == 1 ? 31 : 31 ^ bit)
+                x << "<geom contype=\"" << bit << "\" conaffinity=\"" << (bit == 1 ? mask : mask ^ bit)
                   << "\" name=\"" << n << "\" type=\"box\" material=\"" << material(n, g) << "\" pos=\""
                   << vec(b.pos + offset) << "\" size=\"" << vec(b.size / 2) << "\" group=\""
                   << (hideable ? 2 : 0) << "\"/>\n";
@@ -200,7 +203,7 @@ std::string makeModel(const Design &d, Fixture f) {
     x << "<site name=\"center\" pos=\"0 0 " << p.surface << "\" size=\".002\" rgba=\"0 0 0 0\"/>\n";
     if (!fixed)
         x << "</body></body></body>\n";
-    x << "<body name=\"ball\" pos=\"" << start.x << " " << start.y << " "
+    x << "<body name=\"ball\" pos=\"" << (fixed ? 0. : start.x) << " " << (fixed ? 0. : start.y) << " "
       << (fixed ? p.surface : p.H) + p.radius << "\">\n";
     if (!fixed)
         x << "<freejoint name=\"sphere\"/>\n";

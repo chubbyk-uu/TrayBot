@@ -11,7 +11,7 @@ struct VisualState {
     int changeMm{};
     bool playback{}, illustration{}, driving{}, gamepad{}, paused{}, beams{}, hidden{}, axes{},
         snapshot{}, connected{}, guide = false;
-    bool magnify = true;
+    bool magnify = true, bench = false;
     int exportFps{};
     std::string outcome, algorithm;
     int camera = 1;

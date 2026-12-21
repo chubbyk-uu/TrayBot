@@ -347,24 +347,26 @@ void Dashboard::init(GLFWwindow *window) {
     regular = font("/usr/share/fonts/truetype/lato/Lato-Regular.ttf", "Roboto-Medium.ttf");
     auto file = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
     require(regular, "no default font");
-    cn = std::ifstream(file).good();
-    if (cn) {
+    auto mergeChinese = [&] {
+        if (!std::ifstream(file).good())
+            return false;
         ImFontConfig cfg;
         cfg.MergeMode = true;
         cfg.OversampleH = 1;
         cfg.FontNo = 2;
-        cn = io.Fonts->AddFontFromFileTTF(file, 18, &cfg, io.Fonts->GetGlyphRangesChineseFull()) !=
-             nullptr;
-    }
+        return io.Fonts->AddFontFromFileTTF(file, 18, &cfg, io.Fonts->GetGlyphRangesChineseFull()) !=
+               nullptr;
+    };
+    cn = mergeChinese();
     bold = font("/usr/share/fonts/truetype/lato/Lato-Heavy.ttf", "Roboto-Medium.ttf");
-    if (!bold)
+    if (!bold || (cn && !mergeChinese()))
         bold = regular;
     auto &style = ImGui::GetStyle();
     style.WindowPadding = {0, 0};
     style.WindowBorderSize = 0;
     style.Colors[ImGuiCol_Text] = ImGui::ColorConvertU32ToFloat4(soft);
     require(ImGui_ImplGlfw_InitForOpenGL(window, true), "GLFW backend init");
-    require(ImGui_ImplOpenGL3_Init("#version 130"), "OpenGL backend init");
+    require(ImGui_ImplOpenGL3_Init("#version 330 core"), "OpenGL backend init");
 }
 void Dashboard::shutdown() {
     if (!ImGui::GetCurrentContext())
@@ -380,6 +382,11 @@ void Dashboard::shutdown() {
 void Dashboard::draw(VisualState &v, Layout l, Session *link) {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
+    auto &flags = ImGui::GetIO().ConfigFlags;
+    if (v.bench)
+        flags |= ImGuiConfigFlags_NoMouse;
+    else
+        flags &= ~ImGuiConfigFlags_NoMouse;
     ImGui::NewFrame();
     auto &io = ImGui::GetIO();
     float k = l.scale;
@@ -446,7 +453,7 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
     }
     if (v.road && v.road->arena() && !v.illustration) {
         // Display telemetry never feeds back into the control loop.
-        double reserve = 4;
+        double reserve = std::numeric_limits<double>::infinity();
         for (int i = 0; i < 4; ++i)
             reserve = std::min(reserve, s.capacity[i] - std::abs(s.torque[i]));
         double accel = 0;
@@ -479,9 +486,15 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
     if (!v.outcome.empty()) {
         c.box(18 * k, ty + 41 * k, 212 * k, 39 * k, ink, 7 * k);
         c.label(30 * k, ty + 49 * k,
-                v.outcome == "rim"       ? language("碰框失败", "Rim contact")
-                : v.outcome == "off_map" ? language("驶出场地", "Off map")
-                                         : language("未通过", "Failed"),
+                v.outcome == "rim"        ? language("碰框失败", "Rim contact")
+                : v.outcome == "tilt"     ? language("倾角越界", "Tilt limit")
+                : v.outcome == "fallen"   ? language("倒地", "Fallen")
+                : v.outcome == "reset"    ? language("手动重置", "Reset")
+                : v.outcome == "takeover" ? language("人工接管", "Takeover")
+                : v.outcome == "lost"     ? language("落球", "Ball lost")
+                : v.outcome == "numeric"  ? language("数值异常", "Invalid")
+                : v.outcome == "off_map"  ? language("驶出场地", "Off map")
+                                          : language("未通过", "Failed"),
                 coral, 17);
         c.label(144 * k, ty + 50 * k, fmt("%.3f s", v.duration), text, 15);
     }
@@ -515,6 +528,7 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
                      : v.factor == .25 ? 1
                      : v.factor == 1   ? 5
                      : v.factor == 5   ? 10
+                     : v.factor == 10  ? 0
                                        : .1;
         if (link)
             link->send(Action::Rate, {}, val);
@@ -536,7 +550,7 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
     if (c.button(right - 95 * k, row + 36 * k, 75 * k, language("按键", "Keys"), v.guide))
         v.guide = !v.guide;
     if (v.guide) {
-        c.box(18 * k, ty + 45 * k, 380 * k, 217 * k, IM_COL32(11, 23, 33, 242), 10 * k);
+        c.box(18 * k, ty + 45 * k, 380 * k, 265 * k, IM_COL32(11, 23, 33, 242), 10 * k);
         const char *help[] = {
             v.gamepad ? language("左杆 驾驶    右杆 旋转和俯仰", "LS   Drive     RS   Orbit and tilt")
                       : language("W / S   前进和后退    A / D   向左和向右",
@@ -551,18 +565,25 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
                      "R   Reset     [ / ]   Change height and reset"),
             language("H   隐藏盘面     B   光幕     X   轴向",
                      "H   Hide deck     B   Beams     X   Axes"),
+            language("1–6 视角   Z 小球放大   F12 截图", "1-6 Camera    Z Ball zoom    F12 Capture"),
+            v.gamepad ? language("A 重置    场地内 LB / RB 换区", "A Restart    LB / RB Arena lane")
+                      : language("场地内 Tab / Shift+Tab 换区", "Tab / Shift+Tab   Arena lane"),
             language("鼠标拖动旋转   滚轮缩放   Esc 退出",
                      "Drag   Orbit     Scroll   Zoom     Esc   Exit"),
             language("电机余量    左 / 右 / 俯仰 / 横滚    (Nm)",
                      "Reserves   L / R / pitch / roll   (Nm)")};
-        for (int i = 0; i < 7; i++)
-            c.label(32 * k, ty + (56 + i * 24) * k, help[i], i == 6 ? soft : text, 14);
+        for (int i = 0; i < int(std::size(help)); i++)
+            c.label(32 * k, ty + (56 + i * 24) * k, help[i], i == 8 ? soft : text, 14);
         for (int i = 0; i < 4; i++)
-            c.label((32 + 72 * i) * k, ty + 226 * k, fmt("%.2f", s.capacity[i] - std::abs(s.torque[i])),
+            c.label((32 + 72 * i) * k, ty + 274 * k, fmt("%.2f", s.capacity[i] - std::abs(s.torque[i])),
                     series[i], 17, true);
     }
-    if (io.MousePos.x < right && io.MousePos.y > ty + 38 * k && io.MousePos.y < lower - 80 * k) {
-        const bool drag = ImGui::IsMouseDragging(0);
+    auto onScene = [&](ImVec2 pos) {
+        return pos.x >= 0 && pos.x < right && pos.y > ty + 38 * k && pos.y < lower - 80 * k &&
+               !(v.guide && pos.x < 398 * k && pos.y < ty + 310 * k);
+    };
+    if (!v.bench && onScene(io.MousePos)) {
+        const bool drag = ImGui::IsMouseDragging(0) && onScene(io.MouseClickedPos[0]);
         if (drag || io.MouseWheel)
             v.adjustCamera(drag ? -.35 * io.MouseDelta.x : 0, drag ? -.35 * io.MouseDelta.y : 0,
                            -.1 * io.MouseWheel);

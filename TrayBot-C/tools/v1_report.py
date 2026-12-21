@@ -44,7 +44,8 @@ def table(h, rows):
 
 
 def check(r):
-    assert r["valid"] and r["log_drops"] == 0 and r["log_frames"] == r["counts"]["physics"], r.get("path")
+    if not (r['valid'] and r['log_drops'] == 0 and (r['log_frames'] == r['counts']['physics'])):
+        raise ValueError(r.get('path'))
 
 
 def row3(k, r):
@@ -213,7 +214,8 @@ for name in ["edge", "drop", "jitter", "blind"]:
         )
 table(["扰动", "速度", "结果", "RMS mm", "速度 MAE", "丢帧", "迟到", "损失 %", "原始 RMS mm"], rows)
 blind = runs("blind")
-assert all(not r["pass"] and r["speed_mae"] > 0.1 and r["yaw_mae"] > 0.1 for r in blind)
+if not (all((not r['pass'] and r['speed_mae'] > 0.1 and (r['yaw_mae'] > 0.1) for r in blind))):
+    raise ValueError("报告输入未通过校验 all((not r['pass'] and r['speed_mae'] > 0.1 and (r['yaw_mae'] > 0.1) for r in blind))")
 out.append(
     "edge 为两端光束分别有 10% 概率漏判，drop 为 10% 整帧缺失，jitter 为独立均匀 ±5 ms，blind 为完全失明的负对照。末帧仍在传播时从损失率分母排除。盲行两局均因车速和偏航跟踪不达标而失败，停车保球未计为通过。"
 )
@@ -271,12 +273,14 @@ out.append(
 )
 section("M5 实时与一致性")
 bench = read("../realtime/bench.json")
-assert bench["pass"]
+if not (bench['pass']):
+    raise ValueError("报告输入未通过校验 bench['pass']")
 rows = []
 timing = []
 for name in ["compute", "record", "gui"]:
     jobs = bench[name]["jobs"]
-    assert len(jobs) == 5 and all(j["pass"] and j.get("identical", True) for j in jobs)
+    if not (len(jobs) == 5 and all((j['pass'] and j.get('identical', True) for j in jobs))):
+        raise ValueError("报告输入未通过校验 len(jobs) == 5 and all((j['pass'] and j.get('identical', True) for j in jobs))")
 
     def avg(key, records=jobs):
         return mean(j[key] for j in records)

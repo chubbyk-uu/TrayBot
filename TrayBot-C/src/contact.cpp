@@ -19,6 +19,13 @@ const WheelSupport &SupportObserver::update(const Params &p, const Observation &
     auto fresh = [&](const Stamp &stamp) { return stamp.usable(o.now_us) && stamp.sample_us == t; };
     if (sampleTime < 0 || o.now_us - sampleTime >= p.rate.imu)
         held.valid = held.torqueValid = false;
+    // Estimate only from simultaneous, zero-delay IMU and encoder data. The
+    // torque integral ends at now, not at an earlier delayed sample.
+    if (!(p.track > 0 && p.hO > p.r && p.surface > 0 &&
+          p.jointI[1] - p.surface * p.offsetMass > 1e-12)) {
+        held.valid = held.torqueValid = false;
+        return held;
+    }
     if (t != o.now_us || t <= sampleTime || !fresh(s.body.time) || !fresh(s.tray.time) ||
         !fresh(s.gimbal.time) || !fresh(s.wheels.time) || model.chassisMass <= 0)
         return held;
@@ -81,7 +88,10 @@ const WheelSupport &SupportObserver::update(const Params &p, const Observation &
         double band = .5 * model.wheelWidth / p.track * std::max(0., forceZ);
         double floor = .02 * p.mass * p.g;
         bool both = forceZ < floor;
-        bool free = held.torqueValid && std::abs(held.roadTorque[i]) < .01;
+        const double tolerance = p.study == ControlStudy::Impact
+                                     ? .01 * (p.wheelI + p.wheel.armature) / (.006655 + .0015)
+                                     : .01;
+        bool free = held.torqueValid && std::abs(held.roadTorque[i]) < tolerance;
         held.light[i] = both || load < floor + band;
         held.airborne[i] = both || (held.light[i] && free);
     }

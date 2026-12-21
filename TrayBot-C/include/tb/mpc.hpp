@@ -6,6 +6,7 @@ namespace traybot {
 struct DeadlineEvent {
     bool submitted{};
     SolveStatus unavailable = SolveStatus::Off;
+    bool deferReady{}; // The worker had not delivered the previous answer at this tick.
 };
 struct MpcSettings {
     bool paced = false;

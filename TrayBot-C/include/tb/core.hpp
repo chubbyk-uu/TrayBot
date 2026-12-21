@@ -52,6 +52,15 @@ struct Lqr {
 };
 Lqr solveLqr(double mass, double ml, double inertia, double r, double wheelI, double jr, double g,
              double dt);
+enum class ControlStudy { Default, Yaw, Steering, Impact, Observer, Gradient };
+inline constexpr std::string_view studyNames[]{"default", "yaw",      "steering",
+                                               "impact",  "observer", "gradient"};
+struct ControlGains {
+    static constexpr double profileTime = .120, pivotTime = .055, pivotLimit = 1.3, rollLead = 1.75;
+    static constexpr double loadDeadband = .25, dragSpeed = .41;
+    double yawP = .85, yawI = .75, yawFF = .11, steering = 1.;
+    double response = .017, change = 1.05;
+};
 enum class ImpactFeedback { Off, Pitch, Weighted };
 struct Params {
     bool adaptive = false, recovery = false;
@@ -64,6 +73,31 @@ struct Params {
     bool sportDrive = false, enhanced = false, impactGuard = false;
     ImpactFeedback impactFeedback = ImpactFeedback::Off;
     bool rollingYaw{}, scaledLoad{};
+    ControlStudy study{};
+    // Differential wheel torque per unit yaw acceleration, including wheel spin.
+    double yawEffort{};
+    ControlGains gains{};
+    void configureStudy(ControlStudy choice) noexcept {
+        study = choice;
+        gains = {};
+        // Reference inertia from the 220 mm assembly. No height/terrain lookup.
+        constexpr double reference = .0791918166017316;
+        if (!(yawEffort > 0.))
+            return;
+        const double ratio = yawEffort / reference;
+        if (study == ControlStudy::Yaw) {
+            gains.response /= ratio;
+            gains.change = 1. + (gains.change - 1.) / ratio;
+        }
+        if (study == ControlStudy::Steering) {
+            gains.steering = ratio;
+            gains.yawP *= ratio;
+            gains.yawI *= ratio;
+            gains.yawFF *= ratio;
+        }
+    }
+    double impactScale() const noexcept { return study == ControlStudy::Impact ? wheel.limit / 4. : 1.; }
+    double trayScale() const noexcept { return clear / .4; }
     // Load is a longitudinal resisting moment (mass * g * wheel radius * sin(grade)).
     // Preserve the base chassis' grade envelope and leave 25% of rated torque.
     double loadLimit() const noexcept {
@@ -158,9 +192,12 @@ class Attitude {
     double theta{}, yaw{}, vprev{}, distance{}, pitchRate{}, yawRate{};
     Us last = -1, aligned = -1;
     Us impactUntil = -1;
-    double wheelPrev{}, roll{}, rollRate{};
+    double wheelPrev{}, roll{}, rollRate{}, yawDot{}, impulse{};
 
   public:
+    void accumulate(const MotorCommand &u, Us dt) noexcept {
+        impulse += (u.left + u.right) * seconds(dt);
+    }
     void update(const Params &, Observation &) noexcept;
     bool inertial(Us t) const noexcept { return t < impactUntil; }
 };

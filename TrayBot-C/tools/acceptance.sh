@@ -9,10 +9,16 @@ if [[ $(realpath -m "$out") != "$PWD/run/"* || -e $out ]]; then
   exit 2
 fi
 mkdir -p "$out/logs"
+hardware=${HARDWARE:-d250}
+controller=${CONTROLLER:-classical}
 function run_case() {
     local name=$1 expected=$2
     shift 2
-    local command=("$bin" "$@" --headless --out "$out/$name")
+    local command=("$bin" "$@")
+    if [[ $1 != replay ]]; then
+        command+=(--hardware "$hardware" --controller "$controller")
+    fi
+    command+=(--headless --out "$out/$name")
     printf '%q ' "${command[@]}" >> "$out/logs/commands.sh"
     printf '\n' >> "$out/logs/commands.sh"
     local result=0
@@ -29,7 +35,7 @@ run_case h780 0 check --height-mm 780 --mode linear_density
 run_case h781 0 check --height-mm 781.25 --mode fixed_mass
 run_case M1 0 test --stage M1 --height-mm 830
 run_case M2 0 test --stage M2
-run_case M3 0 test --stage M3 --controller classical --tray-mode closed_loop --seed 0
+run_case M3 0 test --stage M3 --tray-mode closed_loop --seed 0
 run_case compare 0 test --stage M3 --compare
 run_case M4 0 test --stage M4 --seed-range 0:19
 run_case stress 0 test --stage M3 --stress

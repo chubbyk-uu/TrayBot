@@ -42,6 +42,12 @@ sed -i 's/$/\r/' "$src/mpc.csv"
 expect_rejection "$exe" replay --verify --run "$src" --out "$root/changed-mpc"
 update_recorded_digest
 "$exe" replay --verify --run "$src" --out "$root/crlf"
+cp "$src/mpc.csv" "$root/plans"
+# Even with an updated file digest, a changed prediction must fail reintegration.
+awk -F, 'BEGIN {OFS=","} NR==6 {$21="12.345"} {print}' "$root/plans" > "$src/mpc.csv"
+update_recorded_digest
+expect_rejection "$exe" replay --verify --run "$src" --out "$root/changed-prediction"
+cp "$root/plans" "$src/mpc.csv"
 sed -i '5d' "$src/mpc.csv"
 update_recorded_digest
 expect_rejection "$exe" replay --verify --run "$src" --out "$root/gap"

@@ -40,15 +40,17 @@ D250 搭配 V2.1 使用新版光幕时钟，在原清单中通过 2,383 / 2,619 
 
 V2.1 会记录[左右轮离地的估计结果](docs/WheelContact.md)。根据离地判断调整力矩的试验在新路况上没有稳定收益，因此默认关闭。[冲击试验](docs/ImpactStudy.md)还记录了车身越过 35° 后的运动和两种轮端反馈的效果。
 
+[逐项复查](docs/AuditFollowup.md)列出了回放、界面、手柄和各项控制试验的结果。
+
 ## V1、V2 已发布结果
 
-原发布数据使用 `--hardware base`。下面的本地链接需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。
+原发布数据使用 `--hardware base`。下文列出的本地文件需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。
 
-[打开本机验收网页](run/validated/index.html) · [按球距和速度选路况](run/validated/center.html) · [双版本实录](run/terrain/delivery/media/TrayBot.mp4) · [冲击恢复前后](run/validated/recovery/report.html) · [冲击对照视频](run/validated/recovery/media/TrayBot.mp4) · [验收摘要与各高度数据](docs/Validation.md) · [GPU 实测](run/validated/bench-recovery/report.md)
+打开本机验收网页（`run/validated/index.html`） · 按球距和速度选路况（`run/validated/center.html`） · 双版本实录（`run/terrain/delivery/media/TrayBot.mp4`） · 冲击恢复前后（`run/validated/recovery/report.html`） · 冲击对照视频（`run/validated/recovery/media/TrayBot.mp4`） · [验收摘要与各高度数据](docs/Validation.md) · GPU 实测（`run/validated/bench-recovery/report.md`）
 
 V1、V2 已通过平地 M3 全释放验收，以及每版 567 局常规与交叉路测。建议先用 V2 在 1.2 m/s 下体验上下坡、起伏路、凸台、凹槽和凹坑。标称平地两版球距峰值均小于 9 mm。该速度下，两版各通过 16 条连续坡道颠簸路线。只算过障时段，V1 与 V2 球距 RMS 平均为 9.81、7.12 mm。
 
-计入压力档，4,502 局正式路测、448 局位置对照和 288 局新条件复验共通过 4,336/5,238。恢复控制比原控制新增 152 局通过，仍有 902 局失败。3 m/s 左轮撞 10 mm 直角凸台会碰框，极陡坡道会触地。冲击时的轮载和球盘接触力超出原非冲击选型范围，实车需要另行核验。详见 [冲击和凸台位置分析](run/validated/contact-delivery/report.md)。
+计入压力档，4,502 局正式路测、448 局位置对照和 288 局新条件复验共通过 4,336/5,238。恢复控制比原控制新增 152 局通过，仍有 902 局失败。3 m/s 左轮撞 10 mm 直角凸台会碰框，极陡坡道会触地。冲击时的轮载和球盘接触力超出原非冲击选型范围，实车需要另行核验。详见 冲击和凸台位置分析（`run/validated/contact-delivery/report.md`）。
 
 要核对历史回放，先用下面的第一条命令从 [v2.0.0](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 补齐报告和样本。后两条分别重放 36 场路测和 8 段驾驶实录，会写出完整轨迹。只想核对数字时，按[批量复验](docs/Restore.md#批量复验)操作更省空间。
 
@@ -73,12 +75,12 @@ V1 用 `--controller classical`，V2 用 `--controller mpc`。两版默认使用
 ./build-ui/traybot demo --controller mpc --terrain pit --side left --relief-mm 40 --length-m 0.24 --target-mps 3 --camera 4 --speed 0.25
 ./build/traybot road --terrain pit --side right --relief-mm 20 --controller mpc
 python3 tools/roads.py --suite smoke --out run/my-check
-python tools/road_report.py run/my-check
+python3 tools/road_report.py run/my-check
 ~~~
 
-查看本机 [路测交互页](run/terrain/delivery/index.html)、[逐组报告](run/terrain/delivery/report.md)、[极限扫描](run/terrain/delivery/limits.md) 和 [路面与控制说明](docs/Roads.md)。交互页直接用浏览器打开，可按工况筛选、放大峰值、查找失败原因和复制命令。图表需 NumPy 和 Matplotlib。独立源码包不包含本机 `run/` 证据或编译缓存。
+查看本机 路测交互页（`run/terrain/delivery/index.html`）、逐组报告（`run/terrain/delivery/report.md`）、极限扫描（`run/terrain/delivery/limits.md`） 和 [路面与控制说明](docs/Roads.md)。交互页直接用浏览器打开，可按工况筛选、放大峰值、查找失败原因和复制命令。图表需 NumPy 和 Matplotlib。独立源码包不包含本机 `run/` 证据或编译缓存。
 
-平地与高度扫描见 [V1 量化报告](run/validated/delivery-v1/report.md) 和 [V2 量化报告](run/validated/delivery-v2/report.md)。同一路线的完整仪表见 [V1 实录](run/terrain/delivery/media/v1-route.mp4) 与 [V2 实录](run/terrain/delivery/media/v2-route.mp4)。另有[机构运动示意](TrayBot-Axes.gif)和[开发记录](STATUS.md)。
+平地与高度扫描见 V1 量化报告（`run/validated/delivery-v1/report.md`） 和 V2 量化报告（`run/validated/delivery-v2/report.md`）。同一路线的完整仪表见 V1 实录（`run/terrain/delivery/media/v1-route.mp4`） 与 V2 实录（`run/terrain/delivery/media/v2-route.mp4`）。另有[机构运动示意](TrayBot-Axes.gif)和[开发记录](STATUS.md)。
 
 ## V2 预测控制
 
@@ -139,22 +141,22 @@ LD_PRELOAD="$PWD/build/libclock_step.so" ./build-ui/traybot demo --controller mp
 bash tools/display-test.sh run/my-display
 ~~~
 
-[两分钟连续驾驶](run/validated/endurance/report.md) · [V2 实录](run/validated/endurance/v2-drive.mp4) · [运动时的内存对照](run/validated/moving/memory/report.md)
+两分钟连续驾驶（`run/validated/endurance/report.md`） · V2 实录（`run/validated/endurance/v2-drive.mp4`） · 运动时的内存对照（`run/validated/moving/memory/report.md`）
 
 以下补测需要 X11 或 WSLg、`xdotool`、NumPy 与 Matplotlib。Ubuntu 可用 `sudo apt-get install xdotool` 补装按键工具。程序只给本次启动并核对过进程号的 TrayBot 窗口发按键。两版依次运行，每版 120 s，在平地完成前进、倒车、左右绕圈、连续转向和停车。测量期间请保持窗口可见，避免额外键盘输入。第二条命令原速回放刚录制的 V2 轨迹并比较内存，第三条用 FFmpeg 导出视频。
 
 ~~~bash
-python tools/drive_endurance.py run/my-drive
+python3 tools/drive_endurance.py run/my-drive
 bash tools/display-test.sh run/my-moving run/my-drive/v2 run/my-drive/v2-device.csv
 bash tools/video.sh run/my-drive/v2 run/my-drive/v2-drive
 ~~~
 
-[坡道往返与坡中停车](run/validated/round-trip/report.md) · [V2 连续颠簸去程与倒车](run/validated/round-trip/v2-return.mp4)
+坡道往返与坡中停车（`run/validated/round-trip/report.md`） · V2 连续颠簸去程与倒车（`run/validated/round-trip/v2-return.mp4`）
 
 坡道驾驶补测使用相同的窗口环境。两版各在 8° 上坡与下坡途中停车再起步，然后倒车返回。另测 8° 上下坡叠加 10 mm 颠簸的连续往返，核对两次经过左右坑的实际轮迹。每次往返过程中都不复位。
 
 ~~~bash
-python tools/drive_return.py run/my-round-trip
+python3 tools/drive_return.py run/my-round-trip
 bash tools/video.sh run/my-round-trip/route/v2 run/my-round-trip/v2-return
 ~~~
 
@@ -219,15 +221,15 @@ bash tools/video.sh run/demo830 run/my-movie
 ~~~bash
 conda create -y -n traybot --override-channels -c conda-forge python=3.12 pip
 conda activate traybot
-python -m pip install -r requirements-analysis.txt
+python3 -m pip install -r requirements-analysis.txt
 mkdir -p run
 g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/interface-test
 ./run/interface-test
-python -m unittest -v test_design
-PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'
-python check_design.py --all --out run/preflight
-python check_design.py --height-mm 780 --mode linear_density --out run/h780
-python tools/curves.py run/demo830
+python3 -m unittest -v test_design
+PYTHONPATH=tools python3 -m unittest discover -v -s tests -p '*.py'
+python3 check_design.py --all --out run/preflight
+python3 check_design.py --height-mm 780 --mode linear_density --out run/h780
+python3 tools/curves.py run/demo830
 ~~~
 
 省略 `--out` 时，离线校核在 `run/` 下新建目录。已有目录和 `results/` 受保护。C++ 测试直接读取十组基线和独立的 780 mm 参考值，不会读取 `run/h780`。对机械量和离散增益用绝对误差 1e−8 加相对误差 1e−6。手动复跑时请替换已存在的实验目录。

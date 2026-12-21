@@ -200,7 +200,11 @@ def render(source, target, template):
         suffix = "#" + anchor if anchor else ""
         return f'{match[1]}="{link(target, PAGES.get(path, path))}{suffix}"'
 
-    text = MarkdownIt("commonmark", {"html": False}).enable("table").render(source.read_text())
+    markdown = source.read_text()
+    if source == ROOT / "docs/Validation.md":
+        # The repository links to restore instructions. Local pages open the restored files.
+        markdown = re.sub(r'\]\(Restore\.md#验收报告与样本 "(run/[^"]+)"\)', r'](../\1)', markdown)
+    text = MarkdownIt("commonmark", {"html": False}).enable("table").render(markdown)
     text = re.sub(r'(href|src)="([^"]+)"', adjust, text)
     title, body = text.split("</h1>", 1)
     if not title.startswith("<h1>"):

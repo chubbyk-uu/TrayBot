@@ -1,6 +1,6 @@
 # TrayBot V1 与 V2 仿真验收
 
-本页记录 [v2.0.0](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 的原车试验。当前默认底盘的成绩见 [D250 扭矩试验](Torque.md)。要打开下文的本地报告和逐帧回放，请在 `TrayBot-C/` 下运行 `python3 tools/restore_reports.py`。
+本页记录 [v2.0.0](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 的原车试验。当前默认的 D250 见[复测记录](ReviewFixes.md)。要打开下文的本地报告和逐帧回放，请在 `TrayBot-C/` 下运行 `python3 tools/restore_reports.py`，再打开 `run/validated/index.html`。本页的离线资料链接指向恢复说明，悬停可查看相对路径。
 
 另见 [V2.1 同场路测、手柄指令回放和自由驾驶场](V21.md)。
 
@@ -8,7 +8,7 @@
 
 **选用建议**　平地、上下坡和常规颠簸优先用 V2。两版在 1.2 m/s 的 16 种连续坡道路况上都通过，过障段球距 RMS 均值为 V1 9.81 mm、V2 7.12 mm。对极端工况，V2 并非每局峰值都更小。建议先看实际过障时车速、球距和轮地接触，再决定是否提速。
 
-建议先看 [72 秒同场实录](../run/terrain/delivery/media/TrayBot.mp4)，再看 [V2 单轮冲击恢复对照](../run/validated/recovery/report.html)。要看全部仪表和盘内轨迹，可看 [V1 坡道连续颠簸](../run/terrain/delivery/media/v1-route.mp4) 与 [V2 坡道连续颠簸](../run/terrain/delivery/media/v2-route.mp4)。在 [交互对照](../run/terrain/delivery/index.html) 里选中任一局，可切换球距、车速、偏航和力矩曲线，放大冲击段，查看失败原因。
+建议先看 [72 秒同场实录](Restore.md#验收报告与样本 "run/terrain/delivery/media/TrayBot.mp4")，再看 [V2 单轮冲击恢复对照](Restore.md#验收报告与样本 "run/validated/recovery/report.html")。要看全部仪表和盘内轨迹，可看 [V1 坡道连续颠簸](Restore.md#验收报告与样本 "run/terrain/delivery/media/v1-route.mp4") 与 [V2 坡道连续颠簸](Restore.md#验收报告与样本 "run/terrain/delivery/media/v2-route.mp4")。在 [交互对照](Restore.md#验收报告与样本 "run/terrain/delivery/index.html") 里选中任一局，可切换球距、车速、偏航和力矩曲线，放大冲击段，查看失败原因。
 
 ## 先运行哪一局
 
@@ -23,7 +23,7 @@
 
 ## 平地与夹具分项
 
-[完整 V1 表](../run/validated/delivery-v1/report.md) · [完整 V2 表](../run/validated/delivery-v2/report.md) · [两版四类动作曲线](../run/validated/delivery-v2/pair.png)
+[完整 V1 表](Restore.md#验收报告与样本 "run/validated/delivery-v1/report.md") · [完整 V2 表](Restore.md#验收报告与样本 "run/validated/delivery-v2/report.md") · [两版四类动作曲线](Restore.md#验收报告与样本 "run/validated/delivery-v2/pair.png")
 
 - **离线校核与接口**。6 项 Python 测试、十组机械复算、780 mm 非预设高度和独立 C++ 接口自测均通过。十组明细与只读基线逐字节相同。相关记录在 `run/release/logs/preflight.log`。
 - **M0 装配**。整机 15 kg，质心高 357.741 mm。校验 238 对间隙，M1 壳体与盘面最紧，组合姿态网格最小 5.157 mm，连续角域保守下界 4.280 mm，门槛 3 mm。5° 单球滚动加速度实测 0.610620 m/s²，理论 0.610713 m/s²。
@@ -43,7 +43,7 @@
 
 标称对照中，只调平在 3.384 s 碰框，只前馈在 8.356 s 碰框。两种闭环均运行到 16 s。把积分步长减半且保持执行、感知、控制频率，标称 RMS 变化为 −0.024 / +0.065 mm，判定不变。
 
-把冲击后的航向和俯仰恢复加入默认控制后，平地复测的 560 份轨迹中 556 份与原控制逐帧相同，所有判定不变。两版的低速前馈负对照均在 10.118 s 碰框。另两处变化在 V2 高度 1030 mm、固定立柱质量、3 m/s 的压力工况。重算增益时球距峰值从 12.679 增至 16.191 mm，沿用默认增益时从 12.602 增至 15.987 mm。这两局跟踪与稳球仍合格。详见 [V1 逐局对照](../run/validated/delivery-v1/matches.csv)、[V2 逐局对照](../run/validated/delivery-v2/matches.csv)。
+把冲击后的航向和俯仰恢复加入默认控制后，平地复测的 560 份轨迹中 556 份与原控制逐帧相同，所有判定不变。两版的低速前馈负对照均在 10.118 s 碰框。另两处变化在 V2 高度 1030 mm、固定立柱质量、3 m/s 的压力工况。重算增益时球距峰值从 12.679 增至 16.191 mm，沿用默认增益时从 12.602 增至 15.987 mm。这两局跟踪与稳球仍合格。详见 [V1 逐局对照](Restore.md#验收报告与样本 "run/validated/delivery-v1/matches.csv")、[V2 逐局对照](Restore.md#验收报告与样本 "run/validated/delivery-v2/matches.csv")。
 
 ### 五档高度
 
@@ -59,7 +59,7 @@
 
 ## M5 实时窗口与回放
 
-[六组图形基准](../run/validated/bench-recovery/report.md) · [分项耗时](../run/validated/bench-recovery/timings.csv)
+[六组图形基准](Restore.md#验收报告与样本 "run/validated/bench-recovery/report.md") · [分项耗时](Restore.md#验收报告与样本 "run/validated/bench-recovery/timings.csv")
 
 实测 GPU 为 NVIDIA GeForce RTX 5080，WSLg 使用私有 Mesa 25.2.8 的 D3D12 驱动，默认实例化管线，窗口为 1440 × 900。六个组合各预热后按原速跑五次，每次 16 s。下表按程序完成画面交换的单调时钟统计。记录与同工况不限速仿真的回放逐帧一致，日志和快照队列无丢失。
 
@@ -69,15 +69,15 @@
 | 8° 上下坡叠加颠簸 | 60.04 / 60.05 | 59 | 0.999995 / 0.999996 | 各 5/5 |
 | 3 m/s 左轮过 40 mm 凹坑 | 60.04 / 60.04 | 59 | 0.999996 / 0.999996 | 各 5/5 |
 
-V2 正常实时预算为 6,000 µs。15 局共 24,000 个预测周期，逐一与同条件无窗口记录匹配。采用 23,920 次，超时、无效和无解均为零。另有首次等待 15 次、缺测或主动保护 50 次、过期状态 15 次。高速过坑时，每局 5.680、5.770 和 6.180 s 都记录了过期状态。三次均为保护结束后重新提交，上一拍没有请求。见 [一次实时过坑的求解记录](../run/validated/bench-recovery/pit-v2/gui/0/mpc.csv) 与 [不限速求解记录](../run/terrain/delivery/limits/v2/pit-40-left-v3-l0.24/mpc.csv)。
+V2 正常实时预算为 6,000 µs。15 局共 24,000 个预测周期，逐一与同条件无窗口记录匹配。采用 23,920 次，超时、无效和无解均为零。另有首次等待 15 次、缺测或主动保护 50 次、过期状态 15 次。高速过坑时，每局 5.680、5.770 和 6.180 s 都记录了过期状态。三次均为保护结束后重新提交，上一拍没有请求。见 [一次实时过坑的求解记录](Restore.md#验收报告与样本 "run/validated/bench-recovery/pit-v2/gui/0/mpc.csv") 与 [不限速求解记录](Restore.md#验收报告与样本 "run/terrain/delivery/limits/v2/pit-40-left-v3-l0.24/mpc.csv")。
 
 另用平地工况把预算压到 1 µs，单局 1,598 次全部超时，保护逻辑回到经典控制。球距 RMS 3.312 mm，峰值 8.778 mm，重新积分 16,000 帧一致。
 
-WSL 时钟试验只在仿真进程中让墙钟后退 3 秒，单调时钟继续。[坡道颠簸](../run/validated/clock-recovery/graphics.json) 和 [高速过坑](../run/validated/clock-recovery-pit/graphics.json) 分别为 59.93 和 59.95 FPS，最低滑动秒均为 57 帧，实时倍率 0.999995 / 0.999996。两局都与正常时钟下的物理回放逐字节一致。未修改宿主时钟、电源计划或系统图形驱动。
+WSL 时钟试验只在仿真进程中让墙钟后退 3 秒，单调时钟继续。[坡道颠簸](Restore.md#验收报告与样本 "run/validated/clock-recovery/graphics.json") 和 [高速过坑](Restore.md#验收报告与样本 "run/validated/clock-recovery-pit/graphics.json") 分别为 59.93 和 59.95 FPS，最低滑动秒均为 57 帧，实时倍率 0.999995 / 0.999996。两局都与正常时钟下的物理回放逐字节一致。未修改宿主时钟、电源计划或系统图形驱动。
 
-[图形内存对照](../run/validated/display-recovery/memory/report.md) 采用两次 300 s 连续显示。零移动输入的在线驾驶平均 60.00 FPS，最低滑动秒 59。相同轨迹只读回放平均 59.95 FPS，最低滑动秒 43。预热后在线进程常驻内存增加 13.641 MiB，逐步计时、输入与帧间隔数据预计增加 13.739 MiB。回放进程常驻内存首尾均值只差 0.020 MiB。稳定阶段整卡显存在线为 1,338～1,339 MiB，回放为 1,339 MiB。有限时长内未发现随显示持续增长的额外内存。未分别测量 Windows 锁屏与关闭显示器的影响。
+[图形内存对照](Restore.md#验收报告与样本 "run/validated/display-recovery/memory/report.md") 采用两次 300 s 连续显示。零移动输入的在线驾驶平均 60.00 FPS，最低滑动秒 59。相同轨迹只读回放平均 59.95 FPS，最低滑动秒 43。预热后在线进程常驻内存增加 13.641 MiB，逐步计时、输入与帧间隔数据预计增加 13.739 MiB。回放进程常驻内存首尾均值只差 0.020 MiB。稳定阶段整卡显存在线为 1,338～1,339 MiB，回放为 1,339 MiB。有限时长内未发现随显示持续增长的额外内存。未分别测量 Windows 锁屏与关闭显示器的影响。
 
-[窗口按键与重建](../run/validated/manual-recovery/summary.json) 在本次启动的 GLFW 窗口测试前进、倒车、左转、暂停、单步和截图。V1 / V2 各自最低滑动秒 55 帧。重建测试从 830 mm 复位到 830 mm，再改为 780 mm。两次主动复位均以失败结束，最后的 780 mm 任务完成。包括中途复位在内的五份记录重新积分全部一致。
+[窗口按键与重建](Restore.md#验收报告与样本 "run/validated/manual-recovery/summary.json") 在本次启动的 GLFW 窗口测试前进、倒车、左转、暂停、单步和截图。V1 / V2 各自最低滑动秒 55 帧。重建测试从 830 mm 复位到 830 mm，再改为 780 mm。两次主动复位均以失败结束，最后的 780 mm 任务完成。包括中途复位在内的五份记录重新积分全部一致。
 
 ## 实体手柄驾驶
 
@@ -101,7 +101,7 @@ ctest --test-dir build-ui -R Gamepad --output-on-failure
 
 ## 连续驾驶与坡道停车
 
-[两分钟驾驶](../run/validated/endurance/report.md) · [前进与倒车实录](../run/validated/endurance/v2-drive.mp4) · [坡道往返与停车](../run/validated/round-trip/report.md) · [V2 颠簸路往返实录](../run/validated/round-trip/v2-return.mp4) · [运动时的内存](../run/validated/moving/memory/report.md)
+[两分钟驾驶](Restore.md#验收报告与样本 "run/validated/endurance/report.md") · [前进与倒车实录](Restore.md#验收报告与样本 "run/validated/endurance/v2-drive.mp4") · [坡道往返与停车](Restore.md#验收报告与样本 "run/validated/round-trip/report.md") · [V2 颠簸路往返实录](Restore.md#验收报告与样本 "run/validated/round-trip/v2-return.mp4") · [运动时的内存](Restore.md#验收报告与样本 "run/validated/moving/memory/report.md")
 
 驾驶模式使用窗口实时收到的按键指令，测试结果单独列出。指令只发往本次创建并且核对了进程号的窗口。驾驶记录中的固定窗口字段对应标准轨迹，驾驶跟踪比较采用实测按键时刻及原始速度和偏航指令。
 
@@ -126,9 +126,9 @@ ctest --test-dir build-ui -R Gamepad --output-on-failure
 
 ## 小球在不同路面上的表现
 
-[按球距和车速查询实测点](../run/validated/center.html) 汇总了正式批次中 2,464 局越障数据。可以把希望保持的半径设为 15、30 或 50 mm，查看各挡最坏峰值，点击单元格核对每次实测。期望半径仅用于浏览，所有通过和失败仍按原来的验收条件统计。
+[按球距和车速查询实测点](Restore.md#验收报告与样本 "run/validated/center.html") 汇总了正式批次中 2,464 局越障数据。可以把希望保持的半径设为 15、30 或 50 mm，查看各挡最坏峰值，点击单元格核对每次实测。期望半径仅用于浏览，所有通过和失败仍按原来的验收条件统计。
 
-[正式 4,502 局报告](../run/terrain/delivery/report.md) · [逐档极限](../run/terrain/delivery/limits.md) · [附加 448 局位置对照](../run/terrain/delivery-phase/index.html) · [冲击和位置分析](../run/validated/contact-delivery/report.md)
+[正式 4,502 局报告](Restore.md#验收报告与样本 "run/terrain/delivery/report.md") · [逐档极限](Restore.md#验收报告与样本 "run/terrain/delivery/limits.md") · [附加 448 局位置对照](Restore.md#验收报告与样本 "run/terrain/delivery-phase/index.html") · [冲击和位置分析](Restore.md#验收报告与样本 "run/validated/contact-delivery/report.md")
 
 下表为 1.2 m/s 的代表局。使用两版相同的初始状态和路面，完整越过指定障碍。球距按托盘坐标系的平面距离计算。
 
@@ -162,9 +162,9 @@ ctest --test-dir build-ui -R Gamepad --output-on-failure
 
 ## 哪些情况会失败
 
-**计入极限工况，两版合计 4,336/5,238 通过。** 其中 V1 为 2,174/2,619，V2 为 2,162/2,619。相比原来的自适应控制，新增 152 局通过，原先通过的 4,184 局都保留。轨迹越出地图的局数由 106 降为 0。902 局失败中，98 局因车体触地、221 局因碰框、197 局因倾角超限而提前结束。其余 386 局跑满 16 s，但球距、速度、偏航或驶过指定路段的要求至少有一项未达标。逐局变化见 [恢复控制对照](../run/validated/recovery/report.md)。
+**计入极限工况，两版合计 4,336/5,238 通过。** 其中 V1 为 2,174/2,619，V2 为 2,162/2,619。相比原来的自适应控制，新增 152 局通过，原先通过的 4,184 局都保留。轨迹越出地图的局数由 106 降为 0。902 局失败中，98 局因车体触地、221 局因碰框、197 局因倾角超限而提前结束。其余 386 局跑满 16 s，但球距、速度、偏航或驶过指定路段的要求至少有一项未达标。逐局变化见 [恢复控制对照](Restore.md#验收报告与样本 "run/validated/recovery/report.md")。
 
-例如 [3 m/s 左轮过 40 mm 深坑](../run/terrain/delivery/index.html#limits/pit-40-left-v3-l0.24) 时，恢复后两版的球距峰值为 77.95 / 81.45 mm，均小于 100 mm 门槛。而 [同速度左轮撞 10 mm 直角凸台](../run/terrain/delivery/index.html#sharp/step-10-left-v3) 仍然都会碰框。实际车轮的入射速度、接触边缘和失载时间都很重要。
+例如 [3 m/s 左轮过 40 mm 深坑](Restore.md#验收报告与样本 "run/terrain/delivery/index.html#limits/pit-40-left-v3-l0.24") 时，恢复后两版的球距峰值为 77.95 / 81.45 mm，均小于 100 mm 门槛。而 [同速度左轮撞 10 mm 直角凸台](Restore.md#验收报告与样本 "run/terrain/delivery/index.html#sharp/step-10-left-v3") 仍然都会碰框。实际车轮的入射速度、接触边缘和失载时间都很重要。
 
 每版 567 局包括常规 60、复合动作 29、高度与立柱 48、初始状态及传感扰动 160、步长与空间网格 70、独立种子 200。两版全部通过，V1 / V2 每局球距 RMS 均值为 5.911 / 4.886 mm，最坏峰值为 61.91 / 72.37 mm。正式批次再计入下表所有压力档，分别通过 1,858/2,251 和 1,848/2,251。测试点是人工选取的离散组合，不能折算成现实道路上的成功概率。
 
@@ -180,7 +180,7 @@ ctest --test-dir build-ui -R Gamepad --output-on-failure
 
 ### 1.2 m/s 时，下一档会怎样
 
-取 [逐挡极限实测](../run/terrain/delivery/limits.md) 中两版从最低档起连续通过的最高测试点。车辆高 830 mm、固定立柱质量、默认位置和初态，凸台和槽使用高度场。表中尺寸是实测离散点，不能作为实车安全限值。轮胎可同时接触窄槽两边，凹坑截面也会影响轮心实际下落的距离。
+取 [逐挡极限实测](Restore.md#验收报告与样本 "run/terrain/delivery/limits.md") 中两版从最低档起连续通过的最高测试点。车辆高 830 mm、固定立柱质量、默认位置和初态，凸台和槽使用高度场。表中尺寸是实测离散点，不能作为实车安全限值。轮胎可同时接触窄槽两边，凹坑截面也会影响轮心实际下落的距离。
 
 | 地形 | 两版连续通过至 | 紧接着的实测点 |
 |---|---:|---|
@@ -202,11 +202,11 @@ ctest --test-dir build-ui -R Gamepad --output-on-failure
 
 恢复控制的 2,619 局 V2 路测共 3,932,077 个 100 Hz 周期，采用 3,907,784 个预测结果，占 99.38%。同步计算没有无解或无效输出。首次提交后等待 2,619 拍。3,383 拍为启动时尚无有效球位，16,278 拍为观测有效但保护限制，148 拍同时有观测失效和保护。恢复时另有 1,865 拍标为过期，均可追溯到上一拍未提交。同步计算不按真实时间超时，实时预算另见 M5。
 
-例如 [右轮过 10 mm 凸台](../run/terrain/delivery/index.html#nominal/step-10-right-v1.2) 的 5.580～5.600 s，两轴观测有效，横滚关节测速超过 2 rad/s。该段暂停提交预测，5.610 s 重新提交，5.620 s 采用新解。控制器保留平衡内环和公共限幅。详见 [保护前后 41 个周期](../run/validated/forecast/guard.csv)、[分组结果](../run/validated/forecast/summary.json)、[逐局核对](../run/validated/forecast/cycles.csv)。
+例如 [右轮过 10 mm 凸台](Restore.md#验收报告与样本 "run/terrain/delivery/index.html#nominal/step-10-right-v1.2") 的 5.580～5.600 s，两轴观测有效，横滚关节测速超过 2 rad/s。该段暂停提交预测，5.610 s 重新提交，5.620 s 采用新解。控制器保留平衡内环和公共限幅。详见 [保护前后 41 个周期](Restore.md#验收报告与样本 "run/validated/forecast/guard.csv")、[分组结果](Restore.md#验收报告与样本 "run/validated/forecast/summary.json")、[逐局核对](Restore.md#验收报告与样本 "run/validated/forecast/cycles.csv")。
 
 ## 换用新尺寸、位置与传感噪声
 
-[原控制](../run/terrain/transfer-old/report.md) · [恢复控制](../run/terrain/transfer-new/report.md) · [逐局查看](../run/terrain/transfer-new/index.html) · [预先固定的输入](../run/course/transfer-plan.json)
+[原控制](Restore.md#验收报告与样本 "run/terrain/transfer-old/report.md") · [恢复控制](Restore.md#验收报告与样本 "run/terrain/transfer-new/report.md") · [逐局查看](Restore.md#验收报告与样本 "run/terrain/transfer-new/index.html") · [预先固定的输入](Restore.md#验收报告与样本 "run/course/transfer-plan.json")
 
 控制参数固定后，单独运行 72 组未参与选择的条件，每组分别跑 1 ms 和 0.5 ms，每版 144 局。包含 8 或 12 mm 的高度场和直角凸台、凹槽，16 或 24 mm 凹坑，以及 6° 和 14° 的连续上下坡。种子 3600～3671，叠加初态与传感扰动。原控制共通过 231/288，恢复控制通过 239/288，原先通过的全部保留。越界 6 → 0，提前终止 39 → 25。仍有 20 局碰框，5 局倾角超限，另有 24 局跑满但未过。
 
@@ -219,7 +219,7 @@ ctest --test-dir build-ui -R Gamepad --output-on-failure
 | 2.3 | 8/12 | 7/12 |
 | 2.7 | 7/12 | 6/12 |
 
-V1 共 59/72 组两步长均通过，V2 为 58/72。另有 1 / 4 组只在 0.5 ms 通过。1.75 m/s 时，两版都在 [右轮过 12 mm 凸台](../run/terrain/transfer-new/index.html#transfer/step-12-right-v1.75-l0.27-seed3625-dt1) 超出速度门槛。四次试验球距峰值 68.9～81.4 mm，车速平均绝对误差达 0.150～0.154 m/s。速度档之间还改变了位置、尺寸和扰动，不能据此推导普适的最高车速。
+V1 共 59/72 组两步长均通过，V2 为 58/72。另有 1 / 4 组只在 0.5 ms 通过。1.75 m/s 时，两版都在 [右轮过 12 mm 凸台](Restore.md#验收报告与样本 "run/terrain/transfer-new/index.html#transfer/step-12-right-v1.75-l0.27-seed3625-dt1") 超出速度门槛。四次试验球距峰值 68.9～81.4 mm，车速平均绝对误差达 0.150～0.154 m/s。速度档之间还改变了位置、尺寸和扰动，不能据此推导普适的最高车速。
 
 ### 机械载荷仍有风险
 
@@ -236,16 +236,16 @@ V1 共 59/72 组两步长均通过，V2 为 58/72。另有 1 / 4 组只在 0.5 m
 
 | 批次 | 独立复算 | 重新积分 | 逐局对照 |
 |---|---|---|---|
-| 恢复控制，正式 4,502 局 | [77,625,353 步](../run/terrain/delivery/verification.json) | [含 796 局失败](../run/validated/delivery-replay/summary.json) | [匹配记录](../run/validated/delivery-replay/matches.csv) |
-| 恢复控制，位置 448 局 | [7,168,000 步](../run/terrain/delivery-phase/verification.json) | [含 57 局失败](../run/validated/delivery-phase-replay/summary.json) | [匹配记录](../run/validated/delivery-phase-replay/matches.csv) |
-| 恢复控制，新条件 288 局 | [6,544,603 步](../run/terrain/transfer-new/verification.json) | [含 49 局失败](../run/validated/transfer-new-replay/summary.json) | [匹配记录](../run/validated/transfer-new-replay/matches.csv) |
-| 原控制，正式 4,502 局 | [76,274,742 步](../run/terrain/release/verification.json) | [含 917 局失败](../run/validated/legacy-release/summary.json) | [匹配记录](../run/validated/legacy-release/matches.csv) |
-| 原控制，位置 448 局 | [7,127,217 步](../run/terrain/phase/verification.json) | [含 80 局失败](../run/validated/legacy-phase/summary.json) | [匹配记录](../run/validated/legacy-phase/matches.csv) |
-| 原控制，新条件 288 局 | [6,368,193 步](../run/terrain/transfer-old/verification.json) | [含 57 局失败](../run/validated/transfer-old-replay/summary.json) | [匹配记录](../run/validated/transfer-old-replay/matches.csv) |
+| 恢复控制，正式 4,502 局 | [77,625,353 步](Restore.md#验收报告与样本 "run/terrain/delivery/verification.json") | [含 796 局失败](Restore.md#验收报告与样本 "run/validated/delivery-replay/summary.json") | [匹配记录](Restore.md#验收报告与样本 "run/validated/delivery-replay/matches.csv") |
+| 恢复控制，位置 448 局 | [7,168,000 步](Restore.md#验收报告与样本 "run/terrain/delivery-phase/verification.json") | [含 57 局失败](Restore.md#验收报告与样本 "run/validated/delivery-phase-replay/summary.json") | [匹配记录](Restore.md#验收报告与样本 "run/validated/delivery-phase-replay/matches.csv") |
+| 恢复控制，新条件 288 局 | [6,544,603 步](Restore.md#验收报告与样本 "run/terrain/transfer-new/verification.json") | [含 49 局失败](Restore.md#验收报告与样本 "run/validated/transfer-new-replay/summary.json") | [匹配记录](Restore.md#验收报告与样本 "run/validated/transfer-new-replay/matches.csv") |
+| 原控制，正式 4,502 局 | [76,274,742 步](Restore.md#验收报告与样本 "run/terrain/release/verification.json") | [含 917 局失败](Restore.md#验收报告与样本 "run/validated/legacy-release/summary.json") | [匹配记录](Restore.md#验收报告与样本 "run/validated/legacy-release/matches.csv") |
+| 原控制，位置 448 局 | [7,127,217 步](Restore.md#验收报告与样本 "run/terrain/phase/verification.json") | [含 80 局失败](Restore.md#验收报告与样本 "run/validated/legacy-phase/summary.json") | [匹配记录](Restore.md#验收报告与样本 "run/validated/legacy-phase/matches.csv") |
+| 原控制，新条件 288 局 | [6,368,193 步](Restore.md#验收报告与样本 "run/terrain/transfer-old/verification.json") | [含 57 局失败](Restore.md#验收报告与样本 "run/validated/transfer-old-replay/summary.json") | [匹配记录](Restore.md#验收报告与样本 "run/validated/transfer-old-replay/matches.csv") |
 
-完整发布的无窗口与图形构建分别通过 64、65 项 CTest。独立控制核心通过 9 项。Clang 的地址与未定义行为检查通过 56 项，另测两版在 1 和 0.5 ms 时以 3 m/s 过 40 mm 左轮坑。程序分配拦截的 8 项由常规构建覆盖。命令、目录及失败处理历史见源码包的 `STATUS.md`、`docs/Roads.md`。
+v2.0.0 发布时，无窗口与图形构建分别通过 64、65 项 CTest。独立控制核心通过 9 项。Clang 的地址与未定义行为检查通过 56 项，另测两版在 1 和 0.5 ms 时以 3 m/s 过 40 mm 左轮坑。程序分配拦截的 8 项由常规构建覆盖。命令、目录及失败处理历史见源码包的 `STATUS.md`、`docs/Roads.md`。
 
-配套证据含 [36 局路测样本](../run/validated/final-samples/matches.json) 和 [8 局额外驾驶记录](../run/validated/drive-samples/matches.json)。在本机构建后，前两条命令可按时间戳播放真实记录，第三条对单局重新积分。最后两条批量核对两组的物理记录与 MPC 周期。使用尚不存在的输出目录。验收结论以动力学仿真和完整评分为准。
+配套证据含 [36 局路测样本](Restore.md#验收报告与样本 "run/validated/final-samples/matches.json") 和 [8 局额外驾驶记录](Restore.md#验收报告与样本 "run/validated/drive-samples/matches.json")。在本机构建后，前两条命令可按时间戳播放真实记录，第三条对单局重新积分。最后两条批量核对两组的物理记录与 MPC 周期。使用尚不存在的输出目录。验收结论以动力学仿真和完整评分为准。
 
 ~~~bash
 ./build-ui/traybot replay --run run/terrain/delivery/routes/v2/route-10-both-v1.2-l6-g8 --speed 1

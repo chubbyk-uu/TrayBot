@@ -5,13 +5,42 @@
 #include <gtest/gtest.h>
 using namespace traybot;
 
-TEST(Gamepad, CameraIsIndependentOfDriving) {
-    ASSERT_EQ(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER), 0) << SDL_GetError();
-    int id = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
+class Gamepad : public ::testing::Test {
+  protected:
+    int id = -1;
+    SDL_Joystick *stick = nullptr;
+    bool initialized = false;
+
+    void attach() {
+        id = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
                                        SDL_CONTROLLER_BUTTON_MAX, 0);
-    ASSERT_GE(id, 0) << SDL_GetError();
-    auto *stick = SDL_JoystickOpen(id);
-    ASSERT_NE(stick, nullptr);
+        ASSERT_GE(id, 0) << SDL_GetError();
+        stick = SDL_JoystickOpen(id);
+        ASSERT_NE(stick, nullptr) << SDL_GetError();
+    }
+    int detach() {
+        if (stick)
+            SDL_JoystickClose(stick);
+        stick = nullptr;
+        int result = SDL_JoystickDetachVirtual(id);
+        if (result == 0)
+            id = -1;
+        return result;
+    }
+    void SetUp() override {
+        initialized = SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;
+        ASSERT_TRUE(initialized) << SDL_GetError();
+        attach();
+    }
+    void TearDown() override {
+        if (id >= 0)
+            EXPECT_EQ(detach(), 0);
+        if (initialized)
+            SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
+    }
+};
+
+TEST_F(Gamepad, CameraIsIndependentOfDriving) {
     Pad pad(true, id);
     Params p;
     p.vNom = 1.9;
@@ -80,17 +109,15 @@ TEST(Gamepad, CameraIsIndependentOfDriving) {
     button(SDL_CONTROLLER_BUTTON_RIGHTSTICK, false);
     frames(5);
     auto angle = v.azimuth;
-    SDL_JoystickClose(stick);
-    ASSERT_EQ(SDL_JoystickDetachVirtual(id), 0);
+    ASSERT_EQ(detach(), 0);
     auto disconnected = pad.sample();
     EXPECT_FALSE(disconnected.drive.connected);
     v.updateCamera(disconnected, .02);
     EXPECT_EQ(v.azimuth, angle);
     EXPECT_EQ(v.cameraRates, (std::array<double, 3>{}));
-    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }
 
-TEST(Gamepad, CameraTimingAndLimits) {
+TEST(Camera, TimingAndLimits) {
     Params p;
     for (int fps : {30, 60, 120}) {
         VisualState v(p);
@@ -126,13 +153,7 @@ TEST(Gamepad, CameraTimingAndLimits) {
     }
 }
 
-TEST(Gamepad, VirtualControllerAndDisconnect) {
-    ASSERT_EQ(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER), 0) << SDL_GetError();
-    int id = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
-                                       SDL_CONTROLLER_BUTTON_MAX, 0);
-    ASSERT_GE(id, 0) << SDL_GetError();
-    auto *stick = SDL_JoystickOpen(id);
-    ASSERT_NE(stick, nullptr);
+TEST_F(Gamepad, VirtualControllerAndDisconnect) {
     Pad pad(true, id);
     auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
     Model model(d, Fixture::Free);
@@ -157,8 +178,7 @@ TEST(Gamepad, VirtualControllerAndDisconnect) {
             ASSERT_EQ(SDL_JoystickSetVirtualAxis(stick, SDL_CONTROLLER_AXIS_LEFTX, -32768), 0);
         }
         if (t == 5000000) {
-            SDL_JoystickClose(stick);
-            ASSERT_EQ(SDL_JoystickDetachVirtual(id), 0);
+            ASSERT_EQ(detach(), 0);
         }
         if (d.p.rate.at(t).outer) {
             Device device = pad.sample().drive;
@@ -183,24 +203,15 @@ TEST(Gamepad, VirtualControllerAndDisconnect) {
     std::cout << "virtual SDL input, peak speed " << peakV << ", peak yaw " << peakYaw
               << ", final speed MAE " << score.stop.mean() << ", max radius mm "
               << 1000 * score.rad.maximum << '\n';
-    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }
 
-TEST(Gamepad, ReconnectAfterDetach) {
-    ASSERT_EQ(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER), 0);
-    auto attach = [] {
-        return SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
-                                         SDL_CONTROLLER_BUTTON_MAX, 0);
-    };
-    int index = attach();
-    ASSERT_GE(index, 0);
-    Pad pad(true, index);
+TEST_F(Gamepad, ReconnectAfterDetach) {
+    Pad pad(true, id);
     EXPECT_TRUE(pad.sample().drive.connected);
-    ASSERT_EQ(SDL_JoystickDetachVirtual(index), 0);
+    const int first = id;
+    ASSERT_EQ(detach(), 0);
     EXPECT_FALSE(pad.sample().drive.connected);
-    int replacement = attach();
-    ASSERT_EQ(replacement, index);
+    ASSERT_NO_FATAL_FAILURE(attach());
+    ASSERT_EQ(id, first);
     EXPECT_TRUE(pad.sample().drive.connected);
-    ASSERT_EQ(SDL_JoystickDetachVirtual(replacement), 0);
-    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }

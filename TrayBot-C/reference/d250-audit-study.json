@@ -1,0 +1,1555 @@
+{
+  "hardware": "d250",
+  "wheel_Nm": 8,
+  "controller": "mpc21",
+  "sensor_version": 2,
+  "reference_commit": "c9833b5",
+  "original": {
+    "before": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+    "after": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+    "changes": {
+      "model_sha256": 0,
+      "replay_sha256": 0,
+      "end": 0,
+      "issues": 0,
+      "pass": 0,
+      "ball_rms_mm": 0,
+      "ball_peak_mm": 0,
+      "speed_mae": 0,
+      "yaw_mae": 0,
+      "stop_mae": 0,
+      "local_speed_mae": 2611,
+      "local_yaw_mae": 2611,
+      "local_speed_min": 0,
+      "local_speed_max": 0
+    },
+    "rows": 2619,
+    "passed": 2383,
+    "regular": 567,
+    "regular_passed": 567,
+    "changed_ids": []
+  },
+  "identification": [
+    {
+      "trajectory": "base-classical/low",
+      "yaw_tracking": 0.014753433186478458,
+      "yaw_delta": 1.0377289985664737,
+      "yaw_hold_rms": 0.0047791681606303435,
+      "yaw_one_step_rms": 0.00088973969872845,
+      "pitch_tracking_rms_rad": 0.0003670607908187996,
+      "yaw_gyro_rms": 0.0002843287698910026
+    },
+    {
+      "trajectory": "base-mpc21/low",
+      "yaw_tracking": 0.012814106148346894,
+      "yaw_delta": 1.0324092468232764,
+      "yaw_hold_rms": 0.004764865130652043,
+      "yaw_one_step_rms": 0.000869886903997561,
+      "pitch_tracking_rms_rad": 0.00045406275167085965,
+      "yaw_gyro_rms": 0.000284006263994458
+    },
+    {
+      "trajectory": "d250-classical/low",
+      "yaw_tracking": 0.013338269498287026,
+      "yaw_delta": 1.022647626449364,
+      "yaw_hold_rms": 0.004757189098359628,
+      "yaw_one_step_rms": 0.0008081891948278198,
+      "pitch_tracking_rms_rad": 0.00040520546710476026,
+      "yaw_gyro_rms": 0.0002824973983687158
+    },
+    {
+      "trajectory": "d250-mpc21/low",
+      "yaw_tracking": 0.011522401140732044,
+      "yaw_delta": 1.0203350839246381,
+      "yaw_hold_rms": 0.004733914327443774,
+      "yaw_one_step_rms": 0.0008071918983423909,
+      "pitch_tracking_rms_rad": 0.0004913437338910699,
+      "yaw_gyro_rms": 0.0002814758742173701
+    },
+    {
+      "trajectory": "d280-classical/low",
+      "yaw_tracking": 0.010656599244900549,
+      "yaw_delta": 1.010695994124815,
+      "yaw_hold_rms": 0.004734282178000488,
+      "yaw_one_step_rms": 0.0007580781095483168,
+      "pitch_tracking_rms_rad": 0.000459736836703152,
+      "yaw_gyro_rms": 0.00028038756973638654
+    },
+    {
+      "trajectory": "d280-mpc21/low",
+      "yaw_tracking": 0.009609332160918633,
+      "yaw_delta": 1.0096635944226808,
+      "yaw_hold_rms": 0.0047590698316939345,
+      "yaw_one_step_rms": 0.000766863931720488,
+      "pitch_tracking_rms_rad": 0.0005447714775604615,
+      "yaw_gyro_rms": 0.0002824386366251339
+    },
+    {
+      "trajectory": "base-classical/nominal",
+      "yaw_tracking": 0.017375351108020565,
+      "yaw_delta": 1.052275238404526,
+      "yaw_hold_rms": 0.004818020867276133,
+      "yaw_one_step_rms": 0.000847875276580501,
+      "pitch_tracking_rms_rad": 0.0007242999700435007,
+      "yaw_gyro_rms": 0.0002863542682357645
+    },
+    {
+      "trajectory": "base-mpc21/nominal",
+      "yaw_tracking": 0.01585475207871203,
+      "yaw_delta": 1.0485246507344674,
+      "yaw_hold_rms": 0.0047815598058924364,
+      "yaw_one_step_rms": 0.0008255213432679849,
+      "pitch_tracking_rms_rad": 0.0007651469838142484,
+      "yaw_gyro_rms": 0.0002854284657272177
+    },
+    {
+      "trajectory": "d250-classical/nominal",
+      "yaw_tracking": 0.013648336960010634,
+      "yaw_delta": 1.034011533721837,
+      "yaw_hold_rms": 0.004794961854579892,
+      "yaw_one_step_rms": 0.000755068234095739,
+      "pitch_tracking_rms_rad": 0.0008402457233843107,
+      "yaw_gyro_rms": 0.00028449476261936793
+    },
+    {
+      "trajectory": "d250-mpc21/nominal",
+      "yaw_tracking": 0.01242689436483138,
+      "yaw_delta": 1.033607727370582,
+      "yaw_hold_rms": 0.004786301165639724,
+      "yaw_one_step_rms": 0.0007519148735328398,
+      "pitch_tracking_rms_rad": 0.0009014497642690013,
+      "yaw_gyro_rms": 0.0002848894820280045
+    },
+    {
+      "trajectory": "d280-classical/nominal",
+      "yaw_tracking": 0.008666983479034525,
+      "yaw_delta": 1.0229979809994485,
+      "yaw_hold_rms": 0.004776186534419229,
+      "yaw_one_step_rms": 0.0007225945146037192,
+      "pitch_tracking_rms_rad": 0.0009778768287711768,
+      "yaw_gyro_rms": 0.0002825490142041908
+    },
+    {
+      "trajectory": "d280-mpc21/nominal",
+      "yaw_tracking": 0.008304272695956011,
+      "yaw_delta": 1.0237950941113294,
+      "yaw_hold_rms": 0.004806840895252524,
+      "yaw_one_step_rms": 0.0007412290194042199,
+      "pitch_tracking_rms_rad": 0.0010140310121934807,
+      "yaw_gyro_rms": 0.00028587172150090637
+    }
+  ],
+  "paired": {
+    "observer": {
+      "model": "observer",
+      "baseline_sha256": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+      "jobs": 708,
+      "manifest": "8b49f2a27aec25cf3a700ce6c1df0886679c4c20337868b356b0fafd743c4d9f",
+      "all": {
+        "count": 708,
+        "old": 672,
+        "passed": 672,
+        "shared": 670,
+        "ball_rms_mm": [
+          4.244670142075327,
+          4.250665103105749
+        ],
+        "ball_peak_mm": [
+          22.275490200012214,
+          22.43057505847221
+        ],
+        "speed_mae": [
+          0.03333346244896401,
+          0.03328890259083402
+        ],
+        "yaw_mae": [
+          0.008581101142949974,
+          0.008507080608245588
+        ]
+      },
+      "evidence_sha256": "7c890e044bb291245b77c5f6c3462488702a1864b1915c4547c5359c9bc79d50",
+      "turn": {
+        "count": 92,
+        "old": 90,
+        "passed": 90,
+        "shared": 90,
+        "ball_rms_mm": [
+          2.836941770749067,
+          2.8341233007288578
+        ],
+        "ball_peak_mm": [
+          13.23193997677721,
+          13.239147222474648
+        ],
+        "speed_mae": [
+          0.009267616625449303,
+          0.009266327680420978
+        ],
+        "yaw_mae": [
+          0.012739074149589137,
+          0.012701133006060987
+        ]
+      },
+      "grade": {
+        "count": 280,
+        "old": 258,
+        "passed": 258,
+        "shared": 258,
+        "ball_rms_mm": [
+          3.379302672157346,
+          3.4041590821427388
+        ],
+        "ball_peak_mm": [
+          16.06921877789814,
+          16.216512221769776
+        ],
+        "speed_mae": [
+          0.03306524687488765,
+          0.03305480189835591
+        ],
+        "yaw_mae": [
+          0.005001901933445399,
+          0.005004846407410952
+        ]
+      },
+      "steep": {
+        "count": 48,
+        "old": 29,
+        "passed": 29,
+        "shared": 29,
+        "ball_rms_mm": [
+          7.874464156822931,
+          8.138822915765678
+        ],
+        "ball_peak_mm": [
+          35.32007348619024,
+          37.008435773301116
+        ],
+        "speed_mae": [
+          0.06063564153975481,
+          0.06061128378717694
+        ],
+        "yaw_mae": [
+          0.008868816676486226,
+          0.008834661140325566
+        ]
+      },
+      "route": {
+        "count": 108,
+        "old": 102,
+        "passed": 102,
+        "shared": 100,
+        "ball_rms_mm": [
+          5.657520813382924,
+          5.658929904381833
+        ],
+        "ball_peak_mm": [
+          30.561041919725803,
+          30.789529795314596
+        ],
+        "speed_mae": [
+          0.05704855622137746,
+          0.05712315685509723
+        ],
+        "yaw_mae": [
+          0.026291232304518863,
+          0.025961888801386404
+        ]
+      },
+      "transfer": {
+        "count": 344,
+        "old": 337,
+        "passed": 338,
+        "shared": 337,
+        "ball_rms_mm": [
+          4.994896713092322,
+          4.9913735807723585
+        ],
+        "ball_peak_mm": [
+          28.32914698056456,
+          28.493971693871302
+        ],
+        "speed_mae": [
+          0.03219013654821004,
+          0.03208390783306834
+        ],
+        "yaw_mae": [
+          0.00656405724161682,
+          0.006401205001525828
+        ]
+      },
+      "gained": [
+        "delivery/routes/v2/route-20-both-v2-l6-g16",
+        "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+      ],
+      "lost": [
+        "delivery/routes/v2/route-10-both-v0.8-l4-g16",
+        "delivery/routes/v2/route-20-both-v2-l6-g12"
+      ],
+      "changed": [
+        "delivery/routes/v2/route-10-both-v0.8-l4-g16",
+        "delivery/routes/v2/route-20-both-v2-l6-g12",
+        "delivery/routes/v2/route-20-both-v2-l6-g16",
+        "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+      ],
+      "differences": [
+        {
+          "id": "delivery/routes/v2/route-10-both-v0.8-l4-g16",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            19.057723650959947,
+            18.2483351683229
+          ]
+        },
+        {
+          "id": "delivery/routes/v2/route-20-both-v2-l6-g12",
+          "previous": "",
+          "current": "yaw_mae",
+          "peak_mm": [
+            44.44650708645837,
+            38.04751246758764
+          ]
+        },
+        {
+          "id": "delivery/routes/v2/route-20-both-v2-l6-g16",
+          "previous": "yaw_mae",
+          "current": "",
+          "peak_mm": [
+            52.956924020477416,
+            45.258779109968124
+          ]
+        },
+        {
+          "id": "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            34.56681437594255,
+            33.12196374015438
+          ]
+        }
+      ]
+    },
+    "gradient": {
+      "model": "gradient",
+      "baseline_sha256": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+      "jobs": 708,
+      "manifest": "c5257e38287b517a034281973c736745b7c829c31417287d353f9ffd3d5b05ac",
+      "all": {
+        "count": 708,
+        "old": 672,
+        "passed": 673,
+        "shared": 672,
+        "ball_rms_mm": [
+          4.251507154255629,
+          4.248518769264686
+        ],
+        "ball_peak_mm": [
+          22.303694441585716,
+          22.285015041352743
+        ],
+        "speed_mae": [
+          0.03351737151332816,
+          0.03351739049154463
+        ],
+        "yaw_mae": [
+          0.008695484492673758,
+          0.008827871314685504
+        ]
+      },
+      "evidence_sha256": "04bb2142232a83b60e82d33e4dbde86e765e776c93ef2164876d2e0add3c0f7c",
+      "turn": {
+        "count": 92,
+        "old": 90,
+        "passed": 90,
+        "shared": 90,
+        "ball_rms_mm": [
+          2.836941770749067,
+          2.836941770749067
+        ],
+        "ball_peak_mm": [
+          13.23193997677721,
+          13.23193997677721
+        ],
+        "speed_mae": [
+          0.009267616625449303,
+          0.009267616625449303
+        ],
+        "yaw_mae": [
+          0.012739074149589137,
+          0.012739074149589137
+        ]
+      },
+      "grade": {
+        "count": 280,
+        "old": 258,
+        "passed": 258,
+        "shared": 258,
+        "ball_rms_mm": [
+          3.379302672157346,
+          3.379261550054558
+        ],
+        "ball_peak_mm": [
+          16.06921877789814,
+          16.069429093512117
+        ],
+        "speed_mae": [
+          0.03306524687488765,
+          0.033065246876547036
+        ],
+        "yaw_mae": [
+          0.005001901933445399,
+          0.0050037917582712275
+        ]
+      },
+      "steep": {
+        "count": 48,
+        "old": 29,
+        "passed": 29,
+        "shared": 29,
+        "ball_rms_mm": [
+          7.874464156822931,
+          7.876057921839164
+        ],
+        "ball_peak_mm": [
+          35.32007348619024,
+          35.3200885628901
+        ],
+        "speed_mae": [
+          0.06063564153975481,
+          0.06063564155451766
+        ],
+        "yaw_mae": [
+          0.008868816676486226,
+          0.008883989977000071
+        ]
+      },
+      "route": {
+        "count": 108,
+        "old": 102,
+        "passed": 103,
+        "shared": 102,
+        "ball_rms_mm": [
+          5.674861703996137,
+          5.656454911245794
+        ],
+        "ball_peak_mm": [
+          30.584396301078417,
+          30.460800042402315
+        ],
+        "speed_mae": [
+          0.057795190571454755,
+          0.05779529386731169
+        ],
+        "yaw_mae": [
+          0.02669755925247223,
+          0.027565521801180617
+        ]
+      },
+      "transfer": {
+        "count": 344,
+        "old": 337,
+        "passed": 337,
+        "shared": 337,
+        "ball_rms_mm": [
+          4.994896713092322,
+          4.995423828112831
+        ],
+        "ball_peak_mm": [
+          28.32914698056456,
+          28.31952712753899
+        ],
+        "speed_mae": [
+          0.03219013654821004,
+          0.03219014308162702
+        ],
+        "yaw_mae": [
+          0.00656405724161682,
+          0.006581897891163904
+        ]
+      },
+      "gained": [
+        "delivery/routes/v2/route-20-both-v2-l6-g16"
+      ],
+      "lost": [],
+      "changed": [
+        "delivery/routes/v2/route-20-both-v2-l6-g16"
+      ],
+      "differences": [
+        {
+          "id": "delivery/routes/v2/route-20-both-v2-l6-g16",
+          "previous": "yaw_mae",
+          "current": "",
+          "peak_mm": [
+            52.956924020477416,
+            59.12997890497165
+          ]
+        }
+      ]
+    },
+    "impact": {
+      "model": "impact",
+      "baseline_sha256": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+      "jobs": 708,
+      "manifest": "f660bacc92f1092fb496aec667c51cad8f47096d11ebccb1e776df80db1869d4",
+      "all": {
+        "count": 708,
+        "old": 672,
+        "passed": 675,
+        "shared": 670,
+        "ball_rms_mm": [
+          4.235257455125946,
+          4.045663613879619
+        ],
+        "ball_peak_mm": [
+          22.236136005772725,
+          20.508693747406998
+        ],
+        "speed_mae": [
+          0.03334740086179265,
+          0.03314943805116412
+        ],
+        "yaw_mae": [
+          0.008527037550716739,
+          0.008635609610769038
+        ]
+      },
+      "evidence_sha256": "6b19ecc5fd1a54ed9a137672856c4a87d6f735876dc3eda6b7ea061bd327dc91",
+      "turn": {
+        "count": 92,
+        "old": 90,
+        "passed": 90,
+        "shared": 90,
+        "ball_rms_mm": [
+          2.836941770749067,
+          2.8383021683887995
+        ],
+        "ball_peak_mm": [
+          13.23193997677721,
+          13.267230929494271
+        ],
+        "speed_mae": [
+          0.009267616625449303,
+          0.009332494858722023
+        ],
+        "yaw_mae": [
+          0.012739074149589137,
+          0.012710203752288063
+        ]
+      },
+      "grade": {
+        "count": 280,
+        "old": 258,
+        "passed": 258,
+        "shared": 258,
+        "ball_rms_mm": [
+          3.379302672157346,
+          3.3364371698318096
+        ],
+        "ball_peak_mm": [
+          16.06921877789814,
+          15.670538638252383
+        ],
+        "speed_mae": [
+          0.03306524687488765,
+          0.03306383136819276
+        ],
+        "yaw_mae": [
+          0.005001901933445399,
+          0.0049379169278556
+        ]
+      },
+      "steep": {
+        "count": 48,
+        "old": 29,
+        "passed": 29,
+        "shared": 29,
+        "ball_rms_mm": [
+          7.874464156822931,
+          7.779545523952033
+        ],
+        "ball_peak_mm": [
+          35.32007348619024,
+          34.94723758763497
+        ],
+        "speed_mae": [
+          0.06063564153975481,
+          0.060629923333876214
+        ],
+        "yaw_mae": [
+          0.008868816676486226,
+          0.00847561578335685
+        ]
+      },
+      "route": {
+        "count": 108,
+        "old": 102,
+        "passed": 102,
+        "shared": 100,
+        "ball_rms_mm": [
+          5.594455810822074,
+          4.929656429327504
+        ],
+        "ball_peak_mm": [
+          30.297368818321242,
+          23.420818895133774
+        ],
+        "speed_mae": [
+          0.05714194358732933,
+          0.05701453415419616
+        ],
+        "yaw_mae": [
+          0.025929006236556185,
+          0.027368798527627525
+        ]
+      },
+      "transfer": {
+        "count": 344,
+        "old": 337,
+        "passed": 340,
+        "shared": 337,
+        "ball_rms_mm": [
+          4.994896713092322,
+          4.739478507649766
+        ],
+        "ball_peak_mm": [
+          28.32914698056456,
+          26.170604653329605
+        ],
+        "speed_mae": [
+          0.03219013654821004,
+          0.03180119053114169
+        ],
+        "yaw_mae": [
+          0.00656405724161682,
+          0.006755433174387844
+        ]
+      },
+      "gained": [
+        "delivery/routes/v2/route-20-both-v1.6-l6-g12",
+        "delivery/routes/v2/route-20-both-v1.6-l6-g16",
+        "transfer-new/transfer/v2/step-12-left-v2.7-l0.27-seed3660-dt0.5",
+        "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3664-dt1",
+        "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3664-dt0.5"
+      ],
+      "lost": [
+        "delivery/routes/v2/route-20-both-v2-l6-g4",
+        "delivery/routes/v2/route-20-both-v2-l6-g12"
+      ],
+      "changed": [
+        "delivery/routes/v2/route-20-both-v1.6-l6-g12",
+        "delivery/routes/v2/route-20-both-v1.6-l6-g16",
+        "delivery/routes/v2/route-20-both-v2-l6-g4",
+        "delivery/routes/v2/route-20-both-v2-l6-g12",
+        "transfer-new/transfer/v2/step-12-left-v2.7-l0.27-seed3660-dt0.5",
+        "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3664-dt1",
+        "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3664-dt0.5"
+      ],
+      "differences": [
+        {
+          "id": "delivery/routes/v2/route-20-both-v1.6-l6-g12",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            38.29218379667556,
+            26.138955269484324
+          ]
+        },
+        {
+          "id": "delivery/routes/v2/route-20-both-v1.6-l6-g16",
+          "previous": "speed_mae|yaw_mae",
+          "current": "",
+          "peak_mm": [
+            50.917549505167905,
+            31.217140970287428
+          ]
+        },
+        {
+          "id": "delivery/routes/v2/route-20-both-v2-l6-g4",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            45.425033791415835,
+            40.353581553060984
+          ]
+        },
+        {
+          "id": "delivery/routes/v2/route-20-both-v2-l6-g12",
+          "previous": "",
+          "current": "yaw_mae",
+          "peak_mm": [
+            44.44650708645837,
+            41.9983776110088
+          ]
+        },
+        {
+          "id": "transfer-new/transfer/v2/step-12-left-v2.7-l0.27-seed3660-dt0.5",
+          "previous": "ball_rms_mm|ball_peak_mm",
+          "current": "",
+          "peak_mm": [
+            161.0631253850101,
+            98.5181693409187
+          ]
+        },
+        {
+          "id": "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3664-dt1",
+          "previous": "ball_peak_mm",
+          "current": "",
+          "peak_mm": [
+            115.21041976287867,
+            93.97647159749549
+          ]
+        },
+        {
+          "id": "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3664-dt0.5",
+          "previous": "ball_peak_mm",
+          "current": "",
+          "peak_mm": [
+            107.09667336133448,
+            89.38350995717603
+          ]
+        }
+      ]
+    },
+    "yaw": {
+      "model": "yaw",
+      "jobs": 708,
+      "manifest": "53ee288647ae79dbc48eb928e92ed31eaf3aa5fce4d53958c3cae3928ffd88b0",
+      "baseline_sha256": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+      "all": {
+        "count": 708,
+        "old": 672,
+        "passed": 670,
+        "shared": 670,
+        "ball_rms_mm": [
+          4.237219872717299,
+          4.282022752178356
+        ],
+        "ball_peak_mm": [
+          22.25113884107409,
+          22.58670263137015
+        ],
+        "speed_mae": [
+          0.033340110408798744,
+          0.033427261233218326
+        ],
+        "yaw_mae": [
+          0.008584740184363965,
+          0.008542508212299457
+        ]
+      },
+      "evidence_sha256": "40ce8a87006d521eded1e11d2cdffdbea8c9f00e9831fe115ef37d0ab0e63868",
+      "turn": {
+        "count": 92,
+        "old": 90,
+        "passed": 90,
+        "shared": 90,
+        "ball_rms_mm": [
+          2.836941770749067,
+          2.8244859389325803
+        ],
+        "ball_peak_mm": [
+          13.23193997677721,
+          13.208946472468938
+        ],
+        "speed_mae": [
+          0.009267616625449303,
+          0.009292914321286646
+        ],
+        "yaw_mae": [
+          0.012739074149589137,
+          0.012618096472462249
+        ]
+      },
+      "grade": {
+        "count": 280,
+        "old": 258,
+        "passed": 258,
+        "shared": 258,
+        "ball_rms_mm": [
+          3.379302672157346,
+          3.3961857071918637
+        ],
+        "ball_peak_mm": [
+          16.06921877789814,
+          16.207605284888903
+        ],
+        "speed_mae": [
+          0.03306524687488765,
+          0.03308671236166145
+        ],
+        "yaw_mae": [
+          0.005001901933445399,
+          0.004719488708838733
+        ]
+      },
+      "steep": {
+        "count": 48,
+        "old": 29,
+        "passed": 29,
+        "shared": 29,
+        "ball_rms_mm": [
+          7.874464156822931,
+          8.079776276749017
+        ],
+        "ball_peak_mm": [
+          35.32007348619024,
+          36.649686751703214
+        ],
+        "speed_mae": [
+          0.06063564153975481,
+          0.06070571322327272
+        ],
+        "yaw_mae": [
+          0.008868816676486226,
+          0.00794114915140728
+        ]
+      },
+      "route": {
+        "count": 108,
+        "old": 102,
+        "passed": 100,
+        "shared": 100,
+        "ball_rms_mm": [
+          5.60760400868414,
+          5.639193632690623
+        ],
+        "ball_peak_mm": [
+          30.397887814840384,
+          30.74123578140827
+        ],
+        "speed_mae": [
+          0.0570930975522702,
+          0.057752484772652185
+        ],
+        "yaw_mae": [
+          0.0263156138819926,
+          0.026616386992342464
+        ]
+      },
+      "transfer": {
+        "count": 344,
+        "old": 337,
+        "passed": 336,
+        "shared": 336,
+        "ball_rms_mm": [
+          4.984764073236057,
+          5.069082139455525
+        ],
+        "ball_peak_mm": [
+          28.308182733067724,
+          28.820901450529142
+        ],
+        "speed_mae": [
+          0.0320038105153253,
+          0.032025119713618336
+        ],
+        "yaw_mae": [
+          0.0065192025612209785,
+          0.0067177167748458215
+        ]
+      },
+      "gained": [],
+      "lost": [
+        "delivery/routes/v2/route-20-both-v2-l6-g12",
+        "transfer-new/transfer/v2/route-8-both-v2.05-l4.8-seed3647-dt0.5"
+      ],
+      "changed": [
+        "delivery/routes/v2/route-20-both-v2-l6-g12",
+        "transfer-new/transfer/v2/route-8-both-v2.05-l4.8-seed3647-dt0.5"
+      ],
+      "differences": [
+        {
+          "id": "delivery/routes/v2/route-20-both-v2-l6-g12",
+          "previous": "",
+          "current": "yaw_mae",
+          "peak_mm": [
+            44.44650708645837,
+            38.95096543443331
+          ]
+        },
+        {
+          "id": "transfer-new/transfer/v2/route-8-both-v2.05-l4.8-seed3647-dt0.5",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            35.37313413950192,
+            35.373135417293454
+          ]
+        }
+      ]
+    },
+    "steering": {
+      "model": "steering",
+      "jobs": 708,
+      "manifest": "a693f9d7aecad2a5bacddf32713b0e641e678d33b2866efa408c93c5b470fcbc",
+      "baseline_sha256": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18",
+      "all": {
+        "count": 708,
+        "old": 672,
+        "passed": 673,
+        "shared": 672,
+        "ball_rms_mm": [
+          4.251507154255629,
+          4.306059292272052
+        ],
+        "ball_peak_mm": [
+          22.303694441585716,
+          22.560489429800946
+        ],
+        "speed_mae": [
+          0.03351737151332816,
+          0.03359275959027021
+        ],
+        "yaw_mae": [
+          0.008695484492673758,
+          0.008227518459035155
+        ]
+      },
+      "evidence_sha256": "1f231876ab5f138bfe67af865a391ebda16706373eb693885394754133f2b492",
+      "turn": {
+        "count": 92,
+        "old": 90,
+        "passed": 90,
+        "shared": 90,
+        "ball_rms_mm": [
+          2.836941770749067,
+          2.841196862739599
+        ],
+        "ball_peak_mm": [
+          13.23193997677721,
+          13.347057789040024
+        ],
+        "speed_mae": [
+          0.009267616625449303,
+          0.009331665842199454
+        ],
+        "yaw_mae": [
+          0.012739074149589137,
+          0.010789749156801736
+        ]
+      },
+      "grade": {
+        "count": 280,
+        "old": 258,
+        "passed": 258,
+        "shared": 258,
+        "ball_rms_mm": [
+          3.379302672157346,
+          3.429502131010271
+        ],
+        "ball_peak_mm": [
+          16.06921877789814,
+          16.278000532934335
+        ],
+        "speed_mae": [
+          0.03306524687488765,
+          0.033096441294639886
+        ],
+        "yaw_mae": [
+          0.005001901933445399,
+          0.004882898790266935
+        ]
+      },
+      "steep": {
+        "count": 48,
+        "old": 29,
+        "passed": 29,
+        "shared": 29,
+        "ball_rms_mm": [
+          7.874464156822931,
+          8.319345188200042
+        ],
+        "ball_peak_mm": [
+          35.32007348619024,
+          37.17906564510067
+        ],
+        "speed_mae": [
+          0.06063564153975481,
+          0.060586840316734586
+        ],
+        "yaw_mae": [
+          0.008868816676486226,
+          0.007769300889859854
+        ]
+      },
+      "route": {
+        "count": 108,
+        "old": 102,
+        "passed": 103,
+        "shared": 102,
+        "ball_rms_mm": [
+          5.674861703996137,
+          5.705046751303494
+        ],
+        "ball_peak_mm": [
+          30.584396301078417,
+          30.520066569702376
+        ],
+        "speed_mae": [
+          0.057795190571454755,
+          0.05788694572377797
+        ],
+        "yaw_mae": [
+          0.02669755925247223,
+          0.02526783884177967
+        ]
+      },
+      "transfer": {
+        "count": 344,
+        "old": 337,
+        "passed": 338,
+        "shared": 337,
+        "ball_rms_mm": [
+          4.994896713092322,
+          5.079710942720504
+        ],
+        "ball_peak_mm": [
+          28.32914698056456,
+          28.76445762778904
+        ],
+        "speed_mae": [
+          0.03219013654821004,
+          0.032329072446823676
+        ],
+        "yaw_mae": [
+          0.00656405724161682,
+          0.006386880438211718
+        ]
+      },
+      "gained": [
+        "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+      ],
+      "lost": [],
+      "changed": [
+        "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+      ],
+      "differences": [
+        {
+          "id": "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            34.56681437594255,
+            36.64632759809744
+          ]
+        }
+      ]
+    }
+  },
+  "independent": {
+    "gradient": {
+      "model": "gradient",
+      "jobs": 480,
+      "manifest": "931995476f64a04abc757f6c5291ab79ba1b248d7992a682b635a19e48331286",
+      "independent_seed": 2026122101,
+      "baseline_manifest": "17de15eabff428ad12490446cddf35550fb06a7f79e635056b02c136a31241c9",
+      "baseline_sha256": "61e6c647eb4919059cbf5606dfafea4152a39f9273bf50b4ead286260e07a68f",
+      "all": {
+        "count": 480,
+        "old": 367,
+        "passed": 367,
+        "shared": 367,
+        "ball_rms_mm": [
+          5.675865181662348,
+          5.6737498202075205
+        ],
+        "ball_peak_mm": [
+          30.71879982857255,
+          30.70778957508422
+        ],
+        "speed_mae": [
+          0.04427959936892572,
+          0.04427792616075364
+        ],
+        "yaw_mae": [
+          0.004842004278700135,
+          0.004780337308269854
+        ]
+      },
+      "evidence_sha256": "c2c16ced8b9eca3be25d1b5ffa37c04b580d03d6aee29b702457136633e19337",
+      "turn": {
+        "count": 0,
+        "old": 0,
+        "passed": 0,
+        "shared": 0
+      },
+      "grade": {
+        "count": 40,
+        "old": 24,
+        "passed": 24,
+        "shared": 24,
+        "ball_rms_mm": [
+          4.764673195847405,
+          4.767559770936316
+        ],
+        "ball_peak_mm": [
+          23.244414943071202,
+          23.24811415099268
+        ],
+        "speed_mae": [
+          0.05891084352546979,
+          0.05891084352546979
+        ],
+        "yaw_mae": [
+          0.0033949345029001005,
+          0.003293867278338608
+        ]
+      },
+      "steep": {
+        "count": 13,
+        "old": 5,
+        "passed": 5,
+        "shared": 5,
+        "ball_rms_mm": [
+          6.3692883929004465,
+          6.379716714295507
+        ],
+        "ball_peak_mm": [
+          25.141948817795303,
+          25.159798947822836
+        ],
+        "speed_mae": [
+          0.07393461411418026,
+          0.07393461411418026
+        ],
+        "yaw_mae": [
+          0.0047362750218474135,
+          0.00441594278469532
+        ]
+      },
+      "route": {
+        "count": 40,
+        "old": 23,
+        "passed": 23,
+        "shared": 23,
+        "ball_rms_mm": [
+          6.76576332787991,
+          6.796174418049791
+        ],
+        "ball_peak_mm": [
+          33.33658940892443,
+          33.39915767713523
+        ],
+        "speed_mae": [
+          0.06107400233332978,
+          0.06105095390091426
+        ],
+        "yaw_mae": [
+          0.025862462129071593,
+          0.026286579856418107
+        ]
+      },
+      "transfer": {
+        "count": 0,
+        "old": 0,
+        "passed": 0,
+        "shared": 0
+      },
+      "gained": [],
+      "lost": [],
+      "changed": [],
+      "differences": []
+    },
+    "impact": {
+      "model": "impact",
+      "jobs": 480,
+      "manifest": "b9f155c6cb9169ba87dfe9220aa99be4115805541bd49a2f76f12dffd6058142",
+      "independent_seed": 2026122101,
+      "baseline_manifest": "17de15eabff428ad12490446cddf35550fb06a7f79e635056b02c136a31241c9",
+      "baseline_sha256": "61e6c647eb4919059cbf5606dfafea4152a39f9273bf50b4ead286260e07a68f",
+      "all": {
+        "count": 480,
+        "old": 367,
+        "passed": 366,
+        "shared": 361,
+        "ball_rms_mm": [
+          5.643202953115601,
+          5.5323795505640225
+        ],
+        "ball_peak_mm": [
+          30.66379361853387,
+          29.697916903005908
+        ],
+        "speed_mae": [
+          0.043611028964315825,
+          0.04371656489810029
+        ],
+        "yaw_mae": [
+          0.004379452561169708,
+          0.004265600470509682
+        ]
+      },
+      "evidence_sha256": "927192a0814c9ff4d0e2aa3eb7c2eb74004d6d4ba51eb707d0bbd2b7c167a92f",
+      "turn": {
+        "count": 0,
+        "old": 0,
+        "passed": 0,
+        "shared": 0
+      },
+      "grade": {
+        "count": 40,
+        "old": 24,
+        "passed": 24,
+        "shared": 24,
+        "ball_rms_mm": [
+          4.764673195847405,
+          4.584025737107054
+        ],
+        "ball_peak_mm": [
+          23.244414943071202,
+          22.71188752283101
+        ],
+        "speed_mae": [
+          0.05891084352546979,
+          0.05891084352546979
+        ],
+        "yaw_mae": [
+          0.0033949345029001005,
+          0.003371725772098747
+        ]
+      },
+      "steep": {
+        "count": 13,
+        "old": 5,
+        "passed": 5,
+        "shared": 5,
+        "ball_rms_mm": [
+          6.3692883929004465,
+          5.806422880740138
+        ],
+        "ball_peak_mm": [
+          25.141948817795303,
+          23.939911841889472
+        ],
+        "speed_mae": [
+          0.07393461411418026,
+          0.07393461411418026
+        ],
+        "yaw_mae": [
+          0.0047362750218474135,
+          0.004471633217686158
+        ]
+      },
+      "route": {
+        "count": 40,
+        "old": 23,
+        "passed": 23,
+        "shared": 21,
+        "ball_rms_mm": [
+          6.443220646504112,
+          6.3781540935310925
+        ],
+        "ball_peak_mm": [
+          32.278480713488705,
+          29.963231090994505
+        ],
+        "speed_mae": [
+          0.05916203229573949,
+          0.05985964942651818
+        ],
+        "yaw_mae": [
+          0.020141265772214905,
+          0.01962676574209496
+        ]
+      },
+      "transfer": {
+        "count": 0,
+        "old": 0,
+        "passed": 0,
+        "shared": 0
+      },
+      "gained": [
+        "validation22-2026122101/pit/mpc21/001-06",
+        "validation22-2026122101/pit/mpc21/004-06",
+        "validation22-2026122101/route/mpc21/019-11",
+        "validation22-2026122101/pit/mpc21/027-06",
+        "validation22-2026122101/route/mpc21/031-11"
+      ],
+      "lost": [
+        "validation22-2026122101/pit/mpc21/001-07",
+        "validation22-2026122101/route/mpc21/002-11",
+        "validation22-2026122101/rough/mpc21/020-10",
+        "validation22-2026122101/pit/mpc21/021-07",
+        "validation22-2026122101/wave/mpc21/028-08",
+        "validation22-2026122101/route/mpc21/030-11"
+      ],
+      "changed": [
+        "validation22-2026122101/pit/mpc21/001-06",
+        "validation22-2026122101/pit/mpc21/001-07",
+        "validation22-2026122101/route/mpc21/002-11",
+        "validation22-2026122101/pit/mpc21/004-06",
+        "validation22-2026122101/route/mpc21/019-11",
+        "validation22-2026122101/rough/mpc21/020-10",
+        "validation22-2026122101/pit/mpc21/021-07",
+        "validation22-2026122101/pit/mpc21/027-06",
+        "validation22-2026122101/wave/mpc21/028-08",
+        "validation22-2026122101/route/mpc21/030-11",
+        "validation22-2026122101/route/mpc21/031-11"
+      ],
+      "differences": [
+        {
+          "id": "validation22-2026122101/pit/mpc21/001-06",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            72.59645634858458,
+            73.12203048405853
+          ]
+        },
+        {
+          "id": "validation22-2026122101/pit/mpc21/001-07",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            35.83895893166572,
+            33.47934839563976
+          ]
+        },
+        {
+          "id": "validation22-2026122101/route/mpc21/002-11",
+          "previous": "",
+          "current": "yaw_mae",
+          "peak_mm": [
+            29.453944114733062,
+            58.76372350154199
+          ]
+        },
+        {
+          "id": "validation22-2026122101/pit/mpc21/004-06",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            90.4030749483064,
+            90.68271182055229
+          ]
+        },
+        {
+          "id": "validation22-2026122101/route/mpc21/019-11",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            38.82111503700215,
+            30.13691775566055
+          ]
+        },
+        {
+          "id": "validation22-2026122101/rough/mpc21/020-10",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            33.789102787637376,
+            30.089489358686464
+          ]
+        },
+        {
+          "id": "validation22-2026122101/pit/mpc21/021-07",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            16.291431850658046,
+            14.131840250771685
+          ]
+        },
+        {
+          "id": "validation22-2026122101/pit/mpc21/027-06",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            34.70397257819154,
+            34.77415500767846
+          ]
+        },
+        {
+          "id": "validation22-2026122101/wave/mpc21/028-08",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            29.35708580343861,
+            29.35708580343861
+          ]
+        },
+        {
+          "id": "validation22-2026122101/route/mpc21/030-11",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            59.43951730726612,
+            28.873912991003944
+          ]
+        },
+        {
+          "id": "validation22-2026122101/route/mpc21/031-11",
+          "previous": "yaw_mae",
+          "current": "",
+          "peak_mm": [
+            78.25631421792252,
+            82.02060639361723
+          ]
+        }
+      ]
+    },
+    "steering": {
+      "model": "steering",
+      "jobs": 480,
+      "manifest": "d28593fe8bf630a3b0c9887e3244d9ecefb833f4267b9110ea1259fb52701e41",
+      "independent_seed": 2026122101,
+      "baseline_manifest": "17de15eabff428ad12490446cddf35550fb06a7f79e635056b02c136a31241c9",
+      "baseline_sha256": "61e6c647eb4919059cbf5606dfafea4152a39f9273bf50b4ead286260e07a68f",
+      "all": {
+        "count": 480,
+        "old": 367,
+        "passed": 365,
+        "shared": 364,
+        "ball_rms_mm": [
+          5.65841748965474,
+          5.71708704928414
+        ],
+        "ball_peak_mm": [
+          30.632448680031914,
+          30.842816114643792
+        ],
+        "speed_mae": [
+          0.04393868207958104,
+          0.04414188553616911
+        ],
+        "yaw_mae": [
+          0.00486550839404969,
+          0.004730216955223694
+        ]
+      },
+      "evidence_sha256": "5445cfa52d8030317f14e3227c89809e78453dc3b23a96bd1472ad72c06a5c1a",
+      "turn": {
+        "count": 0,
+        "old": 0,
+        "passed": 0,
+        "shared": 0
+      },
+      "grade": {
+        "count": 40,
+        "old": 24,
+        "passed": 24,
+        "shared": 24,
+        "ball_rms_mm": [
+          4.764673195847405,
+          5.087681266722282
+        ],
+        "ball_peak_mm": [
+          23.244414943071202,
+          25.52814277783288
+        ],
+        "speed_mae": [
+          0.05891084352546979,
+          0.058977040508848104
+        ],
+        "yaw_mae": [
+          0.0033949345029001005,
+          0.0045214741383178625
+        ]
+      },
+      "steep": {
+        "count": 13,
+        "old": 5,
+        "passed": 5,
+        "shared": 5,
+        "ball_rms_mm": [
+          6.3692883929004465,
+          7.114612623963078
+        ],
+        "ball_peak_mm": [
+          25.141948817795303,
+          29.560957086090315
+        ],
+        "speed_mae": [
+          0.07393461411418026,
+          0.07400256528314395
+        ],
+        "yaw_mae": [
+          0.0047362750218474135,
+          0.008782553249223583
+        ]
+      },
+      "route": {
+        "count": 40,
+        "old": 23,
+        "passed": 23,
+        "shared": 23,
+        "ball_rms_mm": [
+          6.76576332787991,
+          6.7389505852215255
+        ],
+        "ball_peak_mm": [
+          33.33658940892443,
+          33.080365608146984
+        ],
+        "speed_mae": [
+          0.06107400233332978,
+          0.06102863930939545
+        ],
+        "yaw_mae": [
+          0.025862462129071593,
+          0.022770462306929168
+        ]
+      },
+      "transfer": {
+        "count": 0,
+        "old": 0,
+        "passed": 0,
+        "shared": 0
+      },
+      "gained": [
+        "validation22-2026122101/wave/mpc21/027-08"
+      ],
+      "lost": [
+        "validation22-2026122101/step/mpc21/000-02",
+        "validation22-2026122101/wave/mpc21/016-08",
+        "validation22-2026122101/groove/mpc21/038-03"
+      ],
+      "changed": [
+        "validation22-2026122101/step/mpc21/000-02",
+        "validation22-2026122101/wave/mpc21/016-08",
+        "validation22-2026122101/wave/mpc21/027-08",
+        "validation22-2026122101/groove/mpc21/038-03"
+      ],
+      "differences": [
+        {
+          "id": "validation22-2026122101/step/mpc21/000-02",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            26.102336146954144,
+            43.973612763374156
+          ]
+        },
+        {
+          "id": "validation22-2026122101/wave/mpc21/016-08",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            31.010044042096965,
+            35.3515641404283
+          ]
+        },
+        {
+          "id": "validation22-2026122101/wave/mpc21/027-08",
+          "previous": "speed_mae",
+          "current": "",
+          "peak_mm": [
+            58.25767813008378,
+            29.680755736835774
+          ]
+        },
+        {
+          "id": "validation22-2026122101/groove/mpc21/038-03",
+          "previous": "",
+          "current": "speed_mae",
+          "peak_mm": [
+            66.47583736545906,
+            55.64772654251381
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise the command log at 1 kHz and reject invalid schedules before stepping.
-set -eu
+set -euo pipefail
 exe=$1
 mkdir -p run
 root=$(mktemp -d run/check-drive-XXXXXX)

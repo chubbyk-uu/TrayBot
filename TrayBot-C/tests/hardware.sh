@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check implicit and explicit chassis selection and per-axis continuous ratings.
-set -eu
+set -euo pipefail
 exe=$1
 mkdir -p run
 root=$(mktemp -d run/check-hardware-XXXXXX)

@@ -17,13 +17,12 @@ struct Session : Sink {
     Params p;
     Ring<Snapshot> frames{4096};
     Ring<Command> commands{256};
-    std::atomic<bool> finished{}, stop{}, paused{}, accepting{};
+    std::atomic<bool> finished{}, stop{}, paused{}, accepting{}, completed{};
     std::atomic<size_t> drops{}, commandDrops{};
     std::atomic<double> factor{1};
     std::atomic<Us> time{};
     Clock::time_point origin = Clock::now();
-    size_t drawn{}, skipped{};
-    double fps{};
+    size_t skipped{};
     explicit Session(const Params &params) : p(params) {}
     void write(const Frame &f) noexcept override {
         time.store(f.t + f.dt);
@@ -31,7 +30,7 @@ struct Session : Sink {
             ++drops;
     }
     void send(Action act, MotionCommand cmd = {}, double speed = 0) noexcept {
-        if (act == Action::Input && !accepting.load())
+        if (act == Action::Input && (!accepting.load() || paused.load()))
             return;
         if (!commands.push(Command{Us(micros(origin, Clock::now())), act, cmd, speed}))
             ++commandDrops;

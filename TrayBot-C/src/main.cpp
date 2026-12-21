@@ -34,6 +34,7 @@ Options:
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
+  --control-study yaw|steering|impact|observer|gradient   single-factor mpc21 experiment
   --rolling-yaw     test no-slip rotating sphere model with mpc21
   --scaled-load     test grade-based load compensation with mpc21 recovery
   --legacy-sensors  reproduce pre-v2 sensor delivery and shared random stream
@@ -81,6 +82,12 @@ Options parse(int argc, char **argv, Json &c) {
             const auto name = next();
             if (name != "base")
                 selectHardware(c, readJson("hardware.json"), name);
+        } else if (a == "--control-study") {
+            auto name = next();
+            auto it = std::find(std::begin(studyNames) + 1, std::end(studyNames), name);
+            require(it != std::end(studyNames) && o.study == ControlStudy::Default,
+                    "unknown or repeated control study");
+            o.study = ControlStudy(it - std::begin(studyNames));
         } else if (a == "--rolling-yaw") {
             o.rollingYaw = true;
         } else if (a == "--scaled-load") {
@@ -181,6 +188,7 @@ Options parse(int argc, char **argv, Json &c) {
         } else if (a == "--input") {
             o.input = next();
             require(o.input == "keyboard" || o.input == "gamepad", "unknown input");
+            require(o.input != "gamepad" || o.command == "drive", "use drive --input gamepad");
         } else if (a == "--drive-profile") {
             require(o.command == "drive", "--drive-profile is for drive");
             const auto profile = next();
@@ -344,6 +352,12 @@ Options parse(int argc, char **argv, Json &c) {
         c["drive_probe"] = driveProbe;
     }
     require(o.command != "replay" || !o.run.empty(), "replay needs --run DIR");
+    require(o.study == ControlStudy::Default ||
+                ((o.command == "test" || o.command == "road" || o.command == "drive") &&
+                 o.controller == "mpc21" && o.stabilization == "recovery" &&
+                 o.mode == Mode::ClosedLoop && !o.rollingYaw && !o.scaledLoad &&
+                 o.impactFeedback == ImpactFeedback::Off),
+            "control study requires a single mpc21 recovery experiment");
     require(!(o.rollingYaw || o.scaledLoad) ||
                 (o.controller == "mpc21" && (o.command == "road" || o.command == "test") &&
                  o.mode == Mode::ClosedLoop && (!o.scaledLoad || o.stabilization == "recovery")),
@@ -430,8 +444,8 @@ Json trials(const Options &o, const Design &d, const fs::path &root) {
         sc.duration = 7100000;
         for (auto offset : {Vec2{.06, 0}, Vec2{-.06, 0}, Vec2{0, .06}, Vec2{0, -.06}, Vec2{.04, .04}}) {
             sc.offset = offset;
-            run("ball" + std::to_string(int(offset[0] * 1000)) + "_" +
-                std::to_string(int(offset[1] * 1000)));
+            run("ball" + std::to_string(std::lround(offset[0] * 1000)) + "_" +
+                std::to_string(std::lround(offset[1] * 1000)));
         }
     } else if (o.stage == "M3") {
         sc.stage = Stage::M3;
@@ -479,7 +493,11 @@ int sweep(const Options &o, const Design &d) {
             Json c = d.config;
             c["tray_height_mm"] = h;
             c["mast_mass_mode"] = mode;
-            auto root = o.out / (h.dump() + "_" + mode);
+            const double height = h.get<double>();
+            auto name = std::floor(height) == height && std::abs(height) <= 10000
+                            ? std::to_string(int(height))
+                            : h.dump();
+            auto root = o.out / (name + "_" + mode);
             fs::create_directories(root);
             Json item = {{"H_mm", h}, {"mode", mode}, {"path", root.filename().string()}};
             try {

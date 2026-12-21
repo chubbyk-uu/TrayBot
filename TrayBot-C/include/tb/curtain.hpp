@@ -14,7 +14,7 @@ class BallFilter {
         Us start{}, end{};
         Vec2 dv{};
     };
-    std::array<Increment, 128> history{};
+    std::array<Increment, 512> history{};
     size_t head{};
     Imu previous{};
     Motion motion(Us from, Us to) const noexcept;

@@ -6,13 +6,16 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from drive_endurance import measure, settled
+from drive_endurance import measure, settled, version_label
 from drive_return import crossing
 from road_repeat import digest
 from road_report import FRAME_DOUBLES
 
 
 class Driving(unittest.TestCase):
+    def test_controller_labels(self):
+        self.assertEqual([version_label(v) for v in ("v1", "v2", "v21")], ["V1", "V2", "V2.1"])
+
     def test_settled_restarts_for_both_directions(self):
         a = np.repeat([0.0, 1.2, -1.2, 0.0], 4)
         expected = np.tile([False, False, True, True], 4)

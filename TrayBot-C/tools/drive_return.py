@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 
 import numpy as np
-from drive_endurance import CONTROLLERS, check_window, drive, measure, verify
+from drive_endurance import CONTROLLERS, check_window, drive, version_label, measure, verify
 from road_repeat import read
 from road_report import table
 from traces import open_trace
@@ -113,10 +113,10 @@ def plot(data, dest):
         plt.rcParams["font.family"] = FontProperties(fname=font).get_name()
     fig, axes = plt.subplots(3, 2, figsize=(12, 8), constrained_layout=True)
     for (kind, name), row in zip(NAMES.items(), axes, strict=True):
-        for v, color in (("v1", "#b7530c"), ("v2", "#007b77")):
+        for v, color in zip(CONTROLLERS, ("#b7530c", "#007b77", "#8044ac")):
             stats, a, r = data[kind, v]
-            row[0].plot(a[:, 0], a[:, 1], color=color, lw=1.5, label=v.upper())
-            row[1].plot(a[:, 0], r, color=color, lw=1.2, label=v.upper())
+            row[0].plot(a[:, 0], a[:, 1], color=color, lw=1.5, label=version_label(v))
+            row[1].plot(a[:, 0], r, color=color, lw=1.2, label=version_label(v))
             if v == "v2":
                 for ax in row:
                     for key in ("outbound", "inbound"):
@@ -157,7 +157,7 @@ def report(dest):
                 records.append(
                     [
                         title,
-                        v.upper(),
+                        version_label(v),
                         f"{stats['rms_mm']:.3f}",
                         f"{stats['peak_mm']:.3f}",
                         f"{stats['inside_15']:.2%}",
@@ -172,7 +172,7 @@ def report(dest):
                     passes.append(
                         [
                             title,
-                            v.upper(),
+                            version_label(v),
                             name,
                             f"{leg['enter_s']:.2f}～{leg['leave_s']:.2f}",
                             f"{leg['rms_mm']:.2f}",
@@ -188,7 +188,7 @@ def report(dest):
                         stops.append(
                             [
                                 title,
-                                v.upper(),
+                                version_label(v),
                                 label,
                                 f"{s['x_m']:.3f}",
                                 f"{s['mean_abs_speed_mps']:.5f}",
@@ -199,7 +199,7 @@ def report(dest):
     (dest / "summary.json").write_text(json.dumps(results, indent=2) + "\n")
     lines = [
         "# 坡中停车、再起步与原路倒回",
-        "V1 和 V2 均使用真实 GPU 驾驶窗口。按预定时刻发出前进、松开和倒车按键，实际指令到达时间随显示节拍稍有差异。正向速度目标 1.2 m/s，倒车 −1.2 m/s。每一局从原点出发，驶过整段路面，停车后原路倒回。全程不调头、不复位、不按轮迹或球位调整输入。",
+        "各控制器均使用 GPU 驾驶窗口。按预定时刻发出前进、松开和倒车按键，实际指令到达时间随显示节拍稍有差异。正向速度目标 1.2 m/s，倒车 −1.2 m/s。每一局从原点出发，驶过整段路面，停车后原路倒回。全程不调头、不复位、不按轮迹或球位调整输入。",
         "上坡和下坡各为 8°，长 6 m。去程和返程都在恒坡段停车再起步，单局 39 s。连续路线为相同长度的 8° 上下坡，叠加 10 mm 凸台、横槽、左右轮凹坑与两周期起伏，单局 30 s，坡中不停。各局都用实际输入重新积分。",
         "![往返轨迹与球距](travel.png)",
         "浅蓝底色为 V2 的两次过障时段。左图两条曲线大部分重叠。球距取整局所有仿真步，终点偏差取相对原点的有符号坐标。最低帧率按滑动一秒统计。",
@@ -257,9 +257,13 @@ def main():
     parser.add_argument("--bin", type=Path, default=Path("build/traybot"))
     parser.add_argument("--gui", type=Path, default=Path("build-ui/traybot"))
     parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--hardware", default="d250")
+    parser.add_argument("--include-mpc21", action="store_true")
     a = parser.parse_args()
+    if a.include_mpc21:
+        CONTROLLERS["v21"] = "mpc21"
     dest = a.out.resolve()
-    if not dest.is_relative_to(Path("run").resolve()):
+    if Path(__file__).resolve().parents[1] / "run" not in dest.parents:
         parser.error("请指定 run/ 之下的目录")
     if not a.report_only:
         if not shutil.which("xdotool"):
@@ -270,7 +274,7 @@ def main():
             road.mkdir()
             opts = ("--terrain", kind, "--grade-deg", "8", "--length-m", "6", "--relief-mm", "10")
             for v, controller in CONTROLLERS.items():
-                drive(a.gui.resolve(), controller, road / v, seconds=seconds, keys=keys, options=opts)
+                drive(a.gui.resolve(), controller, road / v, seconds=seconds, keys=keys, options=opts, hardware=a.hardware)
                 verify(a.bin.resolve(), road / v, road / (v + "-verify"))
     report(dest)
 

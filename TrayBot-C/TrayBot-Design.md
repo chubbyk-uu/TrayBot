@@ -49,11 +49,11 @@ Rev A 的固定头等效盒若实体化，俯仰和横滚同时 25° 时会与�
 下列 Python 命令仅用于离线复核。V1 可执行程序须能在没有 Python 的环境独立生成任意合法高度的模型和增益。
 
 ~~~bash
-python -m pip install -r requirements-check.txt
-python check_design.py                         # 用配置默认值，结果在 run/
-python check_design.py --height-mm 780 --mode linear_density --out review780
-python check_design.py --all --out review    # 五档 × 两模式
-python -m unittest -v test_design
+python3 -m pip install -r requirements-check.txt
+python3 check_design.py --hardware base                         # 原车默认高度，结果在 run/
+python3 check_design.py --hardware base --height-mm 780 --mode linear_density --out run/review780
+python3 check_design.py --hardware base --all --out run/review    # 五档 × 两模式
+python3 -m unittest -v test_design
 ~~~
 
 [results/summary.csv](results/summary.csv) 是本包已跑的基线。[results/detail.json](results/detail.json) 提供每组的刚体、惯量、坐标、增益和预算分解。pairs 文件逐对列出最小间隙与对应角度。脚本不依赖 MuJoCo。新结果写在独立目录，保留基线。

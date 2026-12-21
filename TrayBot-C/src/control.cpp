@@ -52,8 +52,10 @@ void Attitude::update(const Params &p, Observation &o) noexcept {
                 // Angular momentum of the body about the moving axle. A wheel
                 // can briefly spin freely, so the non-slip constraint is unreliable.
                 const auto &u = o.previous_applied;
-                double change = (p.ml * p.g * std::sin(theta) - u.left - u.right) * dt -
-                                p.inertia * (w - pitchRate) +
+                const double moment = p.study == ControlStudy::Observer
+                                          ? p.ml * p.g * std::sin(theta) * dt - impulse
+                                          : (p.ml * p.g * std::sin(theta) - u.left - u.right) * dt;
+                double change = moment - p.inertia * (w - pitchRate) +
                                 2 * p.wheel.armature * ((odometry - wheelPrev) / p.r - (w - pitchRate));
                 double predicted = vprev + change / p.ml;
                 // Recover the encoder estimate smoothly once the two agree again.
@@ -72,7 +74,14 @@ void Attitude::update(const Params &p, Observation &o) noexcept {
     if (roll != 0)
         wz = (gyro[2] * std::cos(roll) + gyro[1] * std::sin(roll)) * std::cos(theta) -
              gyro[0] * std::sin(theta);
-    yaw += .5 * (yawRate + wz) * dt;
+    // World vertical spin and the time derivative of ZYX heading differ in a bank.
+    const double headingRate = p.study == ControlStudy::Observer
+                                   ? (gyro[2] * std::cos(roll) + gyro[1] * std::sin(roll)) /
+                                         std::max(std::cos(theta), std::cos(85 * deg))
+                                   : wz;
+    yaw += .5 * (yawDot + headingRate) * dt;
+    yawDot = headingRate;
+    impulse = 0.;
     distance += .5 * (vprev + v) * dt;
     yawRate = wz;
     pitchRate = w;
@@ -167,8 +176,9 @@ void Classical::tray(const Observation &o) noexcept {
         lateral = clip(o.forward_mps * (o.yaw_radps - info.demandYaw), 2.3);
     // A hard impact moves the axle faster than the tilt servo can follow.
     // Prefer measured pitch rate to differentiating a slipping wheel twice.
-    double axial =
-        (mode == Mode::Level || o.now_us >= loadUntil) ? 0. : pivotGain * clip(extraAccel, 1.3);
+    double axial = (mode == Mode::Level || o.now_us >= loadUntil)
+                       ? 0.
+                       : pivotGain * clip(extraAccel, ControlGains::pivotLimit);
     // The axle can recoil in pitch well after roll has subsided. Use the
     // bank measured during the preceding fast roll response to scale the
     // existing, filtered estimate of pivot acceleration.
@@ -179,12 +189,13 @@ void Classical::tray(const Observation &o) noexcept {
         peakBank = 0;
     info.pitchRecovery = peakBank > .05;
     if (info.pitchRecovery)
-        axial += std::clamp((peakBank - .05) / .05, 0., 1.) * .8 * clip(extraAccel, 1.3);
+        axial +=
+            std::clamp((peakBank - .05) / .05, 0., 1.) * .8 * clip(extraAccel, ControlGains::pivotLimit);
     // The additional pitch reference rate below already follows part of
     // the support motion. Reduce its direct acceleration term accordingly.
     double blend = mode == Mode::ClosedLoop && o.now_us < loadUntil ? nominalBlend() : 0.;
     info.loadResponse = blend > 0;
-    axial -= (.1 * blend) * clip(extraAccel, 1.3);
+    axial -= (.1 * blend) * clip(extraAccel, ControlGains::pivotLimit);
     info.axial = axial;
     info.lateral = lateral;
     info.load = loadTorque;
@@ -276,7 +287,7 @@ MotionCommand Classical::shape(const Observation &o) noexcept {
     double dt = seconds(p.rate.outer);
     double v = o.reference.forward_mps, yaw = o.reference.yaw_radps;
     bool blind = !o.ball.axis_valid[0] || !o.ball.axis_valid[1];
-    bool edge = eigen(o.ball.xy).cwiseAbs().maxCoeff() > .12 ||
+    bool edge = eigen(o.ball.xy).cwiseAbs().maxCoeff() > .12 * p.trayScale() ||
                 eigen(o.sensors.gimbal.angle).cwiseAbs().maxCoeff() > .95 * p.soft ||
                 eigen(o.sensors.gimbal.rate).cwiseAbs().maxCoeff() > p.jointSpeed;
     // Do not keep driving into a large uncommanded turn. Use the normal
@@ -296,7 +307,8 @@ MotionCommand Classical::shape(const Observation &o) noexcept {
             // moving outward. Keep the original driver request in the evaluator.
             double reach = (eigen(o.ball.xy) + .15 * eigen(o.ball.velocity)).norm();
             double joint = eigen(o.sensors.gimbal.angle).cwiseAbs().maxCoeff() / p.soft;
-            double risk = std::clamp(std::max((reach - .055) / .065, (joint - .75) / .20), 0., 1.);
+            double risk =
+                std::clamp(std::max((reach / p.trayScale() - .055) / .065, (joint - .75) / .20), 0., 1.);
             // The first impact is unannounced. After strong shocks or banking, leave
             // headroom for the next wheel strike. Release gradually after smooth travel.
             double clear = std::clamp(seconds(o.now_us - roughUntil) / 2., 0., 1.);
@@ -342,7 +354,7 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     double C = D(1, 0) + p.r * D(0, 0), L = (D(1, 1) + p.r * D(0, 1)) / C;
     double speed = v, prev = profile.back();
     for (auto &z : profile) {
-        z += (speed - z) * (1 - std::exp(-dt / .120));
+        z += (speed - z) * (1 - std::exp(-dt / ControlGains::profileTime));
         speed = z;
     }
     double a = (speed - prev) / dt, lean = C * a / (p.ml * p.g);
@@ -358,7 +370,8 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     pivotCorrection = (p.hO - p.r - L) * alpha;
     double pitchRate = (std::atan2(a, p.g) - std::atan2(info.accel[0], p.g)) / dt - w;
     // Extra lateral lead compensates the measured bank lag at turn entry.
-    jointFeedRate = {clip(pitchRate, p.jointSpeed), clip(1.75 * (bank - lastBank) / dt, p.jointSpeed)};
+    jointFeedRate = {clip(pitchRate, p.jointSpeed),
+                     clip(ControlGains::rollLead * (bank - lastBank) / dt, p.jointSpeed)};
     info.accel = {a, speed * yaw};
     info.desiredPitch = lean;
     tiltRate = w;
@@ -367,8 +380,8 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     wheelFF = p.r * (D(0, 0) * (a - L * alpha) + D(0, 1) * alpha);
     double err = yaw - o.yaw_radps;
     yawIntegral = clip(yawIntegral + err * dt, .35);
-    diff = p.turnDrag * clip(yaw / .41, 1) + .85 * err + .75 * yawIntegral +
-           .11 * (yaw - info.demandYaw) / dt;
+    diff = p.turnDrag * clip(yaw / ControlGains::dragSpeed, 1) + p.gains.yawP * err +
+           p.gains.yawI * yawIntegral + p.gains.yawFF * (yaw - info.demandYaw) / dt;
     if ((p.sportDrive || p.enhanced) && mode != Mode::Level) {
         // O is h*lean ahead of the axle, whose speed is speed - L*w.
         // Its turning acceleration includes centripetal, Coriolis and yaw ramp terms.
@@ -430,7 +443,7 @@ double Classical::loadCompensation(const Observation &o) noexcept {
     double u =
         std::abs(force) > 2 * p.loadLimit() || o.now_us < rejectUntil || o.now_us < 150000 ? 0 : force;
     loadTorque += (u - loadTorque) * dt / .10;
-    double load = loadTorque - clip(loadTorque, .25);
+    double load = loadTorque - clip(loadTorque, ControlGains::loadDeadband);
     double torque = .5 * (1 + p.lqr.K[1] / (p.ml * p.g)) * clip(load, p.loadLimit());
     if (std::abs(loadTorque) > .35) {
         loadUntil = o.now_us + 450000;
@@ -444,7 +457,7 @@ double Classical::loadCompensation(const Observation &o) noexcept {
     double sine = clip(loadTorque / (p.r * p.mass * p.g), .5);
     double residual = o.forward_mps * std::sqrt(1 - sine * sine) - axleSpeed +
                       (p.hO - p.r) * (o.pitch_rate - tiltRate);
-    extraAccel += (residual - pivotResidual - dt * extraAccel) / .055;
+    extraAccel += (residual - pivotResidual - dt * extraAccel) / ControlGains::pivotTime;
     pivotResidual = residual;
     return torque;
 }
@@ -528,31 +541,32 @@ void Classical::wheels(const Observation &o) noexcept {
     auto speeds = o.sensors.wheels.rate;
     if (p.adaptive && stage != Stage::M1)
         common += loadCompensation(o);
-    double reserve = std::min(p.wheel.capacity(speeds[0], common), p.wheel.capacity(speeds[1], common));
     double heading = diff;
     if (p.adaptive) {
         // Tyre scrub depends on the contact patch. When the yaw error persists
         // beyond the nominal response, retain rate feedback through a reversal.
         const double error = info.demandYaw - o.yaw_radps;
         if (o.now_us < lateralUntil) {
-            heading += (p.enhanced ? 14. : 11.) * error + 15. * yawIntegral;
+            heading += p.gains.steering * ((p.enhanced ? 14. : 11.) * error + 15. * yawIntegral);
             yawBias = 0;
         } else {
             yawBias += (error - yawBias) * seconds(p.rate.inner) / .060;
             if (std::abs(yawBias) > .060)
                 steeringUntil = o.now_us + 4000000;
             if (o.now_us < steeringUntil)
-                heading += 10. * error;
+                heading += p.gains.steering * 10. * error;
         }
     }
     if (p.recovery && stage != Stage::M1)
         heading = recoverHeading(o, heading);
-    double d = clip(heading, std::max(0., reserve - std::abs(common)));
+    const double scale = p.impactScale();
+    const double gravity = p.g / 9.81;
+    double d;
     // An unloaded motor approaching no-load speed must not consume
     // the yaw authority of its partner. Leave each wheel its own limit.
     info.unloading = 0;
     if (p.adaptive && o.now_us > 150000 && stage != Stage::M1)
-        info.unloading = std::clamp((5. - o.sensors.body.specific_force[2]) / 3., 0., 1.);
+        info.unloading = std::clamp((5. - o.sensors.body.specific_force[2] / gravity) / 3., 0., 1.);
     if (o.now_us < lateralUntil) {
         // At speed, an unwanted turn quickly pulls the tray sideways.
         // Give steering more of the differential request on a hard impact.
@@ -560,7 +574,7 @@ void Classical::wheels(const Observation &o) noexcept {
         const bool recovering = o.now_us < rollUntil;
         const double extra =
             recovering ? std::clamp(4. * (std::abs(o.forward_mps) - 1.85), 0., 1.6) : 0.;
-        d = clip(heading, 5.5 + extra);
+        d = clip(heading, scale * (5.5 + extra));
         // During a pronounced loss of vertical specific force, yaw
         // authority is very small. Keep wheel momentum available for pitch.
         double flight = info.unloading;
@@ -572,7 +586,11 @@ void Classical::wheels(const Observation &o) noexcept {
             d *= 1. - (p.enhanced ? .27 : .24) *
                           std::clamp(1. - std::abs(o.sensors.body.gyro[0]) / band, 0., 1.);
         }
-        common += flight * 9. * clip((o.pitch_rate - tiltRate) / .4, 1.);
+        common += flight * (scale * 9.) * clip((o.pitch_rate - tiltRate) / .4, 1.);
+    } else {
+        double reserve =
+            std::min(p.wheel.capacity(speeds[0], common), p.wheel.capacity(speeds[1], common));
+        d = clip(heading, std::max(0., reserve - std::abs(common)));
     }
     if (p.impactFeedback != ImpactFeedback::Off)
         common += impactTorque(o, x[1], x[3]);
@@ -586,14 +604,14 @@ void Classical::wheels(const Observation &o) noexcept {
         const double severity = std::clamp((std::abs(predicted) - .015) / .065, 0., 1.);
         common -= 2. * x[2] * severity;
     }
-    constexpr double trimLimit = 2.8;
+    const double trimLimit = 2.8 * scale;
     // A loaded axle that drops into a groove can lose its climbing torque
     // as the wheel spins up. Retain drive only against a measured resistance.
     // Leave enough for steering and slip correction, then use the shared
     // continuous torque/speed limiter on each wheel without exception.
     if (info.unloading > 0) {
         const double direction = info.demandV < 0 ? -1. : 1.;
-        double resistance = std::max(0., direction * loadTorque - 1.5);
+        double resistance = std::max(0., direction * loadTorque - 1.5 * scale);
         double room = std::max(0., p.wheel.limit + std::abs(d) + trimLimit - direction * common);
         common += direction * std::min(8. * (info.unloading * resistance), room);
     }
@@ -615,8 +633,9 @@ void Classical::wheels(const Observation &o) noexcept {
         // outward roll and reduced specific force identify that interval.
         // Keep the landing wheel turning without accelerating its partner.
         info.descentDrive = {};
-        const double wx = o.sensors.body.gyro[0], fz = o.sensors.body.specific_force[2];
-        if (stage != Stage::M1 && std::abs(o.forward_mps) > p.vNom &&
+        const double wx = o.sensors.body.gyro[0], fz = o.sensors.body.specific_force[2] / gravity;
+        if (stage != Stage::M1 &&
+            std::abs(o.forward_mps) > (p.study == ControlStudy::Impact ? p.standardSpeed : p.vNom) &&
             std::abs(o.yaw_radps - info.demandYaw) < .15 && fz > 5. && fz < 9. && std::abs(wx) > .1 &&
             std::abs(bank) < .08 && bank * wx >= 0) {
             const double direction = std::copysign(1., o.forward_mps);
@@ -630,7 +649,8 @@ void Classical::wheels(const Observation &o) noexcept {
     }
 }
 MotorCommand Classical::update(const Observation &o, Due due) noexcept {
-    if (p.enhanced && stage != Stage::M1 && stage != Stage::M2)
+    if ((p.enhanced || p.impactFeedback != ImpactFeedback::Off) && stage != Stage::M1 &&
+        stage != Stage::M2)
         info.support = supportObserver.update(p, o);
     if (!due.inner)
         return held;

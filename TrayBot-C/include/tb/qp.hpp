@@ -1,6 +1,7 @@
 #pragma once
 #include <Eigen/Core>
 #include <array>
+#include <cmath>
 #include <cstdint>
 namespace traybot {
 // Four linearly interpolated knots of [longitudinal acceleration, yaw rate,
@@ -16,6 +17,13 @@ struct QP {
         double cap, penalty;
         Limit kind;
     };
+    static void clampPrediction(Row &row, double limit, bool zeroSlope) noexcept {
+        if (std::abs(row[N]) >= limit) {
+            row[N] = std::copysign(limit, row[N]);
+            if (zeroSlope)
+                row.head<N>().setZero();
+        }
+    }
     struct Result {
         Vector u = Vector::Zero();
         std::array<double, Count> slack{};
