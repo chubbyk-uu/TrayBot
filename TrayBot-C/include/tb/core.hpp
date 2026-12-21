@@ -223,6 +223,7 @@ struct Classical : Controller {
     double shockLevel{}, lateralRisk{};
     double impactTorque(const Observation &, double pitchError, double rateError) noexcept;
     V2 target = V2::Zero(), rate = V2::Zero(), correction = V2::Zero();
+    Vec2 trayTrim{}; // Optional relative angle correction, before the joint trajectory limits.
     double pivotCorrection{};
     Us lateralUntil = -1;
     Us rollUntil = -1;

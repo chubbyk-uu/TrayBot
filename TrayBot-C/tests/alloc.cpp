@@ -1,5 +1,8 @@
 #include "tb/eval.hpp"
 #include "tb/mpc.hpp"
+#ifdef TB_CHECK_RESIDUAL
+#include "../rl/actor_c.hpp"
+#endif
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -151,15 +154,42 @@ int main(int argc, char **argv) {
     };
     mju_user_free = std::free;
     bool rollRecovery = false, pitchRecovery = false;
+#ifdef TB_CHECK_RESIDUAL
+    const bool residual = argc > 4 && std::string_view(argv[4]) == "residual";
+    rl::c::Policy policy;
+    rl::c::Window state{};
+    rl::Action previous{};
+    policy.weights.fill(.001f);
+    double checksum = 0;
+#endif
     active = true;
     while (env.end == End::None) {
-        env.tick(control);
+#ifdef TB_CHECK_RESIDUAL
+        if (residual) {
+            const auto &o = env.observation();
+            const auto due = p.rate.at(o.now_us);
+            const auto baseRequest = control.update(o, due);
+            if (due.outer) {
+                rl::c::append(state, p, o, baseRequest, previous);
+                previous = policy.mean(state);
+                checksum += rl::c::activity(state) * std::abs(previous[0]);
+            }
+            // Exercise inference and the zero-residual actuator path independently.
+            const MotorCommand zero{};
+            env.step(baseRequest, int(p.rate.motor / p.rate.dt), control.info, &zero);
+        } else
+#endif
+            env.tick(control);
         rollRecovery |= control.info.rollRecovery;
         pitchRecovery |= control.info.pitchRecovery;
     }
     active = false;
     mju_user_malloc = nullptr;
     mju_user_free = nullptr;
+#ifdef TB_CHECK_RESIDUAL
+    if (residual && !(checksum > 0 && std::isfinite(checksum)))
+        return 1;
+#endif
     std::cout << env.counts.steps << " steps; allocations new=" << cppAlloc
               << " linked malloc=" << cAlloc << " MuJoCo=" << mjAlloc << "\n";
     return cppAlloc || cAlloc || mjAlloc || p.recovery != rollRecovery || (recoil && !pitchRecovery) ||

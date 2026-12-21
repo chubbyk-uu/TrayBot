@@ -1,0 +1,5 @@
+# 可选的训练依赖。已在 Linux x86_64、Python 3.12 和 RTX 5080 上验证。
+-r requirements-analysis.txt
+torch==2.16.0
+pybind11==3.1.0
+tensorboard==2.22.0

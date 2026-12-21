@@ -368,7 +368,24 @@ void Environment::truth() noexcept {
     else if (obs.now_us >= scenario.duration)
         end = End::Time;
 }
-void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcept {
+MotorCommand residualRequest(MotorCommand base, MotorCommand clipped, MotorCommand delta) noexcept {
+    auto u = values(base), c = values(clipped), d = values(delta);
+    // Keep the original request (and its saturation diagnostics) on untouched axes.
+    for (int i = 0; i < 4; ++i)
+        if (d[i] != 0)
+            u[i] = c[i] + d[i];
+    return motorsOf(u);
+}
+MotorCommand driveTorque(const Params &p, MotorCommand limited, MotorCommand old,
+                         const std::array<double, 4> &rates, double retention) noexcept {
+    if (retention <= 0)
+        return limited;
+    limited.pitch += retention * (old.pitch - limited.pitch);
+    limited.roll += retention * (old.roll - limited.roll);
+    return applyLimits(p, limited, rates);
+}
+void Environment::integrate(MotorCommand input, const ControlInfo &info,
+                            const MotorCommand *delta) noexcept {
     auto integrationStart = Clock::now();
     const bool actuator = p.rate.at(obs.now_us).actuator;
     // Sample the diagnostics at the same boundary as the motor request.
@@ -387,16 +404,14 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcep
     if (actuator) {
         frame.request = input;
         limited = applyLimits(p, input, frame.rates);
-        auto drive = limited;
+        if (delta) {
+            frame.request = residualRequest(input, limited, *delta);
+            limited = applyLimits(p, frame.request, frame.rates);
+        }
         // Exact first-order torque response sampled on the motor clock. Keep
         // the pre-lag limit for diagnostics and enforce the current speed envelope
         // again if the available torque has fallen since the previous tick.
-        if (model.gimbalRetention > 0) {
-            const auto &old = obs.previous_applied;
-            drive.pitch += model.gimbalRetention * (old.pitch - drive.pitch);
-            drive.roll += model.gimbalRetention * (old.roll - drive.roll);
-            drive = applyLimits(p, drive, frame.rates);
-        }
+        auto drive = driveTorque(p, limited, obs.previous_applied, frame.rates, model.gimbalRetention);
         for (int i = 0; i < 4; i++) {
             auto &a = model.axes[i];
             if (a.motor >= 0)
@@ -466,15 +481,20 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcep
         times.back().step += micros(writeStart, Clock::now());
     }
 }
-StepResult Environment::step(MotorCommand action, int K, const ControlInfo &info) {
+StepResult Environment::step(MotorCommand action, int K, const ControlInfo &info,
+                             const MotorCommand *delta) {
     if (K <= 0)
         throw std::invalid_argument("step K must be positive");
     for (auto a : values(action))
         if (!std::isfinite(a))
             throw std::invalid_argument("nonfinite action");
+    if (delta)
+        for (auto a : values(*delta))
+            if (!std::isfinite(a))
+                throw std::invalid_argument("nonfinite residual");
     StepResult r;
     while (r.steps < K && end == End::None) {
-        integrate(action, info);
+        integrate(action, info, delta);
         r.cost.add(frame, p.rate.at(frame.t).actuator, seconds(p.rate.motor));
         ++r.steps;
     }

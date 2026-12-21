@@ -108,6 +108,7 @@ MotorCommand applyLimits(const Params &p, MotorCommand request,
 }
 void Classical::reset(const Reset &) noexcept {
     held = {};
+    trayTrim = {};
     info = {};
     supportObserver = {};
     shockLevel = lateralRisk = 0;
@@ -245,6 +246,9 @@ void Classical::tray(const Observation &o) noexcept {
     if (std::abs(baseRoll) > 1e-7)
         n = rx(-baseRoll) * n;
     target = {std::atan2(n.x(), n.z()), std::atan2(-n.y(), std::hypot(n.x(), n.z()))};
+    for (int k = 0; k < 2; ++k)
+        if (trayTrim[k] != 0)
+            target[k] += trayTrim[k];
     info.trayTarget = pairOf(target); // Before the joint angle, rate and acceleration limits.
     V2 ref = eigen(info.angles);
     double dt = seconds(p.rate.inner), a = p.jointAccel;

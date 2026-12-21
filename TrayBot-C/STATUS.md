@@ -1,5 +1,69 @@
 # TrayBot 开发与验收记录
 
+## V3-C · 2026-12-21
+
+**C3 小规模对照已完成，继续保留 V2.1。** 三组共 3,456 局，复用同一组 1,152 个工况。轮端单独训练曾多过一场，另外 96 场开发工况没有重复出通过率收益。标准路线能把球距 RMS 降到 4.40 mm 的组合又多了一场碰框。因此未启动 C4 万局训练、200 Hz 性能对照、C5 独立验证或 C6 原清单 2,619 场复测。详见[小规模训练结果与复测](docs/V3-C-results.md)。
+
+开工前已写入 [V3-C 方案](docs/V3-C.md)。本轮目录 `z=run/v3c-5ezAdGvU`，D250、8/4 N·m、`mpc21 + recovery`。继续保留 V2.1。
+
+- 按上轮交接命令复跑 910732 的第 237 场，输出到 `$z/preflight`，六组指标与上次逐字节相同。原生通过，第二轮四路修正同时打开后速度 MAE 0.1520 m/s，超过 0.1 m/s。
+- C0。用 `cmake --build build-rl --target traybot_rl traybot --parallel` 构建，激活 traybot 并设置 `export PYTHONPATH="$PWD/build-rl:$PWD/rl"`。运行 `python "$z/precheck.py"`。237 号台阶用 1 ms 步长，16°、20 mm 混合路用 0.5 ms 步长和 2 ms 云台滞后，共 48,000 步。零残差与原生的请求、限幅、实发、位置、速度逐步一致，原有评分指标一致。见 `precheck.log`。
+- C1。运行 `python "$z/c1.py"`。在 910732 的第 117 场对两个轮端输出层给相同的 ±0.3 偏置。反向时，基础请求超出可用力矩 0.8 N·m 以上的 591 个单轮采样点实际减矩最多 0.5781 N·m，其中 200 点处于降额区。同向时 796 点均未突破限幅。两次均因倾角越界结束，固定偏置只验证执行器。见 `c1.log` 和 `c1-*.npz`。
+- C2。运行 `python rl/train_c.py --out "$z/torque"`。种子 20261223，难度 0.9，100 Hz，6 帧，轮端和云台上限分别为 2 和 0.5 N·m，12 线程采样，RTX 5080 更新。48 × 24 局，768,713 次决策，仿真 7,686.573 s，采样 97.42 s，含更新共 112.38 s。原生与训练端输出均值最大绝对差 8.94e−8，门槛 2e−5。每 16 次更新分组，平均回报 36.59、37.02、38.03，提前终止 46、43、38 场。见 `torque/updates.jsonl`。这三组工况不同，不能直接作为扩大训练的依据。
+- C3。运行 `python rl/screen_c.py --actor "$z/torque/actor-"{0016,0032,0048}.npz --out "$z/torque-dev"`。关闭探索后，固定短局 77533 的回报 41.11、39.54、41.05，提前终止 3、4、3 场，基准为 39.55、4 场。开发集 81021 三次均为 26/48，未超过基准。1 号台阶从超标完赛变为碰框，提前终止从 7 增到 8。标准路线都过 16/16，平均球距 RMS 为 4.62、4.73、4.71 mm，均高于基准 4.55 mm。未满足扩大训练条件，转做通道拆分和云台角度修正对照。见 `torque-dev/`。
+- 线程对照。用 `python "$z/workers.py"` 固定 24 个工况、策略和噪声，8、12、16、20、24 个工作线程各跑 3 次，全部样本和指标一致。各组采样中位耗时 2.51、2.16、1.90、1.69、1.42 s。24 线程吞吐为 118.2 倍实时，较 12 线程提高 52%。本机后续用 24 线程，见 `workers.json`。
+- 运行 `python rl/diagnose_c.py --actor "$z/torque/actor-0016.npz" --split dev --seed 81021 --index 1 --out "$z/step1"`。只留轮端仍碰框。只留云台时峰值从 177.09 降至 155.13 mm，但速度和球距仍超标。见 `step1/`。
+- 云台目标角对照。用 `python rl/train_c.py --trim --jobs 24 --out "$z/trim"` 复用相同的 1,152 个工况与随机数种子。上限 ±0.02 rad，下一内环节拍起生效。训练 73.52 s，其中采样 64.31 s。用上面的筛选命令改为 `trim` 和 `trim-dev`。三个检查点均通过 26/48，提前终止 8、7、7 场，标准路 16/16，球距 RMS 4.67、4.84、4.92 mm。固定短局回报 41.13、39.55、41.10。角度修正在后两次消除了新增碰框，但没有提高通过数。
+- 拆分通道。用 `python rl/screen_c.py --jobs 24 --ablate --actor "$z/torque/actor-0016.npz" "$z/trim/actor-0016.npz" --out "$z/ablation"`。四路力矩版只留轮端时 26/48、提前终止 8 场，混合路 RMS 4.403 mm。只留云台时 26/48、提前终止 7 场，RMS 5.070 mm。筛选工具的平路稳态统计已排除带外力冲量的工况，复测以 `ablation/` 和 `screen/` 为准。
+- 只训练轮端。运行 `python rl/train_c.py --gimbal 0 --jobs 24 --out "$z/wheels"`，耗时 75.27 s。筛选见 `wheels-dev/`。第 16、32、48 次更新通过 27、26、26 场，提前结束 7、7、8 场，标准混合路 RMS 4.65、4.70、4.68 mm。第 16 次更新在开发集 31 号把速度 MAE 从 0.1098 降到 0.0857 m/s，固定短局回报 39.53，仍低于基准 39.55。两种只输出轮矩的方案把每轮修正上限减至 1 N·m 后均提前终止 8 场，见 `half-dev/`。
+- 扩展开发集。用 `python rl/evaluate.py --jobs 24 --split dev --seed 81022 --count 96 --actor "$z/torque-wheelsonly.npz" "$z/wheels-wheelsonly.npz" --out "$z/extra-dev"`。逐场通过状态与基准相同，均为 62/96。14 号从碰框变为跑完但超标，8 号从碰框变为倾角越界。用 `python "$z/replay-cases.py"` 核对 81021 的 1、31 号和 81022 的 8、14 号，逐场指标相同，轨迹在 `replay-*.npz`。未使用新独立测试种子。
+- 运行 `bash "$z/final-check/check.sh"`，原生 117/117，训练构建 120/120，工具 46/46，参考接口自测通过。原生策略推理与零残差执行器路径的 16,000 步分配检查为零。三份[代表权重和数据](reference/rl-v3c/)已核对哈希。执行文档中的复测命令，三份开发集、三份标准路和两份扩展开发集对照表全部逐字节一致。见 `candidates.sha256`、`example-0.log`、`example-1.log`。复跑 `python rl/benchmark.py --actor reference/rl-v3c/torque-0016.npz`，24 线程仍最快，见 `bench-final.log`。
+
+补查 14 号沟槽的四组轨迹见 `groove-14/`。复查可在训练环境执行 `PYTHONPATH=build-rl python rl/diagnose_c.py --actor reference/rl-v3c/wheels-0016.npz --split dev --seed 81022 --index 14 --out run/v3c-groove-14`。若继续优化，先在新训练工况比较恢复段的车速误差与球距，保留 81021 和 81022 作为开发对照。
+
+## V3 第二轮 · 直行偏置与左右对称 · 2026-12-21
+
+**保留 V2.1。** 新策略修复了旧测试第 34 场的直行偏置，但在新测试中净少过 4 场，还多了 5 次碰框。详见[轨迹图和逐场对照](docs/ResidualSymmetry.md)。没有新增限速，也没有改验收门槛。未把候选接入实驾或复跑原清单 2,619 场，因为独立测试和标准路稳球表现都未超过原生对照。
+
+本轮目录 `z=run/v3b-ri1dmVb1`。D250、每轮 8 N·m、云台每轴 4 N·m，基准仍为 `mpc21 + recovery`。用上轮命令复跑 16 条混合路，配对表与 `reference/rl-v3/routes.tsv` 逐字节一致。
+
+- 上轮第 34 号工况只用于诊断，独立验证须换种子。用 `python "$z/probe.py"` 和 `python "$z/differential.py"` 记录 1 ms 轨迹。旧网络在 4.5～5.65 s 内给左、右轮的平均修正分别为 −0.02467、−0.00057 N·m。到 5.8 s 两轮前后相差 2.36 mm，过槽后恢复承载相差 7 ms。6.14～6.35 s 内只有一个轮子承载的时间由 0 增到 153 ms，支点横向速度峰值从 0.032 升至 0.613 m/s。承载用接触法向力大于 1 N 统计，控制器不读取该数据。见 `diff.log` 和 `base.npz`、`old.npz`。
+- 单留轮端差动修正仍碰框，单留共模修正球距峰值 89.84 mm。旧权重直接加镜像对称约束，直行时两轮修正相同，该局峰值 102.81 mm，仍超过 100 mm。开发集 26/48，标准混合路球距 RMS 4.85 mm。见 `projection.log`。
+- 训练种子 20261221。用 `python rl/train.py --updates 24 --paired --feedback --out "$z/feedback"` 训练 288 局，858,366 次决策、4,291.773 s 仿真。PyTorch 和原生均值最大绝对差 2.39e−7，门槛 2e−5。另两组分别改用 `--mirror` 和 `--speed-gain .7 --rate-weighted`，输出到 `mirror/`、`rate/`。同一批开发集 81021 和 16 条混合路比较第 8、16、24 次更新，见 `compare.py` 和各组 `*-dev.json`、`*-routes.json`。
+- 固定 `w=reference/rl-v3b/feedback-0024.npz`，见 `frozen.sha256`。用 `python rl/diagnose.py --actor "$w" --split test --seed 910731 --index 34 --out "$z/new34"` 复查，球距峰值 87.92 mm，通过。按同一命令改用首轮权重，见 `trace34/`。标准路线两版都通过 16/16，球距 RMS 由 4.55 升至 4.78 mm，见 `routes/`。
+- 改用新种子，执行 `python rl/evaluate.py --actor "$w" --split test --seed 910732 --count 480 --jobs 16 --out "$z/test"` 和 `python "$z/previous.py"`。V2.1、首轮、第二轮各通过 299、297、295 场。第二轮相对原生新增通过 3 场，退步 7 场，另有 4 场从跑完全程但超标变成碰框。用 `python "$z/losses.py"` 拆开 15 场变化，55 和 237 号只保留轮端或云台修正都能通过，合在一起速度 MAE 超过 0.1 m/s。见 `losses.json`。新种子现已用于诊断，不再拿来选权重。
+
+- 首轮任务会话返回 143，日志已写完三组共 1,440 局。用 `python "$z/verify.py" "$z"` 换 8 线程复现通过状态或终止原因变化的 15 对，指标与保存的观测、残差、代价片段一致。训练、开发和两批测试的传感器种子没有重叠。再用 `python "$z/recheck.py"` 换 12 线程复跑全部 1,440 局，退出码 0，逐场指标完全一致，两份配对表逐字节相同，见 `verify.log`、`recheck.log`。重新运行 `bash "$z/check.sh"`，两套构建和 `reference/smoke.cpp` 通过，原生 117/117，训练构建 118/118（含 14 项采样与策略测试），工具 46/46。见 `check.log`。
+
+复查第 237 场可在训练环境中执行 `PYTHONPATH=build-rl python rl/diagnose.py --actor reference/rl-v3b/feedback-0024.npz --split test --seed 910732 --index 237 --out run/v3b-recheck-237`。下一轮先在新训练工况上检查轮端、云台分别作用与同时作用时的速度误差，再换未使用的随机种子做独立验证。
+
+## V3 第一轮 · 并行采样和残差 PPO · 2026-12-21
+
+**保留 V2.1。** 残差 PPO 在独立随机集净增 7/480，但提前终止增加 4 场，标准混合路球距 RMS 从 4.55 增至 4.95 mm。暂不接入实驾。[训练记录和复测](docs/ResidualPPO.md)附冻结权重和逐场结果。
+
+证据目录 `z=run/v3-0lLMWHKw`。先按上次交接的 `conda run` 命令复测，零残差 48,000 个物理步一致，见 `preflight.log`。本轮使用 D250、每轮 8 N·m、云台每轴 4 N·m，基准是 `mpc21 + recovery`。控制和评分都留在原生仿真，原程序默认值未变。
+
+- 首次试跑时，单线程与并行结果相同，但 16° 路线速度 MAE 为 0.39492 m/s。新接口漏传了 MPC 的高速工况标志。同步 `MpcSettings.stress` 后复跑 `python "$z/timing.py"`，误差恢复到 0.09664 m/s。16 场共 256 s 仿真，1 和 12 个线程分别耗时 19.40 和 2.38 s，逐场指标与样本一致。见 `timing.log` 和 `timing-fix.log`。
+- 用 `bash "$z/configure.sh"` 配置，构建 `traybot_rl` 和 `traybot`，再设 `export PYTHONPATH="$PWD/build-rl:$PWD/rl"`。`python rl/test_sampler.py -v` 通过 8 项，含原生命令行对照、半步长、提前终止和非零残差复现。见 `sampler-tests.log`。
+- `python rl/train.py --updates 24 --out "$z/train"`，种子 20261221，12 线程，RTX 5080。288 个训练工况，856,021 个决策，仿真 4,280.037 s。累计采样 53.82 s，含更新 60.60 s。更新前 PyTorch 与 C++ 输出最大绝对差 3.73e−8，门槛 2e−5。见 `train/updates.jsonl`。训练数据没有使用原 2,619 场清单。
+- `python rl/train.py --updates 24 --paired --out "$z/paired"`，同一组训练工况和噪声，额外减去 V2.1 同场回报。854,097 个决策，含基准复跑和更新共 112.47 s。两组都用 `python rl/evaluate.py` 对比第 8、16、24 次更新，开发集种子 81021，48 场。两次基准记录逐字节相同。选定同场比较第 16 次更新，开发集 26 → 28，见 `dev-paired/summary-1.json`。
+- 固定 `w=reference/rl-v3/paired-0016.npy`，核对 `frozen.sha256`。`python rl/evaluate.py --actor "$w" --split test --seed 910731 --count 480 --out "$z/test"`，299 → 306，新增 11、退步 4，碰框 25 → 22，倾角越界 30 → 37。换 8 个线程重新验证所有通过状态或终止原因变化的 24 对，指标、实际保留的观测与残差片段均一致。见 `test/`、`replayed-final.log` 和 [480 场对照](reference/rl-v3/test.tsv)。
+- `python rl/evaluate.py --actor "$w" --split routes --out "$z/routes" --jobs 8`，两组都通过 16/16。原生组与历史 D250 数据的球距和跟踪指标一致。另用 6 线程复跑，逐场表完全一致，见 [16 场对照](reference/rl-v3/routes.tsv)。未复跑整套 2,619 场，也未改动桌面或手柄控制。原生 117/117，训练构建 118/118，含 10 项采样与更新测试。见 `plain-ctest.log`、`rl-ctest.log` 和 `check-ppo.log`。
+
+- 验证后用 `python "$z/channels.py" "$z"` 拆开两组输出。第 34 号双轮直角槽只留轮端残差时 6.979 s 碰框，只留云台残差时通过，见 `ablation.json`。后续可对照轮端修正、支点加速度与球距峰值。独立集 910731 已用于评估，后续调参请换新留出集。
+
+复测当前权重可在已激活的环境中运行 `PYTHONPATH=build-rl python rl/evaluate.py --actor reference/rl-v3/paired-0016.npy --split routes --out run/ppo-recheck`。
+
+## V3 准备 · 训练环境与零残差 · 2026-12-21
+
+已在原有的 `traybot` 环境装好训练工具，原生程序和默认控制器保持不变。D250 标称转弯时，给 V2.1 加四路零残差，两种积分步长下都复现了原轨迹。尚未训练 PPO，也没有新的路测通过率。换机步骤见[训练环境自检](README.md#v3-训练环境自检)。
+
+- 本机证据目录 `z=run/rl-env-jcXnzoj1`。Python 3.12.16、PyTorch 2.16.0+cu132、pybind11 3.1.0、TensorBoard 2.22.0。用 `bash "$z/prepare.sh"` 固定原有 16 个包并校验下载，再用 `python -m pip install --no-index --find-links "$z/dist" --only-binary=:all: --report "$z/installed.json" --no-cache-dir -c "$z/pins.txt" -r requirements-rl.txt` 安装。新增 38 个包，原有版本全部保留，包括 setuptools 84.2.1。`pip check` 通过。清理下载和临时构建后，环境占用从 508 MiB 增至 6,199 MiB。
+- `python tools/check_rl.py` 在 RTX 5080 上用种子 42 的合成数据做 5 次 Adam 更新，损失从 0.447666 降到 0.324688，TensorBoard 读回一致。用 D250、830 mm、每轮 8 N·m、`mpc21 + recovery`，种子 0，跑 16 s 标称转弯。每 5 ms 给一组残差。1 和 0.5 ms 步长分别对比 16,000 和 32,000 步，力矩请求、限幅、实发值、位置、速度和终止状态逐步相等。改用 0.01、−0.02、0.03、−0.04 N·m 做负对照，两次都在第 5 ms 检出四路请求的预期差值。见 `probe-final.log`。
+- `bash "$z/baseline.sh"` 复查上次的 16° 混合路线。V2.1 速度 MAE 0.09664 m/s，轮端版 0.10331 m/s，后者仍超过 0.10 m/s。两份回放逐字节匹配后清理副本，保留指标、输入和摘要。`cmake --build build --parallel` 后运行 `ctest --test-dir build --output-on-failure --parallel 3`，117/117 通过。`reference/smoke.cpp`、9 项机械测试和 46 项工具测试通过。见 `baseline.log`、`ctest-final.log`、`design-final.log` 和 `tools-final.log`。
+
+在 `TrayBot-C/` 下复测可运行 `conda run -n traybot env -u PYTHONPATH -u LD_LIBRARY_PATH PYTHONNOUSERSITE=1 python tools/check_rl.py`。当前自检只把预先给定的残差送入仿真。策略按观测在线出力、并行采样和训练效果还需单独验证。
+
 ## V2.2-B / C 云台前馈与联合验证 · 2026-12-21
 
 本轮控制试验结束。默认控制器仍为 V1，单独指定 `--controller mpc21` 仍运行 V2.1。D250、每轮 8 N·m、云台每轴 4 N·m，原速度指令和验收窗口不变。全量最高 2,399/2,619，尚未达到 93%。[试验记录与复测命令](docs/WheelAllocation.md)和[配对指标](reference/d250-wheel-study.json)随源码保存。实验目录仍为 `z=run/v22a-72R3JSbC`。

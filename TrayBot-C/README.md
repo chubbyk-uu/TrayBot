@@ -266,6 +266,36 @@ python3 tools/curves.py run/demo830
 
 省略 `--out` 时，离线校核在 `run/` 下新建目录。已有目录和 `results/` 受保护。C++ 测试直接读取十组基线和独立的 780 mm 参考值，不会读取 `run/h780`。对机械量和离散增益用绝对误差 1e−8 加相对误差 1e−6。手动复跑时请替换已存在的实验目录。
 
+## V3 训练环境自检
+
+只跑仿真、手柄驾驶或回放可以跳过这一节。训练工具复用上面的 `traybot` 环境。先按[构建说明](#构建)备好 C++ 工具链、Ninja、Eigen 和 MuJoCo 4.2.0。本机用 RTX 5080 和 Python 3.12，安装后环境增加约 5.6 GiB，安装时还要留出下载包的空间。
+
+在 `TrayBot-C/` 下执行。括号里的设置只对这几条命令生效，避免终端里自动加载的 ROS 包干扰检查。
+
+~~~bash
+conda activate traybot
+(
+  set -e
+  unset PYTHONPATH LD_LIBRARY_PATH
+  export PYTHONNOUSERSITE=1
+  python -m pip install --no-cache-dir --only-binary=:all: -r requirements-rl.txt
+  python -m pip check
+  python tools/check_rl.py
+)
+~~~
+
+自检先用合成数据在 GPU 上做 5 次 Adam 更新，核对 TensorBoard 读回的损失。随后在 `run/` 下临时编译 C++ 扩展，用同一个 D250 模型跑两份独立的 16 秒转弯仿真。一份直接运行 V2.1，另一份每 5 ms 接收一组额外力矩，叠加到 V2.1 的请求上再经过公共限幅。
+
+四路残差全为零时，两份仿真的力矩请求、限幅结果、实发力矩、位置和速度应逐步相同。1 ms 步长检查 16,000 步，0.5 ms 检查 32,000 步。再给四个通道各加一个不同的值，检查差异是否在第 5 ms 按左轮、右轮、俯仰、横滚的顺序出现。脚本退出时清理临时构建和测试数据。这个检查不训练驾驶策略，也不改变原生程序的控制器。
+
+## V3 并行采样和残差 PPO
+
+[V3-C 小规模训练](docs/V3-C-results.md)已完成三组对照。单独训练轮端在 48 场开发集多过一场，换到另外 96 场没有新增通过。按[开工前的方案](docs/V3-C.md)暂未扩大训练，进度见 [STATUS.md](STATUS.md)。
+
+V3 尝试用一个小网络修正 V2.1 的四路力矩。第二轮消除了直行时的左右偏置，原先碰框的一条直角槽通过了。但换到 480 场新工况，V2.1 通过 299 场，首轮 PPO 通过 297 场，第二轮通过 295 场。16 条标准混合路三组全过，V2.1 的小球最靠近盘心。手柄、演示和原生验收继续用原来的控制器。
+
+完成上面的环境自检后，按[首轮训练说明](docs/ResidualPPO.md#复测)构建可选的 `traybot_rl` 模块。[第二轮报告](docs/ResidualSymmetry.md)有落地前后的轨迹、逐场数据和复测命令。三轮代表权重都已保存，无需重新训练。
+
 ## 原始设计资料
 
 | 阅读顺序 | 需要知道的内容 |
@@ -273,7 +303,7 @@ python3 tools/curves.py run/demo830
 | 1 · [PROMPT.md](PROMPT.md) | 本地 Codex 执行任务，含优先级和验收要求 |
 | 2 · [TrayBot-Design.md](TrayBot-Design.md) | 机械装配、动力学、红外光幕、控制律、M0～M5 验收 |
 | 3 · [Runtime.md](Runtime.md) | 构建、线程、时序、接口、性能测量和命令行 |
-| 4 · [Roadmap.md](Roadmap.md) | 已完成 V1 接口、V2 线性 MPC 及同场对照。强化学习与组合实验留给后续版本 |
+| 4 · [Roadmap.md](Roadmap.md) | V1 接口、V2 线性 MPC 与后续实验设计。V3 已完成三轮残差 PPO 对照，端到端控制尚未启动 |
 | [reference/control.hpp](reference/control.hpp) · [reference/smoke.cpp](reference/smoke.cpp) | 可独立编译的 C++20 接口样例和测试，不含控制律 |
 | [traybot.json](traybot.json) · [boxes_mm.json](boxes_mm.json) · [hardware.json](hardware.json) | 参数源与车型配置，机械图纸和配置保留 TB01-B 版本号 |
 | [layout.png](layout.png) · [gimbal.png](gimbal.png) · [TrayBot-Axes.gif](TrayBot-Axes.gif) | 总图、云台图与非比例运动示意，另附 SVG |

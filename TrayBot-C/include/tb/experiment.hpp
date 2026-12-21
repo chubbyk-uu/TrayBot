@@ -80,6 +80,10 @@ struct StepResult {
     bool terminated() const { return end != End::None && end != End::Time; }
     bool truncated() const { return end == End::Time; }
 };
+// Actuator-side operations. The true shaft rates stay inside the plant.
+MotorCommand residualRequest(MotorCommand base, MotorCommand clipped, MotorCommand delta) noexcept;
+MotorCommand driveTorque(const Params &, MotorCommand limited, MotorCommand old,
+                         const std::array<double, 4> &rates, double retention) noexcept;
 struct ResetResult {
     Observation observation;
     Reset metadata;
@@ -126,7 +130,7 @@ class Environment {
     void sample() noexcept;
     void contact() noexcept;
     void truth() noexcept;
-    void integrate(MotorCommand, const ControlInfo &) noexcept;
+    void integrate(MotorCommand, const ControlInfo &, const MotorCommand *) noexcept;
 
   public:
     Counts counts{};
@@ -141,7 +145,8 @@ class Environment {
     ResetResult reset(const Params &, const Scenario &);
     const Observation &observation() const { return obs; }
     const Frame &last() const { return frame; }
-    StepResult step(MotorCommand, int K, const ControlInfo &info = {});
+    StepResult step(MotorCommand, int K, const ControlInfo &info = {},
+                    const MotorCommand *delta = nullptr);
     StepResult tick(Controller &, bool single = false);
     void setReference(MotionCommand command) { obs.reference = command; }
     void interrupt(End why) { end = why; }
