@@ -12,7 +12,11 @@ function expect_rejection() {
 }
 ln -s "$PWD/results" "$root/alias"
 expect_rejection "$exe" check --out "$root/alias/forbidden-$$"
-"$exe" check --out "$root/valid/"
+expect_rejection "$exe" check --out "$root/alias/forbidden-$$///"
+"$exe" check --out "$root/valid///" > "$root/check.log"
+grep -Fqx "output=\"$root/valid\"" "$root/check.log"
+test -s "$root/valid/model.xml"
+expect_rejection "$exe" check --out "$root/valid/"
 for dt in 1 0.5; do
     src=$root/trial-$dt
     "$exe" road --headless --controller mpc21 --terrain route --grade-deg 12 --relief-mm 20 \

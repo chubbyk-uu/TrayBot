@@ -38,11 +38,12 @@ struct View {
     bool ready = false;
     Json gpu;
     std::future<void> capture;
+    bool manualCapture{};
+    unsigned captureNumber{};
     Moments sceneTime, panelTime, presentTime;
-    const Options &opts;
+    fs::path frameDir;
     View(std::string xml, const Options &o)
-        : m(loadModel(xml)), d(mj_makeData(m.get()), mj_deleteData), width(o.width), height(o.height),
-          opts(o) {
+        : m(loadModel(xml)), d(mj_makeData(m.get()), mj_deleteData), width(o.width), height(o.height) {
         glfwSetErrorCallback(
             [](int code, const char *error) { std::cerr << "GLFW " << code << " " << error << "\n"; });
         require(glfwInit(), "cannot open display. Use --headless for tests.");
@@ -64,7 +65,7 @@ struct View {
             glfwSwapInterval(0);
             mjv_defaultScene(&scene);
             mjr_defaultContext(&context);
-            graphics();
+            graphics(o.native);
             mjv_makeScene(m.get(), &scene, 1800);
             if (!o.native)
                 renderer = std::make_unique<Gpu>(m.get());
@@ -89,13 +90,13 @@ struct View {
         glfwTerminate();
     }
     ~View() { destroy(); }
-    void graphics() {
+    void graphics(bool native) {
         auto str = [](GLenum key) {
             auto text = glGetString(key);
             require(text != nullptr, "cannot query OpenGL driver");
             return std::string(reinterpret_cast<const char *>(text));
         };
-        gpu = {{"pipeline", opts.native ? "native" : "instanced"},
+        gpu = {{"pipeline", native ? "native" : "instanced"},
                {"renderer", str(GL_RENDERER)},
                {"version", str(GL_VERSION)},
                {"vendor", str(GL_VENDOR)}};
@@ -135,8 +136,15 @@ struct View {
         std::cout << gpu << "\n";
     }
     void finishCapture() {
-        if (capture.valid())
+        if (!capture.valid())
+            return;
+        try {
             capture.get();
+        } catch (const std::exception &error) {
+            if (!manualCapture)
+                throw;
+            std::cerr << "F12: " << error.what() << '\n';
+        }
     }
     void savePng(const fs::path &f, bool background = false) {
         std::vector<unsigned char> pixels(size_t(width) * height * 3);
@@ -151,8 +159,10 @@ struct View {
             if (background)
                 img.flags |= PNG_IMAGE_FLAG_FAST;
             bool ok = png_image_write_to_file(&img, file.c_str(), 0, data.data(), -w * 3, nullptr);
+            const std::string message = img.message;
             png_image_free(&img);
-            require(ok, "screenshot write failed");
+            if (!ok)
+                throw std::runtime_error("PNG write failed for " + file.string() + ": " + message);
         };
         if (background)
             capture = std::async(std::launch::async, std::move(encode));
@@ -178,17 +188,29 @@ struct View {
         auto t1 = Clock::now();
         panel.draw(v, layout(logicalWidth, logicalHeight), live);
         auto t2 = Clock::now();
-        // Only the context owner reads pixels. Coalesce repeated requests while encoding.
+        // Only the context owner reads pixels. Keep one encoder in flight.
         if (capture.valid() && capture.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             finishCapture();
-        if (v.snapshot && !capture.valid()) {
-            savePng(dir / ("view-" + std::to_string(int(v.frame.t * 1000)) + ".png"), true);
-            v.snapshot = false;
+        if (v.snapshot != Screenshot::None && !capture.valid()) {
+            manualCapture = v.snapshot == Screenshot::Manual;
+            v.snapshot = Screenshot::None;
+            // Simulation time can pause or repeat after a seek.
+            auto name = "view-" + std::to_string(int(v.frame.t * 1000));
+            if (captureNumber)
+                name += "-" + std::to_string(captureNumber);
+            ++captureNumber;
+            try {
+                savePng(dir / (name + ".png"), true);
+            } catch (const std::exception &error) {
+                if (!manualCapture)
+                    throw;
+                std::cerr << "F12: " << error.what() << '\n';
+            }
         }
         if (sequence >= 0) {
             std::ostringstream name;
             name << std::setfill('0') << std::setw(6) << sequence << ".png";
-            savePng(opts.frames / name.str());
+            savePng(frameDir / name.str());
         }
         glfwSwapBuffers(window);
         sceneTime.add(micros(t0, t1));
@@ -226,7 +248,8 @@ struct Inputs {
                 live->stop = true;
             return;
         }
-        if (v.bench)
+        // Keep the first transition until the physics thread has stopped.
+        if (v.bench || restart || takeover)
             return;
         if (edge(w, GLFW_KEY_SPACE)) {
             if (live)
@@ -255,8 +278,8 @@ struct Inputs {
             v.axes = !v.axes;
         if (edge(w, GLFW_KEY_F1))
             v.guide = !v.guide;
-        if (edge(w, GLFW_KEY_F12))
-            v.snapshot = true;
+        if (v.snapshot == Screenshot::None && edge(w, GLFW_KEY_F12))
+            v.snapshot = Screenshot::Manual;
         int direction = int(edge(w, GLFW_KEY_EQUAL) || edge(w, GLFW_KEY_KP_ADD)) -
                         int(edge(w, GLFW_KEY_MINUS) || edge(w, GLFW_KEY_KP_SUBTRACT));
         if (direction) {
@@ -276,6 +299,7 @@ struct Inputs {
                 v.changeMm = height * 50;
                 live->send(Action::Reset);
                 restart = true;
+                return;
             } else
                 v.seek = 0;
         }
@@ -308,9 +332,10 @@ struct Inputs {
                          double(pressed(w, GLFW_KEY_D) || pressed(w, GLFW_KEY_RIGHT)),
                      true};
         }
-        if ((laneStep || resetButton) && !restart) {
+        if (laneStep || resetButton) {
             live->send(Action::Reset);
             restart = true;
+            return;
         }
         v.connected = input.connected;
         if (v.driving)
@@ -502,7 +527,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
                 if (read > 1)
                     live.skipped += read - 1;
                 if (!captured && opts.capture && (v.frame.t >= std::min(7.5, v.duration * .5) || last)) {
-                    v.snapshot = true;
+                    v.snapshot = Screenshot::Required;
                     captured = true;
                 }
                 if (w.render(v, &live, dir))
@@ -573,10 +598,10 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
     }
     bool frames = !opts.frames.empty(), captured = false;
     const double start = opts.from.value_or(0), end = opts.until.value_or(v.duration);
-    require(start < end && end <= v.duration + 1e-9, "frame range outside replay");
+    require(v.duration > 0 && start < end && end <= v.duration + 1e-9, "frame range outside replay");
     std::ostringstream timeline;
     if (frames) {
-        freshDirectory(opts.frames);
+        w.frameDir = freshDirectory(opts.frames);
         timeline << "frame,requested_s,recorded_s\n" << std::setprecision(13);
     }
     double t = start;
@@ -619,7 +644,7 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
             previous = current + 1;
         }
         if (!captured && opts.capture && t >= v.duration * .47) {
-            v.snapshot = true;
+            v.snapshot = Screenshot::Required;
             captured = true;
         }
         if (w.render(v, nullptr, opts.out, frames ? seq : -1))

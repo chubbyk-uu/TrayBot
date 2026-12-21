@@ -393,8 +393,6 @@ Options parse(int argc, char **argv, Json &c) {
         o.out = fs::path("run") /
                 (o.command + "-" + std::to_string(Clock::now().time_since_epoch().count()) + "-" +
                  std::to_string(getpid()));
-    if (!o.out.has_filename())
-        o.out = o.out.parent_path();
     return o;
 }
 void perturb(Scenario &sc, Design &variant) {
@@ -587,11 +585,11 @@ int main(int argc, char **argv) {
             throw std::invalid_argument("GUI disabled. Configure -DTRAYBOT_GUI=ON or use --headless");
 #endif
         if (o.command == "replay") {
-            freshDirectory(o.out);
+            o.out = freshDirectory(o.out);
             return replay(o).at("pass").get<bool>() ? 0 : 1;
         }
         auto d = assemble(c, readJson("boxes_mm.json"));
-        freshDirectory(o.out);
+        o.out = freshDirectory(o.out);
         std::cout << "output=" << o.out << "\n";
         return run(o, d);
     } catch (const std::exception &e) {

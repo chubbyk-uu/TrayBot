@@ -1,5 +1,7 @@
 #include "tb/eval.hpp"
 #include "tb/mpc.hpp"
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <new>
@@ -41,7 +43,7 @@ void *operator new(size_t n, std::align_val_t align) {
     if (active)
         ++cppAlloc;
     void *p = nullptr;
-    if (posix_memalign(&p, size_t(align), n ? n : 1))
+    if (posix_memalign(&p, std::max(size_t(align), sizeof(void *)), n ? n : 1))
         throw std::bad_alloc();
     return p;
 }
@@ -84,6 +86,15 @@ void operator delete[](void *p, size_t) noexcept {
 }
 using namespace traybot;
 int main(int argc, char **argv) {
+    // Exercise explicit small alignments before counting control-loop allocations.
+    for (size_t alignment : {1, 2, 4, 8, 16, 64}) {
+        const auto align = std::align_val_t(alignment);
+        void *block = ::operator new(0, align);
+        const bool aligned = reinterpret_cast<std::uintptr_t>(block) % alignment == 0;
+        ::operator delete(block, align);
+        if (!aligned)
+            return 1;
+    }
     auto config = readJson("traybot.json");
     if (argc > 3 && std::string_view(argv[3]) == "d250")
         selectHardware(config, readJson("hardware.json"), "d250");

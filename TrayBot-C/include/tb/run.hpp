@@ -47,7 +47,10 @@ struct Options {
     double speed = 0, drop = 0, edge = 0, jitter = 0;
     Json args;
 };
-inline void freshDirectory(const fs::path &dir) {
+inline fs::path freshDirectory(fs::path dir) {
+    // Strip trailing separators without collapsing ".." through a symlink.
+    if (dir.has_relative_path() && !dir.has_filename())
+        dir = dir.parent_path();
     const auto dest = fs::weakly_canonical(fs::absolute(dir)).lexically_normal();
     for (const auto &root :
          {fs::current_path(), fs::path(__FILE__).parent_path().parent_path().parent_path()}) {
@@ -55,6 +58,7 @@ inline void freshDirectory(const fs::path &dir) {
         require(!rel.empty() && *rel.begin() == "..", "results/ is read-only");
     }
     require(fs::create_directories(dest), "output already exists; use a new directory");
+    return dir;
 }
 Scenario standard(const Design &, const Options &);
 Json runCase(const Design &, Scenario, const fs::path &, const Options &, bool record = true,

@@ -516,7 +516,7 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
         toggle(Action::Step);
     float left = 171 * k, end = right - 242 * k;
     c.box(left, row + 12 * k, end - left, 5 * k, edge, 3 * k);
-    float f = std::clamp(float(s.t / v.duration), 0.f, 1.f);
+    const float f = v.duration > 0 ? std::clamp(float(s.t / v.duration), 0.f, 1.f) : 0.f;
     c.box(left, row + 12 * k, (end - left) * f, 5 * k, mint, 3 * k);
     if (!link && c.over(left, row, end - left, 25 * k) && ImGui::IsMouseDown(0)) {
         v.paused = true;

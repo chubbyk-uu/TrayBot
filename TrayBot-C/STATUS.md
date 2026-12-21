@@ -1,5 +1,18 @@
 # TrayBot 开发与验收记录
 
+## 六项审核补修 · 2026-12-21
+
+从 `eed5ff6` 开始，先复验上轮 V2 驾驶记录，120,000 帧一致。原始问题的复现记录在 `run/review-six-T3ZRyOJm/`，修复后的数据在 `run/six-fixes-KSvIYpCT/`。本轮未改控制器、机械参数或评分门槛。
+
+- `HARDWARE=base MPC=mpc bash tools/mpc-acceptance.sh "$z/base"` 和 `env -u HARDWARE MPC=mpc21 bash tools/mpc-acceptance.sh "$z/default"` 各通过 25/25 条命令。两批各 295 份模型配置的轮半径分别为 110、125 mm。每批 6 次回放直接读取记录配置。M4 种子 0～19，1 ms 和 0.5 ms 均通过 20/20，门槛为 18/20。标称转弯的球距 RMS 和峰值分别为原车 V2 的 2.78、8.70 mm，D250 V2.1 的 1.79、5.74 mm，门槛为 30、100 mm。
+- 原先暂停截图会覆盖，写盘失败会中断驾驶。运行 `bash tests/input.sh six-fixes-KSvIYpCT/final/input`，暂停在 389 ms 换视角，得到两张不同的图。第三张故意让同名目录占用文件路径，终端报告原因，随后仍保存了两张图。全程 15 秒无丢指令或丢日志。命令行指定的截图和帧导出遇到无写权限均返回 2。见 `final/input-window.log` 和 `final/logs/bad*`。
+- 连续按键试验覆盖调高后重置、调低后切车道、切车道后调高、重置后切车道。每次只排入第一条重启请求，Esc 仍可关窗。见 `logs/keys` 和 `rebuild/`。使用脚本和模拟按键，未测实体手柄。
+- `--out` 和 `--frames` 用无斜杠、单斜杠及三个末尾斜杠均能导出单帧。时长为零的合成记录即使指定极小结束时间也会被拒绝。1、2、4、8、16、32 字节的显式对齐分配均通过。见 `logs/final-exports`、`final/logs/zero*`、`logs/probe`。
+- D250、V2.1、种子 0，8° 连续路段运行 16 秒，RTX 5080 平均 60.05 FPS，最低滑动秒 59 帧，实时倍率 1.000，达到 30 FPS 和 0.99～1.01。16,000 帧重积分一致。见 `final/motion/` 与 `final/replay/replay.json`。
+- 用 `cmake --build build --parallel` 和 `ctest --test-dir build --parallel 4 --output-on-failure` 验证无窗口版，桌面版换用 `build-ui`。分别通过 110/110 和 114/114。见 `logs/final-ctest-*`。最终程序复核两批各 279 份回放及另 11 份记录，结果见 `base-verified.json`、`default-verified.json`、`other-verified.json`。核验后清理可重建的逐帧文件，保留输入、配置、摘要、截图和最后两次窗口实录。本轮约 121 MiB。
+
+下一条复现命令为 `./build/traybot replay --verify --run run/six-fixes-KSvIYpCT/final/motion`。在新机器上可先用 `./build-ui/traybot demo --controller mpc21 --hardware d250 --terrain route --grade-deg 8 --speed 1 --screenshot` 生成记录，再对输出目录执行回放。
+
 ## 审核复查 · 2026-12-21
 
 本轮以 `c9833b5` 为对照，详见[逐项处理结果与复测方法](docs/AuditFollowup.md)。本机证据在 `run/audit2-20261221/`，可随仓库带走的配对结果在 [reference/d250-audit-study.json](reference/d250-audit-study.json)。已完成当前能执行的复查。保留 D250、每轮 8 N·m、云台每轴 4 N·m。没有启用限速保护或改变地形、倾角和评分门槛。

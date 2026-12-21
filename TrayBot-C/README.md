@@ -95,6 +95,8 @@ python3 tools/road_report.py run/my-check
 bash tools/mpc-acceptance.sh run/my-mpc
 ~~~
 
+批量验收默认用 D250 对比 V1 和 V2。要用原车对比 V1 和 V2.1，运行 `HARDWARE=base MPC=mpc21 bash tools/mpc-acceptance.sh run/my-base-mpc21`。回放自动读取原记录中的车型。
+
 ## 构建
 
 Ubuntu 24.04 x86-64 或 WSL2，GCC 13，C++20，CMake 3.22+。安装已有的依赖可跳过。下载使用当前 shell 的 HTTPS 代理。归档来自官方发布或对应版本标签，解包前逐个检查 SHA-256，网址和完整摘要见 [tools/deps.sh](tools/deps.sh)。
@@ -174,6 +176,8 @@ bash tools/video.sh run/my-round-trip/route/v2 run/my-round-trip/v2-return
 | 1～6，鼠标拖动，滚轮 | 跟随、侧视、正视、俯视、机头特写、轮地特写，旋转，缩放 |
 | H，B，X，Z | 隐藏盘面、光束、轴向、俯视小窗放大。小窗橙色为真值，蓝色为遮挡中点，青色为估计 |
 | − / =，F1，F12 | 调速，键位与实际力矩余量，保存 PNG。回放可拖动进度条 |
+
+按 F12 会把当前画面保存到本局目录。首次截图以仿真毫秒数命名，后续截图另加序号，暂停换视角时也能分别保存。手动截图失败时，终端显示文件名和原因，驾驶继续。用 `--screenshot` 或 `--frames` 批量导出时，写盘失败会返回非零退出码。
 
 `drive` 的键盘和手柄都支持 `--drive-profile standard|sport`。默认 `standard` 档的指令上限为 ±1.2 m/s 和 ±0.6 rad/s。`sport` 档直行可请求 ±1.9 m/s，原地转向可请求 ±2.0 rad/s。行进中根据速度和加减速状态收小转向请求，匀速 1.9 m/s 时约为 ±1.0 rad/s。松杆后平滑减速，建议预留 4 秒观察停车。两档均使用原有连续力矩限制。参数见 `traybot.json` 的 `motion` 和 `sport_drive`，实际档位随配置写入记录。
 

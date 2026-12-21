@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=${BIN:-./build/traybot}
 mpc=${MPC:-mpc}
+hardware=${HARDWARE:-d250}
 if [[ $mpc != mpc && $mpc != mpc21 ]];then
    echo 'MPC must be mpc or mpc21' >&2
    exit 2
@@ -17,7 +18,11 @@ status=0
 function collect_case(){
   local name=$1
   shift
-  local command=("$bin" "$@" --headless --out "$out/$name")
+  local command=("$bin" "$@")
+  if [[ $1 != replay ]]; then
+    command+=(--hardware "$hardware")
+  fi
+  command+=(--headless --out "$out/$name")
   printf '%q ' "${command[@]}" >> "$out/logs/commands.sh"
   printf '\n' >> "$out/logs/commands.sh"
   local rc=0

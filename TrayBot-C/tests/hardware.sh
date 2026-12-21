@@ -33,3 +33,23 @@ reject_configuration --wheel-nm 6 --hardware base
 reject_configuration --wheel-nm 9
 reject_configuration --hardware base --hardware d250
 reject_configuration --wheel-nm 6 --wheel-nm 7
+
+# Inspect the full batch plan without running the multi-gigabyte sweep.
+for hardware in "" base; do
+    model=${hardware:-d250}
+    plan="$root/plan-$model"
+    HARDWARE="$hardware" MPC=mpc21 BIN=/bin/true bash tools/mpc-acceptance.sh "$plan"
+    awk -v model="$model" '
+        $2 == "replay" { if (/--hardware/) exit 1; replay++; next }
+        {
+            count = 0
+            for (i=1; i<=NF; ++i) if ($i == "--hardware") {
+                if ($(i+1) != model) exit 1
+                count++
+            }
+            if (count != 1) exit 1
+            run++
+        }
+        END { if (!run || !replay) exit 1 }
+    ' "$plan/logs/commands.sh"
+done

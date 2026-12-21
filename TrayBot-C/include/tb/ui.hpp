@@ -5,12 +5,14 @@
 struct GLFWwindow;
 namespace traybot {
 struct PadSample;
+enum class Screenshot { None, Manual, Required };
 struct VisualState {
     Snapshot frame{};
     double duration{}, fps{}, factor = 1, rtf{};
     int changeMm{};
     bool playback{}, illustration{}, driving{}, gamepad{}, paused{}, beams{}, hidden{}, axes{},
-        snapshot{}, connected{}, guide = false;
+        connected{}, guide = false;
+    Screenshot snapshot{};
     bool magnify = true, bench = false;
     int exportFps{};
     std::string outcome, algorithm;

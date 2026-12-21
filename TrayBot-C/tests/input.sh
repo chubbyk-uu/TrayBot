@@ -24,6 +24,28 @@ send_to_traybot key space
 sleep .3
 send_to_traybot key period
 sleep .2
+# Two views at the same simulation time must produce two different images.
+send_to_traybot key F12
+sleep .5
+shots=("run/$root"/view-*.png)
+test "${#shots[@]}" = 1
+test -s "${shots[0]}"
+stem=${shots[0]%.png}
+send_to_traybot key 4
+send_to_traybot key F12
+sleep .5
+test -s "$stem-1.png"
+if cmp -s "$stem.png" "$stem-1.png"; then exit 1; fi
+# Force libpng to fail without making the experiment logs unwritable.
+mkdir "$stem-2.png"
+send_to_traybot key F12
+for attempt in {1..50}; do
+    if grep -Fq "F12: PNG write failed for $stem-2.png: " "run/$root-window.log"; then break; fi
+    sleep .1
+done
+grep -Fq "F12: PNG write failed for $stem-2.png: " "run/$root-window.log"
+rmdir "$stem-2.png"
+send_to_traybot key 1
 send_to_traybot key space
 sleep .3
 send_to_traybot keydown w
@@ -50,3 +72,5 @@ send_to_traybot keydown s
 sleep 1.3
 send_to_traybot keyup s
 wait "$pid"
+shots=("run/$root"/view-*.png)
+test "${#shots[@]}" = 4
