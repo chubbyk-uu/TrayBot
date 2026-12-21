@@ -1,6 +1,6 @@
 # 托盘稳球与双轮越障
 
-本页用 V1、V2 的原车复现历史路测。`tools/roads.py` 自动选择原车。单独运行下面的示例时，去掉 `--hardware base` 就能在同一条路上试[当前默认的 D250](Torque.md)。
+新算法对照用 [D250 的 352 场分组测试](Course.md)。本页用 V1、V2 的原车复现历史路测。`tools/roads.py` 自动选择原车。单独运行下面的示例时，去掉 `--hardware base` 就能在同一条路上试[当前默认的 D250](Torque.md)。
 
 先按 [README](../README.md) 构建。下面的命令从 `TrayBot-C/` 执行，省略 `--out` 时程序新建实验目录。`road` 是全释放无窗口工况，`demo` 和 `bench` 接受同一套路面参数。`drive` 的驾驶指令来自操作者，地图有明确边界。
 

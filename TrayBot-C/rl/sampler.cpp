@@ -70,6 +70,7 @@ Json episode(const Trial &trial, const Actor &actor, const float *noise, float *
     env.sink = &score;
     MpcSettings options;
     options.stress = sc.stress;
+    options.brake = sc.maneuver == Maneuver::Brake;
     Predictive controller(p, sc.stage, options);
     controller.reset(env.reset(p, sc).metadata);
     Features state{};

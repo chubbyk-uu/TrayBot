@@ -1,5 +1,61 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-21 收工交接
+
+训练性能优化已通过验收。V2.1 仍是驾驶和新算法的对照。保留原始 B-0250 和 V3-D 门控两种结果。公开挑战组门控比 V2.1 多过 3 场，减半步长后只有 1 场仍保留优势。另抽 120 场，两者各过 101 场。端到端示范采集、行为克隆和 PPO 微调均未启动。
+
+下次从 [Roadmap 第 4 节](Roadmap.md#imitation)的示范采集开始。先在 `TrayBot-C/` 运行 `python3 tools/course_compare.py reference/course-v1/mpc21.tsv reference/rl-v3d/gate.tsv`，核对挑战组 134 对 137。随后用新的训练种子做一小批示范，先验证观测和四路动作的时间对齐，再扩充数据。公开 352 场和已经看过结果的 120 场保留作回归对照。
+
+## 端到端 PPO 前的性能优化 · 2026-12-21
+
+[训练速度复测](docs/TrainingSpeed.md)完成，沿用 V3-C2 做性能对照，未启动端到端训练。训练采样可复用 MuJoCo 的前向计算，CUDA 用图重放固定大小批次的前向、反向和梯度裁剪。原生评分和驾驶不变。WSL 中 i7-13700F、RTX 5080，24 线程，种子 20261227，难度 0.4，24 局一批，每组 8 次更新。去掉首批后 100 Hz 从每秒 8,386 提至 16,127 个决策步，200 Hz 从 12,286 提至 27,231。200 Hz 整卡平均占用 23.5%，采样占总耗时 69%。这些数据只用于估算训练速度。
+
+本轮 `z=run/throughput-MpTj9eEZ`。两套构建都执行 `cmake --build` 并行编译。用 `python rl/benchmark_c.py --out "$z/benchmark" --monitor-gpu` 复测同一频率下两条路径的逐批一致性，见 [summary.json](reference/rl-speed/summary.json) 和 [updates.tsv](reference/rl-speed/updates.tsv)。另用修改前的文件留样核对首轮加速结果，见 `fast-compare.log`。用 `bash "$z/resume.sh"` 拆分 100 Hz 训练。最初的核对脚本误用张量比较器比较随机数生成器名称，改用字典相等比较后执行 `python "$z/resume_check.py" "$z"`，3+5 次和连续 8 次的状态相同，见 `resume_check.log`。
+
+用 `python "$z/check_public.py"` 和 `rl/benchmark_c.py` 的 `verify_course(24)` 分别核对普通路径和训练加速路径。V2.1 与 B-0250 各 352 场，共 1,113,077 个有效决策步。全部采样数据、评分和终止原因完全一致。见 `public.log`、`course-verify.log` 和 [数据摘要](reference/rl-speed/course.json)。`reference/smoke.cpp` 通过，`ctest --test-dir build --parallel 3 --output-on-failure` 通过 117/117，同样运行 `build-rl` 通过 120/120。`python rl/test_c.py -v` 通过 16/16，`PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'` 通过 53/53。见 `interface.log`、`ctest.log`、`ctest-rl.log`、`test-c.log`、`python.log`。
+
+需要重新测训练速度时，按[复测说明](docs/TrainingSpeed.md#复测)设置环境，执行 `python rl/benchmark_c.py --monitor-gpu --verify-course --out "$(mktemp -d run/perf-XXXXXXXX)/benchmark"`。端到端控制接入后需重新实测，再估算训练量。未做 GPU 物理后端迁移。
+
+## V3-D · 2026-12-21
+
+[免训练门控对照](docs/V3-D.md)已完成。保留 V2.1，未启动新策略训练或端到端控制。B-0250 权重、D250 8/4 N·m、recovery、100 Hz 残差、控制周期和评分均不变。常规、挑战、边界三组中，V2.1 通过 154/156、134/156、26/40，门控通过 154、137、26 场。原残差通过 153、119、22 场，固定乘 0.34 通过 154、132、25 场。四组完整记录可按[复测命令](docs/V3-D.md#复测)核对。
+
+本轮 `z=run/v3d-Dsu6D8Az`。预检 `python tools/course_compare.py reference/course-v1/mpc21.tsv reference/course-v1/B-0250.tsv` 与上轮逐项相同。用 `python rl/probe_d.py --split dev --out "$z/dev"` 检查 83101 的 48 场，按实发轮矩修正 RMS 匹配固定系数。再按报告运行 `tools/course.py` 四组，每组 24 线程，`--bridge` 和未门控 B-0250 的 352 场逐字节复现原表。`python rl/probe_d.py --split test --scale .34 --out "$z/test"` 使用 93101 的 120 场，难度均为 0.4。门控与 V2.1 各通过 101 场，救回 9 号台阶，丢掉 98 号右轮沟槽。门控球距峰值 125.43 mm，门槛 100 mm。原残差和固定比例分别过 94、98 场。见 [test.tsv](reference/rl-v3d/test.tsv) 和本地 `suite.log`。
+
+`python rl/recheck_d.py --run "$z"` 把 5 场通过状态改变的工况和 16 条标准混合路从 1 ms 改为 0.5 ms 复核。挑战组左轮凸台仍有收益，左右凹坑速度 MAE 为 0.10219、0.10119 m/s，均超 0.10 m/s。98 号仍超球距峰值。混合路两组均全过，1 ms 球距 RMS 从 4.552 到 4.825 mm，0.5 ms 从 4.725 到 4.731 mm。见 [half.tsv](reference/rl-v3d/half.tsv)。本轮没有重跑旧清单或实车验证。
+
+`reference/smoke.cpp` 编译运行通过，两套构建完成，`ctest --test-dir build --parallel 3 --output-on-failure` 通过 117/117，同样运行 `build-rl` 通过 120/120，含 `rl/test_c.py` 13 项。`PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'` 通过 53/53。日志见 `interface.log`、`ctest.log`、`ctest-rl.log`、`unit-c.log`、`unittest.log`。下次先执行 `python tools/course_compare.py reference/course-v1/mpc21.tsv reference/rl-v3d/gate.tsv`，复核挑战组的 3 场新增通过和 0 场退步。
+
+## D250 同场测试集 d250-1 · 2026-12-21
+
+按[分组方案](docs/Course.md)建立 352 场公开对照。常规与挑战各 13 项，每项 12 场，边界另列 40 场。各方案都用 D250、8/4 N·m、recovery、1 ms 步长，完整 16 秒任务。输入和种子见[清单](reference/course-v1/plan.jsonl)，摘要见 [runs.json](reference/course-v1/runs.json)。沿用原生门槛，未改控制器，也没有删改旧 2,619 场记录。留出验证、重新训练和实车测试不在本轮范围。
+
+本轮目录 `z=run/course-v1-gc8C6xR0`。先用 `python tools/course.py --list` 固定清单，摘要以 `1dd11bf36057505e` 开头。用 `python tools/course.py --controller mpc21 --jobs 16 --tmp /dev/shm --out "$z/mpc21"` 跑 V2.1，替换为 `mpc` 重跑 V2，`classical` 的并发数为 12。逐场核对三个原生方案的模型摘要一致。常规都过 154/156，挑战按 V1、V2、V2.1 顺序为 132、128、134，边界为 28、27、26。
+
+首次跑 `--bridge` 时，6 场急停的评分数值与命令行不同。训练接口已有急停参考，却没把急停约束传给 MPC。补齐新接口的配置并覆盖急停和 S 弯测试。重新执行 `cmake --build build-rl --parallel` 后，设置 `PYTHONPATH="$PWD/build-rl"`，用 `python tools/course.py --bridge --jobs 20 --out "$z/bridge2"` 重跑，`cmp "$z/mpc21/cases.tsv" "$z/bridge2/cases.tsv"` 一致。修正前的 `bridge/` 和 `ppo/` 不用于对照。
+
+用 `python tools/course.py --actor reference/rl-v3c2/B-0250.npz --jobs 16 --out "$z/ppo2"` 复测，依次通过 153、119、22 场。使用 `python tools/course_compare.py "$z/mpc21" "$z/ppo2"` 比较，结果与两份留档表的比较逐字节一致。常规两场共同失分是正负 2 N·s 纵向冲量造成的速度误差。单独复测 `regular/push/09`，原生 `replay --verify` 16,000 帧无差异，见 `repeat/` 与 `replay.log`。
+
+工具测试 52/52，`ctest --test-dir build --parallel 3 --output-on-failure` 117/117，换为 `build-rl` 120/120。日志为 `course-tests.log`、`build-test.log`、`build-rl-test.log`。下次从 `python3 tools/course_compare.py reference/course-v1/mpc21.tsv reference/course-v1/B-0250.tsv` 核对分组结果，再按报告重跑目标工况。
+
+## V3-C2 · 2026-12-21
+
+**完成两组各 500 次更新，继续使用 V2.1。** 两组共 24,000 局，种子 20261223，100 Hz，难度 0.9。开发集 81021 和 81022 合计 144 场，要求至少 93 场通过、提前终止少于 17 场，标准路 16/16 且球距 RMS 不超过 4.55 mm。[20 份权重](reference/rl-v3c2/screen.tsv)最高通过 88 场，原先提前终止的 17 场没有一场转为通过。没有启动 C4 多种子、C5 新留出、C6 原清单 2,619 场或端到端训练。
+
+按[对照方案](docs/V3-C2.md)继续，目录 `z=run/v3c2-35Da1rhF`。复测上轮 81022 的 14 号沟槽，四组指标与留档逐字节相同，见 `preflight.log`。上轮四路力矩训练日志实际为 1,568 个梯度步，48 次更新中策略均值 RMS 有 19 次下降。原始代码和结果可从 `c441594` 复核。
+
+- `python rl/check_c2.py` 核算速度、球距和动作代价，分别为 +2.097、+1.233、−0.085。见 `scales.log`。运行 `python rl/test_c.py -v`，9 项通过，包括禁用通道采样值改变时更新结果完全相同。见 `pretests.log`。`bash "$z/run-tests.sh"` 工具 46/46，相关 CTest 4/4。
+- `bash "$z/pair.sh"` 运行 A 组 `--gimbal 0` 和 B 组 `--trim`，各 250 次更新、每批 24 局、24 线程。用 `python "$z/assess.py" A B` 在每 50 次的权重保存后独立复测。基准 88/144、提前终止 17 场，标准路 16/16、4.5517 mm。新奖励下固定短局平均回报 30.90，见 `screen/base.json`。
+- A 组第 50～250 次依次通过 88、87、88、86、78 场。第 250 次丢掉 10 场，7 场速度失分、2 场没有压中目标、1 场球距超标。标准路 14/16，另两场速度误差超过 0.1 m/s。最后 50 次均值 RMS 0.151，训练解释方差 0.917。另用 `python "$z/critic.py" A` 比较固定短局真实折扣回报，解释方差 0.403。见 `summary-A.log`、`A-value.json`、`screen/A-0250.json`。
+- 运行 `bash "$z/resume-check.sh"`，两次连续 GPU 更新与中途保存后续训的训练状态、指标和输入完全相同。A 组动作幅度仍在增长，按对照方案续至上限 500 次。用 `bash "$z/continue.sh" A` 从第 250 次的训练状态继续，写到新目录 `A2/`，用 `python "$z/continue-screen.py" A2` 每 50 次复测。
+- B 组前 250 次依次通过 86、86、88、87、84 场。第 250 次提前终止 18 场，标准路通过 16/16，球距 RMS 5.16 mm。用 `bash "$z/continue.sh" B` 和 `python "$z/continue-screen.py" B2` 做同样的续训和配对。
+- B 组后 250 次依次通过 78、76、75、70、71 场。第 500 次提前终止 18 场，标准路通过 10/16，球距 RMS 5.57 mm。用 `python "$z/acceleration.py" B2-0500` 和 `python "$z/prefix.py" B2-0500` 复测起步影响。前 3.5 秒关闭残差后开发集 87/144，标准路 16/16，球距 RMS 5.13 mm。
+- A 组后 250 次依次通过 73、75、74、72、69 场。末次相对基线丢掉 19 场，18 场速度失分，1 场球距失分。用 `python "$z/arrival.py" A2-0500` 复算速度窗口。17 场非平地速度失败中，入障前的误差占新增误差的 43%。再运行 `python "$z/power.py"`、`python "$z/acceleration.py" A2-0500` 和 `python "$z/prefix.py" A2-0500`。起步前 3.5 秒关闭残差，标准路从 7 场恢复到 16 场，开发集恢复原来的 88 场。标准路球距仍有 5.10 mm。详见[分段回放](docs/V3-C2.md#欠速从什么时候开始)，没有在策略里加固定时间开关。
+- `python rl/check_c2.py --critic "$z/A" "$z/B" "$z/A2" "$z/B2"` 可复核[固定 48 局](reference/rl-v3c2/value.tsv)。末段训练解释方差均约 0.935，固定短局实际折扣回报的解释方差仅为 0.544、0.483。用 `python "$z/all-results.py" A A2 B B2` 和 `python "$z/verify.py"` 核对 12,000 对输入相同，权重摘要与评测记录一致。见 `stats.log`、`verify.log`、[训练统计](reference/rl-v3c2/training.tsv)。
+- `PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'` 通过 46/46，`python rl/test_c.py -v` 通过 10/10，`ctest --test-dir build-rl --parallel 3 --output-on-failure` 通过 120/120。见 `tests-final.log`、`checks-final.log` 和 `ctest-tags.log`。另测仅启用云台时 TensorBoard 保留通道号 2、3。用 `rl/screen_c.py --extra-dev` 从留档的 A 组第 250 次权重复跑，开发和标准路表与首次输出逐字节相同，见 `recheck.log`。按报告单独复现沟槽和凹坑，见 `groove/`、`pit/`。
+
+下次从[复测环境](docs/V3-C2.md#离线核对)开始，运行 `python rl/screen_c.py --jobs 24 --extra-dev --actor reference/rl-v3c2/A-0250.npz --out "$(mktemp -d run/check-XXXXXXXX)/screen"`，预期开发集 78/144、标准路 14/16。完整训练命令见[复测](docs/V3-C2.md#复测)。继续工作时，先检查普通加减速时的干预和过障后的球距，再决定是否更换策略结构。
+
 ## V3-C · 2026-12-21
 
 **C3 小规模对照已完成，继续保留 V2.1。** 三组共 3,456 局，复用同一组 1,152 个工况。轮端单独训练曾多过一场，另外 96 场开发工况没有重复出通过率收益。标准路线能把球距 RMS 降到 4.40 mm 的组合又多了一场碰框。因此未启动 C4 万局训练、200 Hz 性能对照、C5 独立验证或 C6 原清单 2,619 场复测。详见[小规模训练结果与复测](docs/V3-C-results.md)。

@@ -21,8 +21,14 @@ void Cost::add(const Frame &f, bool motor, double period) noexcept {
     touches += t.rim;
     falls += f.end == End::Angle || f.end == End::Ground;
 }
-Environment::Environment(const Model &sim, bool observe)
-    : model(sim), d(sim.data()), observeTilt(observe) {
+Environment::Environment(const Model &sim, bool observe, PhysicsStep step)
+    : model(sim), d(sim.data()), reuseForward(step == PhysicsStep::ReuseForward),
+      observeTilt(observe) {
+    if (reuseForward)
+        require(model.m->opt.integrator == mjINT_IMPLICITFAST && !model.m->nplugin &&
+                    !mjcb_control && !mjcb_passive && !mjcb_contactfilter && !mjcb_sensor &&
+                    !mjcb_act_dyn && !mjcb_act_gain && !mjcb_act_bias,
+                "forward reuse requires the callback-free implicitfast model");
     sphereGeom = index(model.m.get(), mjOBJ_GEOM, "ball");
     sphereV = model.fixture == Fixture::Locked
                   ? -1
@@ -434,7 +440,16 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info,
                        d->qfrc_applied);
         }
     }
-    mj_step(m.get(), d.get());
+    if (reuseForward) {
+        // Model::reset and the end of every integration run mj_forward for
+        // sensors. No qpos/qvel changes since then, only ctrl and applied force.
+        // Recompute actuation, acceleration and constraints with the NEW input.
+        mj_checkPos(m.get(), d.get());
+        mj_checkVel(m.get(), d.get());
+        mj_step2(m.get(), d.get());
+    } else {
+        mj_step(m.get(), d.get());
+    }
     ++counts.steps;
     // mj_step advances qpos/qvel; constraint forces and qacc still describe [t,t+dt).
     contact();

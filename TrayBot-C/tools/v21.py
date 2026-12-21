@@ -42,13 +42,13 @@ def evidence(rows, folder):
         writer.writerows(rows)
 
 
-def simulate(item, args, stop, command=None):
+def simulate(item, args, stop, command=None, *, controller="mpc21"):
     if stop.is_set():
         return None
     name, original = item
     _, suite, _, case = name.split("/")
     cmd = list(command) if command is not None else options(name)
-    cmd[3] = "mpc21"
+    cmd[3] = controller
     if args.impact_feedback:
         cmd.append("--impact-feedback")
     if args.weighted_feedback:
@@ -71,7 +71,7 @@ def simulate(item, args, stop, command=None):
                 ret = subprocess.run([args.exe, *cmd, *legacy, "--out", target], cwd=ROOT,
                                      stdout=log, stderr=subprocess.STDOUT)
             m = json.loads((target / "metrics.json").read_bytes())
-            if ret.returncode != int(not m["pass"]) or m["trial"]["controller"] != "mpc21":
+            if ret.returncode != int(not m["pass"]) or m["trial"]["controller"] != controller:
                 raise ValueError("退出码或控制器错误")
             if (m["trial"].get("impact_feedback", False) != args.impact_feedback or
                     m["trial"].get("weighted_feedback", False) != args.weighted_feedback):

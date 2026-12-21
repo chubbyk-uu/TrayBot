@@ -1,0 +1,77 @@
+{
+  "classical": {
+    "version": "d250-1",
+    "manifest": "1dd11bf36057505e03e0ee8096f52cae55bc0afe298bca525479150efa56631d",
+    "controller": "classical",
+    "hardware": "d250",
+    "wheel_nm": 8,
+    "stabilization": "recovery",
+    "jobs": 12,
+    "single": null,
+    "inputs": {
+      "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b",
+      "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+      "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b"
+    },
+    "exe_sha256": "fdb06249c94fda43c7e5d1ad59b2382fb11de32671b8d65907e4d35422546641",
+    "table": "classical.tsv",
+    "table_sha256": "24e1650c17e62e27e75be7755fa317d56a209928da2062706a01025b5fb1b5f3",
+    "replay_list_sha256": "95a49819819f927bef5021a51abdb2210cd634b37a7059eef01a08a6f8bcfcac"
+  },
+  "mpc": {
+    "version": "d250-1",
+    "manifest": "1dd11bf36057505e03e0ee8096f52cae55bc0afe298bca525479150efa56631d",
+    "controller": "mpc",
+    "hardware": "d250",
+    "wheel_nm": 8,
+    "stabilization": "recovery",
+    "jobs": 16,
+    "single": null,
+    "inputs": {
+      "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b",
+      "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+      "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b"
+    },
+    "exe_sha256": "fdb06249c94fda43c7e5d1ad59b2382fb11de32671b8d65907e4d35422546641",
+    "table": "mpc.tsv",
+    "table_sha256": "2067abca2af7501e8bdeff2a11fe663566c2001691b73f64c1251e5c434f0c6c",
+    "replay_list_sha256": "84382d59c7ecc176d0377c9d69506508cc0baa85c64763193b82f278cd5fe6fa"
+  },
+  "mpc21": {
+    "version": "d250-1",
+    "manifest": "1dd11bf36057505e03e0ee8096f52cae55bc0afe298bca525479150efa56631d",
+    "controller": "mpc21",
+    "hardware": "d250",
+    "wheel_nm": 8,
+    "stabilization": "recovery",
+    "jobs": 16,
+    "single": null,
+    "inputs": {
+      "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b",
+      "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+      "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b"
+    },
+    "exe_sha256": "fdb06249c94fda43c7e5d1ad59b2382fb11de32671b8d65907e4d35422546641",
+    "table": "mpc21.tsv",
+    "table_sha256": "2063f195dc0bebde6610cfd9fec2a1774c6d62d26f86ac78d0491e9cea3356ce",
+    "replay_list_sha256": "2408b9c54691f9ba01b084e99d12424d7272cdf1fcd6780dd1788fc3e5e21f3b"
+  },
+  "B-0250": {
+    "version": "d250-1",
+    "manifest": "1dd11bf36057505e03e0ee8096f52cae55bc0afe298bca525479150efa56631d",
+    "controller": "B-0250.npz",
+    "hardware": "d250",
+    "wheel_nm": 8,
+    "stabilization": "recovery",
+    "jobs": 16,
+    "single": null,
+    "inputs": {
+      "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b",
+      "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+      "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b"
+    },
+    "actor_sha256": "c34b758d3bec762bc0f1ce093c6a2882cb0fa0a48e20f9c6da347a9aec352f04",
+    "table": "B-0250.tsv",
+    "table_sha256": "8723101eee08623dd663801689044a99041e6e826d7c60c43b79331e52b79762"
+  }
+}

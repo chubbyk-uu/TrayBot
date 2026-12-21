@@ -1,0 +1,12 @@
+{
+  "base": {
+    "cases": 352,
+    "decisions": 556509,
+    "sha256": "6c809a0a0d60e076412da430c1cb0adb9f7a091f86519b26f47b8e8dd83f7244"
+  },
+  "B-0250": {
+    "cases": 352,
+    "decisions": 556568,
+    "sha256": "4c9fae371557d963a8d6e955e2864a8cf4dbe1f61a5a1382b3d37030dcb1d2c5"
+  }
+}

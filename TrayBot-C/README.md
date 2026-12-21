@@ -92,6 +92,15 @@ python3 tools/evidence.py --verify-drives run/my-drives
 
 ## 路面测试
 
+现在对比算法用 [D250 同场测试集](docs/Course.md)。常规和挑战各 156 场，另有 40 场边界探索。四种方案的成绩已随仓库保存。下面第一条命令直接比较 V2.1 和一份残差 PPO 权重的历史成绩，第二条用 V2.1 重跑全部 352 场。
+
+~~~bash
+mkdir -p run
+z=$(mktemp -d run/course-XXXXXXXX)
+python3 tools/course_compare.py reference/course-v1/mpc21.tsv reference/course-v1/B-0250.tsv > "$z/paired.json"
+python3 tools/course.py --controller mpc21 --jobs 12 --out "$z/mpc21" > "$z/mpc21.log" 2>&1
+~~~
+
 V1 用 `--controller classical`，V2 用 `--controller mpc`。两版默认使用 `--stabilization recovery`，先稳住车身和托盘，再纠正单轮冲击留下的航向偏差。复现第一轮抗冲击实验用 `--stabilization adaptive`，更早的基础控制用 `--stabilization standard`。`--target-mps` 设置目标车速，`--speed` 只设置运行倍率。每次运行生成独立记录，不能覆盖已有目录。
 
 ~~~bash
@@ -290,11 +299,15 @@ conda activate traybot
 
 ## V3 并行采样和残差 PPO
 
-[V3-C 小规模训练](docs/V3-C-results.md)已完成三组对照。单独训练轮端在 48 场开发集多过一场，换到另外 96 场没有新增通过。按[开工前的方案](docs/V3-C.md)暂未扩大训练，进度见 [STATUS.md](STATUS.md)。
+[训练吞吐量实测](docs/TrainingSpeed.md)记录了 MuJoCo 前向计算复用和 CUDA Graph 的对照。24 路并行时，100 Hz 和 200 Hz 的训练吞吐量分别提高到原来的 1.92 和 2.22 倍。报告附逐批数据、显卡占用和复测命令。
+
+[V3-D 干预时机对照](docs/V3-D.md)冻结了原有权重。门控让 271 场的入段速度与 V2.1 完全相同，公开挑战组比 V2.1 多过 3 场。另抽的 120 场里各过 101 场，仍用 V2.1 驾驶。
+
+[V3-C2 对照](docs/V3-C2.md)修正了训练奖励的时间单位，并让关闭的动作通道退出 PPO 更新。在 16 条标准混合路上，纯轮端策略在起步加速时就开始影响后续跟速。报告中有分段回放、对照数据和复测命令。
 
 V3 尝试用一个小网络修正 V2.1 的四路力矩。第二轮消除了直行时的左右偏置，原先碰框的一条直角槽通过了。但换到 480 场新工况，V2.1 通过 299 场，首轮 PPO 通过 297 场，第二轮通过 295 场。16 条标准混合路三组全过，V2.1 的小球最靠近盘心。手柄、演示和原生验收继续用原来的控制器。
 
-完成上面的环境自检后，按[首轮训练说明](docs/ResidualPPO.md#复测)构建可选的 `traybot_rl` 模块。[第二轮报告](docs/ResidualSymmetry.md)有落地前后的轨迹、逐场数据和复测命令。三轮代表权重都已保存，无需重新训练。
+完成上面的环境自检后，按[首轮训练说明](docs/ResidualPPO.md#复测)构建可选的 `traybot_rl` 模块。[第二轮报告](docs/ResidualSymmetry.md)记录了落地前后的轨迹，[V3-C 小规模训练](docs/V3-C-results.md)比较了轮端、云台力矩和云台目标角。各轮都保留了代表权重，复测无需重新训练。
 
 ## 原始设计资料
 
@@ -303,7 +316,7 @@ V3 尝试用一个小网络修正 V2.1 的四路力矩。第二轮消除了直�
 | 1 · [PROMPT.md](PROMPT.md) | 本地 Codex 执行任务，含优先级和验收要求 |
 | 2 · [TrayBot-Design.md](TrayBot-Design.md) | 机械装配、动力学、红外光幕、控制律、M0～M5 验收 |
 | 3 · [Runtime.md](Runtime.md) | 构建、线程、时序、接口、性能测量和命令行 |
-| 4 · [Roadmap.md](Roadmap.md) | V1 接口、V2 线性 MPC 与后续实验设计。V3 已完成三轮残差 PPO 对照，端到端控制尚未启动 |
+| 4 · [Roadmap.md](Roadmap.md) | V1 接口、V2 线性 MPC 与 V3 残差 PPO 实验设计。端到端控制尚未启动 |
 | [reference/control.hpp](reference/control.hpp) · [reference/smoke.cpp](reference/smoke.cpp) | 可独立编译的 C++20 接口样例和测试，不含控制律 |
 | [traybot.json](traybot.json) · [boxes_mm.json](boxes_mm.json) · [hardware.json](hardware.json) | 参数源与车型配置，机械图纸和配置保留 TB01-B 版本号 |
 | [layout.png](layout.png) · [gimbal.png](gimbal.png) · [TrayBot-Axes.gif](TrayBot-Axes.gif) | 总图、云台图与非比例运动示意，另附 SVG |

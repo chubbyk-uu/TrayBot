@@ -31,12 +31,13 @@ class PolicyC:
 
 
 class Sample:
-    def __init__(self, cases, policy=None, *, jobs=1, noise=None, record=False, short=False):
+    def __init__(self, cases, policy=None, *, jobs=1, noise=None, record=False, short=False,
+                 scale=1., gate=False, reuse_forward=False):
         p = policy or PolicyC(np.zeros(SIZE, np.float32))
         self.hz = p.hz
         data, raw, self.trace = native.rollout_c(
             str(ROOT), json.dumps(cases, allow_nan=False), p.weights, noise, jobs, policy is None,
-            record, self.hz, short, p.trim, p.caps)
+            record, self.hz, short, p.trim, p.caps, scale, gate, reuse_forward)
         self.metrics = json.loads(raw)
         end = INPUTS + PRIV
         (self.obs, self.priv, self.mean, self.raw, self.delta, self.delivered2, self.cost) = np.split(
@@ -54,12 +55,23 @@ class Sample:
             if not m["valid"] or m["end"] == "numeric":
                 raise RuntimeError(f"invalid simulation {i}: {m['end']}")
 
-    def stats(self):
+    def wheel_correction(self, index):
+        """实发轮矩相对同状态下未加残差的均方积分。路段标记仅在整局结束后用于统计。"""
+        dt = self.cost[index, :, 8].astype(float)
+        active = self.cost[index, :, 10] > 0
+        energy = self.delivered2[index, :, :2].mean(-1) * dt
+        windows = {"all": self.mask[index]}
+        if active.any():
+            windows.update(before=~np.maximum.accumulate(active), obstacle=active)
+        return {key: dict(seconds=float(dt[m].sum()), nm2_s=float(energy[m].sum()))
+                for key, m in windows.items()}
+
+    def stats(self, enabled=slice(None)):
         def rms(x):
             return float(np.sqrt(np.mean(x[self.mask] ** 2)))
-        return dict(mean_rms=rms(self.mean), noise_rms=rms(self.raw-self.mean),
+        return dict(mean_rms=rms(self.mean[..., enabled]), noise_rms=rms((self.raw-self.mean)[..., enabled]),
                     wheel_request_rms=rms(self.delta[:, :, :2]), tray_request_rms=rms(self.delta[:, :, 2:]),
-                    delivered_rms=float(np.sqrt(self.delivered2[self.mask].mean())),
+                    delivered_rms=float(np.sqrt(self.delivered2[self.mask][:, enabled].mean())),
                     wheel_rms=float(np.sqrt(self.delivered2[:, :, :2][self.mask].mean())),
                     gimbal_rms=float(np.sqrt(self.delivered2[:, :, 2:][self.mask].mean())),
                     obstacle_fraction=float(self.cost[:, :, 10][self.mask].mean()),

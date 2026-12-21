@@ -1,6 +1,7 @@
 #pragma once
 #include "tb/eval.hpp"
 #include "tb/mpc.hpp"
+#include "tb/run.hpp"
 #include <exception>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -24,7 +25,8 @@ struct Trial {
         sc.seed = s.at("seed");
         sc.speed = r.speed;
         sc.yaw = s.value("yaw", 0.);
-        sc.maneuver = sc.yaw == 0 ? Maneuver::Straight : Maneuver::Turn;
+        sc.maneuver = maneuverOf(s.value("maneuver", sc.yaw == 0 ? "straight" : "turn"));
+        require(sc.maneuver != Maneuver::Straight || sc.yaw == 0, "straight requires zero yaw");
         if (sc.yaw != 0)
             r.halfWidth = std::ceil(r.speed * 7 + 1);
         require(!r.arena(), "arena is not a scripted road");

@@ -1,0 +1,352 @@
+{"id": "regular/motion/01", "spec": {"kind": "flat", "speed": 0.6, "seed": 0, "maneuver": "brake"}}
+{"id": "regular/motion/02", "spec": {"kind": "flat", "speed": 0.6, "seed": 0}}
+{"id": "regular/motion/03", "spec": {"kind": "flat", "speed": 0.6, "seed": 0, "yaw": -0.6, "maneuver": "turn"}}
+{"id": "regular/motion/04", "spec": {"kind": "flat", "speed": 0.6, "seed": 0, "yaw": 0.6, "maneuver": "turn"}}
+{"id": "regular/motion/05", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "maneuver": "brake"}}
+{"id": "regular/motion/06", "spec": {"kind": "flat", "speed": 1.2, "seed": 0}}
+{"id": "regular/motion/07", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "yaw": -0.6, "maneuver": "turn"}}
+{"id": "regular/motion/08", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "yaw": 0.6, "maneuver": "turn"}}
+{"id": "regular/motion/09", "spec": {"kind": "flat", "speed": 2.0, "seed": 0, "maneuver": "brake"}}
+{"id": "regular/motion/10", "spec": {"kind": "flat", "speed": 2.0, "seed": 0}}
+{"id": "regular/motion/11", "spec": {"kind": "flat", "speed": 2.0, "seed": 0, "yaw": -0.6, "maneuver": "turn"}}
+{"id": "regular/motion/12", "spec": {"kind": "flat", "speed": 2.0, "seed": 0, "yaw": 0.6, "maneuver": "turn"}}
+{"id": "regular/slope/01", "spec": {"kind": "uphill", "speed": 0.8, "seed": 0, "grade": 4}}
+{"id": "regular/slope/02", "spec": {"kind": "downhill", "speed": 0.8, "seed": 0, "grade": 4}}
+{"id": "regular/slope/03", "spec": {"kind": "uphill", "speed": 0.8, "seed": 0, "grade": 8}}
+{"id": "regular/slope/04", "spec": {"kind": "downhill", "speed": 0.8, "seed": 0, "grade": 8}}
+{"id": "regular/slope/05", "spec": {"kind": "uphill", "speed": 0.8, "seed": 0, "grade": 12}}
+{"id": "regular/slope/06", "spec": {"kind": "downhill", "speed": 0.8, "seed": 0, "grade": 12}}
+{"id": "regular/slope/07", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "grade": 4}}
+{"id": "regular/slope/08", "spec": {"kind": "downhill", "speed": 1.6, "seed": 0, "grade": 4}}
+{"id": "regular/slope/09", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "grade": 8}}
+{"id": "regular/slope/10", "spec": {"kind": "downhill", "speed": 1.6, "seed": 0, "grade": 8}}
+{"id": "regular/slope/11", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "grade": 12}}
+{"id": "regular/slope/12", "spec": {"kind": "downhill", "speed": 1.6, "seed": 0, "grade": 12}}
+{"id": "regular/wave/01", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 10, "length": 1.0}}
+{"id": "regular/wave/02", "spec": {"kind": "wave", "speed": 1.6, "seed": 0, "mm": 10, "length": 1.0}}
+{"id": "regular/wave/03", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 10, "length": 2.0}}
+{"id": "regular/wave/04", "spec": {"kind": "wave", "speed": 1.6, "seed": 0, "mm": 10, "length": 2.0}}
+{"id": "regular/wave/05", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 20, "length": 1.0}}
+{"id": "regular/wave/06", "spec": {"kind": "wave", "speed": 1.6, "seed": 0, "mm": 20, "length": 1.0}}
+{"id": "regular/wave/07", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 20, "length": 2.0}}
+{"id": "regular/wave/08", "spec": {"kind": "wave", "speed": 1.6, "seed": 0, "mm": 20, "length": 2.0}}
+{"id": "regular/wave/09", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 30, "length": 1.0}}
+{"id": "regular/wave/10", "spec": {"kind": "wave", "speed": 1.6, "seed": 0, "mm": 30, "length": 1.0}}
+{"id": "regular/wave/11", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 30, "length": 2.0}}
+{"id": "regular/wave/12", "spec": {"kind": "wave", "speed": 1.6, "seed": 0, "mm": 30, "length": 2.0}}
+{"id": "regular/step/01", "spec": {"kind": "step", "speed": 2.0, "seed": 0, "mm": 5, "side": "both", "sharp": false}}
+{"id": "regular/step/02", "spec": {"kind": "step", "speed": 0.6, "seed": 0, "mm": 10, "side": "both", "sharp": true}}
+{"id": "regular/step/03", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 10, "side": "both", "sharp": false}}
+{"id": "regular/step/04", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 15, "side": "both", "sharp": true}}
+{"id": "regular/groove/01", "spec": {"kind": "groove", "speed": 2.0, "seed": 0, "mm": 5, "length": 0.1, "side": "both", "sharp": false}}
+{"id": "regular/groove/02", "spec": {"kind": "groove", "speed": 0.6, "seed": 0, "mm": 10, "length": 0.22, "side": "both", "sharp": true}}
+{"id": "regular/groove/03", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 10, "length": 0.4, "side": "both", "sharp": false}}
+{"id": "regular/groove/04", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 20, "length": 0.22, "side": "both", "sharp": true}}
+{"id": "regular/pit/01", "spec": {"kind": "pit", "speed": 2.0, "seed": 0, "mm": 10, "length": 0.24, "side": "both"}}
+{"id": "regular/pit/02", "spec": {"kind": "pit", "speed": 0.6, "seed": 0, "mm": 20, "length": 0.4, "side": "both"}}
+{"id": "regular/pit/03", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 20, "length": 0.24, "side": "both"}}
+{"id": "regular/pit/04", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 30, "length": 0.4, "side": "both"}}
+{"id": "regular/step/05", "spec": {"kind": "step", "speed": 2.0, "seed": 0, "mm": 5, "side": "left", "sharp": false}}
+{"id": "regular/step/06", "spec": {"kind": "step", "speed": 0.6, "seed": 0, "mm": 10, "side": "left", "sharp": true}}
+{"id": "regular/step/07", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 10, "side": "left", "sharp": false}}
+{"id": "regular/step/08", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 15, "side": "left", "sharp": true}}
+{"id": "regular/groove/05", "spec": {"kind": "groove", "speed": 2.0, "seed": 0, "mm": 5, "length": 0.1, "side": "left", "sharp": false}}
+{"id": "regular/groove/06", "spec": {"kind": "groove", "speed": 0.6, "seed": 0, "mm": 10, "length": 0.22, "side": "left", "sharp": true}}
+{"id": "regular/groove/07", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 10, "length": 0.4, "side": "left", "sharp": false}}
+{"id": "regular/groove/08", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 20, "length": 0.22, "side": "left", "sharp": true}}
+{"id": "regular/pit/05", "spec": {"kind": "pit", "speed": 2.0, "seed": 0, "mm": 10, "length": 0.24, "side": "left"}}
+{"id": "regular/pit/06", "spec": {"kind": "pit", "speed": 0.6, "seed": 0, "mm": 20, "length": 0.4, "side": "left"}}
+{"id": "regular/pit/07", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 20, "length": 0.24, "side": "left"}}
+{"id": "regular/pit/08", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 30, "length": 0.4, "side": "left"}}
+{"id": "regular/step/09", "spec": {"kind": "step", "speed": 2.0, "seed": 0, "mm": 5, "side": "right", "sharp": false}}
+{"id": "regular/step/10", "spec": {"kind": "step", "speed": 0.6, "seed": 0, "mm": 10, "side": "right", "sharp": true}}
+{"id": "regular/step/11", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 10, "side": "right", "sharp": false}}
+{"id": "regular/step/12", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 15, "side": "right", "sharp": true}}
+{"id": "regular/groove/09", "spec": {"kind": "groove", "speed": 2.0, "seed": 0, "mm": 5, "length": 0.1, "side": "right", "sharp": false}}
+{"id": "regular/groove/10", "spec": {"kind": "groove", "speed": 0.6, "seed": 0, "mm": 10, "length": 0.22, "side": "right", "sharp": true}}
+{"id": "regular/groove/11", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 10, "length": 0.4, "side": "right", "sharp": false}}
+{"id": "regular/groove/12", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 20, "length": 0.22, "side": "right", "sharp": true}}
+{"id": "regular/pit/09", "spec": {"kind": "pit", "speed": 2.0, "seed": 0, "mm": 10, "length": 0.24, "side": "right"}}
+{"id": "regular/pit/10", "spec": {"kind": "pit", "speed": 0.6, "seed": 0, "mm": 20, "length": 0.4, "side": "right"}}
+{"id": "regular/pit/11", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 20, "length": 0.24, "side": "right"}}
+{"id": "regular/pit/12", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 30, "length": 0.4, "side": "right"}}
+{"id": "regular/rough/01", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 5, "length": 4.0}}
+{"id": "regular/rough/02", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 5, "length": 6.0}}
+{"id": "regular/rough/03", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 10, "length": 4.0}}
+{"id": "regular/rough/04", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 10, "length": 6.0}}
+{"id": "regular/rough/05", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 15, "length": 4.0}}
+{"id": "regular/rough/06", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 15, "length": 6.0}}
+{"id": "regular/rough/07", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 5, "length": 4.0}}
+{"id": "regular/rough/08", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 5, "length": 6.0}}
+{"id": "regular/rough/09", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 10, "length": 4.0}}
+{"id": "regular/rough/10", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 10, "length": 6.0}}
+{"id": "regular/rough/11", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 15, "length": 4.0}}
+{"id": "regular/rough/12", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 15, "length": 6.0}}
+{"id": "regular/route/01", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 4, "mm": 5, "length": 6.0}}
+{"id": "regular/route/02", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 4, "mm": 10, "length": 6.0}}
+{"id": "regular/route/03", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 4, "mm": 15, "length": 6.0}}
+{"id": "regular/route/04", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 8, "mm": 5, "length": 6.0}}
+{"id": "regular/route/05", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 8, "mm": 10, "length": 6.0}}
+{"id": "regular/route/06", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 8, "mm": 15, "length": 6.0}}
+{"id": "regular/route/07", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 12, "mm": 5, "length": 6.0}}
+{"id": "regular/route/08", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 12, "mm": 10, "length": 6.0}}
+{"id": "regular/route/09", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 12, "mm": 15, "length": 6.0}}
+{"id": "regular/route/10", "spec": {"kind": "route", "speed": 0.8, "seed": 0, "grade": 4, "mm": 10, "length": 4.0}}
+{"id": "regular/route/11", "spec": {"kind": "route", "speed": 1.0, "seed": 0, "grade": 8, "mm": 10, "length": 6.0}}
+{"id": "regular/route/12", "spec": {"kind": "route", "speed": 1.6, "seed": 0, "grade": 8, "mm": 5, "length": 6.0}}
+{"id": "regular/push/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -0.25}}}
+{"id": "regular/push/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 0.25}}}
+{"id": "regular/push/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -0.25}}}
+{"id": "regular/push/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 0.25}}}
+{"id": "regular/push/05", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -1.0}}}
+{"id": "regular/push/06", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 1.0}}}
+{"id": "regular/push/07", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -1.0}}}
+{"id": "regular/push/08", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 1.0}}}
+{"id": "regular/push/09", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -2.0}}}
+{"id": "regular/push/10", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 2.0}}}
+{"id": "regular/push/11", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -2.0}}}
+{"id": "regular/push/12", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 2.0}}}
+{"id": "regular/payload/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 0.25}, "yaw": 0.6}}
+{"id": "regular/payload/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 0.5}, "yaw": 0.6}}
+{"id": "regular/payload/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 1.0}, "yaw": 0.6}}
+{"id": "regular/payload/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 2.0}, "yaw": 0.6}}
+{"id": "regular/grip/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.5}, "yaw": 0.6}}
+{"id": "regular/grip/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 1.2}, "yaw": 0.6}}
+{"id": "regular/grip/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.5}, "yaw": 0.6}}
+{"id": "regular/grip/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 1.2}, "yaw": 0.6}}
+{"id": "regular/delay/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 981000, "latency_ms": 8, "yaw": 0.6}}
+{"id": "regular/delay/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 981000, "lag_ms": 1, "yaw": 0.6}}
+{"id": "regular/delay/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 981000, "drop": 0.03, "yaw": 0.6}}
+{"id": "regular/delay/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 981000, "jitter_us": 1500, "yaw": 0.6}}
+{"id": "regular/payload/05", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 0.25}, "grade": 8}}
+{"id": "regular/payload/06", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 0.5}, "grade": 8}}
+{"id": "regular/payload/07", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 1.0}, "grade": 8}}
+{"id": "regular/payload/08", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 2.0}, "grade": 8}}
+{"id": "regular/grip/05", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.5}, "grade": 8}}
+{"id": "regular/grip/06", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 1.2}, "grade": 8}}
+{"id": "regular/grip/07", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.5}, "grade": 8}}
+{"id": "regular/grip/08", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 1.2}, "grade": 8}}
+{"id": "regular/delay/05", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981000, "latency_ms": 8, "grade": 8}}
+{"id": "regular/delay/06", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981000, "lag_ms": 1, "grade": 8}}
+{"id": "regular/delay/07", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981000, "drop": 0.03, "grade": 8}}
+{"id": "regular/delay/08", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981000, "jitter_us": 1500, "grade": 8}}
+{"id": "regular/payload/09", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 0.25}, "mm": 10}}
+{"id": "regular/payload/10", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 0.5}, "mm": 10}}
+{"id": "regular/payload/11", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 1.0}, "mm": 10}}
+{"id": "regular/payload/12", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 2.0}, "mm": 10}}
+{"id": "regular/grip/09", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.5}, "mm": 10}}
+{"id": "regular/grip/10", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 1.2}, "mm": 10}}
+{"id": "regular/grip/11", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.5}, "mm": 10}}
+{"id": "regular/grip/12", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 1.2}, "mm": 10}}
+{"id": "regular/delay/09", "spec": {"kind": "rough", "speed": 1.2, "seed": 981000, "latency_ms": 8, "mm": 10}}
+{"id": "regular/delay/10", "spec": {"kind": "rough", "speed": 1.2, "seed": 981000, "lag_ms": 1, "mm": 10}}
+{"id": "regular/delay/11", "spec": {"kind": "rough", "speed": 1.2, "seed": 981000, "drop": 0.03, "mm": 10}}
+{"id": "regular/delay/12", "spec": {"kind": "rough", "speed": 1.2, "seed": 981000, "jitter_us": 1500, "mm": 10}}
+{"id": "regular/combined/01", "spec": {"kind": "step", "speed": 0.941, "seed": 982000, "height": 1030, "mode": "fixed_mass", "start": 1.6152, "drop": 0.02, "jitter_us": 1022, "lag_ms": 0.5, "latency_ms": 9, "challenge": {"payload_kg": 0.842, "wheel_mu": 0.73}, "side": "left", "mm": 8}}
+{"id": "regular/combined/02", "spec": {"kind": "groove", "speed": 1.193, "seed": 982001, "height": 670, "mode": "linear_density", "start": 2.41, "drop": 0.02, "jitter_us": 1677, "lag_ms": 0.5, "latency_ms": 11, "challenge": {"payload_kg": 0.786, "wheel_mu": 0.808}, "side": "left", "mm": 12, "length": 0.22}}
+{"id": "regular/combined/03", "spec": {"kind": "pit", "speed": 1.447, "seed": 982002, "height": 930, "mode": "fixed_mass", "start": 3.1071, "drop": 0.02, "jitter_us": 2998, "lag_ms": 0.5, "latency_ms": 9, "challenge": {"payload_kg": 0.357, "wheel_mu": 0.754}, "side": "left", "mm": 18}}
+{"id": "regular/combined/04", "spec": {"kind": "uphill", "speed": 0.934, "seed": 982003, "height": 670, "mode": "linear_density", "start": 1.7954, "drop": 0.02, "jitter_us": 1690, "lag_ms": 0.5, "latency_ms": 10, "challenge": {"payload_kg": 1.135, "wheel_mu": 0.86}, "grade": 8}}
+{"id": "regular/combined/05", "spec": {"kind": "downhill", "speed": 0.935, "seed": 982004, "height": 1030, "mode": "fixed_mass", "start": 1.851, "drop": 0.02, "jitter_us": 1251, "lag_ms": 0.5, "latency_ms": 10, "challenge": {"payload_kg": 0.73, "wheel_mu": 0.979}, "grade": 8}}
+{"id": "regular/combined/06", "spec": {"kind": "route", "speed": 1.136, "seed": 982005, "height": 930, "mode": "linear_density", "start": 1.9671, "drop": 0.02, "jitter_us": 2105, "lag_ms": 0.5, "latency_ms": 10, "challenge": {"payload_kg": 0.766, "wheel_mu": 0.992}, "grade": 8, "mm": 10, "length": 4.0}}
+{"id": "regular/combined/07", "spec": {"kind": "step", "speed": 1.056, "seed": 982006, "height": 780, "mode": "fixed_mass", "start": 2.3716, "drop": 0.02, "jitter_us": 2309, "lag_ms": 0.5, "latency_ms": 11, "challenge": {"payload_kg": 0.294, "wheel_mu": 0.843}, "side": "right", "mm": 8}}
+{"id": "regular/combined/08", "spec": {"kind": "groove", "speed": 1.405, "seed": 982007, "height": 930, "mode": "linear_density", "start": 2.8781, "drop": 0.02, "jitter_us": 2170, "lag_ms": 0.5, "latency_ms": 8, "challenge": {"payload_kg": 0.811, "wheel_mu": 0.75}, "side": "right", "mm": 12, "length": 0.22}}
+{"id": "regular/combined/09", "spec": {"kind": "pit", "speed": 1.243, "seed": 982008, "height": 1030, "mode": "fixed_mass", "start": 2.4955, "drop": 0.02, "jitter_us": 2576, "lag_ms": 0.5, "latency_ms": 7, "challenge": {"payload_kg": 0.435, "wheel_mu": 0.935}, "side": "right", "mm": 18}}
+{"id": "regular/combined/10", "spec": {"kind": "uphill", "speed": 1.192, "seed": 982009, "height": 780, "mode": "linear_density", "start": 2.3969, "drop": 0.02, "jitter_us": 582, "lag_ms": 0.5, "latency_ms": 5, "challenge": {"payload_kg": 1.068, "wheel_mu": 0.737}, "grade": 8}}
+{"id": "regular/combined/11", "spec": {"kind": "downhill", "speed": 1.147, "seed": 982010, "height": 930, "mode": "fixed_mass", "start": 2.5477, "drop": 0.02, "jitter_us": 1960, "lag_ms": 0.5, "latency_ms": 9, "challenge": {"payload_kg": 0.999, "wheel_mu": 0.801}, "grade": 8}}
+{"id": "regular/combined/12", "spec": {"kind": "route", "speed": 1.398, "seed": 982011, "height": 930, "mode": "linear_density", "start": 2.8522, "drop": 0.02, "jitter_us": 2801, "lag_ms": 0.5, "latency_ms": 11, "challenge": {"payload_kg": 1.318, "wheel_mu": 0.584}, "grade": 8, "mm": 10, "length": 4.0}}
+{"id": "challenge/motion/01", "spec": {"kind": "flat", "speed": 2.2, "seed": 0, "maneuver": "brake"}}
+{"id": "challenge/motion/02", "spec": {"kind": "flat", "speed": 2.2, "seed": 0}}
+{"id": "challenge/motion/03", "spec": {"kind": "flat", "speed": 2.2, "seed": 0, "yaw": -0.6, "maneuver": "slalom"}}
+{"id": "challenge/motion/04", "spec": {"kind": "flat", "speed": 2.2, "seed": 0, "yaw": 0.6, "maneuver": "slalom"}}
+{"id": "challenge/motion/05", "spec": {"kind": "flat", "speed": 2.6, "seed": 0, "maneuver": "brake"}}
+{"id": "challenge/motion/06", "spec": {"kind": "flat", "speed": 2.6, "seed": 0}}
+{"id": "challenge/motion/07", "spec": {"kind": "flat", "speed": 2.6, "seed": 0, "yaw": -0.6, "maneuver": "slalom"}}
+{"id": "challenge/motion/08", "spec": {"kind": "flat", "speed": 2.6, "seed": 0, "yaw": 0.6, "maneuver": "slalom"}}
+{"id": "challenge/motion/09", "spec": {"kind": "flat", "speed": 3.0, "seed": 0, "maneuver": "brake"}}
+{"id": "challenge/motion/10", "spec": {"kind": "flat", "speed": 3.0, "seed": 0}}
+{"id": "challenge/motion/11", "spec": {"kind": "flat", "speed": 3.0, "seed": 0, "yaw": -0.6, "maneuver": "slalom"}}
+{"id": "challenge/motion/12", "spec": {"kind": "flat", "speed": 3.0, "seed": 0, "yaw": 0.6, "maneuver": "slalom"}}
+{"id": "challenge/slope/01", "spec": {"kind": "uphill", "speed": 0.8, "seed": 0, "grade": 16}}
+{"id": "challenge/slope/02", "spec": {"kind": "downhill", "speed": 0.8, "seed": 0, "grade": 16}}
+{"id": "challenge/slope/03", "spec": {"kind": "uphill", "speed": 0.8, "seed": 0, "grade": 18}}
+{"id": "challenge/slope/04", "spec": {"kind": "downhill", "speed": 0.8, "seed": 0, "grade": 18}}
+{"id": "challenge/slope/05", "spec": {"kind": "uphill", "speed": 0.8, "seed": 0, "grade": 20}}
+{"id": "challenge/slope/06", "spec": {"kind": "downhill", "speed": 0.8, "seed": 0, "grade": 20}}
+{"id": "challenge/slope/07", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "grade": 16}}
+{"id": "challenge/slope/08", "spec": {"kind": "downhill", "speed": 1.6, "seed": 0, "grade": 16}}
+{"id": "challenge/slope/09", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "grade": 18}}
+{"id": "challenge/slope/10", "spec": {"kind": "downhill", "speed": 1.6, "seed": 0, "grade": 18}}
+{"id": "challenge/slope/11", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "grade": 20}}
+{"id": "challenge/slope/12", "spec": {"kind": "downhill", "speed": 1.6, "seed": 0, "grade": 20}}
+{"id": "challenge/wave/01", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 40, "length": 1.0}}
+{"id": "challenge/wave/02", "spec": {"kind": "wave", "speed": 1.2, "seed": 0, "mm": 40, "length": 1.0}}
+{"id": "challenge/wave/03", "spec": {"kind": "wave", "speed": 1.8, "seed": 0, "mm": 40, "length": 1.0}}
+{"id": "challenge/wave/04", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 40, "length": 2.0}}
+{"id": "challenge/wave/05", "spec": {"kind": "wave", "speed": 1.2, "seed": 0, "mm": 40, "length": 2.0}}
+{"id": "challenge/wave/06", "spec": {"kind": "wave", "speed": 1.8, "seed": 0, "mm": 40, "length": 2.0}}
+{"id": "challenge/wave/07", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 50, "length": 1.0}}
+{"id": "challenge/wave/08", "spec": {"kind": "wave", "speed": 1.2, "seed": 0, "mm": 50, "length": 1.0}}
+{"id": "challenge/wave/09", "spec": {"kind": "wave", "speed": 1.8, "seed": 0, "mm": 50, "length": 1.0}}
+{"id": "challenge/wave/10", "spec": {"kind": "wave", "speed": 0.8, "seed": 0, "mm": 50, "length": 2.0}}
+{"id": "challenge/wave/11", "spec": {"kind": "wave", "speed": 1.2, "seed": 0, "mm": 50, "length": 2.0}}
+{"id": "challenge/wave/12", "spec": {"kind": "wave", "speed": 1.8, "seed": 0, "mm": 50, "length": 2.0}}
+{"id": "challenge/step/01", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 20, "side": "both", "sharp": false}}
+{"id": "challenge/step/02", "spec": {"kind": "step", "speed": 0.8, "seed": 0, "mm": 25, "side": "both", "sharp": true}}
+{"id": "challenge/step/03", "spec": {"kind": "step", "speed": 2.0, "seed": 0, "mm": 15, "side": "both", "sharp": true}}
+{"id": "challenge/step/04", "spec": {"kind": "step", "speed": 3.0, "seed": 0, "mm": 10, "side": "both", "sharp": false}}
+{"id": "challenge/groove/01", "spec": {"kind": "groove", "speed": 2.0, "seed": 0, "mm": 25, "length": 0.22, "side": "both", "sharp": true}}
+{"id": "challenge/groove/02", "spec": {"kind": "groove", "speed": 0.8, "seed": 0, "mm": 30, "length": 0.4, "side": "both", "sharp": false}}
+{"id": "challenge/groove/03", "spec": {"kind": "groove", "speed": 1.6, "seed": 0, "mm": 30, "length": 0.22, "side": "both", "sharp": false}}
+{"id": "challenge/groove/04", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 40, "length": 0.22, "side": "both", "sharp": true}}
+{"id": "challenge/pit/01", "spec": {"kind": "pit", "speed": 0.6, "seed": 0, "mm": 40, "length": 0.24, "side": "both"}}
+{"id": "challenge/pit/02", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 40, "length": 0.4, "side": "both"}}
+{"id": "challenge/pit/03", "spec": {"kind": "pit", "speed": 1.6, "seed": 0, "mm": 40, "length": 0.24, "side": "both"}}
+{"id": "challenge/pit/04", "spec": {"kind": "pit", "speed": 2.0, "seed": 0, "mm": 40, "length": 0.4, "side": "both"}}
+{"id": "challenge/step/05", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 20, "side": "left", "sharp": false}}
+{"id": "challenge/step/06", "spec": {"kind": "step", "speed": 0.8, "seed": 0, "mm": 25, "side": "left", "sharp": true}}
+{"id": "challenge/step/07", "spec": {"kind": "step", "speed": 2.0, "seed": 0, "mm": 15, "side": "left", "sharp": true}}
+{"id": "challenge/step/08", "spec": {"kind": "step", "speed": 3.0, "seed": 0, "mm": 10, "side": "left", "sharp": false}}
+{"id": "challenge/groove/05", "spec": {"kind": "groove", "speed": 2.0, "seed": 0, "mm": 25, "length": 0.22, "side": "left", "sharp": true}}
+{"id": "challenge/groove/06", "spec": {"kind": "groove", "speed": 0.8, "seed": 0, "mm": 30, "length": 0.4, "side": "left", "sharp": false}}
+{"id": "challenge/groove/07", "spec": {"kind": "groove", "speed": 1.6, "seed": 0, "mm": 30, "length": 0.22, "side": "left", "sharp": false}}
+{"id": "challenge/groove/08", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 40, "length": 0.22, "side": "left", "sharp": true}}
+{"id": "challenge/pit/05", "spec": {"kind": "pit", "speed": 0.6, "seed": 0, "mm": 40, "length": 0.24, "side": "left"}}
+{"id": "challenge/pit/06", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 40, "length": 0.4, "side": "left"}}
+{"id": "challenge/pit/07", "spec": {"kind": "pit", "speed": 1.6, "seed": 0, "mm": 40, "length": 0.24, "side": "left"}}
+{"id": "challenge/pit/08", "spec": {"kind": "pit", "speed": 2.0, "seed": 0, "mm": 40, "length": 0.4, "side": "left"}}
+{"id": "challenge/step/09", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "mm": 20, "side": "right", "sharp": false}}
+{"id": "challenge/step/10", "spec": {"kind": "step", "speed": 0.8, "seed": 0, "mm": 25, "side": "right", "sharp": true}}
+{"id": "challenge/step/11", "spec": {"kind": "step", "speed": 2.0, "seed": 0, "mm": 15, "side": "right", "sharp": true}}
+{"id": "challenge/step/12", "spec": {"kind": "step", "speed": 3.0, "seed": 0, "mm": 10, "side": "right", "sharp": false}}
+{"id": "challenge/groove/09", "spec": {"kind": "groove", "speed": 2.0, "seed": 0, "mm": 25, "length": 0.22, "side": "right", "sharp": true}}
+{"id": "challenge/groove/10", "spec": {"kind": "groove", "speed": 0.8, "seed": 0, "mm": 30, "length": 0.4, "side": "right", "sharp": false}}
+{"id": "challenge/groove/11", "spec": {"kind": "groove", "speed": 1.6, "seed": 0, "mm": 30, "length": 0.22, "side": "right", "sharp": false}}
+{"id": "challenge/groove/12", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "mm": 40, "length": 0.22, "side": "right", "sharp": true}}
+{"id": "challenge/pit/09", "spec": {"kind": "pit", "speed": 0.6, "seed": 0, "mm": 40, "length": 0.24, "side": "right"}}
+{"id": "challenge/pit/10", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "mm": 40, "length": 0.4, "side": "right"}}
+{"id": "challenge/pit/11", "spec": {"kind": "pit", "speed": 1.6, "seed": 0, "mm": 40, "length": 0.24, "side": "right"}}
+{"id": "challenge/pit/12", "spec": {"kind": "pit", "speed": 2.0, "seed": 0, "mm": 40, "length": 0.4, "side": "right"}}
+{"id": "challenge/rough/01", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "mm": 18, "length": 4.0}}
+{"id": "challenge/rough/02", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "mm": 18, "length": 6.0}}
+{"id": "challenge/rough/03", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "mm": 20, "length": 4.0}}
+{"id": "challenge/rough/04", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "mm": 20, "length": 6.0}}
+{"id": "challenge/rough/05", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 18, "length": 4.0}}
+{"id": "challenge/rough/06", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 18, "length": 6.0}}
+{"id": "challenge/rough/07", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 20, "length": 4.0}}
+{"id": "challenge/rough/08", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 20, "length": 6.0}}
+{"id": "challenge/rough/09", "spec": {"kind": "rough", "speed": 2.0, "seed": 0, "mm": 18, "length": 4.0}}
+{"id": "challenge/rough/10", "spec": {"kind": "rough", "speed": 2.0, "seed": 0, "mm": 18, "length": 6.0}}
+{"id": "challenge/rough/11", "spec": {"kind": "rough", "speed": 2.0, "seed": 0, "mm": 20, "length": 4.0}}
+{"id": "challenge/rough/12", "spec": {"kind": "rough", "speed": 2.0, "seed": 0, "mm": 20, "length": 6.0}}
+{"id": "challenge/route/01", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 4, "mm": 20, "length": 6.0}}
+{"id": "challenge/route/02", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 8, "mm": 20, "length": 6.0}}
+{"id": "challenge/route/03", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 12, "mm": 20, "length": 6.0}}
+{"id": "challenge/route/04", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 16, "mm": 5, "length": 6.0}}
+{"id": "challenge/route/05", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 16, "mm": 10, "length": 6.0}}
+{"id": "challenge/route/06", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 16, "mm": 15, "length": 6.0}}
+{"id": "challenge/route/07", "spec": {"kind": "route", "speed": 1.2, "seed": 0, "grade": 16, "mm": 20, "length": 6.0}}
+{"id": "challenge/route/08", "spec": {"kind": "route", "speed": 0.8, "seed": 0, "grade": 16, "mm": 15, "length": 4.0}}
+{"id": "challenge/route/09", "spec": {"kind": "route", "speed": 1.6, "seed": 0, "grade": 12, "mm": 20, "length": 6.0}}
+{"id": "challenge/route/10", "spec": {"kind": "route", "speed": 1.6, "seed": 0, "grade": 16, "mm": 10, "length": 6.0}}
+{"id": "challenge/route/11", "spec": {"kind": "route", "speed": 2.0, "seed": 0, "grade": 8, "mm": 15, "length": 6.0}}
+{"id": "challenge/route/12", "spec": {"kind": "route", "speed": 2.0, "seed": 0, "grade": 12, "mm": 10, "length": 6.0}}
+{"id": "challenge/push/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -3.0}}}
+{"id": "challenge/push/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 3.0}}}
+{"id": "challenge/push/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -3.0}}}
+{"id": "challenge/push/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 3.0}}}
+{"id": "challenge/push/05", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -4.0}}}
+{"id": "challenge/push/06", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 4.0}}}
+{"id": "challenge/push/07", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -4.0}}}
+{"id": "challenge/push/08", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 4.0}}}
+{"id": "challenge/push/09", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -5.0}}}
+{"id": "challenge/push/10", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 5.0}}}
+{"id": "challenge/push/11", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -5.0}}}
+{"id": "challenge/push/12", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 5.0}}}
+{"id": "challenge/payload/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 2.5}, "yaw": 0.6}}
+{"id": "challenge/payload/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 3.0}, "yaw": 0.6}}
+{"id": "challenge/payload/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 3.5}, "yaw": 0.6}}
+{"id": "challenge/payload/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 4.0}, "yaw": 0.6}}
+{"id": "challenge/grip/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.2}, "yaw": 0.6}}
+{"id": "challenge/grip/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.35}, "yaw": 0.6}}
+{"id": "challenge/grip/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.2}, "yaw": 0.6}}
+{"id": "challenge/grip/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.35}, "yaw": 0.6}}
+{"id": "challenge/delay/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 981001, "latency_ms": 15, "yaw": 0.6}}
+{"id": "challenge/delay/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 981001, "lag_ms": 4, "yaw": 0.6}}
+{"id": "challenge/delay/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 981001, "drop": 0.1, "yaw": 0.6}}
+{"id": "challenge/delay/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 981001, "jitter_us": 4000, "yaw": 0.6}}
+{"id": "challenge/payload/05", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 2.5}, "grade": 8}}
+{"id": "challenge/payload/06", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 3.0}, "grade": 8}}
+{"id": "challenge/payload/07", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 3.5}, "grade": 8}}
+{"id": "challenge/payload/08", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 4.0}, "grade": 8}}
+{"id": "challenge/grip/05", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.2}, "grade": 8}}
+{"id": "challenge/grip/06", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.35}, "grade": 8}}
+{"id": "challenge/grip/07", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.2}, "grade": 8}}
+{"id": "challenge/grip/08", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.35}, "grade": 8}}
+{"id": "challenge/delay/05", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981001, "latency_ms": 15, "grade": 8}}
+{"id": "challenge/delay/06", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981001, "lag_ms": 4, "grade": 8}}
+{"id": "challenge/delay/07", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981001, "drop": 0.1, "grade": 8}}
+{"id": "challenge/delay/08", "spec": {"kind": "uphill", "speed": 1.2, "seed": 981001, "jitter_us": 4000, "grade": 8}}
+{"id": "challenge/payload/09", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 2.5}, "mm": 10}}
+{"id": "challenge/payload/10", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 3.0}, "mm": 10}}
+{"id": "challenge/payload/11", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 3.5}, "mm": 10}}
+{"id": "challenge/payload/12", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"payload_kg": 4.0}, "mm": 10}}
+{"id": "challenge/grip/09", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.2}, "mm": 10}}
+{"id": "challenge/grip/10", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"wheel_mu": 0.35}, "mm": 10}}
+{"id": "challenge/grip/11", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.2}, "mm": 10}}
+{"id": "challenge/grip/12", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "challenge": {"ball_mu": 0.35}, "mm": 10}}
+{"id": "challenge/delay/09", "spec": {"kind": "rough", "speed": 1.2, "seed": 981001, "latency_ms": 15, "mm": 10}}
+{"id": "challenge/delay/10", "spec": {"kind": "rough", "speed": 1.2, "seed": 981001, "lag_ms": 4, "mm": 10}}
+{"id": "challenge/delay/11", "spec": {"kind": "rough", "speed": 1.2, "seed": 981001, "drop": 0.1, "mm": 10}}
+{"id": "challenge/delay/12", "spec": {"kind": "rough", "speed": 1.2, "seed": 981001, "jitter_us": 4000, "mm": 10}}
+{"id": "challenge/combined/01", "spec": {"kind": "step", "speed": 1.013, "seed": 982100, "height": 930, "mode": "fixed_mass", "start": 1.9724, "drop": 0.06, "jitter_us": 1788, "lag_ms": 2, "latency_ms": 9, "challenge": {"payload_kg": 0.632, "wheel_mu": 0.686}, "side": "left", "mm": 18}}
+{"id": "challenge/combined/02", "spec": {"kind": "groove", "speed": 1.272, "seed": 982101, "height": 780, "mode": "linear_density", "start": 2.3604, "drop": 0.06, "jitter_us": 1407, "lag_ms": 2, "latency_ms": 11, "challenge": {"payload_kg": 1.217, "wheel_mu": 0.707}, "side": "left", "mm": 25, "length": 0.22}}
+{"id": "challenge/combined/03", "spec": {"kind": "pit", "speed": 1.695, "seed": 982102, "height": 1030, "mode": "fixed_mass", "start": 3.3446, "drop": 0.06, "jitter_us": 2629, "lag_ms": 2, "latency_ms": 6, "challenge": {"payload_kg": 0.517, "wheel_mu": 0.664}, "side": "left", "mm": 35}}
+{"id": "challenge/combined/04", "spec": {"kind": "uphill", "speed": 1.173, "seed": 982103, "height": 670, "mode": "linear_density", "start": 2.5021, "drop": 0.06, "jitter_us": 945, "lag_ms": 2, "latency_ms": 6, "challenge": {"payload_kg": 0.903, "wheel_mu": 0.671}, "grade": 16}}
+{"id": "challenge/combined/05", "spec": {"kind": "downhill", "speed": 1.029, "seed": 982104, "height": 780, "mode": "fixed_mass", "start": 2.1126, "drop": 0.06, "jitter_us": 1640, "lag_ms": 2, "latency_ms": 12, "challenge": {"payload_kg": 1.343, "wheel_mu": 0.952}, "grade": 16}}
+{"id": "challenge/combined/06", "spec": {"kind": "route", "speed": 1.101, "seed": 982105, "height": 780, "mode": "linear_density", "start": 2.0639, "drop": 0.06, "jitter_us": 2443, "lag_ms": 2, "latency_ms": 6, "challenge": {"payload_kg": 0.93, "wheel_mu": 0.576}, "grade": 16, "mm": 15, "length": 4.0}}
+{"id": "challenge/combined/07", "spec": {"kind": "step", "speed": 1.316, "seed": 982106, "height": 930, "mode": "fixed_mass", "start": 2.4557, "drop": 0.06, "jitter_us": 1931, "lag_ms": 2, "latency_ms": 9, "challenge": {"payload_kg": 1.341, "wheel_mu": 0.634}, "side": "right", "mm": 18}}
+{"id": "challenge/combined/08", "spec": {"kind": "groove", "speed": 1.759, "seed": 982107, "height": 930, "mode": "linear_density", "start": 3.2794, "drop": 0.06, "jitter_us": 1605, "lag_ms": 2, "latency_ms": 11, "challenge": {"payload_kg": 0.738, "wheel_mu": 0.625}, "side": "right", "mm": 25, "length": 0.22}}
+{"id": "challenge/combined/09", "spec": {"kind": "pit", "speed": 1.381, "seed": 982108, "height": 670, "mode": "fixed_mass", "start": 2.7222, "drop": 0.06, "jitter_us": 2767, "lag_ms": 2, "latency_ms": 8, "challenge": {"payload_kg": 0.603, "wheel_mu": 0.803}, "side": "right", "mm": 35}}
+{"id": "challenge/combined/10", "spec": {"kind": "uphill", "speed": 1.061, "seed": 982109, "height": 780, "mode": "linear_density", "start": 1.9571, "drop": 0.06, "jitter_us": 1656, "lag_ms": 2, "latency_ms": 9, "challenge": {"payload_kg": 0.418, "wheel_mu": 0.978}, "grade": 16}}
+{"id": "challenge/combined/11", "spec": {"kind": "downhill", "speed": 1.318, "seed": 982110, "height": 780, "mode": "fixed_mass", "start": 2.9409, "drop": 0.06, "jitter_us": 1698, "lag_ms": 2, "latency_ms": 12, "challenge": {"payload_kg": 0.329, "wheel_mu": 0.702}, "grade": 16}}
+{"id": "challenge/combined/12", "spec": {"kind": "route", "speed": 1.482, "seed": 982111, "height": 1030, "mode": "linear_density", "start": 3.1079, "drop": 0.06, "jitter_us": 1109, "lag_ms": 2, "latency_ms": 8, "challenge": {"payload_kg": 0.24, "wheel_mu": 0.846}, "grade": 16, "mm": 15, "length": 4.0}}
+{"id": "boundary/slope/01", "spec": {"kind": "uphill", "speed": 0.6, "seed": 0, "grade": 25, "length": 2.4}}
+{"id": "boundary/slope/02", "spec": {"kind": "downhill", "speed": 0.6, "seed": 0, "grade": 25, "length": 2.4}}
+{"id": "boundary/slope/03", "spec": {"kind": "uphill", "speed": 1.2, "seed": 0, "grade": 25, "length": 3.6}}
+{"id": "boundary/slope/04", "spec": {"kind": "downhill", "speed": 1.2, "seed": 0, "grade": 25, "length": 3.6}}
+{"id": "boundary/slope/05", "spec": {"kind": "uphill", "speed": 2.0, "seed": 0, "grade": 25, "length": 3.6}}
+{"id": "boundary/slope/06", "spec": {"kind": "downhill", "speed": 2.0, "seed": 0, "grade": 25, "length": 3.6}}
+{"id": "boundary/step/01", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "side": "both", "mm": 30, "sharp": false}}
+{"id": "boundary/groove/01", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "side": "both", "mm": 50, "length": 0.22, "sharp": false}}
+{"id": "boundary/step/02", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "side": "both", "mm": 30, "sharp": true}}
+{"id": "boundary/groove/02", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "side": "both", "mm": 50, "length": 0.22, "sharp": true}}
+{"id": "boundary/pit/01", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "side": "both", "mm": 50, "length": 0.24}}
+{"id": "boundary/pit/02", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "side": "both", "mm": 50, "length": 0.4}}
+{"id": "boundary/step/03", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "side": "left", "mm": 30, "sharp": false}}
+{"id": "boundary/groove/03", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "side": "left", "mm": 50, "length": 0.22, "sharp": false}}
+{"id": "boundary/step/04", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "side": "left", "mm": 30, "sharp": true}}
+{"id": "boundary/groove/04", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "side": "left", "mm": 50, "length": 0.22, "sharp": true}}
+{"id": "boundary/pit/03", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "side": "left", "mm": 50, "length": 0.24}}
+{"id": "boundary/pit/04", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "side": "left", "mm": 50, "length": 0.4}}
+{"id": "boundary/step/05", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "side": "right", "mm": 30, "sharp": false}}
+{"id": "boundary/groove/05", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "side": "right", "mm": 50, "length": 0.22, "sharp": false}}
+{"id": "boundary/step/06", "spec": {"kind": "step", "speed": 1.2, "seed": 0, "side": "right", "mm": 30, "sharp": true}}
+{"id": "boundary/groove/06", "spec": {"kind": "groove", "speed": 1.2, "seed": 0, "side": "right", "mm": 50, "length": 0.22, "sharp": true}}
+{"id": "boundary/pit/05", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "side": "right", "mm": 50, "length": 0.24}}
+{"id": "boundary/pit/06", "spec": {"kind": "pit", "speed": 1.2, "seed": 0, "side": "right", "mm": 50, "length": 0.4}}
+{"id": "boundary/rough/01", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 30, "length": 4.0}}
+{"id": "boundary/rough/02", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "mm": 30, "length": 6.0}}
+{"id": "boundary/rough/03", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "mm": 30, "length": 4.0}}
+{"id": "boundary/rough/04", "spec": {"kind": "rough", "speed": 1.2, "seed": 0, "mm": 30, "length": 6.0}}
+{"id": "boundary/rough/05", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 30, "length": 4.0}}
+{"id": "boundary/rough/06", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "mm": 30, "length": 6.0}}
+{"id": "boundary/push/01", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": -6.0}}}
+{"id": "boundary/push/02", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_x_Ns": 6.0}}}
+{"id": "boundary/push/03", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": -6.0}}}
+{"id": "boundary/push/04", "spec": {"kind": "flat", "speed": 1.2, "seed": 0, "challenge": {"push_y_Ns": 6.0}}}
+{"id": "boundary/grip/01", "spec": {"kind": "flat", "speed": 1.0, "seed": 0, "challenge": {"wheel_mu": 0.1}, "yaw": 0.6}}
+{"id": "boundary/grip/02", "spec": {"kind": "uphill", "speed": 1.0, "seed": 0, "challenge": {"wheel_mu": 0.1}, "grade": 8}}
+{"id": "boundary/grip/03", "spec": {"kind": "rough", "speed": 1.0, "seed": 0, "challenge": {"wheel_mu": 0.1}, "mm": 10}}
+{"id": "boundary/grip/04", "spec": {"kind": "flat", "speed": 1.6, "seed": 0, "challenge": {"wheel_mu": 0.1}, "yaw": 0.6}}
+{"id": "boundary/grip/05", "spec": {"kind": "uphill", "speed": 1.6, "seed": 0, "challenge": {"wheel_mu": 0.1}, "grade": 8}}
+{"id": "boundary/grip/06", "spec": {"kind": "rough", "speed": 1.6, "seed": 0, "challenge": {"wheel_mu": 0.1}, "mm": 10}}

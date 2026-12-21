@@ -59,6 +59,19 @@ inline float activity(const Window &x) {
     }
     return e / (1 + e);
 }
+// Predict one 10 ms increment from the preceding four increments. Use only
+// the actor's causal, clipped features. Mirrors exchange wheels and flip roll.
+inline float innovation(const Window &x, double radius) {
+    auto error = [&](int j) {
+        const auto *last = x.data() + count - channels;
+        return std::abs(last[j] - last[j - channels] - .25f * (last[j - channels] - x[j]));
+    };
+    double wheel = std::max(error(7), error(8)) * (24 * radius / .015);
+    double body = std::max(error(1), error(2)) * (3. / .030);
+    double t = std::clamp((std::max(wheel, body) - 1.) / 3., 0., 1.);
+    return float(t * t * (3 - 2 * t));
+}
+
 struct Policy {
     static constexpr int hidden = 128,
                          size = (count + 1) * hidden + (hidden + 1) * hidden + (hidden + 1) * 4;

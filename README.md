@@ -44,11 +44,19 @@ cd TrayBot-C
 
 按 F1 查看按键。想练快速转向，可以加 `--drive-profile sport`。直行和原地转向的指令上限会从 1.2 m/s、0.6 rad/s 提到 1.9 m/s、2.0 rad/s。行驶中可用的转向速度还取决于车速和加减速状态。详见[驾驶场地图和 11 个起点](TrayBot-C/docs/V21.md)。
 
+## 怎么比较不同控制方法
+
+[352 场同场对照](TrayBot-C/docs/Course.md)把常规驾驶、挑战工况和边界探索分开计分。V1、V2、V2.1 在常规组都通过 154/156 场，小球离盘心的均方根距离分别为 5.25、4.36、2.71 mm。在这三个传统方案中，挑战组由 V2.1 通过最多，边界组则是 V1。
+
+给 V2.1 叠加残差 PPO 后，策略在正常加速时也会干预，导致入段速度偏低。[冻结权重的门控实验](TrayBot-C/docs/V3-D.md)在运动突变时加强干预，挑战组从原残差的 119 场提高到 137 场，超过 V2.1 的 134 场。另抽 120 场，门控和 V2.1 各过 101 场。驾驶演示继续用 V2.1。
+
+在 i7-13700F 和 RTX 5080 上，优化后的残差训练每秒能处理约 1.61 万个 100 Hz 决策步或 2.72 万个 200 Hz 决策步。[训练速度报告](TrayBot-C/docs/TrainingSpeed.md)给出了显卡占用、逐批记录和复测方法。[下一阶段](TrayBot-C/Roadmap.md)计划让策略独立控制四路电机，尚未启动端到端训练。
+
 ## 为什么选 D250
 
 现在默认用直径 250 mm 的车轮，离地间隙 100 mm，左右轮各能连续输出至多 8 N·m。上面的命令用 `--controller mpc21` 选择 V2.1 控制器。省略控制器参数会使用 V1。
 
-D250 用 V2.1 跑完 2,619 场仿真，**通过 2,383 场（90.99%）**。常规组 567 场全部通过。算上极限和诊断工况，还有 236 场没过，其中 25 场碰框，60 场倾角越界。车速指令、沟槽深度和 35° 倾角上限都没改。通过率只适用于这份仿真清单，实车还没验证。
+在选择底盘时使用的历史清单上，D250 用 V2.1 **通过 2,383 / 2,619 场（90.99%）**。其中常规组 567 场全部通过。算上极限和诊断工况，还有 236 场没过，其中 25 场碰框，60 场倾角越界。通过率只适用于这份仿真清单，实车还没验证。
 
 [旧版底盘对照](TrayBot-C/docs/Chassis.md)中，原车通过 2,179 场，D250 八牛米版通过 2,385 场。后来修正了半步长下的光幕交付时刻，并拆分了传感器的随机序列。[复测记录](TrayBot-C/docs/ReviewFixes.md)解释了哪些结果受到影响。[后续复查](TrayBot-C/docs/AuditFollowup.md)记录了各项修复、控制对照和 WSLg 长测结果。
 
@@ -94,6 +102,7 @@ python3 tools/reproduce.py run delivery/routes/v2/route-10-both-v1.2-l6-g8 --out
 | 构建、运行、手柄和镜头设置 | [工程手册](TrayBot-C/README.md) · [换机、批量复验和磁盘清理](TrayBot-C/docs/Restore.md) |
 | 机构、传感器和控制周期 | [机械方案](TrayBot-C/TrayBot-Design.md) · [运行方案](TrayBot-C/Runtime.md) |
 | 预测控制、坡道和颠簸测试 | [V2 预测控制](TrayBot-C/docs/MPC.md) · [道路试验](TrayBot-C/docs/Roads.md) |
+| 残差策略学到了什么 | [奖励与动作通道](TrayBot-C/docs/V3-C2.md) · [干预时机](TrayBot-C/docs/V3-D.md) · [训练吞吐量](TrayBot-C/docs/TrainingSpeed.md) |
 | 轮径、离地间隙和驱动力矩 | [三款底盘对照](TrayBot-C/docs/Chassis.md) · [三档力矩与托盘响应](TrayBot-C/docs/Torque.md) |
 | 怎么判断车轮离地、车身倾斜后能否自救 | [逐轮离地诊断](TrayBot-C/docs/WheelContact.md) · [冲击试验](TrayBot-C/docs/ImpactStudy.md) |
 | 各阶段的测试结果和命令 | [验收报告](TrayBot-C/docs/Validation.md) · [实验记录](TrayBot-C/STATUS.md) |

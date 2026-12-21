@@ -53,6 +53,8 @@ def main(args):
                   routes=[dict(kind="route", speed=1.2, length=6., grade=g, mm=h, seed=0)
                           for g in (4, 8, 12, 16) for h in (5, 10, 15, 20)],
                   probe=curriculum(77533, 0, 48))
+    if args.extra_dev:
+        splits["dev"].extend(scenarios("dev", 81022, 96))
     policies = {"base": None}
     manifest = {}
     for i, path in enumerate(args.actor):
@@ -73,9 +75,15 @@ def main(args):
             if split != "probe":
                 stats.update(compare(base, rows))
                 write_pairs(dest.with_suffix(".tsv"), cases, base, rows)
+            if split == "routes":
+                # compare() only averages common passes. Include out-of-spec
+                # finishes here and never report a truncated route as complete.
+                stats["all_routes_rms_mm"] = (None if stats["terminated"] else
+                                              float(np.mean([m["ball_rms_mm"] for m in rows])))
             dest.with_suffix(".json").write_text(json.dumps(stats, indent=2, allow_nan=False))
-            print(split, name, stats.get("passed"), "early", stats["terminated"], "RMS",
-                  stats.get("ball_rms_mm"), "delivered", stats["obstacle"], stats["steady"],
+            print(split, name, stats.get("passed"), "early", stats["terminated"], "common RMS",
+                  stats.get("ball_rms_mm"), "all routes RMS", stats.get("all_routes_rms_mm"),
+                  "delivered", stats["obstacle"], stats["steady"],
                   "return", stats["reward"], flush=True)
 
 
@@ -83,6 +91,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--actor", type=Path, nargs="+", required=True)
     parser.add_argument("--ablate", action="store_true")
+    parser.add_argument("--extra-dev", action="store_true",
+                        help="将 81022 的 96 场追加到 81021，合并统计 144 场开发工况")
     parser.add_argument("--jobs", type=int, default=min(24, os.cpu_count() or 1))
     parser.add_argument("--out", type=Path, required=True)
     main(parser.parse_args())

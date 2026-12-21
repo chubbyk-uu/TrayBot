@@ -1,0 +1,38 @@
+{
+  "fixed": {
+    "version": "d250-1",
+    "manifest": "1dd11bf36057505e03e0ee8096f52cae55bc0afe298bca525479150efa56631d",
+    "controller": "B-0250.npz/scale-0.34",
+    "hardware": "d250",
+    "wheel_nm": 8,
+    "stabilization": "recovery",
+    "jobs": 24,
+    "single": null,
+    "inputs": {
+      "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b",
+      "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+      "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b"
+    },
+    "actor_sha256": "c34b758d3bec762bc0f1ce093c6a2882cb0fa0a48e20f9c6da347a9aec352f04",
+    "table": "fixed.tsv",
+    "table_sha256": "ad80c88c6c9ba14b5d78d21a95c37693d936eb020d638a6a9fcf886e5e875a17"
+  },
+  "gate": {
+    "version": "d250-1",
+    "manifest": "1dd11bf36057505e03e0ee8096f52cae55bc0afe298bca525479150efa56631d",
+    "controller": "B-0250.npz/innovation-v1",
+    "hardware": "d250",
+    "wheel_nm": 8,
+    "stabilization": "recovery",
+    "jobs": 24,
+    "single": null,
+    "inputs": {
+      "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b",
+      "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+      "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b"
+    },
+    "actor_sha256": "c34b758d3bec762bc0f1ce093c6a2882cb0fa0a48e20f9c6da347a9aec352f04",
+    "table": "gate.tsv",
+    "table_sha256": "6348fa02588c0901465e4400a2e94eec4dbc65a707021f19edee6ea0e763042c"
+  }
+}

@@ -101,9 +101,12 @@ class Sink {
     virtual ~Sink() = default;
     virtual void write(const Frame &) noexcept = 0;
 };
+enum class PhysicsStep { Full, ReuseForward };
+
 class Environment {
     const Model &model;
     DataPtr d;
+    const bool reuseForward;
     int sphereGeom, sphereV;
     Attitude attitude;
     BallFilter filter;
@@ -141,7 +144,8 @@ class Environment {
     const bool observeTilt;
     Us firstTilt = -1;
     int warning = -1;
-    explicit Environment(const Model &, bool observeTilt = false);
+    explicit Environment(const Model &, bool observeTilt = false,
+                         PhysicsStep = PhysicsStep::Full);
     ResetResult reset(const Params &, const Scenario &);
     const Observation &observation() const { return obs; }
     const Frame &last() const { return frame; }

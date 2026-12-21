@@ -9,7 +9,8 @@ struct Settings {
     int period, length;
     bool shortTask, trim, baseline;
     Action limits;
-    float blend;
+    float blend, scale;
+    bool gate, reuseForward;
 };
 
 // Read only the state at the start of the decision. The actor has already run.
@@ -99,7 +100,7 @@ Json sample(const Trial &trial, const Settings &cfg, const Policy &policy, const
     require(sc.duration == cfg.length * cfg.period && cfg.period % p.rate.motor == 0,
             "invalid C schedule");
     Model model(d, Fixture::Free);
-    Environment env(model);
+    Environment env(model, false, cfg.reuseForward ? PhysicsStep::ReuseForward : PhysicsStep::Full);
     Evaluation score(p, sc);
     auto &road = score.road.emplace().road;
     road = Road::load(d.config.at("road"));
@@ -110,10 +111,13 @@ Json sample(const Trial &trial, const Settings &cfg, const Policy &policy, const
     env.sink = &score;
     MpcSettings options;
     options.stress = sc.stress;
+    options.brake = sc.maneuver == Maneuver::Brake;
     Predictive controller(p, sc.stage, options);
     controller.reset(env.reset(p, sc).metadata);
     Window state{};
     Action delta{};
+    float multiplier = cfg.gate ? 0.f : cfg.scale;
+    const float decay = float(std::exp(-seconds(cfg.period) / .120));
     int n = 0;
     while (env.end == End::None) {
         auto now = env.observation().now_us;
@@ -129,7 +133,9 @@ Json sample(const Trial &trial, const Settings &cfg, const Policy &policy, const
         auto u = command();
         append(state, p, env.observation(), u, delta);
         auto mu = cfg.baseline ? Action{} : policy.mean(state);
-        const float gain = activity(state);
+        if (cfg.gate && n + 1 >= frames)
+            multiplier = std::max(innovation(state, p.r), multiplier * decay);
+        const float gain = activity(state) * multiplier;
         std::copy(state.begin(), state.end(), row);
         const double peak = score.rad.maximum;
         criticInput(row + count, env.last().truth, road, d, load, double(now) / sc.duration, peak);
@@ -177,11 +183,16 @@ Json sample(const Trial &trial, const Settings &cfg, const Policy &policy, const
 
 py::tuple rolloutC(const std::string &root, const std::string &cases, const Array &weights,
                    const std::optional<Array> &noise, int jobs, bool baseline, bool record, int hz,
-                   bool shortTask, bool trim, Action caps) {
+                   bool shortTask, bool trim, Action caps, float scale, bool gate,
+                   bool reuseForward) {
     auto specs = Json::parse(cases);
     require(specs.is_array() && !specs.empty() && specs.size() <= 128 && jobs >= 1 && jobs <= 128,
             "invalid C batch");
     require(hz == 100 || hz == 200, "invalid frequency");
+    require(scale >= 0 && scale <= 1 && (!gate || (hz == 100 && scale == 1)),
+            "invalid residual gate or scale");
+    require((!gate && scale == 1) || (!baseline && !noise && !shortTask),
+            "residual gating requires deterministic policy evaluation");
     int n = int(specs.size()), length = (shortTask ? 7 : 16) * hz;
     require(!record || n == 1, "trace requires one case");
     require(weights.ndim() == 1 && weights.size() == Policy::size, "wrong C policy size");
@@ -200,8 +211,8 @@ py::tuple rolloutC(const std::string &root, const std::string &cases, const Arra
                        noise->shape(1) == length && noise->shape(2) == 4),
             "wrong noise dimensions");
     const auto *eps = noise ? noise->data() : nullptr;
-    Settings settings{
-        1000000 / hz, length, shortTask, trim, baseline, caps, hz == 100 ? .8f : 1 - std::sqrt(.2f)};
+    Settings settings{1000000 / hz, length, shortTask, trim, baseline, caps,
+                      hz == 100 ? .8f : 1 - std::sqrt(.2f), scale, gate, reuseForward};
     Array batch({n, length, cols});
     auto *data = batch.mutable_data();
     std::fill_n(data, batch.size(), 0.f);
@@ -223,9 +234,11 @@ void bindC(py::module_ &module) {
     module.attr("c_swaps") = c::swaps;
     module.attr("c_odd") = c::extraOdd;
     module.def("c_roll", &c::roll);
+    module.def("c_innovation", &c::innovation);
     module.def("rollout_c", &c::rolloutC, py::arg("root"), py::arg("cases"),
                py::arg("weights").noconvert(), py::arg("noise").noconvert(), py::arg("jobs"),
                py::arg("baseline"), py::arg("record"), py::arg("hz"), py::arg("short"), py::arg("trim"),
-               py::arg("caps"));
+               py::arg("caps"), py::arg("scale") = 1.f, py::arg("gate") = false,
+               py::arg("reuse_forward") = false);
 }
 } // namespace traybot::rl

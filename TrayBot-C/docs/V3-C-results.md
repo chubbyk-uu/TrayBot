@@ -72,7 +72,9 @@ python rl/evaluate.py --jobs 24 --split dev --seed 81022 --count 96 \
   --actor "$z/wheelsonly.npz" "$ref/wheels-0016.npz" --out "$z/extra"
 ~~~
 
-从头训练和分通道复测用以下命令。训练输出保留工况、失败记录、权重、更新日志和 TensorBoard 事件。
+本页记录的是提交 `c441594` 的训练结果。后续 [V3-C2](V3-C2.md) 修正了奖励量纲和禁用通道，改变了训练参数与保存间隔。复现本页训练和固定短局的旧回报需使用该提交。当前版本仍能用旧权重复测闭环指标。
+
+下面是原版从头训练和分通道复测的命令。训练输出保留工况、失败记录、权重、更新日志和 TensorBoard 事件。
 
 ~~~bash
 python rl/train_c.py --jobs 12 --out "$z/torque"
