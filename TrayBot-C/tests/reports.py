@@ -3,7 +3,27 @@
 import unittest
 
 import numpy as np
-from road_report import crossing_stats
+from road_report import crossing_stats, present
+from pathlib import Path
+from run_paths import ROOT, new_run_target
+import tempfile
+
+
+class Commands(unittest.TestCase):
+    def test_historical_command(self):
+        archived = {"cmd": "/old/bin road --headless --controller mpc --out run/test"}
+        self.assertEqual(present(archived), "./build/traybot road --headless --controller mpc "
+                         "--hardware base --legacy-sensors")
+
+    def test_fresh_experiment_directory(self):
+        (ROOT / "run").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / "run") as folder:
+            target = Path(folder)
+            (target / "alias").symlink_to(ROOT / "results")
+            self.assertFalse(new_run_target(target))
+            self.assertFalse(new_run_target(ROOT / "run"))
+            self.assertFalse(new_run_target(target / "alias" / "new"))
+            self.assertTrue(new_run_target(target / "new"))
 
 
 class CrossingStats(unittest.TestCase):

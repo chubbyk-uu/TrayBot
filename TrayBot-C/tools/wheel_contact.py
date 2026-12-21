@@ -12,6 +12,8 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from run_paths import new_run_target
+
 import numpy as np
 
 from generalization import command
@@ -196,7 +198,7 @@ def main():
     args = parser.parse_args()
     args.wheel_limit = 4 if args.hardware == "base" else catalog[args.hardware]["wheel_motor"]["continuous"]
     args.exe = args.exe.resolve()
-    if not args.exe.is_file() or args.jobs < 1 or not args.out.resolve().is_relative_to(ROOT / "run"):
+    if not args.exe.is_file() or args.jobs < 1 or not new_run_target(args.out):
         parser.error("请检查程序、并发数与 run 下的新输出目录")
     args.out.mkdir(parents=True)
     cases, events, counts = [], [], Counter()

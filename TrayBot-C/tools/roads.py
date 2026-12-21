@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+from run_paths import new_run_target
+
 
 @dataclass(frozen=True)
 class Case:
@@ -503,7 +505,7 @@ def execute(job):
     folder = Path(args[-1])
     with (folder.parent / (folder.name + ".log")).open("x") as log:
         # Run the original V1/V2 chassis without changing the archived plan.
-        res = subprocess.run([*args, "--hardware", "base"], stdout=log,
+        res = subprocess.run([*args, "--hardware", "base", "--legacy-sensors"], stdout=log,
                              stderr=subprocess.STDOUT, check=False)
     with (folder / "metrics.json").open() as f:
         j = json.load(f)
@@ -520,7 +522,7 @@ def main():
     parser.add_argument("--stabilization", choices=("standard", "adaptive", "recovery"), default="recovery")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
     opt = parser.parse_args()
-    if not opt.out.resolve().is_relative_to(Path("run").resolve()):
+    if not new_run_target(opt.out):
         parser.error("输出必须位于 run/ 下")
     tasks = []
     for suite in opt.suite:

@@ -80,7 +80,7 @@ def simulate(row, work):
     name = row["id"]
     _, suite, version, case = name.split("/")
     target = work / "trial"
-    command = [str(ROOT / "build/traybot"), *options(name), "--hardware", "base", "--out", str(target)]
+    command = [str(ROOT / "build/traybot"), *options(name), "--hardware", "base", "--legacy-sensors", "--out", str(target)]
     with (work / "console.log").open("x") as log:
         result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=False)
     metrics = json.loads((target / "metrics.json").read_bytes())

@@ -6,18 +6,22 @@
 namespace traybot {
 // WSL only. Load a matching private GLX/EGL stack before opening any GL context.
 // System libraries and the caller's environment remain untouched.
+static const char *setting(const char *name) {
+    auto value = std::getenv(name);
+    return value && *value ? value : nullptr;
+}
 void prepareGraphics(char **argv) {
     struct utsname machine{};
     uname(&machine);
     std::string release(machine.release);
     if (release.find("microsoft") == std::string::npos && release.find("Microsoft") == std::string::npos)
         return;
-    if (std::getenv("TB_MESA_ACTIVE"))
+    if (setting("TB_MESA_ACTIVE"))
         return;
-    const char *mode = std::getenv("TRAYBOT_MESA");
+    const char *mode = setting("TRAYBOT_MESA");
     if (mode && std::string_view(mode) == "system")
         return;
-    const char *home = std::getenv("HOME"), *prefix = std::getenv("TRAYBOT_MESA_PREFIX");
+    const char *home = setting("HOME"), *prefix = setting("TRAYBOT_MESA_PREFIX");
     if (!prefix && !home)
         return;
     auto root =
@@ -29,7 +33,17 @@ void prepareGraphics(char **argv) {
     require(root.string().find_first_of(" :\t\n") == std::string::npos, "invalid Mesa prefix");
     auto lib = root / "lib", vendor = root / "share/glvnd/egl_vendor.d/50_mesa.json";
     std::string preload;
-    for (auto name : {"libgallium-25.2.8.so", "libgbm.so.1", "libGLX_mesa.so.0", "libEGL_mesa.so.0"}) {
+    fs::path gallium;
+    for (const auto &entry : fs::directory_iterator(lib)) {
+        auto name = entry.path().filename().string();
+        if (name.starts_with("libgallium-") && name.ends_with(".so") && entry.is_regular_file()) {
+            require(gallium.empty(), "ambiguous Mesa libgallium version");
+            gallium = entry.path();
+        }
+    }
+    require(!gallium.empty(), "missing Mesa libgallium");
+    preload = gallium.string();
+    for (auto name : {"libgbm.so.1", "libGLX_mesa.so.0", "libEGL_mesa.so.0"}) {
         auto path = lib / name;
         require(fs::exists(path), "missing Mesa component " + path.string());
         if (!preload.empty())
@@ -45,13 +59,17 @@ void prepareGraphics(char **argv) {
     };
     prepend("LD_PRELOAD", preload);
     prepend("LD_LIBRARY_PATH", lib.string());
-    setenv("LIBGL_DRIVERS_PATH", (lib / "dri").c_str(), 1);
-    setenv("GBM_BACKENDS_PATH", (lib / "gbm").c_str(), 1);
-    setenv("__EGL_VENDOR_LIBRARY_FILENAMES", vendor.c_str(), 1);
-    setenv("__GLX_VENDOR_LIBRARY_NAME", "mesa", 1);
-    setenv("GALLIUM_DRIVER", "d3d12", 1);
-    setenv("MESA_D3D12_DEFAULT_ADAPTER_NAME", "NVIDIA", 0);
-    setenv("TB_MESA_ACTIVE", root.c_str(), 1);
+    auto assign = [](const char *key, const char *value, int replace) {
+        require(setenv(key, value, replace) == 0, "cannot set GL environment");
+    };
+    assign("LIBGL_DRIVERS_PATH", (lib / "dri").c_str(), 1);
+    assign("GBM_BACKENDS_PATH", (lib / "gbm").c_str(), 1);
+    assign("__EGL_VENDOR_LIBRARY_FILENAMES", vendor.c_str(), 1);
+    assign("__GLX_VENDOR_LIBRARY_NAME", "mesa", 1);
+    assign("GALLIUM_DRIVER", "d3d12", 1);
+    assign("MESA_D3D12_DEFAULT_ADAPTER_NAME", "NVIDIA", 0);
+    assign("TB_MESA_ACTIVE", root.c_str(), 1);
+    assign("TB_GALLIUM", gallium.c_str(), 1);
     execv("/proc/self/exe", argv);
     throw std::runtime_error("unable to load private GL stack");
 }

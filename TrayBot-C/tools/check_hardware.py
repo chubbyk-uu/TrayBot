@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from run_paths import new_run_target
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -85,7 +87,7 @@ def main():
     parser.add_argument("--exe", default=ROOT / "build/traybot", type=Path)
     args = parser.parse_args()
     out = args.out.resolve()
-    if not out.is_relative_to(ROOT / "run") or out.exists():
+    if not new_run_target(out):
         parser.error("指定 run 下未使用的目录")
     out.mkdir(parents=True)
     names = ["base", *json.loads((ROOT / "hardware.json").read_bytes())]

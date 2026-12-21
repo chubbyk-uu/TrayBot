@@ -55,12 +55,9 @@ Snapshot snapshot(const Frame &f, const Params &p) noexcept {
 Recorder::Recorder(const fs::path &dir, const Params &p, size_t capacity)
     : params(p), ring(capacity), telemetry(dir / "telemetry.csv"), events(dir / "events.csv"),
       replay(dir / "replay.bin", std::ios::binary), curtain(dir / "ir.csv"), plans(dir / "mpc.csv") {
-    plans << "t_us,source_us,status,solve_us,iterations,residual,objective,blend,accel,yaw_cmd,nx,ny,"
-             "ball_slack_m,speed_slack_mps,angle_slack_rad,rate_slack_radps,accel_slack_mps2,torque_"
-             "slack_Nm,jerk_slack_mps3,angular_slack_radps2,"
-             "v_10,w_10,pitch_10,qp_10,qr_10,bx_10,by_10,v_400,w_400,pitch_400,qp_400,qr_400,bx_400,by_"
-             "400,turnaround_us,submitted\n"
-          << std::setprecision(12);
+    for (auto *stream : {&telemetry, &events, &curtain, &plans})
+        stream->imbue(std::locale::classic());
+    plans << planHeader << '\n' << std::setprecision(12);
     require(telemetry && events && replay && curtain && plans, "cannot open logs");
     replay.write("TBV1REP1", 8);
     curtain << "sample_us,available_us,drop,along_y_0_to_159,along_x_0_to_159,truth_x,truth_y\n"
@@ -161,8 +158,11 @@ void Recorder::consume() {
             event(f.t, "budget_mask", std::to_string(t.budget));
             budget = t.budget;
         }
-        if ((f.request != f.applied) != sat) {
-            sat = !sat;
+        bool clipped = false;
+        for (int i = 0; i < 4; ++i)
+            clipped |= f.saturated(i);
+        if (clipped != sat) {
+            sat = clipped;
             event(f.t, "saturation", std::to_string(sat));
         }
         if (f.info.degraded != degraded) {
@@ -265,6 +265,10 @@ void Recorder::consume() {
         replay.write(reinterpret_cast<const char *>(&snap), sizeof snap);
         ++written;
     }
+    if (unweighted)
+        event(f.t + f.dt, "unload_mask", "0");
+    if (recovery)
+        event(f.t + f.dt, "recovery_mask", "0");
     if (budget)
         event(f.t + f.dt, "budget_mask", "0");
     if (sat)

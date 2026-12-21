@@ -10,10 +10,14 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import mean
-from threading import Event
+from threading import Event, Lock
+
+from run_paths import new_run_target
 
 from reproduce import MODES, ROOT, catalog, options
 from roads import EXPLORATORY, summarize
+
+_failure_lock = Lock()
 
 
 def cases():
@@ -60,13 +64,23 @@ def simulate(item, args, stop, command=None):
         try:
             # Historical manifests keep their original command fingerprints.
             legacy = [] if hardware else ["--hardware", "base"]
-            ret = subprocess.run([args.exe, *cmd, *legacy, "--out", target], cwd=ROOT)
+            use_legacy = getattr(args, "legacy_sensors", True)
+            if use_legacy:
+                legacy.append("--legacy-sensors")
+            with (Path(work) / "console.log").open("w") as log:
+                ret = subprocess.run([args.exe, *cmd, *legacy, "--out", target], cwd=ROOT,
+                                     stdout=log, stderr=subprocess.STDOUT)
             m = json.loads((target / "metrics.json").read_bytes())
             if ret.returncode != int(not m["pass"]) or m["trial"]["controller"] != "mpc21":
                 raise ValueError("退出码或控制器错误")
             if (m["trial"].get("impact_feedback", False) != args.impact_feedback or
                     m["trial"].get("weighted_feedback", False) != args.weighted_feedback):
                 raise ValueError("冲击反馈配置与试验计划不同")
+            for option in ("rolling-yaw", "scaled-load"):
+                if m["trial"].get(option.replace("-", "_"), False) != ("--" + option in cmd):
+                    raise ValueError("模型开关与试验计划不同")
+            if m["trial"].get("sensor_version", 1) != (1 if use_legacy else 2):
+                raise ValueError("传感器版本与试验计划不同")
             if m["trial"].get("hardware") != hardware:
                 raise ValueError("机械配置与试验计划不同")
             rating = 4.
@@ -78,6 +92,8 @@ def simulate(item, args, stop, command=None):
                 if m["trial"]["continuous_Nm"] != [rating, rating, 4., 4.]:
                     raise ValueError("连续力矩与机械方案不同")
             row = summarize((suite, case, "mpc21", cmd), m, wheel_limit=rating)
+            if hasattr(args, "legacy_sensors"):
+                row["sensor_version"] = m["trial"].get("sensor_version", 1)
             if getattr(args, "wheel_nm", None):
                 for field in ("contact_slip_rms_mps", "wheel_drive_peak_W",
                               "wheel_brake_peak_W", "net_wheel_brake_peak_W"):
@@ -90,9 +106,10 @@ def simulate(item, args, stop, command=None):
             if original is not None and row["model_sha256"] != original["model_sha256"]:
                 raise ValueError("模型与基线不同")
         except Exception:
-            if not stop.is_set():
-                stop.set()
-                shutil.copytree(work, dest)
+            with _failure_lock:
+                if not stop.is_set():
+                    stop.set()
+                    shutil.copytree(work, dest)
             raise
         if args.keep:
             shutil.copytree(target, dest)
@@ -136,7 +153,7 @@ def main():
     parser.add_argument("--case", action="append", help="reference/road-cases.tsv 中的 V2 recovery id")
     args = parser.parse_args()
     args.out = args.out.resolve()
-    if (ROOT / "run").resolve() not in args.out.parents or args.out.exists():
+    if not new_run_target(args.out):
         parser.error("请指定工程 run 下未使用的输出目录")
     args.exe = args.exe.resolve()
     if not args.exe.is_file():

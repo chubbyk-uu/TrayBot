@@ -336,32 +336,45 @@ void Dashboard::init(GLFWwindow *window) {
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     auto font = [](const char *custom, const char *backup) {
-        std::string file =
-            fs::exists(custom) ? std::string(custom) : std::string(TB_FONTS) + "/" + backup;
-        return ImGui::GetIO().Fonts->AddFontFromFileTTF(file.c_str(), 18);
+        auto *fonts = ImGui::GetIO().Fonts;
+        for (auto file : {fs::path(custom), fs::path(TB_FONTS) / backup}) {
+            if (std::ifstream(file).good())
+                if (auto *loaded = fonts->AddFontFromFileTTF(file.c_str(), 18))
+                    return loaded;
+        }
+        return fonts->AddFontDefault();
     };
     regular = font("/usr/share/fonts/truetype/lato/Lato-Regular.ttf", "Roboto-Medium.ttf");
     auto file = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
-    cn = fs::exists(file);
+    require(regular, "no default font");
+    cn = std::ifstream(file).good();
     if (cn) {
         ImFontConfig cfg;
         cfg.MergeMode = true;
         cfg.OversampleH = 1;
         cfg.FontNo = 2;
-        io.Fonts->AddFontFromFileTTF(file, 18, &cfg, io.Fonts->GetGlyphRangesChineseFull());
+        cn = io.Fonts->AddFontFromFileTTF(file, 18, &cfg, io.Fonts->GetGlyphRangesChineseFull()) !=
+             nullptr;
     }
     bold = font("/usr/share/fonts/truetype/lato/Lato-Heavy.ttf", "Roboto-Medium.ttf");
+    if (!bold)
+        bold = regular;
     auto &style = ImGui::GetStyle();
     style.WindowPadding = {0, 0};
     style.WindowBorderSize = 0;
     style.Colors[ImGuiCol_Text] = ImGui::ColorConvertU32ToFloat4(soft);
-    require(ImGui_ImplGlfw_InitForOpenGL(window, true) && ImGui_ImplOpenGL3_Init("#version 130"),
-            "GUI init");
+    require(ImGui_ImplGlfw_InitForOpenGL(window, true), "GLFW backend init");
+    require(ImGui_ImplOpenGL3_Init("#version 130"), "OpenGL backend init");
 }
 void Dashboard::shutdown() {
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImPlot::DestroyContext();
+    if (!ImGui::GetCurrentContext())
+        return;
+    if (ImGui::GetIO().BackendRendererUserData)
+        ImGui_ImplOpenGL3_Shutdown();
+    if (ImGui::GetIO().BackendPlatformUserData)
+        ImGui_ImplGlfw_Shutdown();
+    if (ImPlot::GetCurrentContext())
+        ImPlot::DestroyContext();
     ImGui::DestroyContext();
 }
 void Dashboard::draw(VisualState &v, Layout l, Session *link) {
@@ -492,8 +505,10 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
     c.box(left, row + 12 * k, end - left, 5 * k, edge, 3 * k);
     float f = std::clamp(float(s.t / v.duration), 0.f, 1.f);
     c.box(left, row + 12 * k, (end - left) * f, 5 * k, mint, 3 * k);
-    if (!link && c.over(left, row, end - left, 25 * k) && ImGui::IsMouseDown(0))
-        v.seek = v.duration * (io.MousePos.x - left) / (end - left);
+    if (!link && c.over(left, row, end - left, 25 * k) && ImGui::IsMouseDown(0)) {
+        v.paused = true;
+        v.seek = v.duration * std::clamp((io.MousePos.x - left) / (end - left), 0.f, 1.f);
+    }
     c.label(end + 15 * k, row + 4 * k, fmt("%.2f", s.t) + fmt(" / %.1f s", v.duration), text, 16);
     if (c.button(right - 95 * k, row, 75 * k, v.factor > 0 ? fmt("%.2gx", v.factor).c_str() : "MAX")) {
         double val = v.factor == .1    ? .25

@@ -13,6 +13,53 @@ extern "C" void *__wrap_malloc(size_t n) {
         ++cAlloc;
     return __real_malloc(n);
 }
+extern "C" void *__real_calloc(size_t, size_t);
+extern "C" void *__real_realloc(void *, size_t);
+extern "C" void *__real_aligned_alloc(size_t, size_t);
+extern "C" int __real_posix_memalign(void **, size_t, size_t);
+extern "C" void *__wrap_calloc(size_t count, size_t n) {
+    if (active)
+        ++cAlloc;
+    return __real_calloc(count, n);
+}
+extern "C" void *__wrap_realloc(void *p, size_t n) {
+    if (active)
+        ++cAlloc;
+    return __real_realloc(p, n);
+}
+extern "C" void *__wrap_aligned_alloc(size_t align, size_t n) {
+    if (active)
+        ++cAlloc;
+    return __real_aligned_alloc(align, n);
+}
+extern "C" int __wrap_posix_memalign(void **p, size_t align, size_t n) {
+    if (active)
+        ++cAlloc;
+    return __real_posix_memalign(p, align, n);
+}
+void *operator new(size_t n, std::align_val_t align) {
+    if (active)
+        ++cppAlloc;
+    void *p = nullptr;
+    if (posix_memalign(&p, size_t(align), n ? n : 1))
+        throw std::bad_alloc();
+    return p;
+}
+void *operator new[](size_t n, std::align_val_t align) {
+    return ::operator new(n, align);
+}
+void operator delete(void *p, std::align_val_t) noexcept {
+    std::free(p);
+}
+void operator delete[](void *p, std::align_val_t) noexcept {
+    std::free(p);
+}
+void operator delete(void *p, size_t, std::align_val_t) noexcept {
+    std::free(p);
+}
+void operator delete[](void *p, size_t, std::align_val_t) noexcept {
+    std::free(p);
+}
 void *operator new(size_t n) {
     if (active)
         ++cppAlloc;
@@ -37,7 +84,10 @@ void operator delete[](void *p, size_t) noexcept {
 }
 using namespace traybot;
 int main(int argc, char **argv) {
-    auto design = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    auto config = readJson("traybot.json");
+    if (argc > 3 && std::string_view(argv[3]) == "d250")
+        selectHardware(config, readJson("hardware.json"), "d250");
+    auto design = assemble(config, readJson("boxes_mm.json"));
     auto &p = design.p;
     p.enhanced = argc > 1 && std::string_view(argv[1]) == "mpc21";
     p.adaptive = argc > 2;

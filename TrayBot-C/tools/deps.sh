@@ -6,11 +6,16 @@ mkdir -p .deps
 cd .deps
 fetch() {
   local name=$1 url=$2 digest=$3
-  if [[ ! -f $name.tar.gz ]]; then
-    curl -fLsS --retry 3 "$url" -o "$name.part"
-    mv "$name.part" "$name.tar.gz"
+  if [[ ! -f $name.tar.gz ]] || ! echo "$digest  $name.tar.gz" | sha256sum --check --quiet; then
+    local part
+    part=$(mktemp "$name.XXXXXXXX.part")
+    if ! curl -fLsS --proto '=https' --retry 3 --connect-timeout 15 --max-time 600 "$url" -o "$part" ||
+       ! echo "$digest  $part" | sha256sum --check; then
+      rm -f -- "$part"
+      return 1
+    fi
+    mv -- "$part" "$name.tar.gz"
   fi
-  echo "$digest  $name.tar.gz" | sha256sum --check
   tar -xzf "$name.tar.gz"
 }
 fetch sdk https://github.com/google-deepmind/mujoco/releases/download/4.2.0/mujoco-4.2.0-linux-x86_64.tar.gz dcee29be206ff8a6505e976c92276943eefc5b7dc74a5ff3cd2522ef03df3152

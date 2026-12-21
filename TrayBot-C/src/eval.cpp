@@ -233,11 +233,12 @@ void Evaluation::write(const Frame &f) noexcept {
     for (int i = 0; i < 4; i++) {
         torque[i].add(app[i]);
         request[i].add(req[i]);
-        sat |= std::abs(values(f.limited)[i] - req[i]) > 1e-8;
+        sat |= f.saturated(i);
         if (p.rate.at(f.t).actuator)
-            minReserve[i] =
-                std::min(minReserve[i],
-                         (i < 2 ? p.wheel : p.gimbal).capacity(f.rates[i], req[i]) - std::abs(app[i]));
+            minReserve[i] = std::min(
+                minReserve[i],
+                (i < 2 ? p.wheel : p.gimbal).capacity(f.rates[i], app[i] == 0 ? req[i] : app[i]) -
+                    std::abs(app[i]));
         if (f.t >= sc.duration - 2000000)
             lastPeakTorque = std::max(lastPeakTorque, std::abs(app[i]));
     }
@@ -397,7 +398,7 @@ Json Evaluation::metrics(const Environment &env) const {
         j["estimate_rms_mm"].push_back(rms(estimate[k]));
         j["estimate_speed_rms"].push_back(rms(estSpeed[k]));
     }
-    if (steps.n || solutions[static_cast<int>(SolveStatus::Missing)]) {
+    if (std::any_of(solutions.begin(), solutions.end(), [](auto count) { return count != 0; })) {
         for (int i = 1; i < 8; i++)
             j["mpc"]["status"][solverName(SolveStatus(i))] = solutions[i];
         j["mpc"]["slack_max"] = slack;
@@ -406,6 +407,8 @@ Json Evaluation::metrics(const Environment &env) const {
         j["mpc"]["iterations_max"] = steps.maximum;
         j["mpc"]["fallback"] = solutions[3] + solutions[4] + solutions[5] + solutions[6] + solutions[7];
     }
+    if (env.warning >= 0)
+        j["mujoco_warning"] = env.warning;
     j["raw_sample_count"] = {raw[0].n, raw[1].n};
     j["min_reserve_Nm"] = minReserve;
     j["pivot_limit_m_s2"] = pivotLimit(p);

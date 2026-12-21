@@ -35,7 +35,8 @@ struct Options {
     int firstSeed = 0, lastSeed = 19;
     bool native = false, capture = false, showAxes = false, verify = false;
     std::string stabilization = "recovery";
-    bool perturb = false, observeTilt = false;
+    bool perturb = false, observeTilt = false, legacySensors = false;
+    bool rollingYaw{}, scaledLoad{};
     ImpactFeedback impactFeedback = ImpactFeedback::Off;
     std::optional<double> roadYaw;
     int camera = 1, fps = 30, width = 1440, height = 900;
@@ -47,9 +48,11 @@ struct Options {
 };
 inline void freshDirectory(const fs::path &dir) {
     const auto dest = fs::weakly_canonical(fs::absolute(dir)).lexically_normal();
-    const auto base = fs::weakly_canonical(fs::absolute("results"));
-    const auto rel = dest.lexically_relative(base);
-    require(!rel.empty() && *rel.begin() == "..", "results/ is read-only");
+    for (const auto &root :
+         {fs::current_path(), fs::path(__FILE__).parent_path().parent_path().parent_path()}) {
+        const auto rel = dest.lexically_relative(fs::weakly_canonical(root / "results"));
+        require(!rel.empty() && *rel.begin() == "..", "results/ is read-only");
+    }
     require(fs::create_directories(dest), "output already exists; use a new directory");
 }
 Scenario standard(const Design &, const Options &);

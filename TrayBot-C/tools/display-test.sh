@@ -12,9 +12,13 @@ if [[ $(realpath -m "$out") != "$PWD/run/"* || -e "$out" ]]; then
     echo "Use a new directory under run/" >&2
     exit 2
 fi
+py=${PYTHON:-python3}
+"$py" tools/display_memory.py --help >/dev/null
+eigen=${EIGEN3_INCLUDE_DIR:-$(pkg-config --cflags-only-I eigen3 | awk '{print substr($1,3)}')}
+test -e "$eigen/Eigen/Core" || { echo "Set EIGEN3_INCLUDE_DIR" >&2; exit 2; }
 mkdir -p "$out"
 c++ -std=c++20 -O3 -DNDEBUG -DEIGEN_MPL2_ONLY -DmjUSEPLATFORMSIMD -Iinclude -Ireference \
-    -isystem /usr/include/eigen3 -isystem "$sdk/include" tests/sample_size.cpp -o "$out/sample-size"
+    -isystem "$eigen" -isystem "$sdk/include" tests/sample_size.cpp -o "$out/sample-size"
 "$out/sample-size" >"$out/sizes.json"
 probe=""
 function end_measurement() {
@@ -44,5 +48,5 @@ args=(--live "$live" --playback "$out/replay" --out "$out/memory" --sizes "$out/
 if [[ -s "$first" && -s "$out/replay-device.csv" ]]; then
     args+=(--gpu "$first" "$out/replay-device.csv")
 fi
-python tools/display_memory.py "${args[@]}"
+"$py" tools/display_memory.py "${args[@]}"
 

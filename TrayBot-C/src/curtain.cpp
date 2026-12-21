@@ -58,8 +58,9 @@ void BallFilter::observe(const Params &p, const Imu &imu, Us now) noexcept {
             double sign = i == 0 ? 1. : -1.;
             double dv = -(5. / 7) * imu.specific_force[i] * dt - sign * p.radius * (g[j] - old[j]);
             if (estimate.axis_valid[0] && estimate.axis_valid[1])
-                dv += dt * w * w * estimate.xy[i] +
-                      sign * (dw * estimate.xy[j] + 2 * dt * w * estimate.velocity[j]);
+                dv += p.yawPositionGain() * dt * w * w * estimate.xy[i] +
+                      sign * (p.yawPositionGain() * dw * estimate.xy[j] +
+                              p.yawVelocityGain() * dt * w * estimate.velocity[j]);
             step.dv[i] = clip(dv, .25);
         }
         history[head++ % history.size()] = step;
@@ -112,6 +113,8 @@ void BallFilter::Axis::correct(double z, Stamp t, double pitch, double dp, doubl
 }
 Arrival BallFilter::ingest(const Params &p, const LightCurtain &b, Us now, EstimateInfo &out) noexcept {
     auto s = b.time;
+    if (!s.valid)
+        return Arrival::Invalid;
     if (s.sample_us < 0 || s.sample_us > s.available_us || s.available_us > now)
         return Arrival::Future;
     if (lastSeen == s.sample_us)
@@ -136,6 +139,8 @@ BallEstimate BallFilter::predict(Us now) const noexcept {
         if (!a.last.valid)
             continue;
         Us age = now - a.last.sample_us;
+        if (age < 0)
+            continue;
         const auto delta = motion(a.last.sample_us, now);
         b.xy[k] = a.state[0] + seconds(age) * a.state[1] + delta.dp[k];
         b.velocity[k] = a.state[1] + delta.dv[k];

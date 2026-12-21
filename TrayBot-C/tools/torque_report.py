@@ -30,7 +30,10 @@ def read(folder, nm, jobs):
     if [r["id"] for r in rows] != list(jobs):
         raise ValueError(f"工况缺失、重复或错序 {folder}")
     digest = hashlib.sha256()
+    sensors = plan.get("sensor_version", 1)
     for r in rows:
+        if int(r.get("sensor_version", 1)) != sensors:
+            raise ValueError("传感器版本不一致")
         name = r["id"]
         if (shlex.split(r["cmd"]) != jobs[name] + ["--hardware", "d250", "--wheel-nm", str(nm)]
                 or r["pass"] not in ("True", "False") or (r["pass"] == "True") != (not r["issues"])
@@ -49,7 +52,7 @@ def read(folder, nm, jobs):
         digest.update(f'{name}\t{r["model_sha256"]}\t{r["replay_sha256"]}\n'.encode())
     if digest.hexdigest() != plan["evidence_sha256"] or sum(r["pass"] for r in rows) != plan["all"]["passed"]:
         raise ValueError(f"逐局证据和汇总不符 {folder}")
-    if nm == 6:
+    if nm == 6 and sensors == 1:
         old = json.loads((ROOT / "reference/hardware-study.json").read_bytes())["roads"]["d250"]
         if digest.hexdigest() != old["evidence_sha256"] or plan["all"] != old["all"]:
             raise ValueError("与上次 D250 六牛米的全量记录不同")
@@ -102,10 +105,16 @@ def main():
     jobs = manifest()
     if len(jobs) != 2619:
         p.error("原 V2.1 清单不完整")
+    versions = {json.loads((args.folder / f"n{nm}" / "summary.json").read_bytes()).get("sensor_version", 1)
+                for nm in RATINGS}
+    if versions not in ({1}, {2}):
+        p.error("三档扭矩的传感器版本须一致")
     data, evidence = {}, {}
     for nm in RATINGS:
         data[nm], evidence[nm] = read(args.folder / f"n{nm}", nm, jobs)
     result = dict(manifest=fingerprint(jobs), evidence=evidence, **summary(data))
+    if versions == {2}:
+        result["sensor_version"] = 2
     print(json.dumps(result, indent=2))
 
 

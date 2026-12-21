@@ -52,7 +52,12 @@ struct Recorder : Sink {
     Recorder(const Recorder &) = delete;
     void write(const Frame &) noexcept override;
     void close(End end = End::None, Us time = 0);
-    void event(Us time, const std::string &code, const std::string &detail);
+    static constexpr std::string_view planHeader =
+        "t_us,source_us,status,solve_us,iterations,residual,objective,blend,accel,yaw_cmd,nx,ny,"
+        "ball_slack_m,speed_slack_mps,angle_slack_rad,rate_slack_radps,accel_slack_mps2,torque_"
+        "slack_Nm,jerk_slack_mps3,angular_slack_radps2,"
+        "v_10,w_10,pitch_10,qp_10,qr_10,bx_10,by_10,v_400,w_400,pitch_400,qp_400,qr_400,bx_400,by_"
+        "400,turnaround_us,submitted";
     size_t drops{}, written{};
     bool failed{};
 
@@ -62,6 +67,7 @@ struct Recorder : Sink {
     std::atomic<bool> done{};
     std::ofstream telemetry, events, replay, curtain, plans;
     std::thread worker;
+    void event(Us time, const std::string &code, const std::string &detail);
     void consume();
 };
 struct Moments {
@@ -120,8 +126,8 @@ struct Evaluation : Sink {
     double previousForward{}, previousYaw{};
     double maxGyroResidual{}, maxTravel{}, lastPeakTorque{};
     Evaluation(const Params &par, Scenario s)
-        : p(par), sc(s), minReserve{par.wheel.limit, par.wheel.limit, par.gimbal.limit,
-                                    par.gimbal.limit} {}
+        : p(par), sc(s),
+          minReserve{par.wheel.limit, par.wheel.limit, par.gimbal.limit, par.gimbal.limit} {}
     void write(const Frame &) noexcept override;
     Json metrics(const Environment &) const;
 };

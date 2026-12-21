@@ -17,7 +17,7 @@ struct Session : Sink {
     Params p;
     Ring<Snapshot> frames{4096};
     Ring<Command> commands{256};
-    std::atomic<bool> finished{}, stop{}, paused{};
+    std::atomic<bool> finished{}, stop{}, paused{}, accepting{};
     std::atomic<size_t> drops{}, commandDrops{};
     std::atomic<double> factor{1};
     std::atomic<Us> time{};
@@ -31,6 +31,8 @@ struct Session : Sink {
             ++drops;
     }
     void send(Action act, MotionCommand cmd = {}, double speed = 0) noexcept {
+        if (act == Action::Input && !accepting.load())
+            return;
         if (!commands.push(Command{Us(micros(origin, Clock::now())), act, cmd, speed}))
             ++commandDrops;
     }

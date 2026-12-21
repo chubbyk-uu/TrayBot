@@ -1,6 +1,10 @@
 #include "tb/core.hpp"
 namespace traybot {
 namespace {
+double pitchTangent(double angle) noexcept {
+    // Keep a finite lever arm even in diagnostics continued after a fall.
+    return std::tan(clip(angle, 85 * deg));
+}
 Quat quat(const M3 &R) {
     Eigen::Quaterniond q(R);
     return {q.w(), q.x(), q.y(), q.z()};
@@ -15,7 +19,8 @@ void Attitude::update(const Params &p, Observation &o) noexcept {
     if (p.adaptive) {
         // ZYX body kinematics, enabled above axle vibration. Use the
         // accelerometer as a slow drift reference only after contact settles.
-        double rate = gyro[0] + std::tan(theta) * (gyro[1] * std::sin(roll) + gyro[2] * std::cos(roll));
+        double rate =
+            gyro[0] + pitchTangent(theta) * (gyro[1] * std::sin(roll) + gyro[2] * std::cos(roll));
         if (roll != 0 || std::abs(rate) > .015) {
             roll += .5 * (rate + rollRate) * dt;
             if (o.now_us > impactUntil + 150000 && std::abs(rate) < .02) {
@@ -197,7 +202,7 @@ void Classical::tray(const Observation &o) noexcept {
     info.rollRecovery = o.now_us < rollUntil;
     if (!info.rollRecovery)
         rollImpact = 0;
-    double rollRate = info.rollRecovery ? clip(gx + o.yaw_radps * std::tan(o.pitch_rad), 1.) : 0.;
+    double rollRate = info.rollRecovery ? clip(gx + o.yaw_radps * pitchTangent(o.pitch_rad), 1.) : 0.;
     double lead = 1.25 * rollRate * std::min(1., rollImpact / .7);
     // Fused velocity has already observed the lateral impulse.
     double lateralGain = impulse ? (p.enhanced ? .40 : .85) : .60;
@@ -378,7 +383,7 @@ Observation Classical::compensate(const Observation &o) const noexcept {
     Observation relative = o;
     if (o.now_us < lateralUntil && p.enhanced) {
         // The fused velocity follows the current gyro, without the optical filter lag.
-        double rate = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
+        double rate = o.sensors.body.gyro[0] + o.yaw_radps * pitchTangent(o.pitch_rad);
         relative.ball.velocity[1] -= (5. / 7) * (p.hO - p.r) * rate;
     } else if (o.now_us < lateralUntil) {
         // Always regulate the actual tray center, including a sustained cross slope.
@@ -391,7 +396,7 @@ void Classical::observeBank(const Observation &o) noexcept {
     const double lever = 5. / 7 * (p.hO - p.r), trayLever = 5. / 7 * p.surface + p.radius;
     const auto &q = o.world_from_body;
     bank = std::atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[1] * q[1] + q[2] * q[2]));
-    double bankRate = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
+    double bankRate = o.sensors.body.gyro[0] + o.yaw_radps * pitchTangent(o.pitch_rad);
     if (std::abs(bankRate) > .04)
         lateralUntil = o.now_us + 1400000;
     if (p.enhanced)
@@ -422,10 +427,11 @@ double Classical::loadCompensation(const Observation &o) noexcept {
         // second obstacle may arrive while the machine is still climbing.
         rejectUntil = o.now_us + 25000;
     }
-    double u = std::abs(force) > 12 || o.now_us < rejectUntil || o.now_us < 150000 ? 0 : force;
+    double u =
+        std::abs(force) > 2 * p.loadLimit() || o.now_us < rejectUntil || o.now_us < 150000 ? 0 : force;
     loadTorque += (u - loadTorque) * dt / .10;
     double load = loadTorque - clip(loadTorque, .25);
-    double torque = .5 * (1 + p.lqr.K[1] / (p.ml * p.g)) * clip(load, 6.);
+    double torque = .5 * (1 + p.lqr.K[1] / (p.ml * p.g)) * clip(load, p.loadLimit());
     if (std::abs(loadTorque) > .35) {
         loadUntil = o.now_us + 450000;
         // A negative apparent resistance while building speed can indicate
@@ -468,7 +474,7 @@ double Classical::recoverHeading(const Observation &o, double differential) noex
 
     // Keep the normal one-wheel torque allocation during the impact.
     // Once roll has settled for 80 ms, restore heading without a torque step.
-    double rollRate = gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
+    double rollRate = gyro[0] + o.yaw_radps * pitchTangent(o.pitch_rad);
     if (std::abs(bank) > .012 || std::abs(rollRate) > .08)
         course.settlingUntil = o.now_us + 80000;
     bool active = o.now_us < course.activeUntil && o.now_us > course.settlingUntil;
@@ -496,7 +502,7 @@ double Classical::impactTorque(const Observation &o, double pitchError, double r
     const double excitation = (s.airborne[0] || s.airborne[1]) ? 1. : shock;
     shockLevel = std::max(std::clamp((excitation - .4) / .55, 0., 1.), shockLevel - dt / (3 * tau));
 
-    const double rollSpeed = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(o.pitch_rad);
+    const double rollSpeed = o.sensors.body.gyro[0] + o.yaw_radps * pitchTangent(o.pitch_rad);
     const double projected = bank + tau * rollSpeed;
     const double turn = o.forward_mps * (o.yaw_radps - info.demandYaw);
     // Quasi-static tipping acceleration provides a scale, not a stability guarantee.
@@ -654,6 +660,8 @@ namespace {
 double curve(double t, double v, double a, double jerk) noexcept {
     if (t <= 0 || v == 0)
         return 0;
+    if (v < 0)
+        return -curve(t, -v, a, jerk);
     double peak = std::min(a, std::sqrt(v * jerk)), ramp = peak / jerk, coast = v / peak;
     if (t < ramp)
         return jerk * t * t * .5;
@@ -668,9 +676,11 @@ MotionCommand trajectory(const Params &p, const Scenario &s, Us time) noexcept {
     double v = curve(t - 2, s.speed, a, p.jerk) - curve(t - 11, s.speed,
                                                         s.maneuver == Maneuver::Brake ? p.aStress : a,
                                                         s.maneuver == Maneuver::Brake ? 8. : p.jerk);
-    double yaw = curve(t - 6, std::abs(s.yaw), 1, 4) - curve(t - 9, std::abs(s.yaw), 1, 4);
+    double yaw = curve(t - 6, std::abs(s.yaw), p.yawAccel, p.yawJerk) -
+                 curve(t - 9, std::abs(s.yaw), p.yawAccel, p.yawJerk);
     if (s.maneuver == Maneuver::Slalom)
-        yaw -= curve(t - 9.9, std::abs(s.yaw), 1, 4) - curve(t - 11.2, std::abs(s.yaw), 1, 4);
+        yaw -= curve(t - 9.9, std::abs(s.yaw), p.yawAccel, p.yawJerk) -
+               curve(t - 11.2, std::abs(s.yaw), p.yawAccel, p.yawJerk);
     return {v, s.yaw < 0 ? -yaw : yaw};
 }
 } // namespace traybot

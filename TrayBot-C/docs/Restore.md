@@ -34,6 +34,7 @@ bash restore.sh --apt --gui
 
 当前代码、机械参数和试验清单都在 Git 里。用 `--controller mpc21` 选择 V2.1，省略车型参数就是 D250，每轮 8 N·m。要重现第一轮底盘对照，加 `--wheel-nm 6`。要换回最早的 220 mm 轮径，用 `--hardware base`。
 
+- [传感器修复后的复测](ReviewFixes.md)使用当前默认时钟。旧记录回放时自动选择原时序。手动复跑旧清单时加 `--legacy-sensors`。
 - [三档扭矩试验](Torque.md#复验)给出了过槽示例和完整重跑命令。三档共 7,857 场，统计结果可以和 [d250-torque.json](../reference/d250-torque.json) 逐项比较。
 - [托盘响应表](../reference/d250-servo.tsv)记录了 240 场试验的球距、姿态、跟踪误差和回放摘要。只看数据和图表，可以直接打开[试验说明](Torque.md)。
 - 下面的 `reproduce.py` 和 `tools/v21.py` 自动选择原车，复现历史结果时不受默认底盘变动影响。
@@ -117,9 +118,7 @@ python -m pip check
 python -m unittest -v test_design
 python check_design.py --all --out run/precheck
 python check_design.py --height-mm 780 --mode linear_density --out run/extra780
-for test in tests/{records,driving,forecast,reports,restoration}.py; do
-    PYTHONPATH=tools python "$test" -v
-done
+PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'
 ~~~
 
 ## WSLg 的私有 Mesa

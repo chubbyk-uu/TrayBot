@@ -38,11 +38,18 @@ TEST(IR, FiniteLines) {
     split.along_x.reset(79);
     EXPECT_EQ(decode(p, split).validMask, 1);
 }
+TEST(Lqr, InvalidGeneratorRejected) {
+    for (double r : {0., -1., 1e-300, std::numeric_limits<double>::quiet_NaN(),
+                     std::numeric_limits<double>::infinity()})
+        EXPECT_THROW(solveLqr(15, 3.7, 1.96, r, .006, .0015, 9.81, .002), std::exception);
+    EXPECT_THROW(solveLqr(15, 3.7, 1.96, .11, .006, .0015, 9.81, 1e300), std::exception);
+}
 TEST(IR, ClockAndValidity) {
     auto p = optical();
     BallFilter k;
     EstimateInfo r{};
     auto b = intersect(p, {.05, 0, .025}, {0, 5000, true});
+    EXPECT_EQ(k.ingest(p, {}, 5000, r), Arrival::Invalid);
     EXPECT_EQ(k.ingest(p, b, 4999, r), Arrival::Future);
     EXPECT_FALSE(k.predict(0).last_measurement.valid);
     EXPECT_EQ(k.ingest(p, b, 5000, r), Arrival::Accepted);
@@ -170,4 +177,35 @@ TEST(IR, InertialPredictionRespectsOpticalAgeAndArrival) {
     EXPECT_FALSE(delayed.predict(0).last_measurement.valid);
     EXPECT_EQ(delayed.ingest(p, b, 3000, out), Arrival::Accepted);
     EXPECT_EQ(delayed.predict(3000).velocity[0], 0);
+}
+
+TEST(Trajectory, ReverseAndConfiguredYawLimits) {
+    Params p{};
+    p.jerk = 4.;
+    p.aNom = 1.;
+    p.yawAccel = .5;
+    p.yawJerk = 2.;
+    Scenario s;
+    s.speed = -1.2;
+    s.yaw = -.6;
+    EXPECT_DOUBLE_EQ(trajectory(p, s, 6000000).forward_mps, -1.2);
+    EXPECT_DOUBLE_EQ(trajectory(p, s, 6125000).yaw_radps, -.015625);
+    EXPECT_NEAR(trajectory(p, s, 14000000).forward_mps, 0., 1e-12);
+}
+TEST(PhysicalModel, YawAndGradeLimits) {
+    Params p{};
+    p.mass = 15.8;
+    p.g = 9.81;
+    p.r = .125;
+    p.wheel.limit = 8.;
+    EXPECT_DOUBLE_EQ(p.loadLimit(), 6.);
+    p.scaledLoad = true;
+    EXPECT_GT(p.loadLimit(), p.mass * p.g * p.r * std::sin(20 * deg));
+    p.wheel.limit = 4.;
+    EXPECT_DOUBLE_EQ(p.loadLimit(), 6.);
+    p.rollingYaw = true;
+    // A ball initially at rest in the lab has v_y = -w*x on a rotating deck.
+    // In the lab its acceleration is zero at that instant for constant w.
+    EXPECT_DOUBLE_EQ(p.yawPositionGain() - p.yawVelocityGain(), -1.);
+    EXPECT_NEAR(1. - p.yawPositionGain(), 2. / 7, 1e-14);
 }

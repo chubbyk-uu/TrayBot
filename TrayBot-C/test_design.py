@@ -7,6 +7,24 @@ from check_design import evaluate
 class RevisionB(unittest.TestCase):
     def setUp(self):
         self.c=read('traybot.json')
+    def test_output_protection(self):
+        import contextlib, io, tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import check_design
+        config = Path(check_design.HOME) / 'traybot.json'
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base/'results').mkdir()
+            (base/'alias').symlink_to(base/'results')
+            (base/'run').mkdir()
+            for target in [base/'run', base/'results'/'new', base/'alias'/'new']:
+                with patch.object(check_design, 'HOME', base), patch(
+                    'sys.argv', ['check_design.py', '--config', str(config), '--out', str(target)]
+                ), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                    check_design.main()
+                self.assertEqual(exc.exception.code, 2)
+            self.assertEqual(list((base/'results').iterdir()), [])
     def test_height(self):
         for h in (630,777,830,1030):
             b,o,L,f=assemble(self.c,h,'fixed_mass')

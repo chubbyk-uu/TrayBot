@@ -34,6 +34,9 @@ Options:
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
+  --rolling-yaw     test no-slip rotating sphere model with mpc21
+  --scaled-load     test grade-based load compensation with mpc21 recovery
+  --legacy-sensors  reproduce pre-v2 sensor delivery and shared random stream
   --latency-ms MS  --drop P  --edge-error P  --jitter-ms MS  --out NEW_DIR
   --speed 0.1|0.25|1|5|10|unlimited  --duration-s SECONDS (drive)
   --renderer gpu|native  --camera 1..6  --screenshot  --illustrate
@@ -50,7 +53,7 @@ template <class T> T number(std::string_view text) {
 Options parse(int argc, char **argv, Json &c) {
     Road road;
     // The same physical road must stay in place when comparing track widths.
-    const double roadTrack = c.at("track");
+    const double roadTrack = c.value("track", road.track);
     std::string spawn, driveProbe;
     bool hardwareSelected = false;
     int wheelNm = 0;
@@ -78,6 +81,13 @@ Options parse(int argc, char **argv, Json &c) {
             const auto name = next();
             if (name != "base")
                 selectHardware(c, readJson("hardware.json"), name);
+        } else if (a == "--rolling-yaw") {
+            o.rollingYaw = true;
+        } else if (a == "--scaled-load") {
+            o.scaledLoad = true;
+        } else if (a == "--legacy-sensors") {
+            require(o.command != "replay", "replay uses the recorded sensor timing");
+            o.legacySensors = true;
         } else if (a == "--wheel-nm") {
             require(o.command != "replay" && !wheelNm, "invalid or repeated wheel rating");
             wheelNm = number<int>(next());
@@ -101,21 +111,25 @@ Options parse(int argc, char **argv, Json &c) {
             roadOption = roadSelected = true;
         } else if (a == "--length-m") {
             road.length = number<double>(next());
+            require(road.length > 0, "explicit road length must be positive");
             roadOption = roadSelected = true;
         } else if (a == "--relief-mm") {
             road.amplitude = number<double>(next()) * .001;
             roadOption = roadSelected = true;
         } else if (a == "--road-start-m") {
             road.start = number<double>(next());
+            require(road.start > 0, "explicit road start must be positive");
             roadOption = roadSelected = true;
         } else if (a == "--cycles") {
             road.cycles = number<int>(next());
             roadOption = roadSelected = true;
         } else if (a == "--mesh-mm") {
             road.dx = number<double>(next()) * .001;
+            require(road.dx > 0, "longitudinal spacing must be positive");
             roadOption = roadSelected = true;
         } else if (a == "--mesh-y-mm") {
             road.dy = number<double>(next()) * .001;
+            require(road.dy > 0, "lateral spacing must be positive");
             roadOption = roadSelected = true;
         } else if (a == "--sharp") {
             road.sharp = true;
@@ -322,13 +336,18 @@ Options parse(int argc, char **argv, Json &c) {
     require(!o.verify || o.command == "replay", "--verify requires replay");
     if (!driveProbe.empty()) {
         require(o.command == "road" && o.observeTilt && c.contains("hardware") &&
-                    c.at("wheel_motor").at("continuous") == 6 &&
-                    o.controller == "mpc21" && o.stabilization == "recovery" &&
-                    o.impactFeedback == ImpactFeedback::Off && o.mode == Mode::ClosedLoop,
-                "drive probe needs road --hardware NAME --observe-tilt --controller mpc21");
+                    c.at("wheel_motor").at("continuous") == 6 && o.controller == "mpc21" &&
+                    o.stabilization == "recovery" && o.impactFeedback == ImpactFeedback::Off &&
+                    o.mode == Mode::ClosedLoop,
+                "drive probe needs road --hardware NAME --observe-tilt --controller mpc21 and 6 Nm "
+                "(D250: --wheel-nm 6)");
         c["drive_probe"] = driveProbe;
     }
     require(o.command != "replay" || !o.run.empty(), "replay needs --run DIR");
+    require(!(o.rollingYaw || o.scaledLoad) ||
+                (o.controller == "mpc21" && (o.command == "road" || o.command == "test") &&
+                 o.mode == Mode::ClosedLoop && (!o.scaledLoad || o.stabilization == "recovery")),
+            "model trials require road/test --controller mpc21 (scaled load also needs recovery)");
     require(o.impactFeedback == ImpactFeedback::Off ||
                 (o.command == "road" && o.controller == "mpc21" && o.stabilization == "recovery" &&
                  o.mode == Mode::ClosedLoop),
@@ -337,6 +356,10 @@ Options parse(int argc, char **argv, Json &c) {
                                                 c.value("drive_profile", "standard") == "sport"),
             "--impact-guard requires drive --controller mpc21 --drive-profile sport");
     require(o.duration == 0 || o.command == "drive", "--duration-s is for drive");
+    if (o.duration > 0) {
+        const auto dt = std::llround(c.at("physics_dt").get<double>() * 1e6);
+        require(dt > 0 && std::llround(o.duration * 1e6) % dt == 0, "duration must align with dt");
+    }
     require(o.frames.empty() || o.command == "replay", "--frames requires replay");
     if (o.from || o.until) {
         require(!o.frames.empty(), "time selection requires --frames");
@@ -356,6 +379,8 @@ Options parse(int argc, char **argv, Json &c) {
         o.out = fs::path("run") /
                 (o.command + "-" + std::to_string(Clock::now().time_since_epoch().count()) + "-" +
                  std::to_string(getpid()));
+    if (!o.out.has_filename())
+        o.out = o.out.parent_path();
     return o;
 }
 void perturb(Scenario &sc, Design &variant) {
@@ -497,8 +522,6 @@ int run(const Options &o, const Design &d) {
     }
     if (o.command == "bench")
         return benchmark(d, o).at("pass").get<bool>() ? 0 : 1;
-    if (o.command == "replay")
-        return replay(o).at("pass").get<bool>() ? 0 : 1;
     if (o.command == "demo" || o.command == "drive") {
 #ifdef TB_GUI
         if (!o.headless)
@@ -528,13 +551,13 @@ int main(int argc, char **argv) {
             help();
             return 2;
         }
-        for (int i = 1; i < argc; i++)
-            if (std::string_view(argv[i]) == "--help") {
-                help();
-                return 0;
-            }
+        if (std::string_view(argv[1]) == "--help" ||
+            (argc == 3 && std::string_view(argv[2]) == "--help")) {
+            help();
+            return 0;
+        }
         checkVersion();
-        auto c = readJson("traybot.json");
+        auto c = std::string_view(argv[1]) == "replay" ? Json::object() : readJson("traybot.json");
         auto o = parse(argc, argv, c);
         bool window = !o.headless && (o.command == "demo" || o.command == "drive" ||
                                       o.command == "bench" || o.command == "replay");
@@ -545,6 +568,10 @@ int main(int argc, char **argv) {
         if (window)
             throw std::invalid_argument("GUI disabled. Configure -DTRAYBOT_GUI=ON or use --headless");
 #endif
+        if (o.command == "replay") {
+            freshDirectory(o.out);
+            return replay(o).at("pass").get<bool>() ? 0 : 1;
+        }
         auto d = assemble(c, readJson("boxes_mm.json"));
         freshDirectory(o.out);
         std::cout << "output=" << o.out << "\n";

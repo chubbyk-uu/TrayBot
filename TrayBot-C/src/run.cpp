@@ -18,7 +18,8 @@ Json manifest(const Design &d, const Model &m, const fs::path &dir, const Option
               << " m axes=+Y,+Y,+Y,+X dt/motor/imu/inner/ir/outer(us)=" << r.dt << "/" << r.motor << "/"
               << r.imu << "/" << r.inner << "/" << r.ir << "/" << r.outer << "\n";
     Dl_info lib{};
-    dladdr(reinterpret_cast<void *>(mj_version), &lib);
+    require(dladdr(reinterpret_cast<void *>(mj_version), &lib) && lib.dli_fname,
+            "cannot resolve loaded MuJoCo library");
     Json meta = {{"sdk", mj_versionString()},
                  {"header", mjVERSION_HEADER},
                  {"compiler", __VERSION__},
@@ -50,6 +51,7 @@ Json preflight(const Design &d, const fs::path &dir, const Options &opts) {
 }
 Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &opts, bool record,
              Session *live) {
+    sc.legacySensors = opts.legacySensors;
     Params p = d.controllerParams();
     require(validStabilization(opts.stabilization), "invalid stabilization");
     p.adaptive = opts.stabilization != "standard";
@@ -81,6 +83,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                   sc.mode == Mode::ClosedLoop;
     p.enhanced = useMpc && opts.controller == "mpc21";
     p.impactFeedback = opts.impactFeedback;
+    p.rollingYaw = opts.rollingYaw;
+    p.scaledLoad = opts.scaledLoad;
     MpcSettings cfg{opts.speed > 0 && opts.speed <= 1 && !opts.verify,
                     sc.stress,
                     sc.maneuver == Maneuver::Brake,
@@ -88,22 +92,43 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                     {},
                     opts.margin};
     std::vector<DeadlineEvent> deadlines;
-    if (useMpc && opts.verify && fs::exists(opts.run / "mpc.csv")) {
+    if (useMpc && opts.verify) {
         std::ifstream input(opts.run / "mpc.csv");
         std::string line;
-        std::getline(input, line);
-        if (line.ends_with(",submitted")) {
-            while (std::getline(input, line)) {
-                DeadlineEvent event;
-                if (line.find(",timeout,") != std::string::npos)
-                    event.unavailable = SolveStatus::Timeout;
-                else if (line.find(",stale,") != std::string::npos)
-                    event.unavailable = SolveStatus::Stale;
-                event.submitted = line.ends_with(",1");
-                deadlines.push_back(event);
-            }
-            cfg.deadlines = deadlines;
+        auto readLine = [&] {
+            if (!std::getline(input, line))
+                return false;
+            if (line.ends_with('\r'))
+                line.pop_back();
+            return true;
+        };
+        require(readLine() && line == Recorder::planHeader, "invalid MPC header");
+        const auto columns = std::count(line.begin(), line.end(), ',');
+        while (readLine()) {
+            require(std::count(line.begin(), line.end(), ',') == columns, "invalid MPC row");
+            auto pos = line.find(',');
+            require(line.substr(0, pos) == std::to_string(deadlines.size() * p.rate.outer),
+                    "missing or unordered MPC timestamps");
+            pos = line.find(',', pos + 1) + 1;
+            auto status = line.substr(pos, line.find(',', pos) - pos);
+            DeadlineEvent event;
+            if (status == "timeout")
+                event.unavailable = SolveStatus::Timeout;
+            else if (status == "stale")
+                event.unavailable = SolveStatus::Stale;
+            else
+                require(status == "waiting" || status == "solved" || status == "no_measurement" ||
+                            status == "invalid" || status == "no_solution",
+                        "unknown MPC status");
+            require(line.ends_with(",1") || line.ends_with(",0"), "invalid MPC submission flag");
+            event.submitted = line.ends_with(",1");
+            deadlines.push_back(event);
         }
+        const auto frames = readJson(opts.run / "metrics.json").at("log_frames").get<Us>();
+        require(input.eof() &&
+                    Us(deadlines.size()) == (frames * p.rate.dt + p.rate.outer - 1) / p.rate.outer,
+                "incomplete MPC decisions");
+        cfg.deadlines = deadlines;
     }
     meta["trial"] = {{"stage", stageName(sc.stage)},
                      {"stabilization", opts.stabilization},
@@ -124,6 +149,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                      {"drop", sc.drop},
                      {"edge", sc.edgeError},
                      {"jitter_us", sc.jitter},
+                     {"sensor_version", sc.legacySensors ? 1 : 2},
                      {"gain", sc.reuseGain ? "830" : "recomputed"},
                      {"K", {p.lqr.K[0], p.lqr.K[1], p.lqr.K[2], p.lqr.K[3]}},
                      {"logging", record}};
@@ -146,6 +172,10 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     if (opts.impactFeedback == ImpactFeedback::Pitch)
         meta["trial"]["impact_feedback"] = true;
+    if (p.rollingYaw)
+        meta["trial"]["rolling_yaw"] = true;
+    if (p.scaledLoad)
+        meta["trial"]["scaled_load"] = true;
     if (opts.impactFeedback == ImpactFeedback::Weighted)
         meta["trial"]["weighted_feedback"] = true;
     if (opts.observeTilt)
@@ -202,6 +232,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     auto cpu = std::clock();
     double factor = opts.speed;
     Pacer pacer(factor);
+    if (live)
+        live->accepting = true;
     while (env.end == End::None) {
         Us t = env.observation().now_us;
         auto command = [&](Command c) {
@@ -238,8 +270,11 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                 else
                     pacer.reset(factor);
             }
-            if (live->stop.load())
-                env.interrupt(End::Takeover);
+            if (live->stop.load() && env.end == End::None) {
+                Command stop{Us(micros(live->origin, Clock::now())), Action::Takeover};
+                inputs.record(t, stop);
+                command(stop);
+            }
             if (env.end != End::None)
                 break;
             live->paused = pause;
@@ -268,7 +303,9 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
             pacer.advance(r.steps * p.rate.dt);
         single = false;
     }
-    double wall = micros(start, Clock::now()) * 1e-6;
+    if (live)
+        live->accepting = false;
+    double wall = std::max(1e-9, micros(start, Clock::now()) * 1e-6);
     double realSeconds =
         std::chrono::duration<double>(std::chrono::system_clock::now() - realStart).count();
     double cpuTime = double(std::clock() - cpu) / CLOCKS_PER_SEC;

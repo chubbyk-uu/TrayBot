@@ -1,5 +1,7 @@
 # D250 为什么选每轮 8 N·m
 
+本文保留选型时的原始数据。修正光幕交付时刻和噪声采样后，[三档复测](ReviewFixes.md)的排名不变，8 N·m 通过 2,383 场。
+
 在同样的 2,619 场仿真里，把单轮最大连续扭矩从 6 提到 8 N·m，D250 多通过了 21 场。收益主要来自台阶，碰框从 38 次减到 25 次，倾角越界从 76 次减到 60 次。**目前默认用 8 N·m，托盘的俯仰和横滚电机仍各用 4 N·m。**
 
 这个选择也有代价。遇到连续颠簸时，车身调整得更快，托盘会短暂跟不上，小球反而滚得更远。我们在 16 条路线试过单独调快云台。托盘跟得更准了，球却没稳得更好。下面的[过槽曲线](#车身动作变快云台跟上了吗)把这几件事分开看。
@@ -129,7 +131,7 @@ set -e
 mkdir -p run
 z=$(mktemp -d run/d250-XXXXXX)
 for nm in 6 7 8; do
-  python tools/hardware_study.py --hardware d250 --wheel-nm "$nm" --group original \
+  python tools/hardware_study.py --legacy-sensors --hardware d250 --wheel-nm "$nm" --group original \
     --jobs 8 --tmp /dev/shm --out "$z/n$nm" >"$z/n$nm.log" 2>&1
 done
 python tools/torque_report.py "$z" >"$z/report.json"
@@ -143,7 +145,7 @@ mkdir -p run
 for nm in 6 7 8; do
   ./build/traybot road --headless --controller mpc21 --stabilization recovery \
     --terrain route --target-mps 1.2 --side both --relief-mm 20 --length-m 6 \
-    --grade-deg 12 --wheel-nm "$nm" --out "run/d250-route-$nm" >"run/d250-route-$nm.log" 2>&1
+    --grade-deg 12 --legacy-sensors --wheel-nm "$nm" --out "run/d250-route-$nm" >"run/d250-route-$nm.log" 2>&1
 done
 ```
 

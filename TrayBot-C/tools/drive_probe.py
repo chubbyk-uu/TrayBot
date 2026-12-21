@@ -14,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import median
 
+from run_paths import new_run_target
+
 from reproduce import ROOT, options
 from roads import problems
 from tilt_study import check_prefix, measure
@@ -44,7 +46,7 @@ def select(path, name):
         if recorded not in (cmd, explicit):
             raise ValueError(f"清单或硬件不一致 {row['id']}")
         if row["end"] == "tilt":
-            tasks.append((row, explicit))
+            tasks.append((row, explicit + (["--legacy-sensors"] if row.get("sensor_version", "1") == "1" else [])))
     return tasks
 
 
@@ -124,7 +126,7 @@ def main():
     p.add_argument("--jobs", type=int, default=8)
     args = p.parse_args()
     args.exe = args.exe.resolve()
-    if not (args.out.resolve().is_relative_to(ROOT/"run") and args.exe.is_file() and args.jobs > 0):
+    if not (new_run_target(args.out) and args.exe.is_file() and args.jobs > 0):
         p.error("请指定 run 下的新目录、程序和正并发数")
     tasks = select(args.source, args.hardware)
     if not tasks:

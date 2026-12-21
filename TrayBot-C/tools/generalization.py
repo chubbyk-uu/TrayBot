@@ -11,6 +11,8 @@ from pathlib import Path
 from statistics import mean
 from threading import Event
 
+from run_paths import new_run_target
+
 from v21 import ROOT, simulate
 
 
@@ -119,7 +121,7 @@ def main():
         return
     args.exe = args.exe.resolve()
     if (args.out is None or not args.exe.is_file() or args.jobs < 1 or
-            not args.out.resolve().is_relative_to(ROOT / "run") or args.out.exists()):
+            not new_run_target(args.out)):
         parser.error("请指定已编译的程序、新的 run 子目录和正数并发量")
     args.keep = False
     baseline = {}

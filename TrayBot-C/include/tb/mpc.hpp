@@ -28,6 +28,7 @@ struct Predictive final : Classical {
 inline const char *solverName(SolveStatus status) {
     constexpr const char *values[] = {"off",     "waiting",     "solved",  "no_measurement",
                                       "timeout", "no_solution", "invalid", "stale"};
-    return values[static_cast<int>(status)];
+    const auto i = static_cast<size_t>(status);
+    return i < std::size(values) ? values[i] : "invalid";
 }
 } // namespace traybot

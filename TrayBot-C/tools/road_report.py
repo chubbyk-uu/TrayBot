@@ -216,6 +216,11 @@ def present(r):
     args = shlex.split(c)
     args[0] = "./build/traybot"
     del args[args.index("--out") :]
+    # The archived V1/V2 road plans predate chassis and sensor selection.
+    if "--hardware" not in args:
+        args.extend(["--hardware", "base"])
+    if "--legacy-sensors" not in args:
+        args.append("--legacy-sensors")
     return shlex.join(args)
 
 

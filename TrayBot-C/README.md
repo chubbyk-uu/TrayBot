@@ -36,7 +36,7 @@ TrayBot 靠两个轮子保持平衡，用双轴托盘接住自由滚动的小球
 | 原车，轮径 220 mm，离地 80 mm，每轮上限 4 N·m | `--hardware base` |
 | V1 经典反馈、V2 预测控制、V2.1 带托盘惯性测量的预测控制 | `--controller classical`、`--controller mpc`、`--controller mpc21` |
 
-D250 搭配 V2.1 通过了原清单中的 2,385 场仿真（共 2,619 场，91.07%）。[底盘对照](docs/Chassis.md)解释了为什么加大车轮，[扭矩试验](docs/Torque.md)记录了车身纠偏变快后托盘的反应。两轴云台的最大连续扭矩一直是各 4 N·m。
+D250 搭配 V2.1 使用新版光幕时钟，在原清单中通过 2,383 / 2,619 场（90.99%），其中常规组 567 场全过。[复测记录](docs/ReviewFixes.md)列出了与旧版的差异。[底盘对照](docs/Chassis.md)解释了为什么加大车轮，[扭矩试验](docs/Torque.md)记录了车身纠偏变快后托盘的反应。两轴云台的最大连续扭矩一直是各 4 N·m。
 
 V2.1 会记录[左右轮离地的估计结果](docs/WheelContact.md)。根据离地判断调整力矩的试验在新路况上没有稳定收益，因此默认关闭。[冲击试验](docs/ImpactStudy.md)还记录了车身越过 35° 后的运动和两种轮端反馈的效果。
 
@@ -224,12 +224,13 @@ mkdir -p run
 g++ -std=c++20 -Wall -Wextra -Werror -pedantic reference/smoke.cpp -o run/interface-test
 ./run/interface-test
 python -m unittest -v test_design
+PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'
 python check_design.py --all --out run/preflight
 python check_design.py --height-mm 780 --mode linear_density --out run/h780
 python tools/curves.py run/demo830
 ~~~
 
-离线校核仅将新数据写入 run 下的新目录。原始 results 只读。C++ 测试对照十组基线及独立 780 mm 数值。对机械量和离散增益用绝对误差 1e−8 加相对误差 1e−6。手动复跑时请替换已存在的实验目录。
+省略 `--out` 时，离线校核在 `run/` 下新建目录。已有目录和 `results/` 受保护。C++ 测试直接读取十组基线和独立的 780 mm 参考值，不会读取 `run/h780`。对机械量和离散增益用绝对误差 1e−8 加相对误差 1e−6。手动复跑时请替换已存在的实验目录。
 
 ## 原始设计资料
 

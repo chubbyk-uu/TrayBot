@@ -10,6 +10,9 @@ struct PadSample {
 // SDL stays inside tb_ui. The virtual pad test uses the same polling path.
 class Pad {
     _SDL_GameController *device{};
+    int preferred = -1;
+    bool enabled{};
+    void connect();
 
   public:
     explicit Pad(bool open, int index = -1);

@@ -28,6 +28,7 @@ Snapshot Player::read(size_t i) {
 namespace traybot {
 void InputLog::save(const fs::path &dir) const {
     std::ofstream out(dir / "inputs.csv");
+    out.imbue(std::locale::classic());
     out.exceptions(std::ios::failbit | std::ios::badbit);
     out << "t_us,wall_us,action,forward,yaw,rate\n" << std::setprecision(17);
     for (auto &[t, c] : commands)
@@ -48,12 +49,17 @@ void InputLog::load(const fs::path &dir) {
         auto &c = e.command;
         int type;
         std::istringstream line(row);
+        line.imbue(std::locale::classic());
         require(bool(line >> e.tick >> c.wall_us >> type >> c.motion.forward_mps >> c.motion.yaw_radps >>
                      c.speed),
                 "invalid input");
         require((line >> std::ws).eof(), "extra input fields");
         require(type >= 0 && type <= int(Action::Takeover), "unknown recorded action");
         c.action = Action(type);
+        require(e.tick >= 0 && (commands.empty() || e.tick >= commands.back().tick) &&
+                    std::isfinite(c.motion.forward_mps) && std::isfinite(c.motion.yaw_radps) &&
+                    std::isfinite(c.speed),
+                "invalid timed input");
         commands.push_back(e);
     }
 }

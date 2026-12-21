@@ -2,6 +2,7 @@
 #include <Eigen/Cholesky>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace traybot {
 namespace {
@@ -45,7 +46,8 @@ QP::Result QP::solve(const Vector &warm) const noexcept {
         }
         return y;
     };
-    for (int iteration = 0; iteration < 14; iteration++) {
+    constexpr int maxIterations = 14;
+    for (int iteration = 0; iteration < maxIterations; iteration++) {
         Matrix a = h;
         Vector b = g;
         out.slack.fill(0);
@@ -73,6 +75,8 @@ QP::Result QP::solve(const Vector &warm) const noexcept {
             out.u = x;
             return out;
         }
+        if (iteration + 1 == maxIterations)
+            return out; // No further residual evaluation in this budget.
         Eigen::LDLT<Matrix> ld(a);
         if (ld.info() != Eigen::Success || !ld.isPositive())
             return out;
@@ -80,14 +84,20 @@ QP::Result QP::solve(const Vector &warm) const noexcept {
         double alpha = 1, slope = grad.dot(delta);
         if (!(slope < 0) || !std::isfinite(slope))
             return out;
+        const double roundoff =
+            std::max(1e-13, 8 * std::numeric_limits<double>::epsilon() * std::abs(out.objective));
+        bool accepted = false;
         for (int j = 0; j < 12; j++) {
             Vector trial = x + alpha * delta;
-            if (objective(trial) <= out.objective + 1e-4 * alpha * slope + 1e-13) {
+            if (objective(trial) <= out.objective + 1e-4 * alpha * slope + roundoff) {
+                accepted = true;
                 x = trial;
                 break;
             }
             alpha *= .5;
         }
+        if (!accepted)
+            return out;
     }
     return out;
 }

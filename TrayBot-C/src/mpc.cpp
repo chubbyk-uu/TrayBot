@@ -86,7 +86,7 @@ class Planner {
             lastCorr[] = {scalar(r.previousCorrection[0]), scalar(r.previousCorrection[1])};
         Row additional = scalar(r.residualAccel);
         double loadGain = 1 + p.lqr.K[1] / (p.ml * p.g);
-        double feedLoad = loadGain * clip(r.load - clip(r.load, .25), 6.);
+        double feedLoad = loadGain * clip(r.load - clip(r.load, .25), p.loadLimit());
         // For a constant resistance, pitch=load/(ml*g) and total motor torque
         // equals load. This equilibrium fixes the discrete disturbance column.
         Eigen::Vector4d loadEffect =
@@ -248,9 +248,11 @@ class Planner {
                 Row roll = (5. / 7) * (p.g * midpoint - pivot) - hBall * (dd + bodyA);
                 double w = omega[N];
                 if (axis == 0)
-                    roll += 2 * w * v1 + w * w * b0 + b1[N] * yawAcceleration;
+                    roll += p.yawVelocityGain() * w * v1 + p.yawPositionGain() * w * w * b0 +
+                            (p.yawPositionGain() * b1[N]) * yawAcceleration;
                 else
-                    roll += -2 * w * v0 + w * w * b1 - b0[N] * yawAcceleration;
+                    roll += -p.yawVelocityGain() * w * v0 + p.yawPositionGain() * w * w * b1 -
+                            (p.yawPositionGain() * b0[N]) * yawAcceleration;
                 ball[axis] += dt * vel[axis] + .5 * dt * dt * roll;
                 vel[axis] += dt * roll;
                 const double tail = k + 1 == QP::horizon ? 14 : 1;
@@ -342,32 +344,44 @@ struct Predictive::State {
     bool requested = false, drove = false;
     Request job{};
     Answer answer{};
-    enum Slot { Empty, Pending, Ready };
+    enum Slot { Empty, Pending, Ready, Stop };
     std::atomic<Slot> slot{Empty};
     std::jthread worker;
-    State(const Params &p, Stage s, MpcSettings cfg) : settings(cfg), planner(p, s, cfg) {}
-    void reset() {
-        if (worker.joinable()) {
-            worker.request_stop();
-            worker.join();
+    State(const Params &p, Stage s, MpcSettings cfg) : settings(cfg), planner(p, s, cfg) {
+        if (settings.paced) {
+            worker = std::jthread([this] {
+                for (;;) {
+                    auto state = slot.load(std::memory_order_acquire);
+                    if (state == Stop)
+                        return;
+                    if (state != Pending) {
+                        slot.wait(state, std::memory_order_acquire);
+                        continue;
+                    }
+                    answer = planner.solve(job);
+                    slot.store(Ready, std::memory_order_release);
+                    slot.notify_all();
+                }
+            });
         }
+    }
+    ~State() {
+        if (worker.joinable()) {
+            slot.wait(Pending, std::memory_order_acquire);
+            slot.store(Stop, std::memory_order_release);
+            slot.notify_all();
+        }
+        // worker is the last member, so its destructor joins before slot is destroyed.
+    }
+    void reset() noexcept {
+        // Only reset and shutdown may wait for an outstanding solve.
+        slot.wait(Pending, std::memory_order_acquire);
         planner.reset();
         slot = Empty;
         requested = drove = false;
         headingError = lastA = lastYawRate = blend = 0;
         command = {};
         correction = {};
-        if (settings.paced) {
-            worker = std::jthread([this](std::stop_token stop) {
-                while (!stop.stop_requested()) {
-                    if (slot.load(std::memory_order_acquire) == Pending) {
-                        answer = planner.solve(job);
-                        slot.store(Ready, std::memory_order_release);
-                    } else
-                        std::this_thread::sleep_for(std::chrono::microseconds(150));
-                }
-            });
-        }
     }
     Answer exchange(const Request &r, bool have) noexcept {
         Answer response;
@@ -403,6 +417,7 @@ struct Predictive::State {
             if (settings.paced) {
                 job = r;
                 slot.store(Pending, std::memory_order_release);
+                slot.notify_one();
             } else {
                 answer = planner.solve(r);
                 slot = Ready;
@@ -435,7 +450,7 @@ void Predictive::outer(const Observation &o) noexcept {
     request.obs = compensate(o);
     request.bank = bank;
     request.loadActive = o.now_us < loadUntil;
-    request.load = clip(loadTorque, 7.);
+    request.load = clip(loadTorque, p.loadLimit() + 1.);
     request.residualAccel = clip(extraAccel, 1.3);
     request.command = ref;
     request.baseA = clip((ref.forward_mps - current.command.forward_mps) / dt, accel);

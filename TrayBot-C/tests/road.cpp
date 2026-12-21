@@ -172,8 +172,9 @@ TEST(Road, SynchronizedSupportDetectsBothLipsOnEitherWheel) {
                 continue;
             }
             held = s;
-            if (f.t > 0)
+            if (f.t > 0) {
                 ASSERT_TRUE(s.torqueValid);
+            }
             const auto &truth = f.truth;
             for (int edge : {0, 1}) {
                 if (std::abs(truth.wheelX[wheel] - (edge ? r.end() : r.start)) > .2)

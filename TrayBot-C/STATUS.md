@@ -1,6 +1,43 @@
 # TrayBot 开发与验收记录
 
-## 当前结果 · 2026-12-20
+## 审核修复 · 2026-12-21
+
+以提交 `51c386f` 为对照。新实验放在 `run/review-20261221/`，没有覆盖旧结果。旧程序跑 D250 12°、20 mm 连续路段，速度 1.2 m/s，球距峰值 35.84 mm，16,000 帧回放一致。传感器第 2 版改用电机时钟交付光幕，延迟、丢帧、边缘误判各用独立随机序列。初始姿态、物理参数、控制器、指令和合格线不变。
+
+本轮结果见[审核修复与复测](docs/ReviewFixes.md)。D250 配 V2.1、单轮 8 N·m 通过 **2,383 / 2,619**，常规组 567 / 567。6、7 N·m 分别通过 2,360、2,377 场。三档共 17 场结果翻转，新旧配置各复跑一次并另抽查 66 场，100 条回放与相应版本一致。完整路测用 `tools/hardware_study.py --group original`，按 8、7、6 N·m 依次跑，16 个并发，临时文件放在 `/dev/shm`。逐场数据见 `n8/`、`n7/`、`n6/` 和 `paired-exact.json`，汇总见 `reference/d250-torque-v2.json`。原始选型数据仍在 `reference/d250-torque.json`。
+
+两项模型试验都用了 8 N·m 组的相同 708 个工况和种子。原配置通过 672 场。旋转滚球修正通过 669 场，按车重和轮径缩放负载补偿通过 673 场。后者多过 3 场陡上坡，丢了 2 条 16° 混合路线。两项均保留为实验选项，未改变默认控制律。证据见 `rolling-yaw/`、`scaled-load/` 和 `reference/d250-model-study.json`。
+
+- 设计测试 9/9、工具测试 41/41、C++ 接口自测、14 项基线摘要和 77 组原生装配对照均通过。无窗口 CTest 101/101，桌面版 105/105。打包后在空目录使用现有依赖重建桌面版，105/105。日志在本轮目录的 `logs/check`、`logs/python-final`、`logs/ctest8-*`、`logs/clean`。未重装系统包或重新下载依赖。
+- M3 低速、标称、半步长闭环均通过，标称球距 RMS 1.79 mm、峰值 5.74 mm，门槛为 30、100 mm。速度误差 0.0041 m/s，偏航误差 0.0027 rad/s，门槛均为 0.1。末秒平均绝对车速 0.0045 m/s，门槛 0.05 m/s。只保持水平和只用前馈的对照均失败，保留在 `m3/compare.json`。四种动作两种速度 8/8。M4 固定种子 0～19 通过 20/20，门槛 18/20。见 `maneuver-*/outcome.json` 和 `m4/outcome.json`。
+- 8 ms 云台滞后的上坡试验没有饱和，事件与各轴限幅时长均为零。见 `lag/`。复测 39 份记录共 602,076 帧后清理了重复大文件。已精简的目录保留模型、输入、指标、事件及摘要，逐帧数据需用相同配置重建，详见 `verified.json`。
+- 两轮 8° 混合路段演示均为 RTX 5080 硬件渲染，平均 60.05 FPS，最低连续一秒 59 帧，实时倍率约 1.000，满足 30 FPS 和 0.99～1.01。正常运行观测到约 +0.90 秒时钟跳变，进程内回拨 −3 秒后仍逐帧一致。见 `ui/`、`clock/`、`logs/gui-test`。屏蔽外部字体仍可导出三帧。SDL 虚拟手柄断开、重连通过。没有做实体手柄测试、跨屏缩放或 300 秒显存长测，本次只覆盖了软件输入及短时运行。
+
+以下命令用新目录复跑本轮构建和闭环验证。完整批测命令见[复测方法](docs/ReviewFixes.md#复测方法)。
+
+```bash
+set -e
+mkdir -p run
+z=$(mktemp -d run/recheck-XXXXXXXX)
+mkdir "$z/logs"
+for ver in build build-ui; do
+  cmake --build "$ver" --parallel > "$z/logs/build8-$ver" 2>&1
+  ctest --test-dir "$ver" --parallel 4 --output-on-failure > "$z/logs/ctest8-$ver" 2>&1
+done
+cmake --build build --target clock_step > "$z/logs/clock-build" 2>&1
+python tools/check_hardware.py --out "$z/hardware" > "$z/logs/check" 2>&1
+./build/traybot test --stage M3 --headless --controller mpc21 --compare --out "$z/m3" > "$z/logs/m3" 2>&1
+./build/traybot test --stage M4 --headless --controller mpc21 --seed-range 0:19 --out "$z/m4" > "$z/logs/m4" 2>&1
+for maneuver in straight turn brake slalom; do
+  ./build/traybot test --stage M3 --controller mpc21 --headless --maneuver "$maneuver" --out "$z/maneuver-$maneuver" > "$z/logs/$maneuver" 2>&1
+done
+./build-ui/traybot demo --controller mpc21 --terrain route --grade-deg 8 --speed 1 --out "$z/ui" > "$z/logs/ui" 2>&1
+LD_PRELOAD="$PWD/build/libclock_step.so" ./build-ui/traybot demo --controller mpc21 --terrain route --grade-deg 8 --speed 1 --out "$z/clock" > "$z/logs/clock" 2>&1
+```
+
+下一条复现命令为 `./build/traybot replay --verify --run run/review-20261221/ui`。下一步值得检查 16° 混合路线的两场退步，分开看过坡顶和落轮时的补偿量、滑移和球距。冲击差动和偏航模型尚未重新辨识。
+
+## 修复前的结果 · 2026-12-20
 
 默认底盘是 D250，轮径 250 mm，离地 100 mm，左右轮各限 8 N·m。用 `--controller mpc21` 选择 V2.1 后，原清单中 2,619 场仿真通过了 2,385 场（91.07%）。速度指令、路面、35° 倾角上限和评分方式都没变。常规组 567 场全过，算上极限和诊断工况还有 234 场没过。
 

@@ -1,8 +1,8 @@
 """TrayBot B | Rebuild a dated engineering baseline, not a MuJoCo run.
 Usage: python check_design.py [--height-mm 780] [--mode fixed_mass|linear_density]
-       python check_design.py --all --out review
+       python check_design.py --all --out run/review
 """
-import argparse,csv,json,math
+import argparse,csv,json,math,tempfile
 from pathlib import Path
 import numpy as np
 from scipy.linalg import solve_discrete_are
@@ -156,14 +156,23 @@ def main():
     par.add_argument('--height-mm',type=float)
     par.add_argument('--mode',choices=['fixed_mass','linear_density'])
     par.add_argument('--all',action='store_true')
-    par.add_argument('--out',type=Path,default=HOME/'run')
+    par.add_argument('--out',type=Path)
     args=par.parse_args(); c=json.loads((args.config or HOME/'traybot.json').read_text(encoding='utf-8'))
     name=args.hardware or ('base' if args.config else 'd250')
     c=hardware(c,name,args.wheel_nm)
     if args.all and (args.height_mm is not None or args.mode):par.error('--all conflicts with single run')
     cases=([(h,m) for m in ('fixed_mass','linear_density') for h in c['compare_mm']] if args.all else
         [(args.height_mm if args.height_mm is not None else c['tray_height_mm'],args.mode or c['mast_mass_mode'])])
-    out=args.out;out.mkdir(exist_ok=True,parents=True);cache={};table=[];all_results=[]
+    if args.out is None:
+        (HOME/'run').mkdir(exist_ok=True)
+        out=Path(tempfile.mkdtemp(prefix='design-',dir=HOME/'run'))
+    else:
+        out=args.out.resolve()
+        if out.is_relative_to((HOME/'results').resolve()) or out.exists():
+            par.error("输出目录必须是新目录，不能写入 results/")
+        out.mkdir(parents=True)
+    print(f"output={out}")
+    cache={};table=[];all_results=[]
     for h,mode in cases:
         x,rows=evaluate(c,h,mode,cache); one=flat(x);table.append(one);all_results.append(x)
         csvfile(out/f'pairs_{h:g}_{mode}.csv',rows)

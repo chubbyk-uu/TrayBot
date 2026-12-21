@@ -1,4 +1,5 @@
 #include "tb/model.hpp"
+#include "tb/session.hpp"
 #include <gtest/gtest.h>
 using namespace traybot;
 TEST(Assembly, Load) {
@@ -12,8 +13,6 @@ TEST(Assembly, Golden) {
     auto c = readJson("traybot.json");
     auto boxes = readJson("boxes_mm.json");
     auto cases = readJson("results/detail.json");
-    if (fs::exists("run/h780/detail.json"))
-        cases.push_back(readJson("run/h780/detail.json").at(0));
     for (auto &item : cases) {
         c["tray_height_mm"] = item.at("H_mm");
         c["mast_mass_mode"] = item.at("mode");
@@ -770,4 +769,121 @@ TEST(Assembly, D250ContinuousWheelRatings) {
     }
     c["wheel_motor"]["continuous"] = c["wheel_motor"]["peak"] = 9;
     EXPECT_THROW(assemble(c, geom), std::runtime_error);
+}
+
+TEST(Experiment, FractionalDelayUsesTheMotorClock) {
+    for (bool half : {false, true}) {
+        auto d = nominal(half);
+        d.p.enhanced = true;
+        d.p.latency = 5500;
+        Model m(d, Fixture::Free);
+        Environment env(m);
+        Scenario s;
+        for (bool legacy : {false, true}) {
+            s.legacySensors = legacy;
+            env.reset(d.p, s);
+            const Us dt = d.p.rate.dt;
+            env.step({}, int(6000 / dt - 1));
+            EXPECT_EQ(env.counts.arrivals, half && legacy ? 1 : 0);
+            const auto obs = env.step({}, 1).observation;
+            ASSERT_EQ(obs.now_us, 6000);
+            EXPECT_EQ(env.counts.arrivals, 1);
+            EXPECT_TRUE(obs.ball.last_measurement.valid);
+            EXPECT_EQ(obs.ball.last_measurement.available_us, 5500);
+        }
+    }
+}
+
+TEST(Experiment, SensorNoiseStreamsAreIndependentOfLoss) {
+    auto d = nominal();
+    Model m(d, Fixture::Free);
+    Environment env(m);
+    Scenario s;
+    s.seed = 2201;
+    s.jitter = 3000;
+    auto scanTimes = [&](double loss, bool legacy) {
+        s.drop = loss;
+        s.legacySensors = legacy;
+        env.reset(d.p, s);
+        std::vector<Us> result;
+        for (int k = 0; k < 100; ++k) {
+            env.step({}, 1);
+            if (env.last().sampled)
+                result.push_back(env.last().generated.time.available_us);
+        }
+        return result;
+    };
+    auto clean = scanTimes(0, false);
+    ASSERT_EQ(clean.size(), 20);
+    EXPECT_EQ(clean, scanTimes(1, false));
+    EXPECT_NE(clean, scanTimes(0, true));
+    EXPECT_EQ(clean, scanTimes(0, false));
+}
+
+TEST(Experiment, LagAndClippingAreDistinct) {
+    auto d = nominal();
+    Evaluation eval(d.p, {});
+    Frame f{};
+    f.dt = d.p.rate.dt;
+    f.rates[2] = .5 * (d.p.gimbal.knee + d.p.gimbal.noLoad);
+    f.request.pitch = f.limited.pitch = 1.;
+    f.applied.pitch = -3.;
+    eval.write(f);
+    EXPECT_FALSE(f.saturated(2));
+    EXPECT_DOUBLE_EQ(eval.minReserve[2], 1.);
+    EXPECT_DOUBLE_EQ(eval.cost.saturations[2], 0.);
+    f.request.pitch = 4.;
+    EXPECT_TRUE(f.saturated(2));
+    eval.write(f);
+    EXPECT_DOUBLE_EQ(eval.cost.saturations[2], seconds(f.dt));
+}
+
+TEST(DriveInput, OnlyQueueSamplesDuringSimulation) {
+    Session live(nominal().p);
+    for (int j = 0; j < 1000; ++j)
+        live.send(Action::Input);
+    live.send(Action::Quit);
+    Command command;
+    ASSERT_TRUE(live.commands.pop(command));
+    EXPECT_EQ(command.action, Action::Quit);
+    live.accepting = true;
+    live.send(Action::Input);
+    live.accepting = false;
+    for (int j = 0; j < 1000; ++j)
+        live.send(Action::Input);
+    EXPECT_TRUE(live.commands.pop(command));
+    EXPECT_FALSE(live.commands.pop(command));
+    EXPECT_EQ(live.commandDrops.load(), 0u);
+}
+
+TEST(Experiment, SensorOverflowPublishesTerminalFrame) {
+    auto d = nominal();
+    d.p.latency = 400000; // deliberately exceed the 64-packet queue
+    Model model(d, Fixture::Base);
+    Scenario s;
+    s.stage = Stage::M2;
+    Environment env(model);
+    Session listener(d.p);
+    env.sink = &listener;
+    env.reset(d.p, s);
+    env.step({}, 400);
+    EXPECT_EQ(env.end, End::Numeric);
+    EXPECT_EQ(env.last().end, End::Numeric);
+    EXPECT_EQ(listener.time.load(), 320000);
+    EXPECT_EQ(env.counts.steps, 320);
+}
+
+TEST(Mpc, PacedResetWhileComputing) {
+    auto d = nominal();
+    Model model(d, Fixture::Free);
+    Environment env(model);
+    Scenario s;
+    MpcSettings settings;
+    settings.paced = true;
+    Predictive controller(d.p, s.stage, settings);
+    for (int i = 0; i < 8; ++i) {
+        controller.reset(env.reset(d.p, s).metadata);
+        while (env.observation().now_us <= 20000)
+            env.tick(controller);
+    }
 }

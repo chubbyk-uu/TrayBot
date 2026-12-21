@@ -71,6 +71,7 @@ Design assemble(Json c, const Json &geom) {
     d.config = c;
     d.envelopes = geom;
     auto &p = d.p;
+    require(c.value("gimbal_tau_s", 0.) >= 0., "invalid gimbal torque time constant");
     auto &t = c.at("tray");
     auto &ir = c.at("ir");
     auto &s = c.at("sizing_only");
@@ -142,7 +143,9 @@ Design assemble(Json c, const Json &geom) {
     };
     // A separate wheel rating is only available on explicitly selected chassis.
     // The actuator never draws on the transient peak, including during braking.
-    const double wheelCeiling = !c.contains("hardware") ? 4. : c.at("hardware") == "d250" ? 8. : 6.;
+    const double wheelCeiling = c.value("hardware", "base") == "base" ? 4.
+                                : c.at("hardware") == "d250"          ? 8.
+                                                                      : 6.;
     p.wheel = motor(c.at("wheel_motor"), positive(c, "reflected_inertia_per_wheel"), wheelCeiling);
     p.gimbal = motor(c.at("tray_motor_each"), positive(c.at("tray_motor_each"), "armature"), 4.);
     if (c.contains("drive_probe")) {
@@ -160,6 +163,10 @@ Design assemble(Json c, const Json &geom) {
         }
     }
     auto add = [&](std::string n, char g, double m, const V3 &pos, const V3 &size) {
+        require(!n.empty() && n.find_first_not_of(
+                                  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") ==
+                                  std::string::npos,
+                "invalid MJCF box name");
         require(m >= 0 && std::isfinite(m) && pos.allFinite() && size.allFinite() && size.minCoeff() > 0,
                 "invalid box " + n);
         require(d.boxes.emplace(n, Box{g, m, pos, size}).second, "duplicate box " + n);
@@ -173,6 +180,8 @@ Design assemble(Json c, const Json &geom) {
         // Extra mass is uniformly distributed within the existing deck envelope.
         // Only the plant gets these parameters. Recompute its full inertia below.
         const auto &a = c.at("challenge");
+        require(std::hypot(a.value("push_x_Ns", 0.), a.value("push_y_Ns", 0.)) <= 10.,
+                "invalid free-body pulse");
         double kg = a.value("payload_kg", 0.);
         require(kg >= 0 && kg <= 5, "payload must be in [0,5] kg");
         d.boxes.at("deck").mass += kg;
@@ -182,13 +191,23 @@ Design assemble(Json c, const Json &geom) {
                 "test friction must be in [0.02,2]");
     }
     const auto &deck = d.boxes.at("deck");
-    const auto &rim = d.boxes.at("edge_left");
+    const double outer = t.at("outer"), thickness = (outer - p.clear) / 2, height = t.at("rim_height");
     const auto &bridge = d.boxes.at("bridge");
-    require(close(deck.pos.z() + deck.size.z() / 2, p.surface) && close(deck.size.x(), t.at("outer")) &&
-                close(deck.size.z(), t.at("deck_thickness")) &&
-                close(rim.size.z(), t.at("rim_height")) &&
-                close(2 * rim.pos.y() - rim.size.y(), p.clear),
+    require(deck.group == 'T' && close(deck.pos.z() + deck.size.z() / 2, p.surface) &&
+                close(deck.size.x(), outer) && close(deck.size.y(), outer) &&
+                close(deck.size.z(), t.at("deck_thickness")),
             "tray dimensions mismatch");
+    for (int axis : {0, 1})
+        for (int sign : {-1, 1}) {
+            const auto &rim = d.boxes.at(axis ? (sign > 0 ? "edge_left" : "edge_right")
+                                              : (sign > 0 ? "edge_fore" : "edge_aft"));
+            require(rim.group == 'T' && close(rim.size.z(), height) &&
+                        close(rim.pos.z(), p.surface + height / 2) && close(rim.pos[1 - axis], 0) &&
+                        close(rim.size[axis], thickness) &&
+                        close(rim.size[1 - axis], axis ? p.clear : outer) &&
+                        close(2 * sign * rim.pos[axis] - thickness, p.clear),
+                    "rim dimensions mismatch");
+        }
     auto &pack = c.at("drive_pack");
     auto &col = c.at("column_reference");
     V3 size = .001 * v3(pack.at("size_mm"));
@@ -255,7 +274,9 @@ Design assemble(Json c, const Json &geom) {
     p.turnDrag = d.muWheel * p.mass * p.g * d.width * .5 * p.r / p.track;
     auto P = d.group('P'), T = d.group('T');
     p.offsetMass = T.mass * T.center.z();
-    p.jointI = {P.I.y() + T.I.y() + p.offsetMass * T.center.z(), T.I.x() + p.offsetMass * T.center.z()};
+    const double pitchFrameI = P.I.y() + P.mass * P.center.z() * P.center.z();
+    p.jointI = {pitchFrameI + T.I.y() + p.offsetMass * T.center.z(),
+                T.I.x() + p.offsetMass * T.center.z()};
     const auto &frame = d.group('F');
     const double arm = p.hO + frame.center.z() - p.r;
     const double wheels = 2 * w * ((3 * p.r * p.r + d.width * d.width) / 12 + p.track * p.track / 4);
@@ -264,7 +285,7 @@ Design assemble(Json c, const Json &geom) {
                  frame.I.x() + frame.mass * arm * arm + wheels,
                  frame.I.z() + wheels - frame.I.y() - frame.mass * arm * arm - 2 * p.wheelI,
                  T.I.z(),
-                 T.I.z() - p.jointI[0] + P.I.y(),
+                 T.I.z() - p.jointI[0] + pitchFrameI,
                  P.I.z(),
                  P.I.x(),
                  d.width};
@@ -307,8 +328,8 @@ Json Design::summary() const {
         auto b = group(name);
         V3 I = b.I;
         I.head<2>().array() += b.mass * b.center.z() * b.center.z();
-        return b.mass * std::abs(b.center.z()) * (p.g * std::sin(tilt) + aO) + I.maxCoeff() * a +
-               .5 * (I.maxCoeff() - I.minCoeff()) * w * w;
+        return b.mass * std::abs(b.center.z()) * (p.g * std::sin(std::min(tilt, 90 * deg)) + aO) +
+               I.maxCoeff() * a + .5 * (I.maxCoeff() - I.minCoeff()) * w * w;
     };
     double w = p.jointSpeed, acc = p.jointAccel + p.bodyRate * w;
     double M2 = moment('T', p.bodyRate + std::sqrt(2.) * w, p.bodyAccel + std::sqrt(2.) * acc + w * w,

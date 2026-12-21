@@ -26,6 +26,7 @@ const char *material(const std::string &n, char group) {
 }
 std::string vec(const V3 &v) {
     std::ostringstream o;
+    o.imbue(std::locale::classic());
     o << std::setprecision(17) << v.x() << " " << v.y() << " " << v.z();
     return o.str();
 }
@@ -58,6 +59,7 @@ std::string makeModel(const Design &d, Fixture f) {
     bool fixed = f == Fixture::Locked;
     V3 up = V3::UnitZ(), o = up * (p.hO - p.r);
     std::ostringstream x;
+    x.imbue(std::locale::classic());
     x << std::setprecision(17);
     x << R"(<mujoco model="TrayBot TB-01">
  <compiler angle="radian" inertiafromgeom="false" autolimits="true"/>

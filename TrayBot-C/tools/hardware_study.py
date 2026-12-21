@@ -9,6 +9,8 @@ from pathlib import Path
 from statistics import mean
 from threading import Event
 
+from run_paths import new_run_target
+
 from generalization import fingerprint
 from reproduce import ROOT, options
 from roads import EXPLORATORY
@@ -77,6 +79,7 @@ def main():
     p.add_argument("--tmp", type=Path)
     p.add_argument("--out", type=Path)
     p.add_argument("--list", action="store_true")
+    p.add_argument("--legacy-sensors", action="store_true", help="复现 51c386f 的光幕调度和随机序列")
     args = p.parse_args()
     catalog = json.loads((ROOT / "hardware.json").read_text())
     if args.hardware == "base":
@@ -98,14 +101,13 @@ def main():
     if args.group == "depths":
         depths = matched_depths(jobs)
         jobs = {k: cmd for k, cmd in jobs.items() if k in depths}
-    identity = dict(hardware=args.hardware, spec=args.spec, clearance_mm=gap,
+    identity = dict(sensor_version=1 if args.legacy_sensors else 2, hardware=args.hardware, spec=args.spec, clearance_mm=gap,
                     diameter_mm=round(2000*c["wheel_radius"], 8),
                     group=args.group, jobs=len(jobs), manifest=fingerprint(jobs))
     if args.list:
         print(json.dumps(identity))
         return
-    if not (args.out and args.out.resolve().is_relative_to(ROOT / "run") and
-            not args.out.exists() and args.jobs > 0 and args.exe.is_file()):
+    if not (new_run_target(args.out) and args.jobs > 0 and args.exe.is_file()):
         p.error("指定原生程序、正数并发量和 run 下的新目录")
     args.exe = args.exe.resolve()
     args.keep = args.impact_feedback = args.weighted_feedback = False
@@ -118,7 +120,7 @@ def main():
         # The new chassis changes the XML. simulate verifies the recorded hashes
         # for the actual model and replay of every trial.
         r = simulate((k, None), args, stop, cmd)
-        if r and not args.hardware:
+        if r and not args.hardware and args.legacy_sensors:
             if r["replay_sha256"] != baseline[k]["replay_sha256"] or str(r["pass"]) != baseline[k]["pass"]:
                 raise ValueError("原版回放不一致 " + k)
         return r

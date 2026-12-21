@@ -80,11 +80,16 @@ Json replay(const Options &o) {
     require(digest(o.run / "model.xml") == meta.at("model_sha256").get<std::string>(), "model changed");
     require(digest(o.run / "replay.bin") == old.at("replay_sha256").get<std::string>(),
             "replay changed");
-    if (old.contains("inputs_sha256"))
-        require(digest(o.run / "inputs.csv") == old.at("inputs_sha256").get<std::string>(),
-                "inputs changed");
-    if (old.contains("mpc_sha256"))
-        require(digest(o.run / "mpc.csv") == old.at("mpc_sha256").get<std::string>(), "MPC log changed");
+    require(old.at("model_sha256") == meta.at("model_sha256") && old.at("trial") == meta.at("trial"),
+            "inconsistent model or trial metadata");
+    require(old.contains("inputs_sha256") &&
+                digest(o.run / "inputs.csv") == old.at("inputs_sha256").get<std::string>(),
+            "missing or changed inputs");
+    const auto controller = meta.at("trial").value("controller", "classical");
+    if (controller == "mpc" || controller == "mpc21" || old.contains("mpc_sha256"))
+        require(old.contains("mpc_sha256") &&
+                    digest(o.run / "mpc.csv") == old.at("mpc_sha256").get<std::string>(),
+                "missing or changed MPC log");
     Player player(o.run);
     require(player.size() == old.at("log_frames"), "incomplete replay");
     Design d = assemble(meta.at("config"), meta.at("boxes"));
@@ -95,6 +100,11 @@ Json replay(const Options &o) {
     if (o.verify) {
         auto sc = restore(meta);
         auto opts = o;
+        const int sensors = meta.at("trial").value("sensor_version", 1);
+        require(sensors == 1 || sensors == 2, "unknown sensor version");
+        opts.legacySensors = sensors == 1;
+        opts.rollingYaw = meta.at("trial").value("rolling_yaw", false);
+        opts.scaledLoad = meta.at("trial").value("scaled_load", false);
         opts.controller = meta.at("trial").value("controller", std::string("classical"));
         opts.stabilization = meta.at("trial").value("stabilization", std::string("standard"));
         if (meta.at("trial").value("impact_feedback", false))
@@ -108,6 +118,7 @@ Json replay(const Options &o) {
         auto fresh = runCase(d, sc, o.out / "rerun", opts);
         auto delta = firstDifference(o.run, o.out / "rerun");
         bool ok = delta.is_null() && fresh.at("end") == old.at("end") &&
+                  fresh.at("valid") == old.at("valid") && fresh.at("pass") == old.at("pass") &&
                   fresh.at("model_sha256") == meta.at("model_sha256");
         result["first_difference"] = delta;
         result["pass"] = ok;

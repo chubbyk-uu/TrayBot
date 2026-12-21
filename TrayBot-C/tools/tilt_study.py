@@ -11,6 +11,8 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from run_paths import new_run_target
+
 import numpy as np
 
 from generalization import manifest
@@ -111,7 +113,7 @@ def trial(args, item):
     group, name, cmd, count, digest, model = item
     with tempfile.TemporaryDirectory(dir=args.tmp) as work:
         out = Path(work) / "trial"
-        res = subprocess.run([args.exe, *cmd, "--hardware", "base", "--observe-tilt", "--out", out],
+        res = subprocess.run([args.exe, *cmd, "--hardware", "base", "--legacy-sensors", "--observe-tilt", "--out", out],
                              cwd=ROOT)
         try:
             m = json.loads((out / "metrics.json").read_text())
@@ -148,7 +150,7 @@ def main():
     p.add_argument("--tmp", type=Path)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
-    if (not args.out.resolve().is_relative_to(ROOT / "run") or args.jobs < 1 or
+    if (not new_run_target(args.out) or args.jobs < 1 or
             (args.side == "new" and not args.paired)):
         p.error("使用 run 下的新目录，候选版需提供配对表")
     args.exe = args.exe.resolve()

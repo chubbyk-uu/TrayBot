@@ -62,6 +62,9 @@ struct Frame {
     End end{};
     bool sampled{};
     Vec2 scanTruth{}, preBall{}, preVelocity{};
+    bool saturated(int i) const noexcept {
+        return std::abs(values(limited)[i] - values(request)[i]) > 1e-8;
+    }
 };
 struct Cost {
     double ball{}, ballSpeed{}, tilt{}, speed{}, yaw{}, torque{}, slew{};
@@ -106,12 +109,12 @@ class Environment {
     };
     std::array<Packet, 64> queue{};
     size_t queued{};
-    std::mt19937_64 rng;
+    std::mt19937_64 rng, dropRng, edgeRng;
     EstimateInfo latest{};
     LightCurtain beams{};
     Vec2 opticalTruth{};
     void scan() noexcept;
-    void deliver() noexcept;
+    void deliver(bool consume) noexcept;
     Frame frame{};
     Frame pending{};
     Observation obs{};
@@ -133,6 +136,7 @@ class Environment {
     // A diagnostic run can continue after the first lean violation. Never an input to the policy.
     const bool observeTilt;
     Us firstTilt = -1;
+    int warning = -1;
     explicit Environment(const Model &, bool observeTilt = false);
     ResetResult reset(const Params &, const Scenario &);
     const Observation &observation() const { return obs; }

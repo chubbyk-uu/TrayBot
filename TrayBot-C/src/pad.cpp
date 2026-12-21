@@ -6,29 +6,44 @@
 namespace traybot {
 #ifdef TB_SDL
 
-Pad::Pad(bool open, int preferred) {
+Pad::Pad(bool open, int index) : preferred(index) {
     if (!open)
         return;
     require(!SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER), SDL_GetError());
+    enabled = true;
+    connect();
+    if (!device) {
+        SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
+        throw std::runtime_error("no SDL gamepad, use drive --input keyboard");
+    }
+}
+void Pad::connect() {
     for (int i = 0; i < SDL_NumJoysticks(); ++i)
         if ((preferred == -1 || preferred == i) && SDL_IsGameController(i)) {
             device = SDL_GameControllerOpen(i);
             if (device)
                 return;
         }
-    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
-    throw std::runtime_error("no SDL gamepad, use drive --input keyboard");
 }
 Pad::~Pad() {
-    if (device) {
+    if (device)
         SDL_GameControllerClose(device);
+    if (enabled)
         SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
-    }
 }
 PadSample Pad::sample() {
+    if (!enabled)
+        return {};
     SDL_PumpEvents();
     SDL_GameControllerUpdate();
-    if (!device || !SDL_GameControllerGetAttached(device))
+    if (device && !SDL_GameControllerGetAttached(device)) {
+        SDL_GameControllerClose(device);
+        device = nullptr;
+        return {};
+    }
+    if (!device)
+        connect();
+    if (!device)
         return {};
     auto axis = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(device, a); };
     PadSample s;

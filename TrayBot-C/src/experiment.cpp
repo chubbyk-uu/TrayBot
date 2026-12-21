@@ -9,12 +9,12 @@ void Cost::add(const Frame &f, bool motor, double period) noexcept {
     tilt += sq(t.lean) * dt;
     speed += sq(t.forward - f.obs.reference.forward_mps) * dt;
     yaw += sq(t.yaw - f.obs.reference.yaw_radps) * dt;
-    auto a = values(f.applied), prev = values(f.obs.previous_applied), req = values(f.request);
+    auto a = values(f.applied), prev = values(f.obs.previous_applied);
     for (int i = 0; i < 4; ++i) {
         torque += sq(a[i]) * dt;
         if (motor)
             slew += sq(a[i] - prev[i]) / period;
-        saturations[i] += (std::abs(req[i] - values(f.limited)[i]) > 1e-9) * dt;
+        saturations[i] += f.saturated(i) * dt;
         double work = a[i] * f.rates[i] * dt;
         (work > 0 ? positive : negative)[i] += work;
     }
@@ -50,26 +50,48 @@ ResetResult Environment::reset(const Params &params, const Scenario &sc) {
     counts = {};
     end = End::None;
     firstTilt = -1;
+    warning = -1;
     filter = {};
     queued = 0;
     latest = {};
     beams = {};
     opticalTruth = {};
-    rng.seed(sc.seed);
+    // Keep the original initial conditions for paired trials. Sensor streams
+    // must not reuse the draws that selected the initial ball offset and tilt.
+    if (sc.legacySensors) {
+        rng.seed(sc.seed);
+    } else {
+        auto seed = [&](std::mt19937_64 &engine, uint32_t domain) {
+            std::seed_seq seq{uint32_t(sc.seed), uint32_t(sc.seed >> 32), domain};
+            engine.seed(seq);
+        };
+        seed(rng, 1);
+        seed(dropRng, 2);
+        seed(edgeRng, 3);
+    }
     sample();
     return {obs, {sc.seed, p.H}, p.rate};
 }
 void Environment::scan() noexcept {
     V3 local = rotation(d->xmat, model.tray).transpose() *
                (xyz(d->xpos, model.ball) - xyz(d->site_xpos, model.center));
-    auto draw = [&] { return std::generate_canonical<double, 53>(rng); };
-    Us variation = std::llround((2 * draw() - 1) * scenario.jitter);
+    auto draw = [&](std::mt19937_64 &stream) {
+        return std::generate_canonical<double, 53>(scenario.legacySensors ? rng : stream);
+    };
+    Us variation = std::llround((2 * draw(rng) - 1) * scenario.jitter);
     Stamp s{obs.now_us, obs.now_us + std::max(Us(0), p.latency + variation), true};
     auto b = intersect(p, local, s);
     pending.sampled = true;
     pending.generated = b;
     pending.sampledTruth = pairOf(local.head<2>());
-    if (draw() < scenario.drop) {
+    // Reserve four draws per scan, including dropped scans, so that changing
+    // the dropout rate does not shift all subsequent edge errors.
+    std::array<double, 4> errors{};
+    if (!scenario.legacySensors)
+        for (double &value : errors)
+            value = draw(edgeRng);
+    size_t edge = 0;
+    if (draw(dropRng) < scenario.drop) {
         ++counts.dropped;
         pending.dropped = true;
         return;
@@ -77,16 +99,18 @@ void Environment::scan() noexcept {
     for (auto *bits : {&b.along_y, &b.along_x}) {
         for (int i = 0; i < 160; i++)
             if ((*bits)[i]) {
-                if (draw() < scenario.edgeError)
+                if ((scenario.legacySensors ? draw(rng) : errors[edge]) < scenario.edgeError)
                     bits->reset(i);
                 break;
             }
+        ++edge;
         for (int i = 159; i >= 0; i--)
             if ((*bits)[i]) {
-                if (draw() < scenario.edgeError)
+                if ((scenario.legacySensors ? draw(rng) : errors[edge]) < scenario.edgeError)
                     bits->reset(i);
                 break;
             }
+        ++edge;
     }
     pending.generated = b;
     if (queued == queue.size()) {
@@ -101,9 +125,9 @@ void Environment::scan() noexcept {
     }
     queue[pos] = {b, pairOf(local.head<2>())};
 }
-void Environment::deliver() noexcept {
+void Environment::deliver(bool consume) noexcept {
     latest.delivered = false;
-    while (queued && queue[0].scan.time.available_us <= obs.now_us) {
+    while (consume && queued && queue[0].scan.time.available_us <= obs.now_us) {
         ++counts.arrivals;
         auto &packet = queue[0];
         switch (filter.ingest(p, packet.scan, obs.now_us, latest)) {
@@ -177,8 +201,10 @@ void Environment::sample() noexcept {
     if (p.enhanced && due.imu_encoder && scenario.stage != Stage::M1)
         filter.observe(p, obs.sensors.tray, obs.now_us);
     pending.inertial = attitude.inertial(obs.now_us);
+    // On each motor tick, consume the IMU first, then all available scans.
+    // A half integration step only holds the last controller observation.
     if (scenario.stage != Stage::M1)
-        deliver();
+        deliver(scenario.legacySensors || due.actuator);
     if (due.outer && (scenario.stage == Stage::M3 || scenario.stage == Stage::M4))
         obs.reference = trajectory(p, scenario, obs.now_us);
     pending.prePitch = obs.now_us ? frame.truth.pitch : scenario.tilt;
@@ -310,7 +336,18 @@ void Environment::truth() noexcept {
     }
     if (t.lean > 35 * deg && firstTilt < 0)
         firstTilt = obs.now_us;
-    if (!std::isfinite(t.lean + local.norm() + t.forward + t.yaw) ||
+    auto invalid = [](const double *data, int count) {
+        return std::any_of(data, data + count, [](double x) { return mju_isBad(x); });
+    };
+    for (int i = 0; i < mjNWARNING; ++i)
+        if (d->warning[i].number) {
+            warning = i;
+            break;
+        }
+    if (warning >= 0 || invalid(d->qpos, model.m->nq) || invalid(d->qvel, model.m->nv) ||
+        invalid(d->qacc, model.m->nv) || invalid(t.normal.data(), t.normal.size()) ||
+        invalid(d->qfrc_actuator, model.m->nv) ||
+        !std::isfinite(t.lean + local.norm() + t.forward + t.yaw + d->time) ||
         std::abs(d->time - seconds(obs.now_us)) > 1e-6)
         end = End::Numeric;
     else if (t.rim)
@@ -412,9 +449,6 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcep
     std::copy_n(d->qpos, m->nq, frame.qpos.begin());
     std::copy_n(d->qvel, m->nv, frame.qvel.begin());
     truth();
-    frame.end = end;
-    if (sink)
-        sink->write(frame);
     timing.step =
         timing.sense + timing.estimate + timing.control + micros(integrationStart, Clock::now());
     if (p.rate.at(frame.t).outer)
@@ -422,6 +456,13 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info) noexcep
     times.push_back(timing);
     if (end == End::None)
         sample();
+    // A queue fault in sample() belongs to this same boundary.
+    frame.end = end;
+    if (sink) {
+        const auto writeStart = Clock::now();
+        sink->write(frame);
+        times.back().step += micros(writeStart, Clock::now());
+    }
 }
 StepResult Environment::step(MotorCommand action, int K, const ControlInfo &info) {
     if (K <= 0)

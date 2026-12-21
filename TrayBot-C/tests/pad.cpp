@@ -185,3 +185,22 @@ TEST(Gamepad, VirtualControllerAndDisconnect) {
               << 1000 * score.rad.maximum << '\n';
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }
+
+TEST(Gamepad, ReconnectAfterDetach) {
+    ASSERT_EQ(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER), 0);
+    auto attach = [] {
+        return SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX,
+                                         SDL_CONTROLLER_BUTTON_MAX, 0);
+    };
+    int index = attach();
+    ASSERT_GE(index, 0);
+    Pad pad(true, index);
+    EXPECT_TRUE(pad.sample().drive.connected);
+    ASSERT_EQ(SDL_JoystickDetachVirtual(index), 0);
+    EXPECT_FALSE(pad.sample().drive.connected);
+    int replacement = attach();
+    ASSERT_EQ(replacement, index);
+    EXPECT_TRUE(pad.sample().drive.connected);
+    ASSERT_EQ(SDL_JoystickDetachVirtual(replacement), 0);
+    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
+}

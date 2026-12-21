@@ -1,0 +1,43 @@
+{
+  "8": {
+    "gained": [
+      "delivery/approach/v2/step-10-right-v3-l0.24-grid-2201-dt0.5",
+      "transfer-new/transfer/v2/route-12-both-v1.5-l5.6-seed3622-dt1"
+    ],
+    "lost": [
+      "delivery/approach/v2/step-10-left-v3-l0.24-grid-2201-dt0.5",
+      "delivery/approach/v2/step-10-left-v3-l0.24-grid-2202-dt0.5",
+      "delivery/approach/v2/step-10-right-v3-l0.24-grid-2202-dt0.5",
+      "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+    ],
+    "identical": 1603,
+    "evidence_sha256": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18"
+  },
+  "7": {
+    "gained": [
+      "delivery/approach/v2/step-10-left-v2.8-l0.24-grid-2202-dt1",
+      "transfer-new/transfer/v2/route-12-both-v1.5-l5.6-seed3622-dt1",
+      "transfer-new/transfer/v2/groove-12-left-v2.7-l0.27-seed3666-dt1"
+    ],
+    "lost": [
+      "delivery/approach/v2/step-10-left-v3-l0.24-box-2202-dt1",
+      "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+    ],
+    "identical": 1603,
+    "evidence_sha256": "0e7d639aa91d2fb375f30432f1cc040794d5037b4179bac4c70120b43fdbf6ad"
+  },
+  "6": {
+    "gained": [
+      "transfer-new/transfer/v2/route-12-both-v1.5-l5.6-seed3622-dt1"
+    ],
+    "lost": [
+      "delivery/approach/v2/step-10-right-v2.8-l0.24-grid-2201-dt1",
+      "delivery/approach/v2/step-10-right-v2.8-l0.24-grid-2202-dt1",
+      "delivery/approach/v2/step-10-right-v3-l0.24-box-2201-dt1",
+      "transfer-new/transfer/v2/step-12-right-v1.75-l0.27-seed3625-dt0.5",
+      "transfer-new/transfer/v2/route-12-both-v1.75-l5.6-seed3635-dt0.5"
+    ],
+    "identical": 1603,
+    "evidence_sha256": "b24273214cf40da0ffbee43d8b0c9bce626ecd5ea367723f3136493d07d5d00d"
+  }
+}

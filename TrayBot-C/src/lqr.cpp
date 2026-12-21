@@ -4,9 +4,15 @@
 namespace traybot {
 Lqr solveLqr(double mass, double ml, double inertia, double r, double wheelI, double jr, double g,
              double dt) {
+    for (double x : {mass, ml, inertia, r, g, dt})
+        if (!std::isfinite(x) || x <= 0)
+            throw std::invalid_argument("invalid LQR parameter");
+    if (!std::isfinite(wheelI) || !std::isfinite(jr) || wheelI < 0 || jr < 0)
+        throw std::invalid_argument("invalid wheel inertia");
     Lqr out;
     out.D << mass + 2 * (wheelI + jr) / (r * r), ml - 2 * jr / r, ml - 2 * jr / r, inertia + 2 * jr;
-    if (out.D.determinant() <= 0 || out.D(0, 0) <= 0)
+    if (!out.D.allFinite() || !std::isfinite(out.D.determinant()) || out.D.determinant() <= 0 ||
+        out.D(0, 0) <= 0)
         throw std::runtime_error("invalid inertia");
     using Mat = Eigen::Matrix<double, 5, 5>;
     Mat gen = Mat::Zero();
@@ -15,8 +21,12 @@ Lqr solveLqr(double mass, double ml, double inertia, double r, double wheelI, do
     gen.block<2, 1>(2, 4) = out.D.inverse() * V2(1 / r, -1);
     // ZOH: exponential of the augmented generator. Scale before the Taylor sum.
     gen *= dt;
+    if (!gen.allFinite())
+        throw std::runtime_error("nonfinite LQR generator");
     int squares = 0;
     while (gen.cwiseAbs().maxCoeff() > .125) {
+        if (squares == 64)
+            throw std::runtime_error("LQR generator out of range");
         gen *= .5;
         ++squares;
     }

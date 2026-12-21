@@ -49,6 +49,10 @@ void Road::configure(double wheelTrack) {
         require(length >= .01, "box obstacle needs at least 10 mm length");
     else if (kind != "flat")
         require(length >= 4 * dx, "feature needs at least four intervals");
+    // Bound both the elevation vector and the much larger embedded XML.
+    if (!sharp)
+        require(int64_t(rows()) * cols() <= 2000000,
+                "road grid exceeds 2000000 samples; use a coarser mesh");
 }
 Json Road::config() const {
     if (arena())
@@ -71,6 +75,7 @@ Json Road::config() const {
             {"end_m", end()},
             {"half_width_m", halfWidth},
             {"dy_m", dy},
+            {"effective_dy_m", 2 * halfWidth / (rows() - 1)},
             {"rows", rows()},
             {"cols", cols()}};
 }
@@ -237,6 +242,7 @@ std::string Road::generate(std::string xml) const {
         // Flat shoulders are continuous under the unaffected wheel. Split
         // the affected lane into three adjoining, non-overlapping boxes.
         std::ostringstream slabs;
+        slabs.imbue(std::locale::classic());
         slabs << std::setprecision(17);
         int i = 0;
         auto block = [&](double x0, double x1, double y0, double y1, double top) {
@@ -276,6 +282,8 @@ std::string Road::generate(std::string xml) const {
     auto [low, high] = std::minmax_element(z.begin(), z.end());
     double span = std::max(1.e-6, *high - *low);
     std::ostringstream asset, ground;
+    asset.imbue(std::locale::classic());
+    ground.imbue(std::locale::classic());
     asset << std::setprecision(15) << "<hfield name=\"road\" size=\"" << width / 2 << " " << halfY << " "
           << span << " .3\" nrow=\"" << ny << "\" ncol=\"" << nx << "\" elevation=\"";
     if (arena())

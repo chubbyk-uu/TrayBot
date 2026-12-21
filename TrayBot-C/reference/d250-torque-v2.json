@@ -1,0 +1,411 @@
+{
+  "manifest": "70b9129ee069fc9c0820e38c9d58a47195353f4fd0a70ff10d1eb87cd9c33a17",
+  "evidence": {
+    "6": "b24273214cf40da0ffbee43d8b0c9bce626ecd5ea367723f3136493d07d5d00d",
+    "7": "0e7d639aa91d2fb375f30432f1cc040794d5037b4179bac4c70120b43fdbf6ad",
+    "8": "4fdf26b99e6d5bc89186803eeebfb397dd692a74cffacf4c1e97aa8b737a3b18"
+  },
+  "pairs": {
+    "6-7": {
+      "gained": 18,
+      "lost": 1,
+      "gained_kind": {
+        "step": 14,
+        "downhill": 2,
+        "pit": 1,
+        "groove": 1
+      },
+      "lost_kind": {
+        "step": 1
+      },
+      "losses": [
+        "delivery/limits/v2/step-40-both-v1.2"
+      ],
+      "identical": 0
+    },
+    "6-8": {
+      "gained": 29,
+      "lost": 6,
+      "gained_kind": {
+        "route": 1,
+        "step": 22,
+        "groove": 3,
+        "downhill": 2,
+        "pit": 1
+      },
+      "lost_kind": {
+        "route": 1,
+        "pit": 2,
+        "step": 3
+      },
+      "losses": [
+        "delivery/routes/v2/route-20-both-v2-l6-g16",
+        "delivery/limits/v2/pit-40-left-v0.6-l0.24",
+        "delivery/limits/v2/pit-40-right-v0.6-l0.24",
+        "delivery/limits/v2/step-40-both-v1.2",
+        "delivery/limits/v2/step-15-both-v3",
+        "delivery/sharp/v2/step-30-both-v1.2"
+      ],
+      "identical": 0
+    },
+    "7-8": {
+      "gained": 11,
+      "lost": 5,
+      "gained_kind": {
+        "route": 1,
+        "groove": 2,
+        "step": 8
+      },
+      "lost_kind": {
+        "route": 1,
+        "pit": 2,
+        "step": 2
+      },
+      "losses": [
+        "delivery/routes/v2/route-20-both-v2-l6-g16",
+        "delivery/limits/v2/pit-40-left-v0.6-l0.24",
+        "delivery/limits/v2/pit-40-right-v0.6-l0.24",
+        "delivery/limits/v2/step-15-both-v3",
+        "delivery/sharp/v2/step-30-both-v1.2"
+      ],
+      "identical": 0
+    }
+  },
+  "6": {
+    "passed": 2360,
+    "end": {
+      "time": 2506,
+      "rim": 37,
+      "tilt": 76
+    },
+    "by_kind": {
+      "flat": 123,
+      "uphill": 142,
+      "downhill": 114,
+      "wave": 112,
+      "step": 731,
+      "groove": 580,
+      "pit": 356,
+      "rough": 100,
+      "route": 102
+    },
+    "by_suite": {
+      "nominal": 60,
+      "combined": 29,
+      "geometry": 48,
+      "disturbed": 160,
+      "resolution": 70,
+      "routes": 59,
+      "maneuvers": 30,
+      "impulses": 33,
+      "uncertainty": 83,
+      "limits": 433,
+      "sharp": 224,
+      "approach": 583,
+      "holdout": 200,
+      "phase": 218,
+      "transfer": 130
+    },
+    "wheel_peak_W": {
+      "wheel_drive_peak_W": 202.57491663094999,
+      "wheel_brake_peak_W": 263.9781964417507,
+      "net_wheel_brake_peak_W": 487.84852627924806
+    },
+    "regular": {
+      "count": 567,
+      "passed": 567,
+      "shared": 567,
+      "ball_rms_mm": 3.6288811013768716,
+      "ball_peak_mm": 20.737796690358334,
+      "speed_mae": 0.0266372298402234,
+      "yaw_mae": 0.004702642172808158,
+      "stop_mae": 0.0028594502617547823,
+      "max_slip_mps": 0.9330567104700586,
+      "contact_slip_rms_mps": 0.011255440160731883,
+      "wheel_drive_J": 35.498817149650556,
+      "wheel_brake_J": 29.340981216791782,
+      "wheel_drive_peak_W": 56.606651419392456,
+      "wheel_brake_peak_W": 44.005944161113646,
+      "net_wheel_brake_peak_W": 49.19456678857355
+    },
+    "routes_1.2": {
+      "count": 16,
+      "passed": 16,
+      "shared": 16,
+      "ball_rms_mm": 3.87151647932199,
+      "ball_peak_mm": 23.16135434306384,
+      "speed_mae": 0.05130677848103789,
+      "yaw_mae": 0.03318298599391673,
+      "stop_mae": 0.0037931012512046162,
+      "max_slip_mps": 2.7312493523259045,
+      "contact_slip_rms_mps": 0.040161647463108956,
+      "wheel_drive_J": 108.78590689512485,
+      "wheel_brake_J": 84.04094026858905,
+      "wheel_drive_peak_W": 162.90192290392432,
+      "wheel_brake_peak_W": 106.7648651287226,
+      "net_wheel_brake_peak_W": 166.03198584585516
+    },
+    "brake": {
+      "count": 12,
+      "passed": 12,
+      "shared": 12,
+      "ball_rms_mm": 2.9024251564514314,
+      "ball_peak_mm": 14.47779314973255,
+      "speed_mae": 0.005176487727881073,
+      "yaw_mae": 0.0011925217068605924,
+      "stop_mae": 0.0044125272983703496,
+      "max_slip_mps": 0.004526418219881525,
+      "contact_slip_rms_mps": 0.0008315610764693778,
+      "wheel_drive_J": 35.053902782297804,
+      "wheel_brake_J": 34.72545085401031,
+      "wheel_drive_peak_W": 21.154300639383575,
+      "wheel_brake_peak_W": 23.057978369989222,
+      "net_wheel_brake_peak_W": 45.61521702557246,
+      "brake_time_s": 1.4902499999999999,
+      "brake_distance_m": 1.5771200193207895,
+      "brake_entry_mps": 1.5697461153035046
+    },
+    "shared": {
+      "count": 2354,
+      "passed": 2354,
+      "shared": 2354,
+      "ball_rms_mm": 4.820293739108871,
+      "ball_peak_mm": 26.759758616691936,
+      "speed_mae": 0.03447297761741834,
+      "yaw_mae": 0.005387470355206502,
+      "stop_mae": 0.003159104701357256,
+      "max_slip_mps": 1.5875981417439475,
+      "contact_slip_rms_mps": 0.017542917682561738,
+      "wheel_drive_J": 53.9562479396563,
+      "wheel_brake_J": 44.402857637296535,
+      "wheel_drive_peak_W": 83.81205264416892,
+      "wheel_brake_peak_W": 88.51131001156187,
+      "net_wheel_brake_peak_W": 63.992534316064464
+    }
+  },
+  "7": {
+    "passed": 2377,
+    "end": {
+      "time": 2524,
+      "rim": 32,
+      "tilt": 63
+    },
+    "by_kind": {
+      "flat": 123,
+      "uphill": 142,
+      "downhill": 116,
+      "wave": 112,
+      "step": 744,
+      "groove": 581,
+      "pit": 357,
+      "rough": 100,
+      "route": 102
+    },
+    "by_suite": {
+      "nominal": 60,
+      "combined": 29,
+      "geometry": 48,
+      "disturbed": 160,
+      "resolution": 70,
+      "routes": 59,
+      "maneuvers": 30,
+      "impulses": 33,
+      "uncertainty": 83,
+      "limits": 437,
+      "sharp": 226,
+      "approach": 587,
+      "holdout": 200,
+      "phase": 220,
+      "transfer": 135
+    },
+    "wheel_peak_W": {
+      "wheel_drive_peak_W": 236.6712597678931,
+      "wheel_brake_peak_W": 308.1489555702886,
+      "net_wheel_brake_peak_W": 606.5699026992851
+    },
+    "regular": {
+      "count": 567,
+      "passed": 567,
+      "shared": 567,
+      "ball_rms_mm": 3.632737253183482,
+      "ball_peak_mm": 20.820135233850433,
+      "speed_mae": 0.02665479972533294,
+      "yaw_mae": 0.004694995443855614,
+      "stop_mae": 0.0028902864706571085,
+      "max_slip_mps": 0.9353495647147911,
+      "contact_slip_rms_mps": 0.011291070865556333,
+      "wheel_drive_J": 35.58849166335906,
+      "wheel_brake_J": 29.370643017187604,
+      "wheel_drive_peak_W": 55.58549837265714,
+      "wheel_brake_peak_W": 46.7016526787906,
+      "net_wheel_brake_peak_W": 52.54020212702696
+    },
+    "routes_1.2": {
+      "count": 16,
+      "passed": 16,
+      "shared": 16,
+      "ball_rms_mm": 4.24736733933888,
+      "ball_peak_mm": 26.38869158202971,
+      "speed_mae": 0.05132612611892309,
+      "yaw_mae": 0.03190601222016208,
+      "stop_mae": 0.0040903798298063555,
+      "max_slip_mps": 3.090625959211617,
+      "contact_slip_rms_mps": 0.044723970883946154,
+      "wheel_drive_J": 112.41863489316006,
+      "wheel_brake_J": 85.46551073625831,
+      "wheel_drive_peak_W": 195.76933088131287,
+      "wheel_brake_peak_W": 147.22404190052686,
+      "net_wheel_brake_peak_W": 236.15585183083317
+    },
+    "brake": {
+      "count": 12,
+      "passed": 12,
+      "shared": 12,
+      "ball_rms_mm": 2.9034762244047605,
+      "ball_peak_mm": 14.477375196071886,
+      "speed_mae": 0.005176487727881073,
+      "yaw_mae": 0.0011925217068605924,
+      "stop_mae": 0.004300657240562588,
+      "max_slip_mps": 0.004521725008973131,
+      "contact_slip_rms_mps": 0.0008305410654072543,
+      "wheel_drive_J": 35.055386779991,
+      "wheel_brake_J": 34.72642675754911,
+      "wheel_drive_peak_W": 21.02854919649976,
+      "wheel_brake_peak_W": 23.060152821585287,
+      "net_wheel_brake_peak_W": 45.62220404895199,
+      "brake_time_s": 1.4902499999999999,
+      "brake_distance_m": 1.5771047087481993,
+      "brake_entry_mps": 1.5697461153035046
+    },
+    "shared": {
+      "count": 2354,
+      "passed": 2354,
+      "shared": 2354,
+      "ball_rms_mm": 4.678090196898831,
+      "ball_peak_mm": 25.93840364606819,
+      "speed_mae": 0.03385421845973874,
+      "yaw_mae": 0.005335514800709436,
+      "stop_mae": 0.0031539237907014816,
+      "max_slip_mps": 1.54260362110166,
+      "contact_slip_rms_mps": 0.01696039798743662,
+      "wheel_drive_J": 53.407180748001714,
+      "wheel_brake_J": 44.02632642867425,
+      "wheel_drive_peak_W": 86.28337801396232,
+      "wheel_brake_peak_W": 94.28937865435663,
+      "net_wheel_brake_peak_W": 68.31597943126259
+    }
+  },
+  "8": {
+    "passed": 2383,
+    "end": {
+      "time": 2534,
+      "rim": 25,
+      "tilt": 60
+    },
+    "by_kind": {
+      "flat": 123,
+      "uphill": 142,
+      "downhill": 116,
+      "wave": 112,
+      "step": 750,
+      "groove": 583,
+      "pit": 355,
+      "rough": 100,
+      "route": 102
+    },
+    "by_suite": {
+      "nominal": 60,
+      "combined": 29,
+      "geometry": 48,
+      "disturbed": 160,
+      "resolution": 70,
+      "routes": 59,
+      "maneuvers": 30,
+      "impulses": 33,
+      "uncertainty": 83,
+      "limits": 437,
+      "sharp": 225,
+      "approach": 591,
+      "holdout": 200,
+      "phase": 221,
+      "transfer": 137
+    },
+    "wheel_peak_W": {
+      "wheel_drive_peak_W": 270.8631592967351,
+      "wheel_brake_peak_W": 352.28245909805446,
+      "net_wheel_brake_peak_W": 694.0394734828772
+    },
+    "regular": {
+      "count": 567,
+      "passed": 567,
+      "shared": 567,
+      "ball_rms_mm": 3.640371727455315,
+      "ball_peak_mm": 20.963399640029852,
+      "speed_mae": 0.026626344859201966,
+      "yaw_mae": 0.004638256123503537,
+      "stop_mae": 0.0028812036297970957,
+      "max_slip_mps": 0.9436036501998244,
+      "contact_slip_rms_mps": 0.011387935031387958,
+      "wheel_drive_J": 35.675518112091446,
+      "wheel_brake_J": 29.413671180995976,
+      "wheel_drive_peak_W": 57.775170571035396,
+      "wheel_brake_peak_W": 49.336034943708015,
+      "net_wheel_brake_peak_W": 56.597139210448375
+    },
+    "routes_1.2": {
+      "count": 16,
+      "passed": 16,
+      "shared": 16,
+      "ball_rms_mm": 4.551664888840169,
+      "ball_peak_mm": 28.995240765181894,
+      "speed_mae": 0.05136803383975728,
+      "yaw_mae": 0.03036601156956388,
+      "stop_mae": 0.004859368935617871,
+      "max_slip_mps": 3.3242067456002653,
+      "contact_slip_rms_mps": 0.04802544798317231,
+      "wheel_drive_J": 115.30264137885479,
+      "wheel_brake_J": 86.61095849842991,
+      "wheel_drive_peak_W": 225.1011727221218,
+      "wheel_brake_peak_W": 175.54985074062907,
+      "net_wheel_brake_peak_W": 270.0941840821702
+    },
+    "brake": {
+      "count": 12,
+      "passed": 12,
+      "shared": 12,
+      "ball_rms_mm": 2.9034762244047605,
+      "ball_peak_mm": 14.477375196071886,
+      "speed_mae": 0.005176487727881073,
+      "yaw_mae": 0.0011925217068605924,
+      "stop_mae": 0.004300657240562588,
+      "max_slip_mps": 0.004521725008973131,
+      "contact_slip_rms_mps": 0.0008305410654072543,
+      "wheel_drive_J": 35.055386779991,
+      "wheel_brake_J": 34.72642675754911,
+      "wheel_drive_peak_W": 21.02854919649976,
+      "wheel_brake_peak_W": 23.060152821585287,
+      "net_wheel_brake_peak_W": 45.62220404895199,
+      "brake_time_s": 1.4902499999999999,
+      "brake_distance_m": 1.5771047087481993,
+      "brake_entry_mps": 1.5697461153035046
+    },
+    "shared": {
+      "count": 2354,
+      "passed": 2354,
+      "shared": 2354,
+      "ball_rms_mm": 4.607409440423692,
+      "ball_peak_mm": 25.559805931005066,
+      "speed_mae": 0.03360666156388395,
+      "yaw_mae": 0.005282229846014372,
+      "stop_mae": 0.0031515827269720234,
+      "max_slip_mps": 1.5454071163764562,
+      "contact_slip_rms_mps": 0.016892337678041717,
+      "wheel_drive_J": 53.19175852078022,
+      "wheel_brake_J": 43.8373795961816,
+      "wheel_drive_peak_W": 89.9206686848971,
+      "wheel_brake_peak_W": 99.35872448923766,
+      "net_wheel_brake_peak_W": 73.67160576637178
+    }
+  },
+  "sensor_version": 2
+}

@@ -26,12 +26,22 @@ def assemble(c,h,mode):
     need(mode in ['fixed_mass','linear_density'],'Unknown mass mode')
     data=read('boxes_mm.json')
     B={n:(group,m,np.array(x,float),np.array(size,float)) for n,group,m,x,size in data['boxes']}
+    need(len(B)==len(data['boxes']) and all(x.shape==size.shape==(3,) for _,_,x,size in B.values()),
+         'expected unique boxes and three coordinates per vector')
     t=c['tray']; d=t['pitch_to_surface_mm']; o=h-d
     near=lambda x,y:abs(x-y)<1e-7
-    deck=B['deck']; bridge=B['bridge']; rim=B['edge_left']
-    need(near(deck[2][2]+deck[3][2]/2,d) and near(deck[3][0],1000*t['outer'])
-         and near(deck[3][2],1000*t['deck_thickness']) and near(rim[3][2],1000*t['rim_height'])
-         and near(2*rim[2][1]-rim[3][1],t['clear']*1000),'tray.json and boxes disagree')
+    deck=B['deck']; bridge=B['bridge']
+    outer,clear,height=(1000*t[k] for k in ('outer','clear','rim_height'))
+    thickness=(outer-clear)/2
+    need(deck[0]=='T' and near(deck[2][2]+deck[3][2]/2,d)
+         and all(near(v,outer) for v in deck[3][:2])
+         and near(deck[3][2],1000*t['deck_thickness']),'tray.json and boxes disagree')
+    for name,axis,sign in [('left',1,1),('right',1,-1),('fore',0,1),('aft',0,-1)]:
+        group,_,pos,size=B['edge_'+name]
+        need(group=='T' and near(size[2],height) and near(pos[2],d+height/2)
+             and near(pos[1-axis],0) and near(size[axis],thickness)
+             and near(size[1-axis],clear if axis else outer)
+             and near(2*sign*pos[axis]-thickness,clear),'rim dimensions mismatch')
     pack=c['drive_pack']; ds=np.array(pack['size_mm'],float)
     bottom=pack['bottom_mm']; top=bottom+ds[2]
     mast_top=o+bridge[2][2]-bridge[3][2]/2
@@ -50,7 +60,7 @@ def assemble(c,h,mode):
     seat=B.get('axle_case',B['drive_pack'])
     need(seat[3][2]/2-abs(r-o-seat[2][2])>=18-1e-6 and seat[3][0]>=36,
          'axle outside bearing housing')
-    wheel_ceiling=8 if c.get('hardware')=='d250' else 6 if 'hardware' in c else 4
+    wheel_ceiling=8 if c.get('hardware')=='d250' else 6 if c.get('hardware','base')!='base' else 4
     for part,ceiling in [('wheel_motor',wheel_ceiling),('tray_motor_each',4)]:
         a=c[part]
         need(0<a['continuous']<=min(ceiling,a['peak']) and 0<a['knee_rpm']<a['no_load_rpm'],

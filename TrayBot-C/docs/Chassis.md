@@ -153,24 +153,24 @@ set -e
 mkdir -p run
 w=$(mktemp -d run/chassis-XXXXXX)
 python tools/check_hardware.py --out "$w/preflight" >"$w/check.log" 2>&1
-python tools/hardware_study.py --group depths --hardware d220 --jobs 6 --tmp /dev/shm \
+python tools/hardware_study.py --legacy-sensors --group depths --hardware d220 --jobs 6 --tmp /dev/shm \
   --out "$w/d220" >"$w/d220.log" 2>&1
 for hw in d250 d280; do
   rating=()
   if [ "$hw" = d250 ]; then rating=(--wheel-nm 6); fi
-  python tools/hardware_study.py --group original --hardware "$hw" "${rating[@]}" --jobs 6 --tmp /dev/shm \
+  python tools/hardware_study.py --legacy-sensors --group original --hardware "$hw" "${rating[@]}" --jobs 6 --tmp /dev/shm \
     --out "$w/$hw" >"$w/$hw.log" 2>&1
   python tools/drive_probe.py --hardware "$hw" --source "$w/$hw/cases.csv" --jobs 6 \
     --tmp /dev/shm --out "$w/$hw-tilt" >"$w/$hw-tilt.log" 2>&1
 done
 ```
 
-显式加 `--hardware base` 运行 `hardware_study.py` 可逐局核对原车。选项 `--list` 仅显示工况指纹。正式结果在各车型的 `cases.csv` 和 `summary.json`，诊断结果在独立的 `*-tilt/` 中。`--observe-tilt` 继续记录原倾角失败。正式路测汇总拒收这类轨迹。
+显式加 `--hardware base --legacy-sensors` 运行 `hardware_study.py` 可逐局核对原车。选项 `--list` 仅显示工况指纹。正式结果在各车型的 `cases.csv` 和 `summary.json`，诊断结果在独立的 `*-tilt/` 中。`--observe-tilt` 继续记录原倾角失败。正式路测汇总拒收这类轨迹。
 
 直接复现图中下坡例子，改用 `--dt-ms 0.5` 复核半步长。比较标称驱动时去掉 `--probe-drive torque`，保留 `--observe-tilt` 并指定另一个输出目录。换成右图工况时使用 `--hardware d250 --wheel-nm 6 --terrain groove --relief-mm 80 --length-m 0.22 --target-mps 0.6`，去掉坡度参数。失败工况返回 1，仍需检查 `metrics.json` 的有效性和终止原因。
 
 ```bash
 ./build/traybot road --headless --controller mpc21 --stabilization recovery \
-  --hardware d280 --terrain downhill --grade-deg 28 --target-mps 1.2 --side both \
+  --legacy-sensors --hardware d280 --terrain downhill --grade-deg 28 --target-mps 1.2 --side both \
   --observe-tilt --probe-drive torque --dt-ms 1 --out run/d280-downhill-probe
 ```

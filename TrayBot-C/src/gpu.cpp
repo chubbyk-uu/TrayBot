@@ -139,13 +139,21 @@ GLuint shader(GLenum type, const char *code) {
     GLint ok;
     glGetShaderiv(id, GL_COMPILE_STATUS, &ok);
     char err[1024]{};
-    if (!ok)
+    if (!ok) {
         glGetShaderInfoLog(id, sizeof err, nullptr, err);
-    require(ok, std::string("OpenGL shader: ") + err);
+        glDeleteShader(id);
+        throw std::runtime_error(std::string("OpenGL shader: ") + err);
+    }
     return id;
 }
 GLuint program(const char *ps) {
-    GLuint vs = shader(GL_VERTEX_SHADER, vertex), fs = shader(GL_FRAGMENT_SHADER, ps);
+    GLuint vs = shader(GL_VERTEX_SHADER, vertex), fs;
+    try {
+        fs = shader(GL_FRAGMENT_SHADER, ps);
+    } catch (...) {
+        glDeleteShader(vs);
+        throw;
+    }
     GLuint p = glCreateProgram();
     glAttachShader(p, vs);
     glAttachShader(p, fs);
@@ -155,9 +163,11 @@ GLuint program(const char *ps) {
     GLint ok;
     glGetProgramiv(p, GL_LINK_STATUS, &ok);
     char err[1024]{};
-    if (!ok)
+    if (!ok) {
         glGetProgramInfoLog(p, sizeof err, nullptr, err);
-    require(ok, std::string("OpenGL link: ") + err);
+        glDeleteProgram(p);
+        throw std::runtime_error(std::string("OpenGL link: ") + err);
+    }
     return p;
 }
 struct Vertex {
@@ -167,6 +177,9 @@ struct Instance {
     float model[16], color[4], spec, type;
 };
 struct Mesh {
+    Mesh() = default;
+    Mesh(const Mesh &) = delete;
+    Mesh &operator=(const Mesh &) = delete;
     GLuint vao{}, vertices{}, instances{};
     int count{};
     std::vector<Instance> batch;
@@ -312,13 +325,25 @@ std::vector<Vertex> sphere() {
     return out;
 }
 } // namespace
-struct Gpu::Impl {
-    GLuint main = program(fragment), depth = program("#version 330 core\nvoid main(){}"), fbo{},
-           texture{};
+struct GraphicsObjects {
+    GLuint main{}, depth{}, fbo{}, texture{};
+    GraphicsObjects() = default;
+    GraphicsObjects(const GraphicsObjects &) = delete;
+    GraphicsObjects &operator=(const GraphicsObjects &) = delete;
+    ~GraphicsObjects() {
+        glDeleteFramebuffers(1, &fbo);
+        glDeleteTextures(1, &texture);
+        glDeleteProgram(main);
+        glDeleteProgram(depth);
+    }
+};
+struct Gpu::Impl : GraphicsObjects {
     Mesh boxes, cylinders, spheres, lines, tips, road;
     int surfaces{};
     bool arena{};
     explicit Impl(const mjModel *m) {
+        main = program(fragment);
+        depth = program("#version 330 core\nvoid main(){}");
         surfaces = m->body_geomnum[0];
         arena = m->nhfield == 1 && surfaces == 4;
         if (m->nhfield)
@@ -328,6 +353,10 @@ struct Gpu::Impl {
         spheres.init(sphere());
         lines.init(cylinder(6));
         tips.init(cylinder(20, true));
+        GLint savedDraw, savedRead, savedTexture;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &savedDraw);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &savedRead);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &savedTexture);
         glGenTextures(1, &texture);
         glBindTexture(GL_TEXTURE_2D, texture);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution, resolution, 0,
@@ -340,16 +369,11 @@ struct Gpu::Impl {
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, texture, 0);
         glDrawBuffer(GL_NONE);
         glReadBuffer(GL_NONE);
-        require(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
-                "shadow buffer unavailable");
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-    ~Impl() {
-        glDeleteFramebuffers(1, &fbo);
-        glDeleteTextures(1, &texture);
-        glDeleteProgram(main);
-        glDeleteProgram(depth);
+        auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, savedDraw);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, savedRead);
+        glBindTexture(GL_TEXTURE_2D, savedTexture);
+        require(status == GL_FRAMEBUFFER_COMPLETE, "shadow buffer unavailable");
     }
     void submit(const mjvScene &s, mjrRect rect, const double *axle, double wheelRadius) {
         auto cam = mjv_averageCamera(s.camera, s.camera + 1);

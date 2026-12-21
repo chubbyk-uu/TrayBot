@@ -63,6 +63,18 @@ struct Params {
     double standardSpeed{};
     bool sportDrive = false, enhanced = false, impactGuard = false;
     ImpactFeedback impactFeedback = ImpactFeedback::Off;
+    bool rollingYaw{}, scaledLoad{};
+    // Load is a longitudinal resisting moment (mass * g * wheel radius * sin(grade)).
+    // Preserve the base chassis' grade envelope and leave 25% of rated torque.
+    double loadLimit() const noexcept {
+        if (!scaledLoad)
+            return 6.;
+        return std::min(1.5 * wheel.limit, 6. * mass * g * r / (15. * 9.81 * .11));
+    }
+    // For a solid sphere on a rotating plane, I/(m R^2) = 2/5. The no-slip
+    // constraint gives (1 + 2/5) a = (2/5) d(Omega x r)/dt in the lab frame.
+    double yawPositionGain() const noexcept { return rollingYaw ? 5. / 7 : 1.; }
+    double yawVelocityGain() const noexcept { return rollingYaw ? 12. / 7 : 2.; }
     double servoFrequency() const noexcept { return enhanced ? 39. : 20.; }
     double soft{}, hard{}, jointSpeed{}, jointAccel{}, ml{}, inertia{}, mass{}, wheelI{}, ballMass{},
         offsetMass{};
@@ -89,6 +101,7 @@ struct Scenario {
     bool stress = false, reuseGain = false;
     double drop = 0, edgeError = 0;
     Us jitter = 0;
+    bool legacySensors = false; // Only for reproducing recordings made before sensor clock v2.
 };
 inline std::array<double, 4> values(MotorCommand m) {
     return {m.left, m.right, m.pitch, m.roll};

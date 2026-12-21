@@ -63,8 +63,8 @@ struct View {
                 renderer = std::make_unique<Gpu>(m.get());
             else
                 mjr_makeContext(m.get(), &context, mjFONTSCALE_150);
-            panel.init(window);
             ready = true;
+            panel.init(window);
         } catch (...) {
             destroy();
             throw;
@@ -84,7 +84,9 @@ struct View {
     ~View() { destroy(); }
     void graphics() {
         auto str = [](GLenum key) {
-            return std::string(reinterpret_cast<const char *>(glGetString(key)));
+            auto text = glGetString(key);
+            require(text != nullptr, "cannot query OpenGL driver");
+            return std::string(reinterpret_cast<const char *>(text));
         };
         gpu = {{"pipeline", opts.native ? "native" : "instanced"},
                {"renderer", str(GL_RENDERER)},
@@ -105,8 +107,10 @@ struct View {
             if (line.find("/libgallium") != std::string::npos)
                 libs.insert(line.substr(line.find('/')));
         gpu["gallium"] = libs;
-        if (auto root = std::getenv("TB_MESA_ACTIVE")) {
-            auto file = fs::path(root) / "lib/libgallium-25.2.8.so";
+        if (auto root = std::getenv("TB_MESA_ACTIVE"); root && *root) {
+            const auto *selected = std::getenv("TB_GALLIUM");
+            require(selected && *selected, "missing private Mesa selection");
+            auto file = fs::path(selected);
             require(libs.size() == 1 && libs.contains(file.string()) &&
                         str(GL_RENDERER).find("D3D12") != std::string::npos,
                     "private Mesa was not selected");
@@ -132,19 +136,24 @@ struct View {
         png_image_free(&img);
         require(ok, "screenshot write failed");
     }
-    void render(VisualState &v, Session *live, const fs::path &dir, int sequence = -1) {
+    bool render(VisualState &v, Session *live, const fs::path &dir, int sequence = -1) {
         glfwGetFramebufferSize(window, &width, &height);
-        if (width <= 0 || height <= 0)
-            return;
-        float k = std::min(width / 1440.f, height / 900.f);
-        Layout l{width, height, width - int(412 * k), int(59 * k), int(96 * k), k};
+        int logicalWidth, logicalHeight;
+        glfwGetWindowSize(window, &logicalWidth, &logicalHeight);
+        if (width <= 0 || height <= 0 || logicalWidth <= 0 || logicalHeight <= 0)
+            return false;
+        auto layout = [](int w, int h) {
+            float k = std::min(w / 1440.f, h / 900.f);
+            return Layout{w, h, w - int(412 * k), int(59 * k), int(96 * k), k};
+        };
+        auto l = layout(width, height);
         glViewport(0, 0, width, height);
         glClearColor(.055, .09, .14, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         auto t0 = Clock::now();
         renderScene(v, m.get(), d.get(), scene, context, renderer.get(), l);
         auto t1 = Clock::now();
-        panel.draw(v, l, live);
+        panel.draw(v, layout(logicalWidth, logicalHeight), live);
         auto t2 = Clock::now();
         if (v.snapshot) {
             savePng(dir / ("view-" + std::to_string(int(v.frame.t * 1000)) + ".png"));
@@ -159,6 +168,7 @@ struct View {
         sceneTime.add(micros(t0, t1));
         panelTime.add(micros(t1, t2));
         presentTime.add(micros(t2, Clock::now()));
+        return true;
     }
 };
 std::string algorithmLabel(const std::string &controller, const std::string &mode) {
@@ -171,7 +181,7 @@ std::string algorithmLabel(const std::string &controller, const std::string &mod
 struct Inputs {
     int laneStep{};
     bool armed{};
-    bool restart = false, takeover = false;
+    bool restart = false, takeover = false, quit = false;
     Clock::time_point lastCamera = Clock::now();
     bool edge(GLFWwindow *w, int key) {
         auto &n = static_cast<Presses *>(glfwGetWindowUserPointer(w))->pending[key];
@@ -240,7 +250,9 @@ struct Inputs {
             laneStep = pressed(w, GLFW_KEY_LEFT_SHIFT) || pressed(w, GLFW_KEY_RIGHT_SHIFT) ? -1 : 1;
         bool resetButton = false;
         if (v.gamepad) {
-            const auto sample = pad->sample();
+            auto sample = pad->sample();
+            if (!glfwGetWindowAttrib(w, GLFW_FOCUSED))
+                sample = {};
             const auto now = Clock::now();
             v.updateCamera(sample, std::chrono::duration<double>(now - lastCamera).count());
             lastCamera = now;
@@ -266,16 +278,18 @@ struct Inputs {
         v.connected = input.connected;
         if (v.driving)
             live->send(Action::Input, mapDevice(input, v.p));
-        else if (input.forward || input.left) {
+        else if (!takeover && (input.forward || input.left)) {
             takeover = true;
             live->send(Action::Takeover);
         }
-        if (glfwWindowShouldClose(w))
+        if (!quit && glfwWindowShouldClose(w)) {
+            quit = true;
             live->send(Action::Quit);
+        }
     }
 };
 struct Monitor {
-    Clock::time_point start = Clock::now(), last = start;
+    Clock::time_point start = Clock::now(), last = start, segment = start;
     std::chrono::system_clock::time_point real = std::chrono::system_clock::now();
     long rssMin = LONG_MAX, rssMax = 0;
     double maxSkew = 0, maxGap = 0;
@@ -295,9 +309,11 @@ struct Monitor {
         last = now;
         if (v.frame.t < lastSim)
             completions.clear();
+        if (completions.empty())
+            segment = now;
         lastSim = v.frame.t;
         completions.emplace_back(now, v.frame.t);
-        if (elapsed >= 1) {
+        if (now - segment >= std::chrono::seconds(1)) {
             while (!completions.empty() && now - completions.front().first >= std::chrono::seconds(1))
                 completions.pop_front();
             // Window ending just before the newly completed swap.
@@ -334,7 +350,7 @@ struct Monitor {
                 {"lt_frames", usage.ltFrames},       {"rt_frames", usage.rtFrames},
                 {"r3_presses", usage.homes},         {"y_presses", usage.cycles}};
         }
-        gpu["fps"] = frames / (micros(start, last) * 1e-6);
+        gpu["fps"] = frames ? frames / std::max(1e-9, micros(start, last) * 1e-6) : 0.;
         gpu.update({{"scene_us", window.sceneTime.mean()},
                     {"panel_us", window.panelTime.mean()},
                     {"present_us", window.presentTime.mean()},
@@ -411,6 +427,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         Monitor monitor;
         Json score;
         std::exception_ptr failure;
+        live.factor = opts.speed;
         live.origin = Clock::now();
         std::jthread physics([&](std::stop_token) {
             try {
@@ -440,8 +457,8 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
                     v.snapshot = true;
                     captured = true;
                 }
-                w.render(v, &live, dir);
-                monitor.mark(v);
+                if (w.render(v, &live, dir))
+                    monitor.mark(v);
                 if (last)
                     break;
                 cadence(due, d.config.at("rates_hz").at("display").get<int>());
@@ -529,8 +546,23 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
         else {
             size_t current =
                 std::min(player.size(), std::max<size_t>(1, std::llround(t / seconds(d.p.rate.dt)))) - 1;
-            if (current < previous)
+            const size_t stride = 10000 / d.p.rate.dt;
+            if (current + 1 < previous || current > previous + 600 * stride) {
+                v.history.clear();
+                v.trail.clear();
+                previous = current > 600 * stride ? current - 600 * stride : 0;
+                for (; previous < current; previous += stride) {
+                    auto sample = player.read(previous);
+                    v.append(sample);
+                    const auto &q = sample.qpos;
+                    V3 ground{q[0], q[1], (v.road ? v.road->height(q[0], q[1]) : 0.) + .002};
+                    if (v.trail.empty() || (v.trail.back() - ground).norm() > .025)
+                        v.trail.push_back(ground);
+                    if (v.trail.size() > 200)
+                        v.trail.pop_front();
+                }
                 previous = current;
+            }
             for (size_t i = previous; i <= current; i++)
                 v.append(player.read(i));
             previous = current + 1;
@@ -539,10 +571,12 @@ Json viewReplay(const Design &d, const Options &opts, const Json &meta) {
             v.snapshot = true;
             captured = true;
         }
-        w.render(v, nullptr, opts.out, frames ? seq : -1);
+        if (w.render(v, nullptr, opts.out, frames ? seq : -1))
+            monitor.mark(v);
+        else
+            require(!frames, "empty framebuffer during export");
         if (frames)
             timeline << seq << ',' << t << ',' << v.frame.t << '\n';
-        monitor.mark(v);
         ++seq;
         if (frames) {
             if (t >= end)
