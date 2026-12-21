@@ -52,9 +52,19 @@ struct Lqr {
 };
 Lqr solveLqr(double mass, double ml, double inertia, double r, double wheelI, double jr, double g,
              double dt);
-enum class ControlStudy { Default, Yaw, Steering, Impact, Observer, Gradient };
-inline constexpr std::string_view studyNames[]{"default", "yaw",      "steering",
-                                               "impact",  "observer", "gradient"};
+enum class ControlStudy {
+    Default,
+    Yaw,
+    Steering,
+    Impact,
+    Observer,
+    Gradient,
+    Allocation,
+    Pivot,
+    Coupled
+};
+inline constexpr std::string_view studyNames[]{
+    "default", "yaw", "steering", "impact", "observer", "gradient", "allocation", "pivot", "coupled"};
 struct ControlGains {
     static constexpr double profileTime = .120, pivotTime = .055, pivotLimit = 1.3, rollLead = 1.75;
     static constexpr double loadDeadband = .25, dragSpeed = .41;
@@ -221,6 +231,8 @@ struct Classical : Controller {
     double bank{}, leverRate{}, leverDerivative{}, vibration{};
     double centerSpeed{}, loadTorque{};
     double pivotResidual{}, extraAccel{};
+    double predictedPivot{};
+    double pivotFeedforward(const Observation &) noexcept;
     Us loadUntil = -1, spinUntil = -1, rejectUntil = -1;
     Vec2 jointFeedRate{}, turnCorrection{};
     double yawIntegral{}, yawBias{}, diff{}, path{}, tiltRate{}, wheelFF{}, axleSpeed{};
@@ -247,6 +259,8 @@ struct Classical : Controller {
     void reset(const Reset &) noexcept override;
     MotorCommand update(const Observation &, Due) noexcept override;
 };
+Vec2 allocateWheels(const Params &, const Observation &, const WheelSupport &, Vec2 requested,
+                    double bank, double yawTarget, double speedError, double pitchRateError) noexcept;
 MotorCommand applyLimits(const Params &, MotorCommand requested,
                          const std::array<double, 4> &rate) noexcept;
 } // namespace traybot

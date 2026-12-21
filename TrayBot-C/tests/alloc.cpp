@@ -103,6 +103,10 @@ int main(int argc, char **argv) {
     p.enhanced = argc > 1 && std::string_view(argv[1]) == "mpc21";
     p.adaptive = argc > 2;
     p.recovery = p.adaptive && std::string_view(argv[2]) == "recovery";
+    if (argc > 4 && std::string_view(argv[4]) == "allocation")
+        p.configureStudy(ControlStudy::Allocation);
+    if (argc > 4 && std::string_view(argv[4]) == "coupled")
+        p.configureStudy(ControlStudy::Coupled);
     const bool recoil = p.recovery && argc > 3 && std::string_view(argv[3]) == "recoil";
     Road road;
     if (p.adaptive) {

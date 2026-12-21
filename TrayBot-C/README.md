@@ -42,6 +42,34 @@ V2.1 会记录[左右轮离地的估计结果](docs/WheelContact.md)。根据离
 
 [逐项复查](docs/AuditFollowup.md)列出了回放、界面、手柄和各项控制试验的结果。
 
+## 在同一条路上对比 V2.1 和 V2.2
+
+下面用 1.2 m/s 跑一条 12° 的混合路线。先跑 V2.1，再分别开启轮端优化（`allocation`）、云台前馈（`pivot`）和两者联用（`coupled`）。这三个选项都要配合 `--controller mpc21` 和默认的 `recovery` 使用，每次只能选一个。
+
+~~~bash
+mkdir -p run
+z=$(mktemp -d run/compare-v22-XXXXXXXX)
+route=(road --headless --controller mpc21 --terrain route --grade-deg 12
+       --relief-mm 20 --length-m 6 --target-mps 1.2)
+./build/traybot "${route[@]}" --out "$z/mpc21"
+for study in allocation pivot coupled; do
+    ./build/traybot "${route[@]}" --control-study "$study" --out "$z/$study"
+done
+~~~
+
+本机复测时，四组都跑完并通过。下表取自各目录的 `metrics.json`。
+
+| 目录 | 球距 RMS（mm） | 球距峰值（mm） | 速度 MAE（m/s） |
+|---|---:|---:|---:|
+| `mpc21` | 6.42 | 35.84 | 0.0729 |
+| `allocation` | 7.74 | 41.36 | 0.0710 |
+| `pivot` | 6.45 | 39.55 | 0.0697 |
+| `coupled` | 6.27 | 40.69 | 0.0705 |
+
+联用时，全程球距 RMS 最小，但球最远滚到了离盘心 40.69 mm 的位置，比 V2.1 多了约 4.85 mm。用 `./build-ui/traybot replay --run "$z/coupled" --speed 0.25` 可以慢放观察。
+
+单条路线只展示一种情况。[V2.2 试验记录](docs/WheelAllocation.md)列出了 2,619 场原清单和 960 场新随机工况的结果，包括新增通过、退步和实测入段速度。[配对数据](reference/d250-wheel-study.json)随仓库提供。
+
 ## V1、V2 已发布结果
 
 原发布数据使用 `--hardware base`。下文列出的本地文件需要[恢复证据包](docs/Restore.md#验收报告与样本)。Git 仓库本身已含六批路测的复原索引，无需下载视频就能用 `python3 tools/reproduce.py list` 查询，或按[批量复验](docs/Restore.md#批量复验)重跑指定工况。

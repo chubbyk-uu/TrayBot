@@ -119,7 +119,7 @@ void Classical::reset(const Reset &) noexcept {
     bank = leverRate = leverDerivative = vibration = 0;
     centerSpeed = loadTorque = 0;
     loadUntil = spinUntil = rejectUntil = -1;
-    pivotResidual = extraAccel = 0;
+    pivotResidual = extraAccel = predictedPivot = 0;
     jointFeedRate = {};
     turnCorrection = {};
     yawIntegral = yawBias = diff = path = tiltRate = wheelFF = axleSpeed = 0;
@@ -167,6 +167,27 @@ void Classical::outer(const Observation &o) noexcept {
         track(o, shape(o));
     correction = feedback(compensate(o));
 }
+// Predict the fast component of pivot acceleration from the upcoming change
+// of wheel torque. Leave persistent loads to the existing outer loop.
+double Classical::pivotFeedforward(const Observation &o) noexcept {
+    if (!info.support.valid || !info.support.torqueValid) {
+        predictedPivot = 0.;
+        return 0.;
+    }
+    const auto &D = p.lqr.D;
+    const double h = p.hO - p.r;
+    const double rolling = ((D(1, 1) - h * D(1, 0)) / p.r + D(0, 1) - h * D(0, 0)) / D.determinant();
+    const double free = (p.ml - h * p.mass) / (p.mass * p.inertia - p.ml * p.ml);
+    const auto &w = o.sensors.wheels.rate;
+    auto delta = [&](int k, double request, double previous) {
+        const double effort = clip(request, p.wheel.capacity(w[k], request));
+        return (info.support.airborne[k] ? free : rolling) * (effort - previous);
+    };
+    predictedPivot *= std::exp(-p.servoFrequency() * seconds(p.rate.inner));
+    predictedPivot +=
+        delta(0, held.left, o.previous_applied.left) + delta(1, held.right, o.previous_applied.right);
+    return clip(predictedPivot, ControlGains::pivotLimit);
+}
 void Classical::tray(const Observation &o) noexcept {
     const auto &j = o.sensors.gimbal;
     V2 angles = eigen(j.angle), vel = eigen(j.rate);
@@ -196,6 +217,8 @@ void Classical::tray(const Observation &o) noexcept {
     double blend = mode == Mode::ClosedLoop && o.now_us < loadUntil ? nominalBlend() : 0.;
     info.loadResponse = blend > 0;
     axial -= (.1 * blend) * clip(extraAccel, ControlGains::pivotLimit);
+    if ((p.study == ControlStudy::Pivot || p.study == ControlStudy::Coupled) && stage != Stage::M2)
+        axial += pivotGain * pivotFeedforward(o);
     info.axial = axial;
     info.lateral = lateral;
     info.load = loadTorque;
@@ -645,6 +668,13 @@ void Classical::wheels(const Observation &o) noexcept {
             info.descentDrive[wx < 0 ? 0 : 1] = direction * std::clamp(3. * (lead - slip), 0., 3.);
             held.left += info.descentDrive[0];
             held.right += info.descentDrive[1];
+        }
+        if ((p.study == ControlStudy::Allocation || p.study == ControlStudy::Coupled) &&
+            stage != Stage::M1) {
+            const auto wheel = allocateWheels(p, o, info.support, {held.left, held.right}, bank,
+                                              info.demandYaw, x[2], x[3]);
+            held.left = wheel[0];
+            held.right = wheel[1];
         }
     }
 }

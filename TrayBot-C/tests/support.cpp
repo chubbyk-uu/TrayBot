@@ -178,5 +178,107 @@ TEST_F(SupportTest, RequiresSimultaneousAvailableSignalsAndClearsHistory) {
     stamp(0);
     EXPECT_FALSE(observer.update(p, o).torqueValid);
 }
+struct AllocationTest : SupportTest {
+    WheelSupport support{};
+    void SetUp() override {
+        SupportTest::SetUp();
+        p.wheel = {8., 30., 40., .002};
+        p.ml = 3.;
+        p.inertia = 1.2;
+        p.lqr.D << 12., 3., 3., 1.2;
+        support.valid = support.torqueValid = true;
+    }
+    Vec2 solve(Vec2 input, double bank = 0.) {
+        return allocateWheels(p, o, support, input, bank, 0., 0., 0.);
+    }
+};
+
+TEST_F(AllocationTest, FeasibleAndMissingInputsPreserveBaselineRequest) {
+    Vec2 input{1.7, -3.8};
+    support.light[0] = true;
+    EXPECT_EQ(solve(input), input);
+    support.airborne[0] = true;
+    support.valid = false;
+    EXPECT_EQ(solve(input), input);
+    support.valid = true;
+    support.torqueValid = false;
+    EXPECT_EQ(solve(input), input);
+}
+
+TEST_F(AllocationTest, SpeedEnvelopeLeavesBrakingAvailable) {
+    o.sensors.wheels.rate = {35., -42.};
+    auto pair = solve({7., -6.});
+    EXPECT_DOUBLE_EQ(pair[0], 4.);
+    EXPECT_DOUBLE_EQ(pair[1], 0.);
+    Vec2 braking{-8., 8.};
+    EXPECT_EQ(solve(braking), braking);
+    auto shifted = solve({8., 1.});
+    EXPECT_DOUBLE_EQ(shifted[0], 4.);
+    // On the left bound the right residual z minimizes
+    // 5 z^2 + (z - 4)^2 + 0.5 (z + 4)^2.
+    EXPECT_NEAR(shifted[1], 1. + 2. / 6.5, 1e-12);
+}
+
+TEST_F(AllocationTest, MirroringAndFlightReaction) {
+    o.forward_mps = 1.;
+    o.yaw_radps = .5;
+    o.sensors.wheels.rate = {18., 10.};
+    support.airborne = {true, false};
+    const auto a = solve({3., 1.}, -.03);
+    std::swap(o.sensors.wheels.rate[0], o.sensors.wheels.rate[1]);
+    o.yaw_radps *= -1.;
+    support.airborne = {false, true};
+    const auto b = solve({1., 3.}, .03);
+    EXPECT_NEAR(a[0], b[1], 1e-12);
+    EXPECT_NEAR(a[1], b[0], 1e-12);
+    EXPECT_LT(a[0], 3.);
+    support.airborne = {true, true};
+    o = {};
+    const auto flight = solve({2., 2.});
+    EXPECT_GT(flight[0], 0.);
+    EXPECT_DOUBLE_EQ(flight[0], flight[1]);
+}
+TEST_F(AllocationTest, DampingNeedsOpposingMotionAndTwoLoads) {
+    auto recovery = [&](double v, double w) { return allocateWheels(p, o, support, {}, 0., 0., v, w); };
+    support.load = {50., 50.};
+    const auto braking = recovery(.25, -.6);
+    EXPECT_LT(braking[0], 0.);
+    EXPECT_DOUBLE_EQ(braking[0], braking[1]);
+    EXPECT_DOUBLE_EQ(recovery(-.25, .6)[0], -braking[0]);
+    EXPECT_EQ(recovery(.25, .6), Vec2{});
+    EXPECT_EQ(recovery(.01, -.6), Vec2{});
+    support.load = {25., 75.};
+    EXPECT_DOUBLE_EQ(recovery(.25, -.6)[0], .5 * braking[0]);
+    support.load = {0., 100.};
+    EXPECT_EQ(recovery(.25, -.6), Vec2{});
+    support.load = {50., 50.};
+    support.torqueValid = false;
+    EXPECT_EQ(recovery(.25, -.6), Vec2{});
+}
+
+TEST_F(AllocationTest, PivotPredictionDecaysAndForgetsInvalidSamples) {
+    p.rate.inner = 2000;
+    p.enhanced = true;
+    Classical c(p, Stage::M3, Mode::ClosedLoop);
+    c.info.support = support;
+    c.held.left = .1;
+    const double first = c.pivotFeedforward(o);
+    EXPECT_NEAR(first, -.1 * 10.2 / 5.4, 1e-12);
+    o.previous_applied = c.held;
+    EXPECT_NEAR(c.pivotFeedforward(o), first * std::exp(-.002 * p.servoFrequency()), 1e-12);
+    c.info.support.valid = false;
+    EXPECT_DOUBLE_EQ(c.pivotFeedforward(o), 0.);
+    EXPECT_DOUBLE_EQ(c.predictedPivot, 0.);
+    c.info.support = support;
+    c.held.left = 0.;
+    EXPECT_NEAR(c.pivotFeedforward(o), -first, 1e-12);
+    c.reset({});
+    EXPECT_DOUBLE_EQ(c.predictedPivot, 0.);
+    c.info.support = support;
+    o.previous_applied = {};
+    c.held.left = 8.;
+    o.sensors.wheels.rate[0] = 41.;
+    EXPECT_DOUBLE_EQ(c.pivotFeedforward(o), 0.);
+}
 } // namespace
 } // namespace traybot

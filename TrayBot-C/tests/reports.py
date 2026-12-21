@@ -4,16 +4,29 @@ import unittest
 
 import numpy as np
 from road_report import crossing_stats, present
-from model_study import summarize
+from model_study import paired_blocks, summarize
+from wheel_diagnosis import COLUMNS, diagnose
 from pathlib import Path
 from run_paths import ROOT, new_run_target
 import tempfile
 
 
 class Study(unittest.TestCase):
+    def test_pair_random_terrain_by_block(self):
+        rows = [{"id": f"trial/{i:03}-{j:02}", "pass": j == 0}
+                for i in range(40) for j in range(12)]
+        baseline = {r["id"]: {"pass": False} for r in rows}
+        self.assertEqual(paired_blocks(rows[::-1], baseline),
+                         dict(improved=40, regressed=0, net=40, interval95_cases=[40, 40]))
+        with self.assertRaises(ValueError):
+            paired_blocks(rows[:-1], baseline)
+        with self.assertRaises(ValueError):
+            paired_blocks(rows[:-1]+rows[:1], baseline)
+
     def test_compare_only_shared_successes(self):
         def case(key, passed, rms):
             return dict(id=key, kind="uphill", grade_deg=23, maneuver="", suite="transfer",
+                        end="time" if passed else "tilt", entry_mps=1.2,
                         **{"pass": passed}, ball_rms_mm=rms, ball_peak_mm=5., speed_mae=None, yaw_mae=None)
         before = {r["id"]: r for r in [case("a", True, 2.), case("b", True, 5.), case("c", False, 10.)]}
         after = [case("a", True, 1.), case("b", False, 11.), case("c", True, 4.)]
@@ -24,6 +37,37 @@ class Study(unittest.TestCase):
         self.assertEqual(result["steep"]["shared"], 1)
         self.assertNotIn("speed_mae", result["all"])
         self.assertEqual(result["evidence_sha256"], "checksum")
+        self.assertEqual(result["entry"], {"count": 3, "max_abs_mps": 0.})
+        self.assertEqual(result["end"][0], {"time": 2, "tilt": 1})
+        self.assertEqual(result["regular"]["count"], 0)
+
+    def test_wheel_window_and_speed_direction(self):
+        for dt in (1000, 500):
+            with self.subTest(dt=dt), tempfile.TemporaryDirectory() as name:
+                path = Path(name)/"samples.csv"
+                t = np.arange(0, 5900000, dt)
+                x = np.zeros((len(t), len(COLUMNS)))
+                x[:, :2] = np.column_stack((t, t+dt))
+                x[:, 2] = np.where(t+dt < 4500000, 0., np.where(t+dt < 5500000, .8, 1.2))
+                x[:, 3:5] = 1.
+                hit = (t >= 4900000) & (t < 4950000)
+                x[hit, 3] = 0.
+                x[hit, 5] = 10.
+                x[hit, 7] = 8.
+                np.savetxt(path, x, delimiter=",", header=",".join(COLUMNS), comments="", fmt="%g")
+                row = dict(id="test", log_frames=len(t), target_mps=1., speed_mae=.2,
+                           first_violation_s=5.1, first_violation="speed_mae", issues="speed_mae",
+                           end="time", kind="step", side="left", amplitude_m=.02, grade_deg=0.)
+                got = diagnose(path, row, Path(name)/"slice.npz")
+                self.assertAlmostEqual(got["deficit_m"], .2)
+                self.assertAlmostEqual(got["excess_m"], .06)
+                self.assertAlmostEqual(got["clipped_error_m"], .01)
+                self.assertEqual(got["single_ms"], 0.)
+                self.assertEqual(got["wheel_clip_ms"], 0.)
+                row["first_violation_s"] = 5.
+                got = diagnose(path, row, Path(name)/"earlier.npz")
+                self.assertEqual(got["single_ms"], 50.)
+                self.assertEqual(got["wheel_clip_ms"], 50.)
 
     def test_gpu_samples_ignore_na_and_other_card(self):
         try:

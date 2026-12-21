@@ -34,7 +34,7 @@ Options:
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
-  --control-study yaw|steering|impact|observer|gradient   single-factor mpc21 experiment
+  --control-study yaw|steering|impact|observer|gradient|allocation|pivot|coupled   mpc21 experiment
   --rolling-yaw     test no-slip rotating sphere model with mpc21
   --scaled-load     test grade-based load compensation with mpc21 recovery
   --legacy-sensors  reproduce pre-v2 sensor delivery and shared random stream

@@ -17,6 +17,15 @@ expect_rejection "$exe" check --out "$root/alias/forbidden-$$///"
 grep -Fqx "output=\"$root/valid\"" "$root/check.log"
 test -s "$root/valid/model.xml"
 expect_rejection "$exe" check --out "$root/valid/"
+expect_rejection "$exe" road --controller mpc --control-study allocation --out "$root/not21"
+expect_rejection "$exe" road --controller mpc21 --control-study allocation --control-study pivot --out "$root/two"
+for study in allocation pivot coupled; do
+    "$exe" road --headless --controller mpc21 --control-study "$study" --stabilization recovery \
+        --terrain route --grade-deg 12 --relief-mm 20 --length-m 6 --target-mps 1.2 --out "$root/$study"
+    grep -Fq "\"control_study\": \"$study\"" "$root/$study/metrics.json"
+    "$exe" replay --verify --run "$root/$study" --out "$root/verify-$study"
+    grep -Fq "\"control_study\": \"$study\"" "$root/verify-$study/rerun/metrics.json"
+done
 for dt in 1 0.5; do
     src=$root/trial-$dt
     "$exe" road --headless --controller mpc21 --terrain route --grade-deg 12 --relief-mm 20 \
