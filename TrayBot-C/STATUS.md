@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · V5-3 冻结三组常驻和门控 PPO 末批模型
+
+D250 100 Hz，三颗训练种子 75000000、75100000、75200000。python rl/v5_train.py "$z/paired" 完成 4,608 局，耗时 305 秒。六份首批权重重复训练一致，末批推理误差 < 2e-5。python rl/v5_dev.py "$z/dev" 核对预热、验证、PPO、开发共 3,024 个工况，未发现种子或镜像输入重合。保存工况、末批权重、更新表于 reference/rl-v5。下一步关闭探索核对 96 场和长驻车。
+
 ## 2026-12-22 · V5-2 验证探索概率、奖励方向与双头价值预热
 
 独立高斯与平滑组均 52/60，前者站立扰动小。固定轨迹自检通过。72000000 起 480 局训练，73000000 起 144 局核对，任务/风险解释方差 0.760/0.866。运行 rl/v5_scan.py、v5_sanity.py、v5_pool.py、v5_value.py，见 docs/V5.md。run/v5-DnRzsHwT/samples、value 和 reference/rl-v5 留证。rl/test_v5.py、Python 53 项通过。下一步以 critic.pt 跑三组配对。
