@@ -61,8 +61,8 @@ def data(args, split):
         y = np.array(f["limited"][take]/CAPS, dtype="f")
         # Integrate the unfiltered episode first, including gaps in teacher labels.
         obs = x
-        if args.heading or args.accumulate:
-            obs = np.column_stack((x, native.student_heading(x, args.hz, args.accumulate)))
+        if args.heading or args.accumulate or args.bounded:
+            obs = np.column_stack((x, native.student_heading(x, args.hz, args.accumulate, args.bounded)))
         sections.append(np.column_stack([obs[take], y]))
     ds = torch.from_numpy(np.concatenate(sections)).cuda()
     if args.short:
@@ -102,7 +102,7 @@ def fit(args, aggregate=None, *, original_weights=None, perturb=None):
             raise ValueError("原示范权重无效")
         original = train.new_ones(budget) if original_weights is None else torch.from_numpy(original_weights).to(train)
         scales = torch.cat((original, torch.from_numpy(weight).to(train)))
-    net = Student(heading=args.heading, accumulate=args.accumulate).cuda()
+    net = Student(heading=args.heading, accumulate=args.accumulate, bounded=args.bounded).cuda()
     blocked = masked_columns(args.torque)
     if blocked:
         # Zero inputs give zero gradients. Zero initial columns keep the deployed
@@ -210,6 +210,7 @@ def parser():
     heading = ap.add_mutually_exclusive_group()
     heading.add_argument("--heading", action="store_true")
     heading.add_argument("--accumulate", action="store_true")
+    heading.add_argument("--bounded", action="store_true", help="累计偏航误差，内部状态限于 ±1 rad")
     ap.add_argument("--recovery", action="store_true")
     ap.add_argument("--torque", choices=MODES, default="full")
     return ap

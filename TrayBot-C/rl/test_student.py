@@ -391,6 +391,28 @@ class TestStudent(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             native.student_infer(w, x)
 
+    def test_bounded_heading(self):
+        for hz in (200, 250, 500):
+            x = np.zeros((10*hz+1, INPUTS), "f")
+            x[:5*hz, HISTORY-CHANNELS+6] = 1
+            x[5*hz:, HISTORY-CHANNELS+6] = -1
+            y = native.student_heading(x, hz, bounded=True)
+            np.testing.assert_array_equal(native.student_heading(-x, hz, bounded=True), -y)
+            self.assertEqual(y[5*hz], 4)
+            self.assertAlmostEqual(y[5*hz+1], 4-2.4/hz, places=6)
+            self.assertEqual(y[-1], -4)
+            self.assertEqual(native.student_heading(x, hz, True)[5*hz+1], 4)
+        w = Student(bounded=True).export()
+        self.assertEqual(w[-1], 2)
+        rows, batch, _ = sample([CASE], w, 200)
+        obs = batch[0, :rows[0]["decisions"], :-4]
+        self.assertGreater(len(obs), 0)
+        x = obs[:, :INPUTS].copy()
+        np.testing.assert_array_equal(obs[:, INPUTS], native.student_heading(x, 200, bounded=True))
+        w[-1] = 3
+        with self.assertRaises(RuntimeError):
+            native.student_infer(w, obs.copy())
+
     def test_torque_perturbations(self):
         from bc import TORQUE
         from torque_noise import TorqueNoise, VARIANTS, TAPS

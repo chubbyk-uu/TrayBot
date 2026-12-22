@@ -83,7 +83,7 @@ def timing(paths):
         w = weights(path)["weights"]
         x, elapsed = timing_replay(cases, requests, expected, 1, 200, w, latency=True)
         full = len(w) == SIZE+HIDDEN+1
-        net = Student(heading=len(w) > SIZE, accumulate=full)
+        net = Student(heading=len(w) > SIZE, accumulate=full, bounded=full and w[-1] == 2)
         flat = torch.from_numpy(w[:SIZE])
         if len(w) > SIZE:
             first = flat[:INPUTS*HIDDEN].view(HIDDEN, INPUTS)

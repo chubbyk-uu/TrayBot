@@ -87,7 +87,8 @@ def supervised(path, data, out):
             obs[:, HISTORY+6:] = 0
         if len(p["weights"]) > SIZE:
             full = len(p["weights"]) == SIZE+HIDDEN+1
-            obs = np.column_stack((obs, native.student_heading(x, p["hz"], full)[use]))
+            bounded = full and p["weights"][-1] == 2
+            obs = np.column_stack((obs, native.student_heading(x, p["hz"], full, bool(bounded))[use]))
         pred.append(native.student_infer(p["weights"], obs)*CAPS)
         target.append(f["limited"][use])
         t = f["t"][use]*1e-6

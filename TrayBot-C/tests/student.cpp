@@ -83,6 +83,30 @@ TEST(Student, HeadingHoldAndReset) {
     EXPECT_EQ(driver.heading, 0);
 }
 
+TEST(Student, BoundedHeadingReversalAndReset) {
+    Params p;
+    p.rate.motor = 1000;
+    Policy net;
+    net.useHeading = true;
+    net.headingMode = Heading::Mode::Bounded;
+    Driver driver(net, p, false, true, 200);
+    // Synthetic error sustained for 5 s each way. The next decision sees the first reversal.
+    for (Us t = 0; t <= 20010000; t += 1000) {
+        auto o = observed(t);
+        const int sign = (t / 5000000) % 2 ? -1 : 1;
+        o.yaw_radps = sign * .6;
+        driver.update(o);
+        const auto elapsed = t % 5000000;
+        if (t >= 5000000 && elapsed < 5000)
+            EXPECT_FLOAT_EQ(driver.heading, -sign * 4.f);
+        if (t >= 5000000 && elapsed == 5000)
+            EXPECT_NEAR(driver.heading, -sign * 3.988, 1e-6);
+    }
+    driver.reset();
+    driver.update(observed(0));
+    EXPECT_EQ(driver.heading, 0);
+}
+
 TEST(Student, PhysicalReflectionAndReset) {
     Params p;
     p.H = .83;

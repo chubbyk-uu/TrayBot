@@ -124,20 +124,26 @@ struct History {
 // Integrate the last observed yaw-rate error over one held decision interval.
 // The first sample has no preceding interval. Use the same clipped signal as BC.
 struct Heading {
+    enum class Mode { Leaky, Full, Bounded };
     static constexpr int index = design - channels + 6;
+    static constexpr double scale = .25, limit = 4. * scale;
     double gain, angle{};
-    bool accumulate;
-    explicit Heading(int hz, bool full = false) : accumulate(full) {
+    Mode mode;
+    explicit Heading(int hz, Mode m = Mode::Leaky) : mode(m) {
         if (hz != 200 && hz != 250 && hz != 500)
             throw std::invalid_argument("invalid student frequency");
-        gain = full ? 1. / hz : -std::expm1(-1. / (2. * hz));
+        gain = mode == Mode::Leaky ? -std::expm1(-1. / (2. * hz)) : 1. / hz;
     }
     float step(float normalizedError) {
-        const float previous = float(clip(angle / .25, 4.));
-        if (accumulate)
-            angle += gain * .6 * normalizedError;
-        else
+        const float previous = float(clip(angle, limit) / scale);
+        if (mode == Mode::Leaky) {
             angle = clip(angle + gain * (2. * .6 * normalizedError - angle), .25);
+        } else {
+            angle += gain * .6 * normalizedError;
+            // Do not store excess error that the network cannot see. Full is for older weights.
+            if (mode == Mode::Bounded)
+                angle = clip(angle, limit);
+        }
         return previous;
     }
 };
@@ -147,7 +153,8 @@ struct Policy {
                          size = (count + 1) * hidden + (hidden + 1) * hidden + (hidden + 1) * 4;
     std::array<float, size> weights{};
     // Optional first-layer column follows the original flat weights on disk.
-    bool useHeading{}, accumulate{};
+    bool useHeading{};
+    Heading::Mode headingMode{Heading::Mode::Leaky};
     std::array<float, hidden> headingWeights{};
     Action predict(const Input &x, float heading) const {
         const auto *ptr = weights.data();
@@ -182,7 +189,7 @@ class Driver {
     Input input{};
     Action action{};
     Driver(const Policy &net, const Params &nominal, bool density, bool ema, int hz)
-        : policy(net), p(nominal), linear(density), useMemory(ema), integral(hz, net.accumulate) {
+        : policy(net), p(nominal), linear(density), useMemory(ema), integral(hz, net.headingMode) {
         if (p.rate.motor != 1000)
             throw std::invalid_argument("invalid student frequency");
         periodUs = 1000000 / hz;

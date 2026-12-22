@@ -4,15 +4,18 @@
 namespace traybot::rl::student {
 namespace {
 std::unique_ptr<Policy> load(const Array &weights) {
-    // Preserve E2.2 leaky models. A tagged extra scalar selects the full integral.
+    // Untagged heading weights are leaky. Tag 1 preserves the original unbounded integral.
     constexpr int leaky = Policy::size + Policy::hidden;
-    const bool full = weights.size() == leaky + 1 && weights.data()[leaky] == 1.f;
-    require(weights.ndim() == 1 && (weights.size() == Policy::size || weights.size() == leaky || full),
+    const bool tagged = weights.size() == leaky + 1;
+    const float tag = tagged ? weights.data()[leaky] : 0.f;
+    require(weights.ndim() == 1 && (weights.size() == Policy::size || weights.size() == leaky ||
+                                    (tagged && (tag == 1.f || tag == 2.f))),
             "invalid student weight shape");
     auto net = std::make_unique<Policy>();
     std::copy_n(weights.data(), Policy::size, net->weights.begin());
     net->useHeading = weights.size() > Policy::size;
-    net->accumulate = full;
+    if (tagged)
+        net->headingMode = tag == 2.f ? Heading::Mode::Bounded : Heading::Mode::Full;
     if (net->useHeading)
         std::copy_n(weights.data() + Policy::size, Policy::hidden, net->headingWeights.begin());
     for (py::ssize_t i = 0; i < weights.size(); ++i)
@@ -239,9 +242,11 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
     return py::make_tuple(Json(reports).dump(), batch, timings);
 }
 
-Array headingSeries(const Array &x, int hz, bool full) {
+Array headingSeries(const Array &x, int hz, bool full, bool bounded) {
     require(x.ndim() == 2 && x.shape(1) == count, "invalid heading input");
-    Heading integral(hz, full);
+    Heading integral(hz, bounded ? Heading::Mode::Bounded
+                         : full  ? Heading::Mode::Full
+                                 : Heading::Mode::Leaky);
     Array result(x.shape(0));
     for (py::ssize_t i = 0; i < x.shape(0); ++i)
         result.mutable_data()[i] = integral.step(x.data()[i * count + Heading::index]);
@@ -277,7 +282,8 @@ void bindStudent(py::module_ &m) {
         py::make_tuple(count, channels, frames, stride, Policy::hidden, Policy::size);
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
-    m.def("student_heading", &headingSeries, py::arg("x"), py::arg("hz"), py::arg("full") = false);
+    m.def("student_heading", &headingSeries, py::arg("x"), py::arg("hz"), py::arg("full") = false,
+          py::arg("bounded") = false);
     m.def("student_shadow", &audited, py::arg("root"), py::arg("cases"), py::arg("weights"),
           py::arg("jobs"), py::arg("enabled"), py::arg("record"), py::arg("stand"), py::arg("replay"),
           py::arg("switches"), py::arg("masks") = std::vector<int>{});

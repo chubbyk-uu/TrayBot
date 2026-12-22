@@ -326,7 +326,7 @@ V3 尝试用一个小网络修正 V2.1 的四路力矩。第二轮消除了直�
 | 1 · [PROMPT.md](PROMPT.md) | 本地 Codex 执行任务，含优先级和验收要求 |
 | 2 · [TrayBot-Design.md](TrayBot-Design.md) | 机械装配、动力学、红外光幕、控制律、M0～M5 验收 |
 | 3 · [Runtime.md](Runtime.md) | 构建、线程、时序、接口、性能测量和命令行 |
-| 4 · [Roadmap.md](Roadmap.md) | V1 接口、V2 线性 MPC 与 V3 残差 PPO 实验设计。端到端控制尚未启动 |
+| 4 · [Roadmap.md](Roadmap.md) | V1 接口、V2 线性 MPC 与 V3 残差 PPO 实验设计。端到端进展见 [V4 方案](docs/V4-Plan.md) |
 | [reference/control.hpp](reference/control.hpp) · [reference/smoke.cpp](reference/smoke.cpp) | 可独立编译的 C++20 接口样例和测试，不含控制律 |
 | [traybot.json](traybot.json) · [boxes_mm.json](boxes_mm.json) · [hardware.json](hardware.json) | 参数源与车型配置，机械图纸和配置保留 TB01-B 版本号 |
 | [layout.png](layout.png) · [gimbal.png](gimbal.png) · [TrayBot-Axes.gif](TrayBot-Axes.gif) | 总图、云台图与非比例运动示意，另附 SVG |

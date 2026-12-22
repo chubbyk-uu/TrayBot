@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2.5-F 航向积分保护
+
+F1 新副本把航向累计量限于网络可见的 ±1 rad，权重标记 2。旧标记 1、漏积分和无航向模型均保留。实跑 `python rl/check_heading.py --out "$z/bounded" > "$z/bounded.log" 2>&1`，`z=run/e25f-5emIB8rk`。D250、200 Hz、三颗种子和两档步长，288 组开发路测和 6 组站立，[940,800 拍](reference/rl-e25f/bounded.tsv)输入输出和全部评分一致。合成角速度误差测试覆盖四次换向和复位，反向后一个决策周期退出饱和。下一步连续多次跑 S 弯，不复位，检查累计误差。
+
+重建 build 和 build-rl，`ctest --test-dir build --output-on-failure` 118/118，`ctest --test-dir build-rl --output-on-failure` 128/128，Python 53/53、接口自测通过。三颗带保护模型 C++ 与 PyTorch 输出差异最大 5.37×10⁻⁷。另用 24 场训练和 24 场验证，`python rl/bc.py --bounded --data "$z/small" --out "$z/small-bc" --epochs 2 --hz 200` 跑通导出、监督评估和原生推理。两轮短训只检查接口，数据核对哈希后已清理。
+
 ## 2026-12-22 · E2.5-F 复核航向和跟速
 
 同一组 D250、200 Hz、三颗种子和两档步长。对 F0、F1 实跑 `python rl/check_f1.py --out "$z/controls" > "$z/tracking.log" 2>&1`，`z=run/e25f-5emIB8rk`。576 次与归档评分一致，[航向累计量](reference/rl-e25f/tracking.tsv)均低于 1 rad。F1 正常步长 21 次失分全部以欠速为主，5～5.8 秒速度 MAE 为 0.1989 m/s。0.5 ms 的日志缺少每毫秒的第二步，半步长只用原生评分。下一步单独验证持续同向偏差后的航向积分退饱和。
