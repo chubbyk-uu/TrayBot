@@ -4,6 +4,8 @@ import unittest
 import numpy as np
 import torch
 
+from benchmark_student import replay, scenarios, tape
+from jitter import measure
 from student import CAPS, CHANNELS, FRAMES, HISTORY, INPUTS, SIZE, STRIDE_MS, Student, native, sample
 
 CASE = dict(kind="flat", speed=1.2, seed=940001)
@@ -77,6 +79,44 @@ class TestStudent(unittest.TestCase):
         want = batch[:, 0, -4:].copy()
         batch.fill(np.nan)
         np.testing.assert_array_equal(native.student_infer(self.weights, saved), want)
+
+    def test_timing_replay(self):
+        cases = scenarios()[:1]
+        requests, expected = tape(cases, 1)
+        for hz in (200, 250):
+            x, timing = replay(cases, requests, expected, 1, hz, self.weights, latency=True)
+            self.assertEqual(x.shape, (1, 16*hz, INPUTS+4))
+            self.assertEqual(timing.shape, (16000, 2))
+            self.assertTrue(np.isfinite(timing).all())
+            self.assertTrue(np.all(timing[:, 0] >= 0))
+            self.assertTrue(x[0, :, INPUTS:].any())
+            self.assertGreater(abs(x[0, :, HISTORY-CHANNELS+3]).max(), .1)
+        with self.assertRaises(RuntimeError):
+            replay(cases, requests[:, :-1].copy(), expected, 1, 200, self.weights)
+
+    def test_jitter_spectrum(self):
+        cols = {}
+        width = 0
+        for name, size in (("t", 1), ("body", 3), ("tray", 3), ("ball_truth", 2),
+                           ("body_gyro", 3), ("tray_gyro", 3), ("rates", 4),
+                           ("applied", 4), ("previous", 4)):
+            cols[name] = slice(width, width+size)
+            width += size
+        data = np.zeros((1000, width))
+        ticks = np.arange(1000)
+        data[:, 0] = 1000*ticks
+        for name in ("body", "tray"):
+            data[:, cols[name].start] = 2000*(ticks//2)
+        sine = np.sin(2*np.pi*80*ticks/1000)
+        data[:, cols["applied"].start] = 1+sine
+        data[:, cols["rates"].start] = 2
+        data[:, cols["previous"]] = np.roll(data[:, cols["applied"]], 1, axis=0)
+        r, power = measure(data, cols, 0)
+        self.assertEqual(r["left_peak_hz"], 80)
+        self.assertAlmostEqual(r["left_hf"], np.sqrt(.5), places=5)
+        self.assertAlmostEqual(r["left_ac"], np.sqrt(.5))
+        self.assertAlmostEqual(r["positive_J"], 2)
+        self.assertEqual(power.shape, (501, 5))
 
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):

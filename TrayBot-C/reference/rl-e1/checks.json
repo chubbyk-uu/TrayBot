@@ -1,0 +1,584 @@
+{
+  "jobs": 24,
+  "seed": 940000,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "torch": "2.16.0+cu132",
+  "cases": [
+    {
+      "id": "timing/0",
+      "spec": {
+        "seed": 940100,
+        "speed": 0.95,
+        "kind": "flat",
+        "maneuver": "turn",
+        "yaw": 0.4
+      }
+    },
+    {
+      "id": "timing/1",
+      "spec": {
+        "seed": 940101,
+        "speed": 0.95,
+        "kind": "step",
+        "side": "left",
+        "mm": 14,
+        "length": 0.28
+      }
+    },
+    {
+      "id": "timing/2",
+      "spec": {
+        "seed": 940102,
+        "speed": 0.95,
+        "kind": "downhill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/3",
+      "spec": {
+        "seed": 940103,
+        "speed": 0.95,
+        "kind": "uphill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/4",
+      "spec": {
+        "seed": 940104,
+        "speed": 0.95,
+        "kind": "rough",
+        "mm": 13,
+        "length": 5.0,
+        "drop": 0.04,
+        "jitter_us": 1200
+      }
+    },
+    {
+      "id": "timing/5",
+      "spec": {
+        "seed": 940105,
+        "speed": 0.95,
+        "kind": "route",
+        "grade": 8,
+        "length": 5.0,
+        "mm": 10
+      }
+    },
+    {
+      "id": "timing/6",
+      "spec": {
+        "seed": 940106,
+        "speed": 1.08,
+        "kind": "flat",
+        "maneuver": "turn",
+        "yaw": -0.4
+      }
+    },
+    {
+      "id": "timing/7",
+      "spec": {
+        "seed": 940107,
+        "speed": 1.08,
+        "kind": "step",
+        "side": "right",
+        "mm": 14,
+        "length": 0.28
+      }
+    },
+    {
+      "id": "timing/8",
+      "spec": {
+        "seed": 940108,
+        "speed": 1.08,
+        "kind": "downhill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/9",
+      "spec": {
+        "seed": 940109,
+        "speed": 1.08,
+        "kind": "uphill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/10",
+      "spec": {
+        "seed": 940110,
+        "speed": 1.08,
+        "kind": "rough",
+        "mm": 13,
+        "length": 5.0,
+        "drop": 0.04,
+        "jitter_us": 1200
+      }
+    },
+    {
+      "id": "timing/11",
+      "spec": {
+        "seed": 940111,
+        "speed": 1.08,
+        "kind": "route",
+        "grade": 8,
+        "length": 5.0,
+        "mm": 10
+      }
+    },
+    {
+      "id": "timing/12",
+      "spec": {
+        "seed": 940112,
+        "speed": 1.21,
+        "kind": "flat",
+        "maneuver": "turn",
+        "yaw": 0.4
+      }
+    },
+    {
+      "id": "timing/13",
+      "spec": {
+        "seed": 940113,
+        "speed": 1.21,
+        "kind": "step",
+        "side": "both",
+        "mm": 14,
+        "length": 0.28
+      }
+    },
+    {
+      "id": "timing/14",
+      "spec": {
+        "seed": 940114,
+        "speed": 1.21,
+        "kind": "downhill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/15",
+      "spec": {
+        "seed": 940115,
+        "speed": 1.21,
+        "kind": "uphill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/16",
+      "spec": {
+        "seed": 940116,
+        "speed": 1.21,
+        "kind": "rough",
+        "mm": 13,
+        "length": 5.0,
+        "drop": 0.04,
+        "jitter_us": 1200
+      }
+    },
+    {
+      "id": "timing/17",
+      "spec": {
+        "seed": 940117,
+        "speed": 1.21,
+        "kind": "route",
+        "grade": 8,
+        "length": 5.0,
+        "mm": 10
+      }
+    },
+    {
+      "id": "timing/18",
+      "spec": {
+        "seed": 940118,
+        "speed": 1.3399999999999999,
+        "kind": "flat",
+        "maneuver": "turn",
+        "yaw": -0.4
+      }
+    },
+    {
+      "id": "timing/19",
+      "spec": {
+        "seed": 940119,
+        "speed": 1.3399999999999999,
+        "kind": "step",
+        "side": "left",
+        "mm": 14,
+        "length": 0.28
+      }
+    },
+    {
+      "id": "timing/20",
+      "spec": {
+        "seed": 940120,
+        "speed": 1.3399999999999999,
+        "kind": "downhill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/21",
+      "spec": {
+        "seed": 940121,
+        "speed": 1.3399999999999999,
+        "kind": "uphill",
+        "grade": 9,
+        "length": 5.0
+      }
+    },
+    {
+      "id": "timing/22",
+      "spec": {
+        "seed": 940122,
+        "speed": 1.3399999999999999,
+        "kind": "rough",
+        "mm": 13,
+        "length": 5.0,
+        "drop": 0.04,
+        "jitter_us": 1200
+      }
+    },
+    {
+      "id": "timing/23",
+      "spec": {
+        "seed": 940123,
+        "speed": 1.3399999999999999,
+        "kind": "route",
+        "grade": 8,
+        "length": 5.0,
+        "mm": 10
+      }
+    }
+  ],
+  "agreement": [
+    {
+      "hz": 200,
+      "ema": false,
+      "n": 249,
+      "error": 1.1920928955078125e-07,
+      "end": [
+        "tilt",
+        "tilt"
+      ],
+      "durations": [
+        0.585,
+        0.6579999999999999
+      ]
+    },
+    {
+      "hz": 200,
+      "ema": true,
+      "n": 249,
+      "error": 1.043081283569336e-07,
+      "end": [
+        "tilt",
+        "tilt"
+      ],
+      "durations": [
+        0.584,
+        0.6569999999999999
+      ]
+    },
+    {
+      "hz": 250,
+      "ema": false,
+      "n": 270,
+      "error": 1.1920928955078125e-07,
+      "end": [
+        "tilt",
+        "tilt"
+      ],
+      "durations": [
+        0.505,
+        0.57
+      ]
+    },
+    {
+      "hz": 250,
+      "ema": true,
+      "n": 270,
+      "error": 1.1920928955078125e-07,
+      "end": [
+        "tilt",
+        "tilt"
+      ],
+      "durations": [
+        0.505,
+        0.571
+      ]
+    },
+    {
+      "hz": 500,
+      "ema": false,
+      "n": 543,
+      "error": 1.1920928955078125e-07,
+      "end": [
+        "tilt",
+        "tilt"
+      ],
+      "durations": [
+        0.509,
+        0.575
+      ]
+    },
+    {
+      "hz": 500,
+      "ema": true,
+      "n": 543,
+      "error": 1.043081283569336e-07,
+      "end": [
+        "tilt",
+        "tilt"
+      ],
+      "durations": [
+        0.509,
+        0.575
+      ]
+    }
+  ],
+  "latency_us": [
+    {
+      "hz": 200,
+      "error": 9.592622518539429e-08,
+      "infer": [
+        4.598,
+        5.233319999999992
+      ],
+      "decision": [
+        4.924,
+        8.62679999999998
+      ],
+      "cycle": [
+        5.541,
+        9.509519999999988
+      ]
+    },
+    {
+      "hz": 250,
+      "error": 7.450580596923828e-08,
+      "infer": [
+        4.581,
+        6.010029999999987
+      ],
+      "decision": [
+        4.885,
+        8.239529999999998
+      ],
+      "cycle": [
+        5.369000000000001,
+        8.920139999999996
+      ]
+    },
+    {
+      "hz": 500,
+      "error": 7.450580596923828e-08,
+      "infer": [
+        4.574,
+        5.430660000000014
+      ],
+      "decision": [
+        4.837,
+        7.022050000000023
+      ],
+      "cycle": [
+        5.001,
+        7.350040000000002
+      ]
+    }
+  ],
+  "standalone": {
+    "times": [
+      {
+        "hz": 200,
+        "repeat": 0,
+        "seconds": 0.4290293040000961,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 0,
+        "seconds": 0.44508111300001474,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 1,
+        "seconds": 0.4464831350001077,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 1,
+        "seconds": 0.43814921800003503,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 2,
+        "seconds": 0.4645176540000193,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 2,
+        "seconds": 0.46000382800002626,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 3,
+        "seconds": 0.46041141699993204,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 3,
+        "seconds": 0.49070910399996137,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 4,
+        "seconds": 0.4638672260000476,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 4,
+        "seconds": 0.45073244900004283,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 5,
+        "seconds": 0.439171258999977,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 5,
+        "seconds": 0.4489045969999097,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 6,
+        "seconds": 0.44942308999998204,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 6,
+        "seconds": 0.4548379949999344,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 250,
+        "repeat": 7,
+        "seconds": 0.4504518470000676,
+        "steps": 26426,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      },
+      {
+        "hz": 200,
+        "repeat": 7,
+        "seconds": 0.45497154400004547,
+        "steps": 21143,
+        "sim_s": 105.68799999999999,
+        "early": 24
+      }
+    ],
+    "end": [
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim",
+      "rim"
+    ],
+    "duration_s": [
+      4.843999999999999,
+      4.914,
+      4.843999999999999,
+      4.843999999999999,
+      4.914,
+      4.909,
+      4.843999999999999,
+      4.914,
+      4.843999999999999,
+      4.843999999999999,
+      4.914,
+      4.8999999999999995,
+      4.843999999999999,
+      4.843999999999999,
+      4.843999999999999,
+      4.843999999999999,
+      4.914,
+      4.8999999999999995,
+      4.843999999999999,
+      1.148,
+      4.843999999999999,
+      4.843999999999999,
+      1.148,
+      1.141
+    ]
+  }
+}

@@ -76,6 +76,71 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
     return py::make_tuple(Json(reports).dump(), batch, log);
 }
 
+// Timing fixture only. Replay a fixed 1 kHz input to the plant while the student
+// observes and computes shadow actions. Never return a driving score for this path.
+using Tape = py::array_t<double, py::array::c_style>;
+py::tuple profile(const std::string &root, const std::string &cases, const Array &weights,
+                  const Tape &requests, int jobs, int hz, bool latency) {
+    auto specs = Json::parse(cases);
+    int n = int(specs.size());
+    require(specs.is_array() && n > 0 && n <= 48 && jobs >= 1 && jobs <= 48, "invalid timing batch");
+    require(hz == 200 || hz == 250 || hz == 500, "invalid timing frequency");
+    require(requests.ndim() == 3 && requests.shape(0) == n && requests.shape(1) == 16000 &&
+                requests.shape(2) == 4,
+            "expected 16000 motor requests per case");
+    require(!latency || (n == 1 && jobs == 1), "latency requires one thread and one case");
+    auto policy = load(weights);
+    const int length = 16 * hz;
+    Array batch({n, length, count + 4});
+    auto *data = batch.mutable_data();
+    Tape timings({latency ? 16000 : 0, 2});
+    auto *times = timings.mutable_data();
+    auto *tape = requests.data();
+    auto reports = parallelTrials(root, specs, jobs, [&](const Trial &trial, int index) {
+        const auto &d = trial.design;
+        auto p = d.controllerParams();
+        p.enhanced = true;
+        require(p.rate.dt == 1000 && trial.sc.duration == 16000000, "timing requires 16 s at 1 ms");
+        Model model(d, Fixture::Free);
+        Environment env(model, false, PhysicsStep::ReuseForward);
+        Evaluation score(p, trial.sc);
+        score.road.emplace().road = Road::load(d.config.at("road"));
+        env.sink = &score;
+        Driver driver(*policy, p, d.mode == "linear_density", true, hz);
+        env.reset(p, trial.sc);
+        auto *dest = data + index * length * (count + 4);
+        auto *src = tape + index * 16000 * 4;
+        for (int i = 0; i < 16000; ++i, src += 4) {
+            if (env.end != End::None)
+                throw std::runtime_error("timing replay terminated early");
+            const auto &o = env.observation();
+            auto start = latency ? Clock::now() : Clock::time_point{};
+            driver.update(o);
+            if (latency) {
+                times[i * 2] = micros(start, Clock::now());
+                times[i * 2 + 1] = 0.;
+            }
+            if (driver.due(o.now_us)) {
+                if (latency) {
+                    start = Clock::now();
+                    auto action = policy->action(driver.input);
+                    times[i * 2 + 1] = micros(start, Clock::now());
+                    if (action != driver.action)
+                        throw std::runtime_error("inconsistent inference");
+                }
+                dest = std::copy(driver.input.begin(), driver.input.end(), dest);
+                dest = std::copy(driver.action.begin(), driver.action.end(), dest);
+            }
+            env.step({src[0], src[1], src[2], src[3]}, 1);
+        }
+        require(env.end == End::Time, "invalid timing replay");
+        auto metrics = score.metrics(env);
+        return Json::array({metrics.at("ball_rms_mm"), metrics.at("speed_mae"), metrics.at("yaw_mae"),
+                            metrics.at("stop_mae"), metrics.at("max_tilt_deg")});
+    });
+    return py::make_tuple(Json(reports).dump(), batch, timings);
+}
+
 Array infer(const Array &weights, const Array &inputs) {
     auto net = load(weights);
     require(inputs.ndim() == 2 && inputs.shape(1) == count, "invalid student inputs");
@@ -101,6 +166,7 @@ void bindStudent(py::module_ &m) {
     m.attr("student_reflection") = student::reflect(positions);
     m.attr("student_sizes") =
         py::make_tuple(count, channels, frames, stride, Policy::hidden, Policy::size);
+    m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
     m.def("student_sample", &sample, py::arg("root"), py::arg("cases"), py::arg("weights"),
           py::arg("jobs"), py::arg("hz"), py::arg("ema") = true, py::arg("trace") = false,

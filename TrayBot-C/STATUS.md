@@ -1,5 +1,26 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E1 完成，E2 优先试 250 Hz
+
+[独立推理与计时报告](docs/V4-E1.md)和[逐批数据](reference/rl-e1/)已归档。D250 的 24 条计时轨迹（940100～940123）每批推进 384 仿真秒。8 轮交替测量，200 Hz 用 1.529 秒，250 Hz 用 1.552 秒，中位数差 1.49%，低于 15% 参考线。250 Hz 单次推理 P99 为 6.01 µs，含全部历史更新的周期累计 P99 为 8.92 µs。
+
+计时回放使用教师请求驱动仿真，学生计算动作，GPU 用合成目标更新一次整批，不保留权重。另做的独立零输出对照每档 24 场都碰框，逐场终止时刻和评分相同。E2 尚未训练，不能据此判断控制优劣。V2.1 的 30 个抖动窗口已归档。原生 CTest 118/118、采样版 126/126、Python 工具 53/53 通过。
+
+本次目录为 `run/e1-13HhtUHh/`。在 `traybot` 环境构建后，按以下命令从新目录复测。
+
+~~~bash
+unset LD_LIBRARY_PATH
+export PYTHONPATH="$PWD/build-rl" PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p run
+z=$(mktemp -d run/e1-XXXXXXXX)
+ctest --test-dir build-rl -R Student --output-on-failure > "$z/student.log" 2>&1
+python rl/jitter.py --out "$z/jitter" > "$z/jitter.log" 2>&1
+cmp reference/rl-e1/jitter.tsv "$z/jitter/jitter.tsv"
+python rl/benchmark_student.py --jobs 24 --repeats 8 --out "$z/final" > "$z/final.log" 2>&1
+~~~
+
+下一步按 [E2 方案](docs/V4-Plan.md)抽新训练种子，先验证观测与限幅后、滞后前的教师标签对齐，再小规模对照 250 和 200 Hz。计时组、开发组、公开和留出清单均不参与训练。
+
 ## 2026-12-22 · E1 独立学生接口
 
 学生使用 284 维输入、两层各 128 单元，直接输出四路力矩。历史覆盖 20 ms，另可启用 50/300 ms EMA。推理路径没有教师、地形真值和 Critic 输入。运行 `ctest --test-dir build-rl -R Student --output-on-failure` 可复核时钟、光幕缺测、镜像、保持、复位、步长减半、回放和分配。测试最初遗漏模拟时钟，分配测试还错误地加载了粗糙路，改用 1 ms 时钟和完整的平地转弯记录后通过。200、250、500 Hz 每档预热后连续回放 16,000 拍，推理零堆分配。原生 CTest 118/118、采样版 126/126、工具测试 53/53。
