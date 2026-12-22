@@ -88,7 +88,9 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                 "V4-DAgger needs D250 drive with 8/4 Nm limits");
     bool useMpc = (opts.controller == "mpc" || opts.controller == "mpc21") && sc.stage != Stage::M1 &&
                   sc.mode == Mode::ClosedLoop;
-    p.enhanced = useMpc && opts.controller == "mpc21";
+    // The student learned from the IMU-compensated optical filter in E6.
+    // Keep the same estimator in drive mode without instantiating an MPC.
+    p.enhanced = (useMpc && opts.controller == "mpc21") || (dagger && !opts.legacyDaggerEstimator);
     p.impactFeedback = opts.impactFeedback;
     p.configureStudy(opts.study);
     p.rollingYaw = opts.rollingYaw;
@@ -172,6 +174,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     if (dagger) {
         meta["trial"]["actor_sha256"] = DAggerDrive::sha;
         meta["trial"]["actor_hz"] = 200;
+        if (p.enhanced)
+            meta["trial"]["ball_estimator"] = "imu_compensated";
         meta["trial"]["command_profile"] = "jerk_limited";
     }
     {

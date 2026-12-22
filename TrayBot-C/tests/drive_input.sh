@@ -47,6 +47,7 @@ t_us,wall_us,action,forward,yaw,rate
 INPUT
 "$exe" drive --headless --inputs "$root" --controller dagger --duration-s 16 --out "$root/dagger"
 grep -q '"controller": "dagger"' "$root/dagger/manifest.json"
+grep -q '"ball_estimator": "imu_compensated"' "$root/dagger/manifest.json"
 grep -q '"actor_hz": 200' "$root/dagger/manifest.json"
 grep -q '"end": "time"' "$root/dagger/metrics.json"
 awk -F, 'NR>1 {
@@ -56,3 +57,9 @@ awk -F, 'NR>1 {
 } END {if (!moving) exit 1}' "$root/dagger/telemetry.csv"
 "$exe" replay --verify --run "$root/dagger" --out "$root/dagger-verify"
 cmp "$root/dagger/replay.bin" "$root/dagger-verify/rerun/replay.bin"
+# Regression from the original stick recording. A mismatched ball estimator
+# produces a large oscillation even though the simulator reaches the time limit.
+"$exe" drive --headless --controller dagger --terrain arena --inputs reference/drive-dagger \
+    --duration-s 60 --out "$root/stick"
+grep -q '"end": "time"' "$root/stick/metrics.json"
+awk '/"ball_peak_mm":/ {ok=($2+0>0 && $2+0<20)} END {exit !ok}' "$root/stick/metrics.json"

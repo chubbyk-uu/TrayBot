@@ -128,6 +128,12 @@ Json replay(const Options &o) {
         const int sensors = meta.at("trial").value("sensor_version", 1);
         require(sensors == 1 || sensors == 2, "unknown sensor version");
         opts.legacySensors = sensors == 1;
+        if (controller == "dagger") {
+            const auto &trial = meta.at("trial");
+            opts.legacyDaggerEstimator = !trial.contains("ball_estimator");
+            require(opts.legacyDaggerEstimator || trial.at("ball_estimator") == "imu_compensated",
+                    "unknown DAgger ball estimator");
+        }
         auto study = meta.at("trial").value("control_study", "default");
         auto choice = std::find(std::begin(studyNames), std::end(studyNames), study);
         require(choice != std::end(studyNames), "unknown control study");

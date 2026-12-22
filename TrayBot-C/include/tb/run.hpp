@@ -47,6 +47,7 @@ struct Options {
     bool native = false, capture = false, showAxes = false, verify = false;
     std::string stabilization = "recovery";
     bool perturb = false, observeTilt = false, legacySensors = false;
+    bool legacyDaggerEstimator{}; // Only for replaying pre-alignment drive logs.
     bool rollingYaw{}, scaledLoad{};
     ControlStudy study{};
     ImpactFeedback impactFeedback = ImpactFeedback::Off;

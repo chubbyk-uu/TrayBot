@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 修复 DAgger 驾驶入口的球状态估计并兼容旧回放
+
+D250 标准档 60 秒 Xbox 指令不变，V4-DAgger 仍用 1249002。只恢复训练期光幕与托盘 IMU 融合，1 ms 球距峰值 190.27 → 12.86 mm，0.5 ms 为 161.43 → 12.36 mm。去掉原指令整形则为 104.18 mm。V2.1 和 V4 原有指令整形均保留。[诊断和复测命令](docs/ManualSuite.md)。run/manual-u9QxV4C4 中 legacy 与 fixed 均通过 replay --verify 和 replay.bin 字节比较。
+
+build、build-ui、build-rl 重建后 CTest 分别通过 118、122、131 项。build-ui/traybot drive --controller dagger --terrain arena --input gamepad --duration-s 15 --speed 1 在 RTX 5080 上平均 60.05 FPS，最低连续一秒 59 FPS，实时倍率 1.0000。实时窗口摇杆全程中位，动态核对用既有实录。下一步核对运动档及长测。
+
 ## 2026-12-22 · 冻结连续驾驶回归清单并验证指令与影子教师隔离
 
 D250 手柄旧基线用 python rl/drive_compare.py $z/base 复跑，65 行与 reference/drive-dagger/policies.tsv 相同。新增 [manual-1](docs/ManualSuite.md) 共 24 场，两份手柄输入、倒车、反复变速换向、128 秒驾驶和驻车，合成种子从 81000000 起。1 ms 和 0.5 ms 均不改执行时钟或原始指令。复现目录 run/manual-u9QxV4C4。
