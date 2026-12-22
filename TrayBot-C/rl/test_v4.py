@@ -138,6 +138,30 @@ class TestOnline(unittest.TestCase):
             loss=surrogate(a,x,y,y,std,torch.zeros(1),1.,mse=True)
             torch.testing.assert_close(loss,phys.square().mean())
 
+    def test_dual(self):
+        from critic_b import Dual
+        from reward_b import GAMMA as task_gamma,RISK,advantage,split_rewards
+        from pool_b import course as cases_b
+        m=Dual()
+        x=torch.randn(3,OBS+PRIV)
+        torch.testing.assert_close(m(x),m(m.reflect(x)))
+        r=np.array([[0.,0.],[-.1,-50.]])
+        v=np.array([[.1,.2],[.3,.4],[.5,.6]])
+        for cut in (False,True):
+            a,t=advantage(r,v,cut,1.)
+            g=np.array([task_gamma,RISK])
+            final=r[-1]+g*v[-1]*cut
+            np.testing.assert_allclose(t[-1],final,atol=1e-5)
+            np.testing.assert_allclose(t[0],final*g,atol=1e-5)
+            np.testing.assert_allclose(a,(t-v[:-1]).sum(1),atol=1e-5)
+        b=self.simulate(ends=[1500,1500])
+        rb=split_rewards(b)
+        self.assertTrue(np.all(rb[...,1]==0))
+        for batch,ends in cases_b("btrain",400):
+            self.assertEqual(len(batch),20)
+            self.assertEqual(ends.count(3200),12)
+            self.assertTrue(all(r["spec"]["kind"]!="flat" or "challenge" in r["spec"] for r in batch[4:]))
+
     def test_boundary(self):
         r=np.array([1.,2.])
         v=np.array([.3,.5,4.])

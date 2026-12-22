@@ -15,7 +15,8 @@ VERSION = "bc-1"
 STATUS = ("off", "waiting", "solved", "missing", "timeout", "infeasible", "invalid", "stale")
 SEEDS = {"pilot": 1240000, "train": 1250000, "valid": 1260000, "dagger1": 1270000,
          "dagger2": 1280000, "stand2": 1290000, "dagger3": 1300000,
-         "value": 1310000, "valuecheck": 1320000, "ppo": 1330000}
+         "value": 1310000, "valuecheck": 1320000, "ppo": 1330000,
+         "bvalue": 1510000, "bcheck": 1520000, "btrain": 1570000, "bextra": 1560000}
 KINDS = ("straight", "turn", "turn", "brake", "slalom", "straight", "turn", "slalom",
          "step", "groove", "pit", "step", "groove", "pit", "uphill", "downhill",
          "rough", "route", "wave", "route", "push", "push", "turn", "straight")

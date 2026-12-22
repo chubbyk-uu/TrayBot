@@ -12,7 +12,8 @@ from returns_v4 import discount, end_bonus, rewards as old_rewards
 from student import CHANNELS, HISTORY, ROOT, native
 from v4 import Batch, baseline
 
-GAMMA = .99975
+GAMMA = 0.99975
+RISK = 0.995
 
 
 def rewards(b):
@@ -115,3 +116,26 @@ if __name__ == "__main__":
     if not new_run_target(a.out):
         ap.error("需要 run/ 下的新目录")
     run(a.out)
+
+
+def split_rewards(b):
+    """完成奖保留在任务通道，失败扣分只进风险通道。"""
+    task = rewards(b)
+    risk = np.zeros_like(task)
+    for i, row in enumerate(b.rows):
+        if row["end"] not in ("running", "time"):
+            risk[i, row["decisions"] - 1] = end_bonus(row)
+    return np.stack((task - risk, risk), axis=-1)
+
+
+def advantage(r, v, cut, lam=0.99):
+    if v.shape != (len(r) + 1, 2) or r.shape[1:] != (2,):
+        raise ValueError("价值与奖励通道不一致")
+    channels = []
+    for i, gamma in enumerate((GAMMA, RISK)):
+        error = r[:, i] + gamma * v[1:, i] - v[:-1, i]
+        if not cut:
+            error[-1] = r[-1, i] - v[-2, i]
+        channels.append(discount(error, gamma * lam))
+    a = np.stack(channels, axis=-1)
+    return a.sum(-1), v[:-1] + a
