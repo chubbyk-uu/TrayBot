@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-B 归档公开组六方成绩与同频、纯 BC 和三种子对照
+
+在 $z 运行 python rl/e6_run.py public --out "$z/public" 和 python rl/e6_report.py public --source "$z/public" --out "$z/pub"。D250、1 ms、原清单和评分窗口。10 组各跑 352 场。V1、V2、V2.1、V3-D 与归档逐字节一致，逐拍指标和原生评分吻合，Python 53 项通过。六方常规均 154/156，挑战依次 132、128、134、137、138、134 /156，边界 28、27、26、26、24、24 /40。PPO 在挑战组相对主学生丢 4 场，未救回。详见 reference/rl-e6/public。下一步 python rl/e6_run.py half --source "$z/public" --out "$z/half"，对照三方得失涉及的全部 15 场与 16 条标准混合路。
+
 ## 2026-12-22 · E6-A 校验六方同场入口和冻结权重
 
 在 run/e6-Km6dm4UF（下文记为 $z）用 python rl/eval_v4.py --run reference/rl-e4b --e4b 400 --out "$z/base" 复现原开发表。python tools/course.py --controller mpc21 --exe build/traybot --jobs 16 --tmp "$z/tmp" --out "$z/cli" 后运行 python rl/e6.py --out "$z/check" --cli "$z/cli/cases.tsv"。D250、8/4 N·m、1 ms，352 场与 CLI、V2.1 旧表逐字节一致，四组各 48 场开发记录匹配。核验字段、种子 1249001～3 等模型校验值见 reference/rl-e6。原生与训练桥 CTest 118/118、129/129，接口自测与 53 个 Python 测试通过。下一步用 python rl/e6_run.py public --out "$z/public" 重跑公开组，留出组未启用。
