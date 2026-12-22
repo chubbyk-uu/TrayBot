@@ -19,13 +19,15 @@ def motion_stats(t):
     return dict(mm=1000 * np.mean(t[:, 24] ** 2) ** 0.5, **high_band(t[:, 16:20]))
 
 
-def inspect(path, name, step, half, base, out):
+def inspect(path, name, step, half, base, out, compare=None):
     w = load(path)
     rng = np.random.default_rng(0)
     tag = dict(model=name, step=step, half=half)
     plan = [dict(c, spec=dict(c["spec"], half=half)) for c in load_plan()]
     b = roll([dict(STAND, spec=dict(STAND["spec"], half=half))], w, rng, 0, record=True, stand=True)
     stand = b.rows[0]
+    if compare:
+        compare(tag, STAND, b, 0)
     cases, phases = [], []
     if stand["end"] == "time":
         phases.append(dict(**tag, id="stand", phase="stand", **motion_stats(b.trace[0, 12000:])))
@@ -41,6 +43,8 @@ def inspect(path, name, step, half, base, out):
                 for field in ("ball_rms_mm", "ball_peak_mm", "speed_mae", "yaw_mae", "stop_mae"):
                     if r[field] != float(old[field]):
                         raise ValueError("冻结权重结果不符")
+            if compare:
+                compare(tag, c, b, j)
             road = r["road"]
             entry = road["entry_s"]
             n = round(r["duration_s"] * 1000)
@@ -132,28 +136,39 @@ def write(out, key, rows):
     table(out / (key + ".tsv"), [{k: x if x is not None else "NA" for k, x in i.items()} for i in rows])
 
 
-def run(folder, out):
+def run(folder, out, revised_step=None):
     with (FROZEN / "scores.tsv").open() as f:
         base = {
             (i["half"], i["id"]): i for i in csv.DictReader(f, delimiter="\t") if int(i["seed"]) == PRIMARY
         }
     paths = [("dagger", 0, FROZEN / f"bounded-{PRIMARY}.npz")]
-    paths.extend(
-        (name, n, folder / name / f"ppo-{n:04}.npz")
-        for n in range(20, 101, 20)
-        for name in ("free", "anchor")
-    )
+    compare = None
+    if revised_step:
+        from torque_b import Comparison
+
+        compare = Comparison()
+        paths.extend(
+            (name, revised_step, folder / name / f"ppo-{revised_step:04}.npz") for name in ("weak", "medium")
+        )
+    else:
+        paths.extend(
+            (name, n, folder / name / f"ppo-{n:04}.npz")
+            for n in range(20, 101, 20)
+            for name in ("free", "anchor")
+        )
     out.mkdir(parents=True)
     summaries, roads, phases, pairs = [], [], [], []
     for name, n, path in paths:
         for half in (False, True):
-            s, r, p, t = inspect(path, name, n, half, base, out)
+            s, r, p, t = inspect(path, name, n, half, base, out, compare)
             summaries.append(s)
             roads.extend(r)
             phases.extend(p)
             pairs.extend(t)
     for key, rows in [("summary", summaries), ("scores", roads), ("jitter", phases), ("pairs", pairs)]:
         write(out, key, rows)
+    if compare:
+        write(out, "torque", compare.rows)
     keys = ("model", "step")
     response_tables(paths, out, keys)
     write(out, "timing", timing(paths, keys))
@@ -164,7 +179,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--e4b", type=int, choices=[100, 200, 300, 400])
     a = ap.parse_args()
     if not new_run_target(a.out):
         ap.error("需要 run/ 下的新目录")
-    run(a.run, a.out)
+    run(a.run, a.out, a.e4b)

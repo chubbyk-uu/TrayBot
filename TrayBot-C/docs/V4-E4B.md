@@ -66,3 +66,18 @@ done
 python rl/pool_b.py --out "$z/pool" > "$z/pool.log" 2>&1
 python rl/critic_b.py --data "$z/pool" --out "$z/dual1" > "$z/dual1.log" 2>&1
 ~~~
+
+## B4　两种锚定强度
+
+两组各 400 次更新，配对使用新池中相同的 8,000 局、探索噪声和小批次随机流。每次 4 局完整常规任务，另外 16 局随机打乱后 8 局完整、8 局于 7～8 秒截断。完整指计划时长 16 秒，提前终止照实扣分。截断时保留未复位末帧的两个估值。每组 12 个原生线程采集，RTX 5080 顺序更新。Actor 从冻结学生开始，两个 Critic 输出从 B3 开始，均继续更新。
+
+- weak 和 medium 的四路力矩 MSE 系数分别为 0.10、0.75。新旧策略 KL 超过 0.02 回退参数和优化器状态，学习率乘 0.6。接受时 KL 达到 0.01 则停止这一批的策略更新。训练日志中的 anchor_kl 只用于诊断。
+- 对相同前五批数据做试跑。小批次 2,048 时，弱锚定第 5 批学习率已退至 3.5×10⁻⁶。改用 8,192 后两组第 5 批均为 1.188×10⁻⁵，采用后者。每个实验均从预热权重重新开始。
+- 每百批分别关闭探索，复测 1 ms 和 0.5 ms。torque.tsv 的 sent 比较两次独立闭环中相同时刻的实发力矩，包含轨迹变化。same_state 把候选模型当拍可见的观测交给冻结学生，重算限幅前请求，排除状态不同的影响。两者均以冻结学生的入段时刻对齐。bias 为左右轮均值差的有符号时间平均。jitter.tsv 和 nyquist.tsv 继续检查实际频谱和固定输入的局部响应。
+
+~~~bash
+python rl/ppo_v4.py --e4b --updates 400 --out "$z/paired" > "$z/paired.log" 2>&1
+for step in 100 200 300 400; do
+  python rl/eval_v4.py --e4b "$step" --run "$z/paired" --out "$z/test-$step" > "$z/test-$step.log" 2>&1
+done
+~~~

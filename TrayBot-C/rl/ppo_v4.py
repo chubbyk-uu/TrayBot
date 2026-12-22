@@ -61,15 +61,23 @@ def surrogate(action, mean, old, anchor, std, adv, beta, *, mse=False):
 
 
 class Agent:
-    def __init__(self, w, beta):
+    def __init__(self, w, beta, *, revised=False, sigma=SIGMA, seed=SEED):
+        self.revised = revised
+        self.seed = seed
+        self.sigma = sigma
         self.net = actor(w, "cuda")
         self.base = actor(w, "cuda").requires_grad_(False)
-        self.value = restore(ROOT / "reference/rl-e3/A.pt")
+        if revised:
+            from critic_b import restore_dual
+
+            self.value = restore_dual(ROOT / "reference/rl-e4b/A.pt")
+        else:
+            self.value = restore(ROOT / "reference/rl-e3/A.pt")
         self.opt = torch.optim.Adam(self.net.parameters(), lr=5e-5, fused=True)
         self.vopt = torch.optim.Adam(self.value.parameters(), lr=2e-4, fused=True)
-        self.std = torch.tensor(SIGMA, device="cuda")
+        self.std = torch.tensor(sigma, device="cuda")
         self.beta = beta
-        self.gen = torch.Generator(device="cuda").manual_seed(SEED)
+        self.gen = torch.Generator(device="cuda").manual_seed(seed)
         self.w = w
 
     @torch.no_grad()
@@ -79,11 +87,17 @@ class Agent:
         s = torch.from_numpy(b.states[:, :-1][use]).cuda()
         v = torch.cat([self.value(q) for q in s.split(8192)]).cpu().numpy()
         bootstrap = self.value(torch.from_numpy(b.states[np.arange(len(n)), n]).cuda()).cpu().numpy()
-        rw = rewards(b)
+        if self.revised:
+            from reward_b import split_rewards as scoring, advantage
+        else:
+            scoring, advantage = rewards, gae
+        rw = scoring(b)
         a, y = [], []
         pos = 0
         for i, k in enumerate(n):
-            ai, yi = gae(rw[i, :k], np.r_[v[pos : pos + k], bootstrap[i]], b.rows[i]["cut"])
+            ai, yi = advantage(
+                rw[i, :k], np.concatenate((v[pos : pos + k], bootstrap[i : i + 1])), b.rows[i]["cut"]
+            )
             a.append(ai)
             y.append(yi)
             pos += k
@@ -92,7 +106,15 @@ class Agent:
         old = torch.from_numpy(b.mu[use]).cuda()
         action = torch.from_numpy(b.raw[use]).cuda()
         ref = torch.cat([self.base.mean(q[:, :OBS]) for q in s.split(8192)])
-        return s, old, action, ref, (adv - adv.mean()) / (adv.std() + 1e-8), target, float(rw.sum(1).mean())
+        return (
+            s,
+            old,
+            action,
+            ref,
+            (adv - adv.mean()) / (adv.std() + 1e-8),
+            target,
+            float(rw.reshape(len(n), -1).sum(1).mean()),
+        )
 
     @torch.no_grad()
     def divergence(self, s, old, ref):
@@ -109,7 +131,9 @@ class Agent:
         train_actor = True
         losses = []
         for _ in range(3):
-            indices = torch.randperm(len(s), generator=self.gen, device="cuda").split(BATCH)
+            indices = torch.randperm(len(s), generator=self.gen, device="cuda").split(
+                8192 if self.revised else BATCH
+            )
             if train_actor:
                 # Reject an excessive whole-epoch policy change, including Adam moments.
                 backup = copy.deepcopy((self.net.state_dict(), self.opt.state_dict()))
@@ -118,13 +142,20 @@ class Agent:
                     for j in indices:
                         self.opt.zero_grad(set_to_none=True)
                         loss = surrogate(
-                            u[j], self.net.mean(s[j, :OBS]), old[j], ref[j], self.std, a[j], self.beta
+                            u[j],
+                            self.net.mean(s[j, :OBS]),
+                            old[j],
+                            ref[j],
+                            self.std,
+                            a[j],
+                            self.beta,
+                            mse=self.revised,
                         )
                         loss.backward()
                         torch.nn.utils.clip_grad_norm_(self.net.parameters(), 0.5, error_if_nonfinite=True)
                         self.opt.step()
                     trial, k = self.divergence(s, old, ref)
-                    if trial <= 0.015:
+                    if trial <= (0.02 if self.revised else 0.015):
                         accepted += 1
                         old_kl, anchor = trial, k
                         train_actor = trial < 0.01
@@ -132,7 +163,7 @@ class Agent:
                     self.net.load_state_dict(backup[0])
                     self.opt.load_state_dict(copy.deepcopy(backup[1]))
                     retries += 1
-                    lr *= 0.4
+                    lr *= 0.6 if self.revised else 0.4
                 else:
                     train_actor = False
             for j in indices:
@@ -154,8 +185,8 @@ class Agent:
             value_loss=torch.stack(losses).mean().item(),
             steps=len(s),
             reward=reward,
-            n_full=int(b.lengths[:6].sum()),
-            n_short=int(b.lengths[6:].sum()),
+            n_full=int(b.lengths[: 12 if self.revised else 6].sum()),
+            n_short=int(b.lengths[12 if self.revised else 6 :].sum()),
             early=sum(r["end"] not in ("running", "time") for r in b.rows),
             complete=sum(r["end"] == "time" for r in b.rows),
         )
@@ -168,7 +199,7 @@ class Agent:
             ema=True,
             step=step,
             beta=self.beta,
-            sigma=SIGMA,
+            sigma=self.sigma,
         )
         torch.save(
             dict(
@@ -179,22 +210,26 @@ class Agent:
                 opt=self.opt.state_dict(),
                 vopt=self.vopt.state_dict(),
                 gen=self.gen.get_state(),
-                seed=SEED,
-                sigma=SIGMA,
+                seed=self.seed,
+                sigma=self.sigma,
             ),
             path / "last.pt",
         )
 
 
-def save_failure(out, step, name, w, b, i, case, seed):
-    # Regenerate this episode's own exploration stream. Never replay a hand-edited request.
-    eps = np.random.default_rng(seed)
-    if i:
-        eps.standard_normal((i, STEPS, 4), dtype="f")
-    replay = roll([case], w, eps, SIGMA, jobs=1, record=True)
+def save_failure(out, step, name, w, b, i, case, seed, sigma=SIGMA):
     n = b.rows[i]["decisions"]
-    if b.rows[i] != replay.rows[0] or not np.array_equal(b.data[i, :n], replay.data[0, :n]):
-        raise RuntimeError("首个异常复现失败")
+    if b.trace.size:
+        trace = b.trace[i]
+    else:
+        # Regenerate the original exploration stream for a batch without traces.
+        eps = np.random.default_rng(seed)
+        if i:
+            eps.standard_normal((i, STEPS, 4), dtype="f")
+        replay = roll([case], w, eps, sigma, jobs=1, record=True)
+        if b.rows[i] != replay.rows[0] or not np.array_equal(b.data[i, :n], replay.data[0, :n]):
+            raise RuntimeError("首个异常复现失败")
+        trace = replay.trace[0]
     ms = round(1000 * b.rows[i]["duration_s"])
     np.savez_compressed(
         out / name / f"failure-{step:04}-{case['spec']['seed']}.npz",
@@ -205,15 +240,27 @@ def save_failure(out, step, name, w, b, i, case, seed):
         index=i,
         case=json.dumps(case),
         start_ms=max(0, ms - 1500),
-        trace=replay.trace[0, max(0, ms - 1500) : ms],
+        trace=trace[max(0, ms - 1500) : ms],
         data=b.data[i, max(0, n - 300) : n],
     )
 
 
-def run(out, updates):
+def run(out, updates, *, revised=False):
     setup()
     out.mkdir(parents=True)
-    agents = {name: Agent(baseline(), beta) for name, beta in zip(("free", "anchor"), BETA, strict=True)}
+    if revised:
+        from pool_b import course as pool_b, SIGMA as sigma, SEED as seed
+
+        batches_plan = pool_b("btrain", updates)
+        groups = {"weak": 0.10, "medium": 0.75}
+    else:
+        sigma, seed = SIGMA, SEED
+        batches_plan = course()[:updates]
+        groups = dict(zip(("free", "anchor"), BETA, strict=True))
+    agents = {
+        name: Agent(baseline(), beta, revised=revised, sigma=sigma, seed=seed)
+        for name, beta in groups.items()
+    }
     for name in agents:
         (out / name).mkdir()
     with (
@@ -221,12 +268,20 @@ def run(out, updates):
         (out / "updates.jsonl").open("x") as log,
         (out / "cases.jsonl").open("x") as records,
     ):
-        for step, (cases, ends) in enumerate(course()[:updates], 1):
+        for step, (cases, ends) in enumerate(batches_plan, 1):
             start = time.monotonic()
-            noise_seed = SEED + step
+            noise_seed = seed + step
 
             def sample_one(agent, cases=cases, noise_seed=noise_seed, ends=ends):
-                return roll(cases, agent.w, np.random.default_rng(noise_seed), SIGMA, ends=ends, jobs=12)
+                return roll(
+                    cases,
+                    agent.w,
+                    np.random.default_rng(noise_seed),
+                    sigma,
+                    ends=ends,
+                    jobs=12,
+                    record=revised,
+                )
 
             batches = list(pool.map(sample_one, agents.values()))
             elapsed = time.monotonic() - start
@@ -236,7 +291,7 @@ def run(out, updates):
             for (name, agent), b in zip(agents.items(), batches, strict=True):
                 for i, (case, limit, r) in enumerate(zip(cases, ends, b.rows, strict=True)):
                     if r["end"] not in ("time", "running"):
-                        save_failure(out, step, name, agent.w, b, i, case, noise_seed)
+                        save_failure(out, step, name, agent.w, b, i, case, noise_seed, sigma)
                     print(
                         json.dumps(
                             dict(
@@ -274,11 +329,13 @@ def run(out, updates):
                         gpu_update_s=time.monotonic() - tick,
                     )
                 )
-                if step % 20 == 0 or step == updates:
+                if step % (100 if revised else 20) == 0 or step == updates:
                     agent.save(out / name, step)
             for row in results:
                 print(json.dumps(row, allow_nan=False), file=log, flush=True)
             records.flush()
+            if revised and step % 100 == 0:
+                (out / f"ready-{step}").touch()
             del batches, b
     print(updates, "paired updates", torch.cuda.max_memory_allocated() / 2**20, "MiB")
 
@@ -287,7 +344,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--updates", type=int, default=UPDATES)
+    ap.add_argument("--e4b", action="store_true")
     args = ap.parse_args()
-    if not new_run_target(args.out) or not 1 <= args.updates <= UPDATES:
-        ap.error("请在 run/ 下建新目录，更新次数 1～100")
-    run(args.out, args.updates)
+    if not new_run_target(args.out) or not 1 <= args.updates <= (400 if args.e4b else UPDATES):
+        ap.error("请在 run/ 下建新目录，E4 最多 100 次，E4-B 最多 400 次")
+    run(args.out, args.updates, revised=args.e4b)
