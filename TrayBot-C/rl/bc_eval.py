@@ -10,7 +10,7 @@ import numpy as np
 from bc_data import masks
 from bc import chunks
 from e0 import FIELDS, STAND, load_plan, new_run_target, problems
-from student import CAPS, HISTORY, native, sample
+from student import CAPS, HISTORY, SIZE, native, sample
 
 
 def table(path, rows):
@@ -85,6 +85,8 @@ def supervised(path, data, out):
         obs = x[use].copy()
         if not p["ema"]:
             obs[:, HISTORY+6:] = 0
+        if len(p["weights"]) > SIZE:
+            obs = np.column_stack((obs, native.student_heading(x, p["hz"])[use]))
         pred.append(native.student_infer(p["weights"], obs)*CAPS)
         target.append(f["limited"][use])
         t = f["t"][use]*1e-6

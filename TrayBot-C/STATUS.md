@@ -1,5 +1,21 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2.2 航向记忆未改善过槽，保留 E2 原版
+
+D250，200 Hz，60 轮，含恢复段。训练种子 1249001～1249003，开发种子 920100～920147。只增加时间常数 2 秒、限幅 ±0.25 rad 的偏航误差漏积分。原评分不变，1 ms 步长从 108/144 降至 106/144，0.5 ms 从 106/144 降至 104/144。左右单轮过槽两档共 12 次均提前终止，第二颗种子还在左右 S 弯出弯时倾角越界。冻结网络后切断新增通道，过槽仍无完赛。
+
+[实验与复测命令](docs/V4-E22.md)对应 `reference/rl-e22/`。工作目录 `run/e21-Fr8thCk6/` 中，训练用 `rl/bc.py --hz 200 --recovery --heading --every 999`，失败片段在 `yaw/`、`yawhalf/`，路径在 `paths/`。36 个示范数组再次核验后已清理。原版权重两档步长 96 场复测完全一致。接口自测通过，原生 CTest 118/118、采样版 127/127、Python 53/53。DAgger、PPO、公开 352 场和新留出集尚未启动，先保留开发集与最终验收的隔离。
+
+下一步按 [E2.5](docs/V4-Plan.md)验证影子教师不干预驾驶，再采纠错示范。先在 `TrayBot-C/` 激活 traybot 并构建 build-rl，执行以下命令复核 43/48。
+
+~~~bash
+unset LD_LIBRARY_PATH
+export PYTHONPATH="$PWD/build-rl" PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p run
+z=$(mktemp -d run/e25-XXXXXXXX)
+python rl/bc_eval.py --out "$z/check" reference/rl-e2/bc200.npz > "$z/check.log" 2>&1
+~~~
+
 ## 2026-12-22 · E2.1 保留完整实发力矩输入
 
 D250，200 Hz 纯 BC，60 轮。训练种子 1249001～1249003，开发种子 920100～920147。完整输入三次通过 43、33、32 场。只留轮矩平均值通过 27、29、23 场，原地末秒车速均值从 0.0118 降至 0.0048 m/s，碰框却从 3 次增至 30 次。250 Hz 去掉力矩可减轻长训练后的漂移，整体成绩仍低于 200 Hz。站立和道路评分沿用 E2。

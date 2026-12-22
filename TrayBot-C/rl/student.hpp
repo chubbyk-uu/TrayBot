@@ -121,22 +121,44 @@ struct History {
     }
 };
 
+// Integrate the last observed yaw-rate error over one held decision interval.
+// The first sample has no preceding interval. Use the same clipped signal as BC.
+struct Heading {
+    static constexpr int index = design - channels + 6;
+    double gain, angle{};
+    explicit Heading(int hz) {
+        if (hz != 200 && hz != 250 && hz != 500)
+            throw std::invalid_argument("invalid student frequency");
+        gain = -std::expm1(-1. / (2. * hz));
+    }
+    float step(float normalizedError) {
+        const float previous = float(angle / .25);
+        angle = clip(angle + gain * (2. * .6 * normalizedError - angle), .25);
+        return previous;
+    }
+};
+
 struct Policy {
     static constexpr int hidden = 128,
                          size = (count + 1) * hidden + (hidden + 1) * hidden + (hidden + 1) * 4;
     std::array<float, size> weights{};
-    Action predict(const Input &x) const {
+    // Optional first-layer column follows the original flat weights on disk.
+    bool useHeading{};
+    std::array<float, hidden> headingWeights{};
+    Action predict(const Input &x, float heading) const {
         const auto *ptr = weights.data();
         Eigen::Vector<float, count> v = Eigen::Map<const Eigen::Vector<float, count>>(x.data());
         auto h = Actor::linear<hidden>(ptr, v);
+        if (useHeading)
+            h += heading * Eigen::Map<const Eigen::Vector<float, hidden>>(headingWeights.data());
         h = h.array().tanh();
         auto z = Actor::linear<hidden>(ptr, h);
         z = z.array().tanh();
         auto y = Actor::linear<4>(ptr, z);
         return {y[0], y[1], y[2], y[3]};
     }
-    Action action(const Input &x) const {
-        auto a = predict(x), b = predict(reflect(x));
+    Action action(const Input &x, float heading) const {
+        auto a = predict(x, heading), b = predict(reflect(x), -heading);
         return {std::tanh(.5f * (a[0] + b[1])), std::tanh(.5f * (a[1] + b[0])),
                 std::tanh(.5f * (a[2] + b[2])), std::tanh(.5f * (a[3] - b[3]))};
     }
@@ -149,28 +171,40 @@ class Driver {
     Us periodUs;
     MotorCommand held{};
     History history;
+    Heading integral;
 
   public:
+    float heading{};
     Input input{};
     Action action{};
     Driver(const Policy &net, const Params &nominal, bool density, bool ema, int hz)
-        : policy(net), p(nominal), linear(density), useMemory(ema) {
-        if ((hz != 200 && hz != 250 && hz != 500) || p.rate.motor != 1000)
+        : policy(net), p(nominal), linear(density), useMemory(ema), integral(hz) {
+        if (p.rate.motor != 1000)
             throw std::invalid_argument("invalid student frequency");
         periodUs = 1000000 / hz;
     }
     void reset() {
         history.reset();
+        integral.angle = 0;
+        heading = 0;
         held = {};
         input = {};
         action = {};
+    }
+    float *writeDecision(float *dest) const {
+        dest = std::copy(input.begin(), input.end(), dest);
+        if (policy.useHeading)
+            *dest++ = heading;
+        return std::copy(action.begin(), action.end(), dest);
     }
     bool due(Us t) const { return t % periodUs == 0; }
     MotorCommand update(const Observation &o) {
         history.push(o, useMemory);
         if (due(o.now_us)) {
             input = history.read(p, linear);
-            action = policy.action(input);
+            if (policy.useHeading)
+                heading = integral.step(input[Heading::index]);
+            action = policy.action(input, heading);
             held = {action[0] * p.wheel.limit, action[1] * p.wheel.limit, action[2] * p.gimbal.limit,
                     action[3] * p.gimbal.limit};
         }

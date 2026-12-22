@@ -12,7 +12,7 @@ from torch.nn import functional as F
 
 from bc_data import VERSION, case, check_split, fields, masks, new_run_target
 from cuda_batch import CudaBackward
-from student import CAPS, CHANNELS, FRAMES, HISTORY, INPUTS, Student, sample
+from student import CAPS, CHANNELS, FRAMES, HISTORY, INPUTS, Student, native, sample
 
 TORQUE = [frame*CHANNELS+k for frame in range(FRAMES) for k in range(26, 30)]
 WHEEL_EMA = [HISTORY+6+k for k in (3, 4, 10, 11)]
@@ -58,7 +58,9 @@ def data(args, split):
         # Compare every model on the same reliable validation set including recovery.
         take = clean | (recovery & (args.recovery or split == "valid"))
         y = np.array(f["limited"][take]/CAPS, dtype="f")
-        sections.append(np.column_stack([x[take], y]))
+        # Integrate the unfiltered episode first, including gaps in teacher labels.
+        obs = np.column_stack((x, native.student_heading(x, args.hz))) if args.heading else x
+        sections.append(np.column_stack([obs[take], y]))
     ds = torch.from_numpy(np.concatenate(sections)).cuda()
     if args.short:
         ds[:, HISTORY+6:INPUTS] = 0
@@ -81,7 +83,7 @@ def fit(args):
     train_cases, train = data(args, "train")
     valid_cases, valid = data(args, "valid")
     check_split(train_cases+valid_cases)
-    net = Student().cuda()
+    net = Student(heading=args.heading).cuda()
     blocked = masked_columns(args.torque)
     if blocked:
         # Zero inputs give zero gradients. Zero initial columns keep the deployed
@@ -96,8 +98,8 @@ def fit(args):
 
     def backward(batch):
         opt.zero_grad(set_to_none=True)
-        mu = net.mean(batch[:, :INPUTS])
-        loss = F.smooth_l1_loss(mu.tanh(), batch[:, INPUTS:], beta=args.beta, reduction="none")
+        mu = net.mean(batch[:, :-4])
+        loss = F.smooth_l1_loss(mu.tanh(), batch[:, -4:], beta=args.beta, reduction="none")
         loss = (loss*axis).mean() + 1e-4*mu.square().mean()
         loss.backward()
         return torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)
@@ -131,9 +133,9 @@ def fit(args):
             if epoch != 1 and epoch % args.every and epoch != args.epochs:
                 continue
             with torch.no_grad():
-                pred = torch.cat([net(x[:, :INPUTS]) for x in valid.split(8192)])
-                err = (pred-valid[:, INPUTS:]).abs()
-                valid_loss = F.smooth_l1_loss(pred, valid[:, INPUTS:], beta=args.beta).item()
+                pred = torch.cat([net(x[:, :-4]) for x in valid.split(8192)])
+                err = (pred-valid[:, -4:]).abs()
+                valid_loss = F.smooth_l1_loss(pred, valid[:, -4:], beta=args.beta).item()
                 mae = (err.mean(0).cpu().numpy()*CAPS).tolist()
             w = net.export()
             if blocked and net.net[0].weight[:, blocked].count_nonzero().item():
@@ -161,6 +163,7 @@ def parser():
     ap.add_argument("--beta", type=float, default=.05)
     ap.add_argument("--gimbal", type=float, choices=(1., 2.), default=1.)
     ap.add_argument("--short", action="store_true")
+    ap.add_argument("--heading", action="store_true")
     ap.add_argument("--recovery", action="store_true")
     ap.add_argument("--torque", choices=MODES, default="full")
     return ap

@@ -63,6 +63,26 @@ TEST(Student, OpticalMemory) {
     EXPECT_THROW(h.push(o, true), std::invalid_argument);
 }
 
+TEST(Student, HeadingHoldAndReset) {
+    Params p;
+    p.rate.motor = 1000;
+    Policy net;
+    net.useHeading = true;
+    Driver driver(net, p, false, true, 200);
+    for (Us t = 0; t <= 5000; t += 1000) {
+        auto o = observed(t);
+        o.reference.yaw_radps = .4;
+        o.yaw_radps = t == 0 ? -.2 : .7;
+        driver.update(o);
+        if (t < 5000)
+            EXPECT_EQ(driver.heading, 0);
+    }
+    EXPECT_NEAR(driver.heading, 1.2 * std::expm1(-.005 / 2.) / .25, 1e-8);
+    driver.reset();
+    driver.update(observed(0));
+    EXPECT_EQ(driver.heading, 0);
+}
+
 TEST(Student, PhysicalReflectionAndReset) {
     Params p;
     p.H = .83;

@@ -181,6 +181,49 @@ class TestStudent(unittest.TestCase):
             x[:, blocked] = 3
             np.testing.assert_array_equal(a, native.student_infer(w, x.numpy()))
 
+    def test_heading(self):
+        col = HISTORY-CHANNELS+6
+        for hz in (200, 250, 500):
+            x = np.zeros((2*hz+1, INPUTS), "f")
+            x[:hz, col] = 1
+            y = native.student_heading(x, hz)
+            self.assertEqual(y[0], 0)
+            self.assertAlmostEqual(y[1], -1.2*np.expm1(-.5/hz)/.25)
+            self.assertEqual(y[hz], 1)
+            self.assertAlmostEqual(y[-1], np.exp(-.5))
+            np.testing.assert_array_equal(native.student_heading(-x, hz), -y)
+        with self.assertRaises(ValueError):
+            native.student_heading(x, 0)
+
+    def test_heading_deployment(self):
+        torch.manual_seed(1234)
+        bare = Student().export()
+        torch.manual_seed(1234)
+        model = Student(heading=True)
+        np.testing.assert_array_equal(bare, model.export()[:SIZE])
+        self.assertFalse(model.export()[SIZE:].any())
+        a, x, _ = sample([CASE], bare, 200)
+        b, y, _ = sample([CASE], model.export(), 200)
+        self.assertEqual(a, b)
+        np.testing.assert_array_equal(x, np.delete(y, INPUTS, axis=2))
+        with torch.no_grad():
+            model.net[0].weight[:, -1].normal_(std=.08)
+        w = model.export()
+        x = torch.randn(256, INPUTS+1)
+        reflected = model.reflect(x)
+        self.assertTrue(torch.equal(reflected[:, -1], -x[:, -1]))
+        expected = model(x).detach().numpy()
+        np.testing.assert_allclose(native.student_infer(w, x.numpy()), expected, atol=2e-5, rtol=0)
+        mirrored = native.student_infer(w, reflected.numpy())
+        np.testing.assert_allclose(mirrored[:, [1, 0, 2, 3]]*[1, 1, 1, -1], expected, atol=2e-5, rtol=0)
+        for hz in (200, 250):
+            rows, states, _ = sample([CASE, dict(CASE, half=True)], w, hz, jobs=2)
+            for row, data in zip(rows, states):
+                d = data[:row["decisions"]]
+                history = native.student_heading(d[:, :INPUTS].copy(), hz)
+                np.testing.assert_array_equal(d[:, INPUTS], history)
+                np.testing.assert_array_equal(d[:, -4:], native.student_infer(w, d[:, :-4].copy()))
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

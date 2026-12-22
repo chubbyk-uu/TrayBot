@@ -4,11 +4,16 @@
 namespace traybot::rl::student {
 namespace {
 std::unique_ptr<Policy> load(const Array &weights) {
-    require(weights.ndim() == 1 && weights.size() == Policy::size, "invalid student weight shape");
+    require(weights.ndim() == 1 &&
+                (weights.size() == Policy::size || weights.size() == Policy::size + Policy::hidden),
+            "invalid student weight shape");
     auto net = std::make_unique<Policy>();
     std::copy_n(weights.data(), Policy::size, net->weights.begin());
-    for (float w : net->weights)
-        if (!std::isfinite(w))
+    net->useHeading = weights.size() > Policy::size;
+    if (net->useHeading)
+        std::copy_n(weights.data() + Policy::size, Policy::hidden, net->headingWeights.begin());
+    for (py::ssize_t i = 0; i < weights.size(); ++i)
+        if (!std::isfinite(weights.data()[i]))
             throw std::invalid_argument("invalid student weights");
     return net;
 }
@@ -22,8 +27,9 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
     require(hz == 200 || hz == 250 || hz == 500, "invalid student frequency");
     require(!trace || specs.size() == 1, "trace requires one student case");
     auto policy = load(weights);
+    const int columns = count + int(policy->useHeading) + 4;
     int length = 16 * hz;
-    Array batch({int(specs.size()), length, count + 4});
+    Array batch({int(specs.size()), length, columns});
     auto *data = batch.mutable_data();
     // Optional audit columns: t, request, limited, applied, previous_applied, ball xy, lean, pitch,
     // speed, yaw, rates, body/tray IMU times and angular rates, axle xy and wheel y.
@@ -51,15 +57,13 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
         env.sink = &score;
         Driver driver(*policy, p, d.mode == "linear_density", ema, hz);
         env.reset(p, sc);
-        auto *row = data + index * length * (count + 4);
+        auto *row = data + index * length * columns;
         int n = 0, ticks = 0;
         while (env.end == End::None) {
             auto &o = env.observation();
             auto command = driver.update(o);
             if (driver.due(o.now_us)) {
-                auto *target = row + n++ * (count + 4);
-                std::copy(driver.input.begin(), driver.input.end(), target);
-                std::copy(driver.action.begin(), driver.action.end(), target + count);
+                driver.writeDecision(row + n++ * columns);
             }
             env.step(command, 1);
             if (trace) {
@@ -86,7 +90,7 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
             if (p.rate.dt < p.rate.motor && env.end == End::None)
                 env.step(command, int(p.rate.motor / p.rate.dt) - 1);
         }
-        std::fill(row + n * (count + 4), row + length * (count + 4), 0.f);
+        std::fill(row + n * columns, row + length * columns, 0.f);
         if (trace)
             std::fill(dst + ticks * traceWidth, dst + 16000 * traceWidth, 0.);
         auto r = score.metrics(env);
@@ -111,8 +115,9 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
             "expected 16000 motor requests per case");
     require(!latency || (n == 1 && jobs == 1), "latency requires one thread and one case");
     auto policy = load(weights);
+    const int columns = count + int(policy->useHeading) + 4;
     const int length = 16 * hz;
-    Array batch({n, length, count + 4});
+    Array batch({n, length, columns});
     auto *data = batch.mutable_data();
     Tape timings({latency ? 16000 : 0, 2});
     auto *times = timings.mutable_data();
@@ -129,7 +134,7 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
         env.sink = &score;
         Driver driver(*policy, p, d.mode == "linear_density", true, hz);
         env.reset(p, trial.sc);
-        auto *dest = data + index * length * (count + 4);
+        auto *dest = data + index * length * columns;
         auto *src = tape + index * 16000 * 4;
         for (int i = 0; i < 16000; ++i, src += 4) {
             if (env.end != End::None)
@@ -144,13 +149,12 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
             if (driver.due(o.now_us)) {
                 if (latency) {
                     start = Clock::now();
-                    auto action = policy->action(driver.input);
+                    auto action = policy->action(driver.input, driver.heading);
                     times[i * 2 + 1] = micros(start, Clock::now());
                     if (action != driver.action)
                         throw std::runtime_error("inconsistent inference");
                 }
-                dest = std::copy(driver.input.begin(), driver.input.end(), dest);
-                dest = std::copy(driver.action.begin(), driver.action.end(), dest);
+                dest = driver.writeDecision(dest);
             }
             env.step({src[0], src[1], src[2], src[3]}, 1);
         }
@@ -162,15 +166,26 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
     return py::make_tuple(Json(reports).dump(), batch, timings);
 }
 
+Array headingSeries(const Array &x, int hz) {
+    require(x.ndim() == 2 && x.shape(1) == count, "invalid heading input");
+    Heading integral(hz);
+    Array result(x.shape(0));
+    for (py::ssize_t i = 0; i < x.shape(0); ++i)
+        result.mutable_data()[i] = integral.step(x.data()[i * count + Heading::index]);
+    return result;
+}
+
 Array infer(const Array &weights, const Array &inputs) {
     auto net = load(weights);
-    require(inputs.ndim() == 2 && inputs.shape(1) == count, "invalid student inputs");
+    const int width = count + int(net->useHeading);
+    require(inputs.ndim() == 2 && inputs.shape(1) == width, "invalid student inputs");
     int rows = int(inputs.shape(0));
     Array output({rows, 4});
     Input x;
     for (int i = 0; i < rows; ++i) {
-        std::copy_n(inputs.data() + i * count, count, x.begin());
-        auto action = net->action(x);
+        const auto *src = inputs.data() + i * width;
+        std::copy_n(src, count, x.begin());
+        auto action = net->action(x, net->useHeading ? src[count] : 0.f);
         std::copy(action.begin(), action.end(), output.mutable_data() + i * 4);
     }
     return output;
@@ -189,6 +204,7 @@ void bindStudent(py::module_ &m) {
         py::make_tuple(count, channels, frames, stride, Policy::hidden, Policy::size);
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
+    m.def("student_heading", &headingSeries);
     m.def("student_sample", &sample, py::arg("root"), py::arg("cases"), py::arg("weights"),
           py::arg("jobs"), py::arg("hz"), py::arg("ema") = true, py::arg("trace") = false,
           py::arg("reuse_forward") = true, py::arg("stand") = false);
