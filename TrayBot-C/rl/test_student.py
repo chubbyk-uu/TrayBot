@@ -153,6 +153,34 @@ class TestStudent(unittest.TestCase):
         self.assertEqual(np.flatnonzero(recovery).tolist(), [1])
         self.assertEqual(np.flatnonzero(protected).tolist(), [2])
 
+    def test_torque_ablation(self):
+        from bc import group_mask, masked_columns
+        axes = [i*CHANNELS+j for i in range(FRAMES) for j in range(26, 30)]
+        ema = [HISTORY+i for i in (9, 10, 16, 17)]
+        self.assertEqual(masked_columns("ema"), axes)
+        self.assertEqual(masked_columns("none"), axes+ema)
+        for mode in ("full", "drop"):
+            self.assertEqual(masked_columns(mode), [])
+        data = torch.randn(8, INPUTS+4)
+        changed = data.clone()
+        group_mask(changed, torch.arange(8) % 2 == 0)
+        expected = data.clone()
+        expected[1::2, axes] = 0
+        self.assertTrue(torch.equal(changed, expected))
+        for mode in ("ema", "none"):
+            net = Student()
+            blocked = masked_columns(mode)
+            x = data[:, :INPUTS].clone()
+            x[:, blocked] = 0
+            with torch.no_grad():
+                net.net[0].weight[:, blocked] = 0
+            net(x).sum().backward()
+            self.assertFalse(net.net[0].weight.grad[:, blocked].any())
+            w = net.export()
+            a = native.student_infer(w, x.numpy())
+            x[:, blocked] = 3
+            np.testing.assert_array_equal(a, native.student_infer(w, x.numpy()))
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

@@ -12,7 +12,26 @@ from torch.nn import functional as F
 
 from bc_data import VERSION, case, check_split, fields, masks, new_run_target
 from cuda_batch import CudaBackward
-from student import CAPS, HISTORY, INPUTS, Student, sample
+from student import CAPS, CHANNELS, FRAMES, HISTORY, INPUTS, Student, sample
+
+TORQUE = [frame*CHANNELS+k for frame in range(FRAMES) for k in range(26, 30)]
+WHEEL_EMA = [HISTORY+6+k for k in (3, 4, 10, 11)]
+MODES = ("full", "ema", "none", "drop")
+
+
+def masked_columns(mode):
+    if mode not in MODES:
+        raise ValueError("未知力矩历史设置")
+    if mode == "none":
+        return TORQUE + WHEEL_EMA
+    return TORQUE if mode == "ema" else []
+
+
+def group_mask(batch, keep):
+    # One Bernoulli draw per decision, shared by all axes and all history frames.
+    # No inverted dropout scaling. Surviving values retain their physical units.
+    frames = batch[:, :HISTORY].view(-1, FRAMES, CHANNELS)
+    frames[:, :, 26:30].mul_(keep[:, None, None])
 
 
 def chunks(folder, hz, split):
@@ -43,6 +62,9 @@ def data(args, split):
     ds = torch.from_numpy(np.concatenate(sections)).cuda()
     if args.short:
         ds[:, HISTORY+6:INPUTS] = 0
+    blocked = masked_columns(args.torque)
+    if blocked:
+        ds[:, blocked] = 0
     return specs, ds
 
 
@@ -60,6 +82,14 @@ def fit(args):
     valid_cases, valid = data(args, "valid")
     check_split(train_cases+valid_cases)
     net = Student().cuda()
+    blocked = masked_columns(args.torque)
+    if blocked:
+        # Zero inputs give zero gradients. Zero initial columns keep the deployed
+        # policy independent of masked fields without changing the E1 ABI.
+        with torch.no_grad():
+            net.net[0].weight[:, blocked] = 0
+    if args.torque == "drop":
+        mask_rng = torch.Generator(device="cuda").manual_seed(args.seed+1000000)
     opt = torch.optim.Adam(net.parameters(), lr=args.lr, fused=True)
 
     axis = torch.tensor([1., 1., args.gimbal, args.gimbal], device="cuda")
@@ -84,8 +114,13 @@ def fit(args):
             lr = args.lr*(.02+.98*.5*(1+math.cos(math.pi*(epoch-1)/args.epochs)))
             opt.param_groups[0]["lr"] = lr
             tick = time.monotonic()
-            for ids in torch.randperm(len(train), device="cuda").split(batch):
+            order = torch.randperm(len(train), device="cuda")
+            if args.torque == "drop":
+                keep = torch.rand(len(train), device="cuda", generator=mask_rng) >= .5
+            for i, ids in enumerate(order.split(batch)):
                 part = train.index_select(0, ids)
+                if args.torque == "drop":
+                    group_mask(part, keep[i*batch:i*batch+len(ids)])
                 if len(ids) == batch:
                     graph.replay((part,))
                 else:
@@ -101,6 +136,8 @@ def fit(args):
                 valid_loss = F.smooth_l1_loss(pred, valid[:, INPUTS:], beta=args.beta).item()
                 mae = (err.mean(0).cpu().numpy()*CAPS).tolist()
             w = net.export()
+            if blocked and net.net[0].weight[:, blocked].count_nonzero().item():
+                raise RuntimeError("被遮蔽的力矩仍有非零权重")
             np.savez(args.out/f"bc-{epoch:04}.npz", weights=w, hz=args.hz, ema=not args.short, epoch=epoch)
             check = drive(valid_cases[:4], w, args)
             row = dict(epoch=epoch, lr=lr, loss=valid_loss, mae=mae, probe=check,
@@ -110,7 +147,7 @@ def fit(args):
     print(args.out, epoch, round(valid_loss, 7), np.round(mae, 4), check, round(gpu_time, 2), flush=True)
 
 
-if __name__ == "__main__":
+def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
@@ -125,6 +162,12 @@ if __name__ == "__main__":
     ap.add_argument("--gimbal", type=float, choices=(1., 2.), default=1.)
     ap.add_argument("--short", action="store_true")
     ap.add_argument("--recovery", action="store_true")
+    ap.add_argument("--torque", choices=MODES, default="full")
+    return ap
+
+
+if __name__ == "__main__":
+    ap = parser()
     args = ap.parse_args()
     if not new_run_target(args.out) or min(args.lr, args.beta, args.epochs, args.every, args.batch) <= 0:
         ap.error("训练参数需为正，输出目录需为 run/ 下的新目录")
