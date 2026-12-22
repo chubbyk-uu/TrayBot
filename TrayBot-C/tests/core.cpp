@@ -64,6 +64,37 @@ TEST(IR, ClockAndValidity) {
     auto repeat = k.predict(50001);
     EXPECT_EQ(prediction.xy, repeat.xy);
 }
+TEST(IR, AxisCorrectionsKeepTheirOwnClocks) {
+    auto p = optical();
+    BallFilter filter;
+    EstimateInfo info{};
+    auto ingest = [&](double x, double y, Us t, Us now) {
+        return filter.ingest(p, intersect(p, {x, y, .025}, {t, t + 5000, true}), now, info);
+    };
+    EXPECT_EQ(ingest(.02, -.04, 0, 4999), Arrival::Future);
+    EXPECT_FALSE(filter.predict(4999).axis_measurement[0].valid);
+    EXPECT_EQ(ingest(.02, -.04, 0, 5000), Arrival::Accepted);
+    auto first = filter.predict(5000);
+    EXPECT_EQ(ingest(.03, .19, 5000, 10000), Arrival::Invalid);
+    auto split = filter.predict(10000);
+    EXPECT_EQ(split.axis_measurement[0].sample_us, 5000);
+    EXPECT_EQ(split.axis_measurement[0].available_us, 10000);
+    EXPECT_EQ(split.axis_measurement[1].sample_us, 0);
+    EXPECT_EQ(split.axis_measurement[1].available_us, 5000);
+    EXPECT_NE(split.corrected_xy[0], first.corrected_xy[0]);
+    EXPECT_EQ(split.corrected_xy[1], first.corrected_xy[1]);
+    EXPECT_EQ(ingest(.04, .04, 5000, 11000), Arrival::Duplicate);
+    EXPECT_EQ(ingest(.04, .04, 0, 11000), Arrival::Late);
+    auto stale = filter.predict(51000);
+    EXPECT_EQ(stale.corrected_xy, split.corrected_xy);
+    EXPECT_NE(stale.xy[0], split.xy[0]);
+    EXPECT_FALSE(stale.axis_valid[1]);
+    EXPECT_TRUE(stale.axis_valid[0]);
+    EXPECT_EQ(ingest(.01, .01, 50000, 55000), Arrival::Accepted);
+    EXPECT_EQ(filter.predict(55000).axis_measurement[1].sample_us, 50000);
+    filter = {};
+    EXPECT_FALSE(filter.predict(0).axis_measurement[1].valid);
+}
 TEST(Motor, SpeedAndBrake) {
     Motor m{4, 270 / rpm, 360 / rpm, .0015};
     EXPECT_DOUBLE_EQ(m.capacity(270 / rpm, 1), 4);

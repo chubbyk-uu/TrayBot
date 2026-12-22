@@ -141,6 +141,8 @@ BallEstimate BallFilter::predict(Us now) const noexcept {
         Us age = now - a.last.sample_us;
         if (age < 0)
             continue;
+        b.axis_measurement[k] = a.last;
+        b.corrected_xy[k] = a.state[0];
         const auto delta = motion(a.last.sample_us, now);
         b.xy[k] = a.state[0] + seconds(age) * a.state[1] + delta.dp[k];
         b.velocity[k] = a.state[1] + delta.dv[k];

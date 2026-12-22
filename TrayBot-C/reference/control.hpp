@@ -33,6 +33,9 @@ struct BallEstimate {
     Us predicted_to_us{};
     Vec2 xy{}, velocity{}; // in deck frame
     std::array<bool, 2> axis_valid{};
+    // Latest accepted correction per axis, before propagation to predicted_to_us.
+    std::array<Stamp, 2> axis_measurement{};
+    Vec2 corrected_xy{};
 };
 struct MotionCommand { double forward_mps{}, yaw_radps{}; };
 struct MotorCommand {
@@ -40,7 +43,7 @@ struct MotorCommand {
     constexpr bool operator==(const MotorCommand&) const = default;
 };
 struct Observation {
-    static constexpr unsigned schema = 1;
+    static constexpr unsigned schema = 2;
     Us now_us{};
     Sensors sensors{};
     Quat world_from_body{1,0,0,0}, world_from_tray{1,0,0,0}; // estimates
