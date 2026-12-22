@@ -13,7 +13,8 @@ from e0 import ROOT, load_plan, native, new_run_target, rollout
 
 VERSION = "bc-1"
 STATUS = ("off", "waiting", "solved", "missing", "timeout", "infeasible", "invalid", "stale")
-SEEDS = {"pilot": 1240000, "train": 1250000, "valid": 1260000, "dagger1": 1270000}
+SEEDS = {"pilot": 1240000, "train": 1250000, "valid": 1260000, "dagger1": 1270000,
+         "dagger2": 1280000, "stand2": 1290000}
 KINDS = ("straight", "turn", "turn", "brake", "slalom", "straight", "turn", "slalom",
          "step", "groove", "pit", "step", "groove", "pit", "uphill", "downhill",
          "rough", "route", "wave", "route", "push", "push", "turn", "straight")
@@ -26,6 +27,12 @@ def case(split, i):
     kind = KINDS[j]
     def draw(a, b):
         return round(rng.uniform(a, b), 5)
+    if split == "stand2":
+        # The flat road requires a positive design speed. The stand fixture commands zero.
+        spec = dict(kind="flat", speed=1.2, seed=seed, height=rng.randrange(670, 1031, 10),
+                    mode=rng.choice(("fixed_mass", "linear_density")),
+                    latency_ms=draw(5., 13.), jitter_us=rng.randint(200, 2500))
+        return dict(id=f"{split}/{i:04}", spec=spec)
     spec = dict(kind="flat", speed=draw(.55, 1.15) if j < 3 else draw(.85, 2.55), seed=seed)
     if kind in ("turn", "brake", "slalom"):
         spec["maneuver"] = kind

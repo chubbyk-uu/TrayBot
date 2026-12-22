@@ -342,6 +342,20 @@ class TestStudent(unittest.TestCase):
             with self.assertRaises(ValueError):
                 training_rows(state, f, dict(row, **extra))
 
+    def test_second_round_sources(self):
+        from bc_eval import weights
+        from dagger import SEEDS, scenarios, source_model
+        from shadow import collect
+        roads, stand = scenarios("dagger2"), scenarios("stand2")
+        self.assertEqual((len(roads), len(stand)), (192, 24))
+        self.assertEqual(len({c["spec"]["seed"] for c in roads+stand+scenarios()}), 408)
+        for seed in SEEDS:
+            w = weights(source_model(seed, "stand2"))["weights"]
+            self.assertEqual(source_model(seed, "stand2"), source_model(seed, "dagger2"))
+            b = collect(stand[:1], w, 1, stand=True, record=False)
+            self.assertFalse(b.states[:, :, HISTORY-CHANNELS+34:HISTORY-CHANNELS+36].any())
+            self.assertNotIn("handover_ms", b.rows[0])
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)
