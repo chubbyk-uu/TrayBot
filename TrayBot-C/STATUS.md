@@ -1,5 +1,26 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2 完成，冻结 200 Hz 纯行为克隆基线
+
+[实验报告和复测说明](docs/V4-E2.md)记录了全部 19 个候选。在 D250、轮端各 8 N·m、云台各 4 N·m 上，学生每 5 ms 独立输出四路力矩。入选 `reference/rl-e2/bc200.npz` 用种子 1249001 和 611,768 个可靠标签训练 60 轮，含恢复段，四轴等权。250 Hz 对照权重为 `bc250.npz`。最后补测的三组云台损失加倍分别过 41、39、28 场，平均通过数与等权相同，提前终止合计多 1 场。
+
+开发种子 920100～920147。正常步长 1 ms 学生 43/48、同频教师 44/48、原生教师 45/48。学生全程完赛，平均球距 RMS 5.213 mm，五场速度 MAE >0.10 m/s。0.5 ms 积分时学生 42/48，`local/07` 左轮过槽后最大横移 1.395 m，11.144 秒左轮中心越界，11.557 秒触地。不同训练种子成绩波动，不能据此宣称泛化通过。未运行 DAgger、PPO、公开 352 场或最终留出测试。
+
+两份归档权重在两档步长的 192 场复测评分一致，30 个学生抖动窗口可复现。36 个示范数组重新生成并按字节核对，200 Hz 权重复训一致。原生 CTest 118/118、采样版 126/126、Python 53/53。记录在 `run/e2-NHjm4C32/`，失败轨迹在 `final-normal/` 和 `final-half/`。已清理可复现的逐拍示范数组，重建命令见报告。
+
+下次在 `TrayBot-C/` 激活 `traybot`，构建 `build-rl` 后执行下列命令。下一步按 [E2.5 方案](docs/V4-Plan.md)验证影子教师不干预驾驶，再做纠错示范，优先检查过障后的航向与横移。
+
+~~~bash
+unset LD_LIBRARY_PATH
+export PYTHONPATH="$PWD/build-rl" PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p run
+z=$(mktemp -d run/e2-XXXXXXXX)
+python rl/bc_eval.py --trace --out "$z/normal" reference/rl-e2/bc200.npz > "$z/normal.log" 2>&1
+python rl/bc_eval.py --trace --half --out "$z/half" reference/rl-e2/bc200.npz > "$z/half.log" 2>&1
+python rl/jitter.py --student reference/rl-e2/bc200.npz --out "$z/jitter" > "$z/jitter.log" 2>&1
+cmp reference/rl-e2/jitter.tsv "$z/jitter/jitter.tsv"
+~~~
+
 ## 2026-12-22 · E2 纯 BC 训练与选频
 
 D250、两层 128 单元，CUDA 上使用 Smooth L1（β=0.05）、Adam、批次 2048。训练 60 轮的 200 Hz 短历史组通过 9/48，加 EMA 后 35/48，再加入正常恢复段后 43/48。250 Hz 分别为 28、38 和 16 场。加入恢复段后换三个网络种子 1249001～1249003，200 Hz 分别过 43、33、32 场，250 Hz 过 16、35、34 场。首轮差距未稳定重现。把 250 Hz 延长到 100 轮、200 Hz 延长到 125 轮，累计样本数接近，两组成绩反而下降。全部 16 个模型的[结果](reference/rl-e2/summary.tsv)、曲线和逐场表均保留。

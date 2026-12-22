@@ -46,12 +46,26 @@ def measure(trace, cols, start):
     return stats, power
 
 
-def baseline(out, jobs):
+def student_trace(case, params):
+    from student import sample
+    rows, _, trace = sample([case["spec"]], trace=True, **params)
+    rows[0]["id"] = case["id"]
+    cols = dict(t=slice(0, 1), applied=slice(9, 13), previous=slice(13, 17),
+                ball_truth=slice(17, 19), rates=slice(23, 27), body=slice(27, 28),
+                body_gyro=slice(28, 31), tray=slice(31, 32), tray_gyro=slice(32, 35))
+    return rows, [trace], cols
+
+
+def baseline(out, jobs, model=None):
+    if model:
+        from bc_eval import weights
+        params = weights(model)
+        jobs = 1
     plan = [c for c in load_plan() if c["id"].startswith("local/") or
             c["id"].startswith("flat/") and c["spec"].get("maneuver", "straight") in ("straight", "brake")]
     table, spectra = [], []
     for i in range(0, len(plan), jobs):
-        rows, logs, cols = rollout(plan[i:i+jobs], jobs)
+        rows, logs, cols = student_trace(plan[i], params) if model else rollout(plan[i:i+jobs], jobs)
         for r, trace in zip(rows, logs, strict=True):
             if r["end"] != "time":
                 raise RuntimeError(r["id"])
@@ -77,8 +91,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=12)
+    parser.add_argument("--student", type=Path)
     args = parser.parse_args()
     if not new_run_target(args.out) or not 1 <= args.jobs <= 48:
         parser.error("需要 run/ 下的新目录和 1～48 个线程")
     args.out.mkdir(parents=True)
-    baseline(args.out, args.jobs)
+    baseline(args.out, args.jobs, args.student)

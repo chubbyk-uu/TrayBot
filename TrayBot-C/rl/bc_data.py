@@ -1,6 +1,7 @@
 """E2 按整局生成新工况，采集动作前的学生输入和限幅后教师标签。"""
 import argparse
 from collections import Counter
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -78,6 +79,8 @@ def check_split(cases):
             s["yaw"] = abs(s["yaw"])
         return json.dumps(s, sort_keys=True)
     seeds = {c["spec"]["seed"] for c in known} | {920099, 940001, 940002}
+    with (ROOT/"reference/rl-v3d/test.tsv").open() as f:
+        seeds.update(int(r["seed"]) for r in csv.DictReader(f, delimiter="\t"))
     inputs = {key(c) for c in known}
     for c in cases:
         s = c["spec"]["seed"]

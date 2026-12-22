@@ -62,10 +62,13 @@ def fit(args):
     net = Student().cuda()
     opt = torch.optim.Adam(net.parameters(), lr=args.lr, fused=True)
 
+    axis = torch.tensor([1., 1., args.gimbal, args.gimbal], device="cuda")
+
     def backward(batch):
         opt.zero_grad(set_to_none=True)
         mu = net.mean(batch[:, :INPUTS])
-        loss = F.smooth_l1_loss(mu.tanh(), batch[:, INPUTS:], beta=args.beta) + 1e-4*mu.square().mean()
+        loss = F.smooth_l1_loss(mu.tanh(), batch[:, INPUTS:], beta=args.beta, reduction="none")
+        loss = (loss*axis).mean() + 1e-4*mu.square().mean()
         loss.backward()
         return torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)
 
@@ -119,6 +122,7 @@ if __name__ == "__main__":
     ap.add_argument("--every", type=int, default=10)
     ap.add_argument("--batch", type=int, default=2048)
     ap.add_argument("--beta", type=float, default=.05)
+    ap.add_argument("--gimbal", type=float, choices=(1., 2.), default=1.)
     ap.add_argument("--short", action="store_true")
     ap.add_argument("--recovery", action="store_true")
     args = ap.parse_args()

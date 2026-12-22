@@ -33,9 +33,9 @@ def road(row, ident):
     return {k: r[k] for k in FIELDS}
 
 
-def closed(path, out, cases, jobs, trace):
+def closed(path, out, cases, jobs, trace, half=False):
     p = weights(path)
-    stand = sample([STAND["spec"]], stand=True, **p)[0][0]
+    stand = sample([dict(STAND["spec"], half=half)], stand=True, **p)[0][0]
     (out/"stand.json").write_text(json.dumps(stand, allow_nan=False)+"\n")
     scores, results = [], []
     for start in range(0, len(cases), jobs):
@@ -45,6 +45,9 @@ def closed(path, out, cases, jobs, trace):
             scores.append(road(row, case["id"]))
             results.append(dict(id=case["id"], metrics=row))
     table(out/"scores.tsv", scores)
+    table(out/"path.tsv", [dict(id=r["id"], **{k: r["metrics"]["road"][k] for k in
+          ("entry_s", "clear_s", "entry_mps", "max_abs_y_m", "on_target", "covered", "off_map")})
+          for r in results])
     with (out/"metrics.jsonl").open("x") as f:
         for r in results:
             print(json.dumps(r, allow_nan=False), file=f)
@@ -134,6 +137,6 @@ if __name__ == "__main__":
     for model in args.models:
         dest = args.out/(model.parent.name+"-"+model.stem)
         dest.mkdir(parents=True)
-        closed(model, dest, cases, args.jobs, args.trace)
+        closed(model, dest, cases, args.jobs, args.trace, args.half)
         if args.data:
             supervised(model, args.data, dest)

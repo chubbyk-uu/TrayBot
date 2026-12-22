@@ -26,8 +26,9 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
     Array batch({int(specs.size()), length, count + 4});
     auto *data = batch.mutable_data();
     // Optional audit columns: t, request, limited, applied, previous_applied, ball xy, lean, pitch,
-    // speed, yaw.
-    py::array_t<double> log({trace ? 16000 : 0, 23});
+    // speed, yaw, rates, body/tray IMU times and angular rates, axle xy and wheel y.
+    constexpr int traceWidth = 39;
+    py::array_t<double> log({trace ? 16000 : 0, traceWidth});
     auto *dst = log.mutable_data();
     auto reports = parallelTrials(root, specs, jobs, [&](const Trial &trial, int index) {
         auto &d = trial.design;
@@ -63,7 +64,7 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
             env.step(command, 1);
             if (trace) {
                 const auto &f = env.last();
-                auto *at = dst + ticks * 23;
+                auto *at = dst + ticks * traceWidth;
                 *at++ = double(f.t);
                 for (auto u : {f.request, f.limited, f.applied, f.obs.previous_applied})
                     for (double x : values(u))
@@ -71,6 +72,15 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
                 auto &v = f.truth;
                 for (double y : {v.ball[0], v.ball[1], v.lean, v.pitch, v.forward, v.yaw})
                     *at++ = y;
+                for (double rate : f.rates)
+                    *at++ = rate;
+                for (auto *imu : {&f.obs.sensors.body, &f.obs.sensors.tray}) {
+                    *at++ = double(imu->time.sample_us);
+                    for (double rate : imu->gyro)
+                        *at++ = rate;
+                }
+                for (double position : {v.x, v.y, v.wheelY[0], v.wheelY[1]})
+                    *at++ = position;
             }
             ++ticks;
             if (p.rate.dt < p.rate.motor && env.end == End::None)
@@ -78,7 +88,7 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
         }
         std::fill(row + n * (count + 4), row + length * (count + 4), 0.f);
         if (trace)
-            std::fill(dst + ticks * 23, dst + 16000 * 23, 0.);
+            std::fill(dst + ticks * traceWidth, dst + 16000 * traceWidth, 0.);
         auto r = score.metrics(env);
         r["decisions"] = n;
         r["ticks"] = ticks;

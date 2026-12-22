@@ -36,6 +36,8 @@ class TestStudent(unittest.TestCase):
                 period = 1000//hz
                 rows, batch, log = sample([CASE], self.weights, hz, trace=True)
                 n = rows[0]["decisions"]
+                self.assertEqual(log.shape[1], 39)
+                self.assertAlmostEqual(max(abs(log[:, 36])), rows[0]["road"]["max_abs_y_m"])
                 data = batch[0, :n]
                 x = data[:, :INPUTS]
                 np.testing.assert_array_equal(log[:, 0], np.arange(len(log))*1000)
