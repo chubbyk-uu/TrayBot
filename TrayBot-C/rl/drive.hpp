@@ -59,6 +59,18 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     std::optional<student::Driver> brain;
     if (studentNet)
         brain.emplace(*studentNet, p, design.mode == "linear_density", true, 200);
+    if (arm == "student-quiet") {
+        require(studentNet && !collect && !spec.contains("rest"), "invalid quiet evaluation");
+        brain->rest = student::RestFeedback::quiet();
+    }
+    if (spec.contains("rest")) {
+        require(studentNet && !collect, "rest feedback requires student evaluation");
+        auto gains = spec.at("rest").get<std::vector<float>>();
+        require(gains.size() == 2 &&
+                    std::all_of(gains.begin(), gains.end(), [](float k) { return k > 0 && k <= 1; }),
+                "invalid rest feedback");
+        brain->rest = {gains[0], gains[1]};
+    }
     if (!studentNet || shadow) {
         if (classical)
             ctrl = std::make_unique<Classical>(p, sc.stage, sc.mode);

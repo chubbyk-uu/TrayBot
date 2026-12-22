@@ -384,18 +384,18 @@ void bindStudent(py::module_ &m) {
     m.def("student_infer", &infer);
     m.def("e6", [](const std::string &root, const std::string &cases, const std::string &arm,
                    const Array &weights, int jobs, int repeats, bool bench) {
-        auto policy = arm == "student" ? load(weights) : nullptr;
+        auto policy = arm == "student" || arm == "student-quiet" ? load(weights) : nullptr;
         return e6::run(root, cases, arm, policy.get(), weights, jobs, repeats, bench);
     });
     m.def("drive_replay", [](const std::string &root, const std::string &arm, const Array &weights,
                              const py::array_t<double, py::array::c_style> &stick, bool arena, bool half) {
-        auto policy = arm == "student" ? load(weights) : nullptr;
+        auto policy = arm == "student" || arm == "student-quiet" ? load(weights) : nullptr;
         return drive::replay(root, arm, policy.get(), weights, stick, arena, half);
     });
     m.def("manual", [](const std::string &root, const std::string &arm, const Array &weights,
                        const py::array_t<double, py::array::c_style> &stick, bool arena, bool half,
                        const std::string &options) {
-        auto policy = arm == "student" ? load(weights) : nullptr;
+        auto policy = arm == "student" || arm == "student-quiet" ? load(weights) : nullptr;
         auto spec = Json::parse(options);
         require(spec.is_object(), "expected manual options");
         return drive::replay(root, arm, policy.get(), weights, stick, arena, half, spec);

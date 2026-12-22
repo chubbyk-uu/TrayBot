@@ -139,6 +139,8 @@ int main(int argc, char **argv) {
             net.useHeading = heading;
             for (int hz : {200, 250, 500}) {
                 rl::student::Driver driver(net, p, design.mode == "linear_density", true, hz);
+                if (heading && hz == 200)
+                    driver.rest = rl::student::RestFeedback::quiet();
                 driver.update(frames.front());
                 driver.reset();
                 active = true;

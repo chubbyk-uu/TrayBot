@@ -168,4 +168,67 @@ TEST(Student, PhysicalReflectionAndReset) {
     EXPECT_EQ(a.input, clean.input);
     EXPECT_NE(initial, MotorCommand{});
 }
+TEST(Student, RestFeedbackIsCausalAndSymmetric) {
+    Params p;
+    p.pitch = .0025;
+    p.rate.motor = 1000;
+    Policy net;
+    Driver driver(net, p, false, true, 200), plain(net, p, false, true, 200);
+    driver.rest = RestFeedback::quiet();
+    auto frame = [](Us t) {
+        auto o = observed(t);
+        o.ball.axis_valid = {true, true};
+        o.ball.axis_measurement.fill(Stamp{t, t, true});
+        o.ball.xy = o.ball.corrected_xy = {.001, -.002};
+        o.ball.velocity = {-.01, .01};
+        return o;
+    };
+    for (Us t = 0; t <= 1000000; t += 1000) {
+        driver.update(frame(t));
+        plain.update(frame(t));
+        if (t == 495000)
+            EXPECT_NEAR(driver.input[19], .625 * plain.input[19], 1e-7);
+    }
+    EXPECT_FLOAT_EQ(driver.input[19], .25f * plain.input[19]);
+    EXPECT_FLOAT_EQ(driver.input[channels + 22], .20f * plain.input[channels + 22]);
+    EXPECT_FLOAT_EQ(driver.input[memory + 13], .25f * plain.input[memory + 13]);
+    auto x = reflect(plain.input);
+    auto o = frame(1000000);
+    o.ball.xy[1] *= -1;
+    o.ball.velocity[1] *= -1;
+    driver.rest.apply(x, o, p.pitch, .005);
+    EXPECT_EQ(x, reflect(driver.input));
+    // Every release must expose the original history, including both optical EMAs.
+    for (Us t = 1001000; t <= 1005000; t += 1000) {
+        auto start = frame(t);
+        start.reference.yaw_radps = -.3;
+        driver.update(start);
+        plain.update(start);
+        if (t < 1005000)
+            EXPECT_NE(driver.input, plain.input);
+    }
+    EXPECT_EQ(driver.input, plain.input);
+    EXPECT_EQ(driver.rest.settled, 0.);
+    for (int k = 0; k < 4; k++) {
+        driver.rest.settled = 1;
+        auto input = plain.input;
+        auto alarm = frame(1005000);
+        if (k == 0)
+            input[design - channels + 25] = 0;
+        if (k == 1)
+            alarm.ball.xy[1] = .011;
+        if (k == 2)
+            alarm.ball.velocity[0] = -.12;
+        if (k == 3)
+            alarm.forward_mps = .06;
+        const auto before = input;
+        driver.rest.apply(input, alarm, p.pitch, .005);
+        EXPECT_EQ(input, before);
+        EXPECT_EQ(driver.rest.settled, 0.);
+    }
+    driver.rest.settled = 1;
+    driver.reset();
+    EXPECT_EQ(driver.rest.settled, 0.);
+    EXPECT_EQ(driver.rest.position, .25f);
+}
 } // namespace

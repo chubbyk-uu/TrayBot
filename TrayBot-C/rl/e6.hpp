@@ -126,9 +126,11 @@ inline py::tuple run(const std::string &root, const std::string &cases, const st
         auto meta = env.reset(p, sc).metadata;
         std::unique_ptr<Classical> ctrl;
         std::optional<student::Driver> brain;
-        if (learned)
+        if (learned) {
             brain.emplace(*studentNet, p, d.mode == "linear_density", true, 200);
-        else {
+            if (name == "student-quiet")
+                brain->rest = student::RestFeedback::quiet();
+        } else {
             if (name == "classical")
                 ctrl = std::make_unique<Classical>(p, sc.stage, sc.mode);
             else

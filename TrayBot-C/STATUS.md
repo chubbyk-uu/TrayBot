@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 减轻 V4.1 驻车小幅摆动并验证再起步和道路回归
+
+D250 三份冻结权重 84100001～3，按 docs/V41-Idle.md 运行 python rl/v41_quiet.py "$z/verify.tsv" .25,.20、v41_rest_eval.py、v41_restart.py。run/quiet-p0QsLWne 与 reference/rl-v41/idle 留有逐场结果。实录末 24 秒主模型俯仰和横滚 RMS 0.051° / 0.046°，球距 RMS 1.459 mm。432 场逐场得失为零，第三颗 128 秒净漂移增至 42.6 mm。新指令 216 个停车窗中 1 个球距 RMS 高于 2 mm。训练版 CTest 132 项、V4.1 自测 5 项、Python 工具 53 项、接口自测通过。下一步用原生程序重放 reference/rl-v41/idle 及验证窗口。
+
 ## 2026-12-22 · 复现 V4.1 实录低频摆动，增加驻车双轴测量和反馈消融
 
 飞智手柄标准档种子 0，原局 run/v41-gamepad-s80MbZqH/drive 由人工退出。按 docs/V41-Idle.md 用 python rl/v41_idle.py "$z/probe" 重放并做 32 组消融，见 run/quiet-p0QsLWne/probe 及 reference/rl-v41/idle。末 24 秒双轴 0.180° / 0.314°，V2.1 为 0.065° / 0.068°。静止调弱球速和球位有改善，去掉球速会碰框。下一步用同一入口检查小误差反馈，目标各轴 ≤0.10° 和球距 RMS ≤2 mm。

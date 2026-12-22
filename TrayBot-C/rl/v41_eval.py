@@ -12,7 +12,7 @@ from v4 import baseline, load
 from vibration import response_tables
 
 
-def road_table(out, models, halves, cases=None):
+def road_table(out, models, halves, cases=None, *, policy="student"):
     if cases is None:
         cases = load_plan()
     check(len(cases) == 48, "需要48场道路")
@@ -22,7 +22,7 @@ def road_table(out, models, halves, cases=None):
             for i in (0, 24):
                 group = cases[i : i + 24]
                 specs = [dict(normalize(c), half=h) for c in group]
-                raw, x, _ = native.e6(str(ROOT), json.dumps(specs), "student", w, 20, 1, False)
+                raw, x, _ = native.e6(str(ROOT), json.dumps(specs), policy, w, 20, 1, False)
                 for j, (c, r) in enumerate(zip(group, json.loads(raw), strict=True)):
                     check(r["valid"] and r["end"] != "numeric", c["id"])
                     a = x[j, : r["counts"]["physics"]]
@@ -51,11 +51,11 @@ def road_table(out, models, halves, cases=None):
     write(out / "roads.tsv", rows)
 
 
-def driving(out, models, halves, plan, cmd_fn=None):
+def driving(out, models, halves, plan, cmd_fn=None, *, policy="student"):
     def one(job):
         label, h, c = job
         cmd = None if cmd_fn is None else cmd_fn(c)
-        m, x, _ = run(c, ("student", models[label]), h, cmd, enhanced=True)
+        m, x, _ = run(c, (policy, models[label]), h, cmd, enhanced=True)
         v = measure(c, label, h, m, x, cmd)
         stop = x[-4000:] if v["stop"] is not None else None
         if m["end"] != "time" or v["peak"] > (100 if c["sport"] else 30):

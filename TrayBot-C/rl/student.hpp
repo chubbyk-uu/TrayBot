@@ -180,6 +180,40 @@ struct Policy {
     Action action(const Input &x, float heading) const { return squash(mean(x, heading)); }
 };
 
+// Apply only to the policy input, never to the filter or to the stored history.
+struct RestFeedback {
+    float position = 1, velocity = 1;
+    double settled = 0;
+    static constexpr RestFeedback quiet() { return {.25f, .20f}; }
+    void apply(Input &x, const Observation &o, double pitch, double dt) {
+        if (position == 1 && velocity == 1)
+            return;
+        const auto &b = o.ball;
+        constexpr int last = design - channels;
+        if (!x[last + 24] || !x[last + 25]) {
+            settled = 0;
+            return;
+        }
+        const double activity =
+            std::max({std::abs(o.reference.forward_mps) / .015, std::abs(o.reference.yaw_radps) / .02,
+                      std::abs(o.forward_mps) / .025, std::abs(o.yaw_radps) / .04,
+                      std::abs(o.pitch_rad) / .03, std::hypot(b.xy[0], b.xy[1]) / (2 * pitch),
+                      std::hypot(b.velocity[0], b.velocity[1]) / .055});
+        // Enter slowly, restore full gain promptly if motion resumes.
+        settled = std::min(settled + dt, std::clamp(2. - activity, 0., 1.));
+        const double blend = settled * settled * (3 - 2 * settled);
+        const float kp = float(1. + (position - 1.) * blend), kv = float(1. + (velocity - 1.) * blend);
+        for (int i = 0; i < design; i += channels) {
+            x[i + 19] *= kp;
+            x[i + 20] *= kp;
+            x[i + 21] *= kv;
+            x[i + 22] *= kv;
+        }
+        for (int i : {memory + 5, memory + 6, memory + 12, memory + 13})
+            x[i] *= kp;
+    }
+};
+
 class Driver {
     const Policy &policy;
     const Params &p;
@@ -190,6 +224,7 @@ class Driver {
     Heading integral;
 
   public:
+    RestFeedback rest;
     float heading{};
     Input input{};
     Action action{}, mean{};
@@ -202,6 +237,7 @@ class Driver {
     void reset() {
         history.reset();
         integral.angle = 0;
+        rest.settled = 0;
         heading = 0;
         held = {};
         input = {};
@@ -221,6 +257,7 @@ class Driver {
             input = history.read(p, linear);
             if (policy.useHeading)
                 heading = integral.step(input[Heading::index]);
+            rest.apply(input, o, p.pitch, seconds(periodUs));
             mean = policy.mean(input, heading);
             action = Policy::squash(mean);
             held = {action[0] * p.wheel.limit, action[1] * p.wheel.limit, action[2] * p.gimbal.limit,
