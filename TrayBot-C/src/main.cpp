@@ -13,7 +13,7 @@ void help() {
   --target-mps V  --grade-deg D  --relief-mm H  --length-m L  --road-start-m S
   --side both|left|right  --sharp  --cycles N  --mesh-mm MM  --mesh-y-mm MM  --yaw-radps W  --perturb
   road only: --payload-kg KG  --wheel-mu MU  --ball-mu MU  --push-x-ns J  --push-y-ns J
-  demo | drive                   live simulation (--input keyboard|gamepad)
+  demo | drive                   live simulation (--input keyboard|gamepad|ros2)
   drive --drive-profile standard|sport   manual speed and steering response (default standard)
   drive --terrain arena [--spawn center|slope|cross|wave|mixed|grip|step|groove|pit|ripple|gravel]
   drive --impact-guard                  optional rough-road speed guard (mpc21 sport)
@@ -61,6 +61,7 @@ Options parse(int argc, char **argv, Json &c) {
     bool roadOption = false;
     bool roadSelected = false, explicitManeuver = false, seedRange = false, fixedLatency = false;
     Options o;
+    bool inputChosen = false;
     o.command = argv[1];
     require(o.command == "check" || o.command == "test" || o.command == "demo" || o.command == "drive" ||
                 o.command == "road" || o.command == "sweep" || o.command == "bench" ||
@@ -186,8 +187,10 @@ Options parse(int argc, char **argv, Json &c) {
         } else if (a == "--inputs") {
             o.inputLog = next();
         } else if (a == "--input") {
+            require(!inputChosen, "choose one --input");
+            inputChosen = true;
             o.input = next();
-            require(o.input == "keyboard" || o.input == "gamepad", "unknown input");
+            require(o.input == "keyboard" || o.input == "gamepad" || o.input == "ros2", "unknown input");
             require(o.input != "gamepad" || o.command == "drive", "use drive --input gamepad");
         } else if (a == "--drive-profile") {
             require(o.command == "drive", "--drive-profile is for drive");
@@ -384,6 +387,8 @@ Options parse(int argc, char **argv, Json &c) {
     }
     if (o.verify)
         o.headless = true;
+    require(o.input != "ros2" || (o.command == "drive" && !o.headless && o.inputLog.empty()),
+            "use tools/ros2-drive.sh for live ROS 2 drive");
     require(o.inputLog.empty() || (o.headless && o.command == "drive" && o.duration > 0),
             "--inputs requires drive --headless --duration-s");
     require(!o.headless || o.command != "drive" || !o.inputLog.empty(), "headless drive needs --inputs");

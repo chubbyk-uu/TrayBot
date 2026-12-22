@@ -546,16 +546,21 @@ void Dashboard::draw(VisualState &v, Layout l, Session *link) {
                                     "LS Drive    RS Orbit    LB / RB Lane    A Restart    Y Camera")
                          : language("WASD 驾驶   Tab 下一起点   Shift + Tab 上一起点   R 重开",
                                     "WASD Drive    Tab Next    Shift + Tab Previous    R Restart");
+    if (v.ros2)
+        hint = language("ROS 2 终端    i / , 前后    j / l 转向    k 停车    Tab 换区",
+                        "ROS 2 terminal    i / , Drive    j / l Steer    k Stop    Tab Lane");
     c.label(19 * k, row + 41 * k, hint, soft, 13);
     if (c.button(right - 95 * k, row + 36 * k, 75 * k, language("按键", "Keys"), v.guide))
         v.guide = !v.guide;
     if (v.guide) {
         c.box(18 * k, ty + 45 * k, 380 * k, 265 * k, IM_COL32(11, 23, 33, 242), 10 * k);
         const char *help[] = {
-            v.gamepad ? language("左杆 驾驶    右杆 旋转和俯仰", "LS   Drive     RS   Orbit and tilt")
-                      : language("W / S   前进和后退    A / D   向左和向右",
-                                 "W / S   Forward / reverse    A / D   Steer"),
-            v.gamepad
+            v.ros2      ? language("终端 i / , 前后   j / l 转向", "Terminal i / , Drive    j / l Turn")
+            : v.gamepad ? language("左杆 驾驶    右杆 旋转和俯仰", "LS   Drive     RS   Orbit and tilt")
+                        : language("W / S   前进和后退    A / D   向左和向右",
+                                   "W / S   Forward / reverse    A / D   Steer"),
+            v.ros2 ? language("k 停车    u / o 前进转弯", "k Stop    u / o Forward turn")
+            : v.gamepad
                 ? language("LT 拉远    RT 拉近    R3 跟随    Y 切换视角",
                            "LT / RT   Out / in     R3   Follow     Y   Next")
                 : language("方向键   驾驶     自动模式下接管单独记分", "Arrow keys   Drive / take over"),

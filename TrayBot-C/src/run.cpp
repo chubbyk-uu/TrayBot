@@ -173,6 +173,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                      {"gain", sc.reuseGain ? "830" : "recomputed"},
                      {"K", {p.lqr.K[0], p.lqr.K[1], p.lqr.K[2], p.lqr.K[3]}},
                      {"logging", record}};
+    if (opts.input == "ros2")
+        meta["trial"]["input_device"] = "ros2";
     if (dagger) {
         meta["trial"]["actor_sha256"] = DAggerDrive::sha(joint);
         meta["trial"]["actor_hz"] = 200;

@@ -1,3 +1,4 @@
+#include "tb/twist.hpp"
 #include "tb/model.hpp"
 #include "tb/session.hpp"
 #include <gtest/gtest.h>
@@ -952,4 +953,18 @@ TEST(RoadTiming, HeldCommandComparedToIntervalStart) {
     score.observe(f, d.p);
     EXPECT_DOUBLE_EQ(score.speedError.mean(), 0.);
     EXPECT_DOUBLE_EQ(score.yawError.mean(), 0.);
+}
+
+TEST(Keyboard, FreshTwistOnly) {
+    twist::Keyboard kb;
+    kb.receive(.5, -.2, 1);
+    EXPECT_TRUE(kb.last.active(700000, 0));
+    EXPECT_FALSE(kb.last.active(700000, 1));
+    EXPECT_FALSE(kb.last.active(750001, 0));
+    kb.receive(.5, -.2, 600000);
+    EXPECT_FALSE(kb.last.active(850000, 0));
+    kb.receive(0, 0, 650000);
+    EXPECT_EQ(kb.last.forward, 0.);
+    kb.receive(NAN, 1, 700000);
+    EXPECT_FALSE(kb.last.active(700001, 0));
 }

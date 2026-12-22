@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 接入独立 ROS 2 键盘桥，超时和重置后清空驾驶指令
+
+D250，默认种子 0。bash tools/ros2-drive.sh --controller mpc21 --stabilization recovery --terrain arena --duration-s 17，另一个终端 bash tools/ros2-drive.sh keys。通过伪终端发送实际节点按键，本机 XKB 配置首发间隔 400 ms、重复间隔 25 ms。7 种指令、停发、关闭节点和无 ROS 回放通过，RTX 5080 平均 59.41 FPS、最低一秒 54、实时倍率 0.999995。DAgger 窗口暂停和重置时不沿用旧指令，终止桥后归零。build 与 build-ui 构建、CTest 119/119 和 123/123、reference/smoke.cpp 通过。日志在 run/dual-LDQ228lj/{kbd-check,ros2,pause2}.log。下一步用同样命令换 PPO 和 DAgger 复测。
+
 ## 2026-12-22 · 当日收尾与下次起点
 
 - **V4.1 试驾**用 `dagger41-quiet`，权重仍为种子 84100001。重放飞智手柄指令，停车横滚 RMS 从 0.314° 降至 0.046°，球距 RMS 从 1.40 增至 1.46 mm。24 条新指令下有一个短停车窗达 2.44 mm。运动档跟速和第三颗种子的长时漂移仍需关注。修正后未重新人工动态试驾。见[驻车报告](docs/V41-Idle.md)。

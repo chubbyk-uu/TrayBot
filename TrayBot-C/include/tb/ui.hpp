@@ -10,7 +10,7 @@ struct VisualState {
     Snapshot frame{};
     double duration{}, fps{}, factor = 1, rtf{};
     int changeMm{};
-    bool playback{}, illustration{}, driving{}, gamepad{}, paused{}, beams{}, hidden{}, axes{},
+    bool playback{}, illustration{}, driving{}, gamepad{}, ros2{}, paused{}, beams{}, hidden{}, axes{},
         connected{}, guide = false;
     Screenshot snapshot{};
     bool magnify = true, bench = false;

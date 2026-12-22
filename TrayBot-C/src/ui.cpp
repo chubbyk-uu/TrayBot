@@ -1,8 +1,11 @@
 #include "tb/ui.hpp"
 #include "tb/pad.hpp"
+#include "tb/twist.hpp"
 #include <GLFW/glfw3.h>
 #include <cctype>
+#include <cerrno>
 #include <climits>
+#include <fcntl.h>
 #include <future>
 #include <iomanip>
 #include <iostream>
@@ -10,6 +13,7 @@
 #include <mutex>
 #include <png.h>
 #include <set>
+#include <sys/stat.h>
 #include <unistd.h>
 namespace traybot {
 namespace {
@@ -233,6 +237,32 @@ std::string algorithmLabel(const std::string &controller, const std::string &mod
                                  : "V1   /   LQR";
 }
 struct Inputs {
+    twist::Packet packet{};
+    std::int64_t since = twist::now();
+    void clearRemote(Session *live) {
+        since = twist::now();
+        live->send(Action::Input, {});
+    }
+    bool remote(bool paused) {
+        // Drain pending heartbeats. Timestamps refer to the original Twist, not the heartbeat.
+        for (;;) {
+            twist::Packet next{};
+            auto n = read(STDIN_FILENO, &next, sizeof(next));
+            if (n < 0 && errno == EINTR)
+                continue;
+            if (n < 0 && errno == EAGAIN)
+                break;
+            if (n != sizeof(next)) {
+                packet = {};
+                break;
+            }
+            packet = next;
+        }
+        const auto now = twist::now();
+        if (paused)
+            since = now;
+        return packet.active(now, since);
+    }
     int laneStep{};
     bool armed{};
     bool restart = false, takeover = false, quit = false;
@@ -258,12 +288,16 @@ struct Inputs {
         if (v.bench || restart || takeover)
             return;
         if (edge(w, GLFW_KEY_SPACE)) {
+            if (v.ros2)
+                clearRemote(live);
             if (live)
                 live->send(Action::Pause);
             else
                 v.paused = !v.paused;
         }
         if (edge(w, GLFW_KEY_PERIOD)) {
+            if (v.ros2)
+                clearRemote(live);
             if (live)
                 live->send(Action::Step);
             else {
@@ -316,7 +350,9 @@ struct Inputs {
         if (arena && edge(w, GLFW_KEY_TAB))
             laneStep = pressed(w, GLFW_KEY_LEFT_SHIFT) || pressed(w, GLFW_KEY_RIGHT_SHIFT) ? -1 : 1;
         bool resetButton = false;
-        if (v.gamepad) {
+        if (v.ros2) {
+            input.connected = remote(live->paused);
+        } else if (v.gamepad) {
             auto sample = pad->sample();
             if (!glfwGetWindowAttrib(w, GLFW_FOCUSED))
                 sample = {};
@@ -344,7 +380,12 @@ struct Inputs {
             return;
         }
         v.connected = input.connected;
-        if (v.driving)
+        if (v.ros2) {
+            MotionCommand cmd{};
+            if (input.connected)
+                cmd = {clip(packet.forward, v.p.vNom), clip(packet.yaw, v.p.yawNom)};
+            live->send(Action::Input, cmd);
+        } else if (v.driving)
             live->send(Action::Input, mapDevice(input, v.p));
         else if (!takeover && (input.forward || input.left)) {
             takeover = true;
@@ -498,6 +539,14 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         v.driving = drive;
         v.bench = bench;
         v.gamepad = drive && opts.input == "gamepad";
+        v.ros2 = drive && opts.input == "ros2";
+        if (v.ros2) {
+            struct stat st{};
+            int flags = fcntl(STDIN_FILENO, F_GETFL);
+            require(flags >= 0 && fstat(STDIN_FILENO, &st) == 0 && S_ISFIFO(st.st_mode) &&
+                        fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) == 0,
+                    "use tools/ros2-drive.sh");
+        }
         v.resetCamera(opts.camera);
         v.algorithm = algorithmLabel(opts.controller, modeName(sc.mode));
         std::copy_n(w.m->qpos0, w.m->nq, v.frame.qpos.begin());
