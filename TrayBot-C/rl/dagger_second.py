@@ -12,6 +12,7 @@ from bc_eval import table
 from dagger import ROOT, SEEDS, VERSION, scenarios
 from student import CHANNELS, HISTORY, native
 from train_dagger import WEIGHTS, corrections
+from torque_noise import AMPLITUDE, FREQUENCIES, NOISE_STD, VARIANTS, TorqueNoise
 
 MODES = ("pool", "quiet", "heading")
 SPLITS = {"correct": VERSION, "dagger2": "dagger2", "stand2": "stand2"}
@@ -54,7 +55,7 @@ def verify_sources(root):
             raise ValueError("采集工况不一致")
 
 
-def train(root, out, seed):
+def train(root, out, seed, vibration=False):
     original, extra, angles = [], [], []
     for _, x, labels in bc.chunks(root/"demos", 200, "train"):
         clean, recovery, _ = masks(labels)
@@ -79,23 +80,34 @@ def train(root, out, seed):
                               np.asarray(WEIGHTS["taper"], "f")[np.concatenate(bands)]))
     adjusted = restore(groups, initial, budget)
     report = []
-    for mode in MODES:
+    if vibration:
+        with (ROOT/"reference/rl-e25e/training.tsv").open() as f:
+            ref = next(r for r in csv.DictReader(f, delimiter="\t")
+                       if r["mode"] == "heading" and int(r["seed"]) == seed)
+    for mode in (VARIANTS if vibration else MODES):
         folder = out/f"{mode}-{seed}"
-        flags = ["--accumulate"] if mode == "heading" else []
+        flags = ["--accumulate"] if mode == "heading" or vibration else []
         args = bc.parser().parse_args(["--data", str(root/"demos"), "--hz", "200", "--out", str(folder),
                                        "--recovery", "--seed", str(seed), "--every", "15", *flags])
         w = initial if mode == "pool" else adjusted
         mass = np.bincount(groups, weights=w)
-        if mode == "heading":
+        if flags and rows.shape[1] == bc.INPUTS+4:
             rows = np.column_stack((rows[:, :-4], np.concatenate(angles), rows[:, -4:]))
         args.dagger = dict(splits=SPLITS, mode=mode, weights=WEIGHTS["taper"], weighted_mass=mass.tolist())
+        perturb = None
+        if vibration:
+            perturb = TorqueNoise(mode, seed, "cuda")
+            args.dagger.update(sigma=NOISE_STD if perturb.noise else 0,
+                               amplitude=AMPLITUDE if perturb.penalty else 0, frequencies=FREQUENCIES)
         folder.mkdir(parents=True)
-        bc.fit(args, (rows, w[budget:]), original_weights=w[:budget])
+        bc.fit(args, (rows, w[budget:]), original_weights=w[:budget], perturb=perturb)
         end = json.loads((folder/"curve.jsonl").read_text().splitlines()[-1])
         if end["updates"] != 17940 or end["total_draws"] != 60*budget:
             raise RuntimeError("梯度预算发生变化")
         if report and report[0]["order_sha256"] != end["order_sha256"]:
             raise RuntimeError("三组抽样顺序不一致")
+        if vibration and end["order_sha256"] != ref["order_sha256"]:
+            raise RuntimeError("抗振训练与原 C 组抽样顺序不一致")
         report.append(dict(mode=mode, seed=seed, pool=len(w), idle=mass[1]/mass.sum(), stop=mass[2]/mass.sum(),
                            loss=end["loss"], updates=end["updates"], draws=end["total_draws"],
                            extra_draws=end["extra_draws"], order_sha256=end["order_sha256"]))
@@ -106,9 +118,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--vibration", action="store_true", help="复用航向组输入和配比做抗振对照")
     args = ap.parse_args()
     if not new_run_target(args.out):
         ap.error("需要 run/ 下的新目录")
     verify_sources(args.run)
     table_path = args.out/"training.tsv"
-    table(table_path, [r for seed in SEEDS for r in train(args.run, args.out, seed)])
+    table(table_path, [r for seed in SEEDS for r in train(args.run, args.out, seed, args.vibration)])

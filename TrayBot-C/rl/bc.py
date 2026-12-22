@@ -79,7 +79,7 @@ def drive(cases, weights, args):
                 durations=[round(r["duration_s"], 4) for r in rows])
 
 
-def fit(args, aggregate=None, *, original_weights=None):
+def fit(args, aggregate=None, *, original_weights=None, perturb=None):
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
     start = time.monotonic()
@@ -115,18 +115,25 @@ def fit(args, aggregate=None, *, original_weights=None):
 
     axis = torch.tensor([1., 1., args.gimbal, args.gimbal], device="cuda")
 
-    def backward(batch, scale=None):
+    def backward(batch, scale=None, *draws):
         opt.zero_grad(set_to_none=True)
-        mu = net.mean(batch[:, :-4])
+        if perturb is None:
+            mu, penalty = net.mean(batch[:, :-4]), 0.
+        else:
+            mu, penalty = perturb.forward(net, batch[:, :-4], draws)
         loss = F.smooth_l1_loss(mu.tanh(), batch[:, -4:], beta=args.beta, reduction="none")
         if scale is not None:
             loss = loss*scale[:, None]
-        loss = (loss*axis).mean() + 1e-4*mu.square().mean()
+        loss = (loss*axis).mean() + 1e-4*mu.square().mean() + penalty
         loss.backward()
         return torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)
 
     batch = args.batch
     inputs = (train[:batch],) if scales is None else (train[:batch], scales[:batch])
+    if perturb is not None:
+        if scales is None or args.hz != 200:
+            raise ValueError("抗振训练需要 200 Hz 纠错示范")
+        inputs += perturb.draw(batch)
     graph = CudaBackward(backward, list(net.parameters()), inputs)
     sampled = torch.zeros((), device="cuda", dtype=torch.long)
     draws = hashlib.sha256()
@@ -154,6 +161,8 @@ def fit(args, aggregate=None, *, original_weights=None):
                 if args.torque == "drop":
                     group_mask(part, keep[i*batch:i*batch+len(ids)])
                 inputs = (part,) if scales is None else (part, scales.index_select(0, ids))
+                if perturb is not None:
+                    inputs += perturb.draw(len(ids))
                 if len(ids) == batch:
                     graph.replay(inputs)
                 else:

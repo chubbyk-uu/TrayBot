@@ -391,6 +391,36 @@ class TestStudent(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             native.student_infer(w, x)
 
+    def test_torque_perturbations(self):
+        from bc import TORQUE
+        from torque_noise import TorqueNoise, VARIANTS, TAPS
+        self.assertEqual(TAPS, tuple((20-4*j)//5 for j in range(FRAMES)))
+        state = torch.random.get_rng_state()
+        a, b, c = [TorqueNoise(mode, 13, "cpu") for mode in VARIANTS]
+        u, v, both = a.draw(1024), b.draw(1024), c.draw(1024)
+        self.assertTrue(torch.equal(torch.random.get_rng_state(), state))
+        self.assertTrue(torch.equal(u[0], both[0]) and torch.equal(v[0], both[1]))
+        self.assertFalse(torch.equal(c.draw(1024)[0], both[0]))
+        self.assertAlmostEqual(float(u[0].std()), .03, delta=.001)
+        self.assertEqual(c.waves[-1].tolist(), [1, -1, 1, -1, 1, 1])
+        self.assertTrue(torch.equal(v[0][:, -4:], v[0][:, -8:-4]))
+        x = torch.zeros(1024, INPUTS+1)
+        shifted = c.shift(x, both[0])
+        self.assertTrue(torch.equal(shifted[:, TORQUE], both[0]))
+        self.assertFalse(x.any())
+        shifted[:, TORQUE] = 0
+        self.assertFalse(shifted.any())
+        model = Student(accumulate=True)
+        mu, loss = c.forward(model, x, both)
+        self.assertTrue(torch.equal(mu, a.forward(model, x, u)[0]))
+        self.assertTrue(torch.equal(loss, b.forward(model, x, v)[1]))
+        self.assertGreater(loss.item(), 0)
+        loss.backward()
+        self.assertTrue(torch.isfinite(model.net[0].weight.grad).all())
+        with torch.no_grad():
+            model.net[0].weight[:, TORQUE] = 0
+        self.assertLess(c.forward(model, x, both)[1].item(), 1e-14)
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)
