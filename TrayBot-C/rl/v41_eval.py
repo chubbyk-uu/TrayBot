@@ -12,12 +12,15 @@ from v4 import baseline, load
 from vibration import response_tables
 
 
-def road_table(out, models, halves):
+def road_table(out, models, halves, cases=None):
+    if cases is None:
+        cases = load_plan()
+    check(len(cases) == 48, "需要48场道路")
     rows = []
     for h in halves:
         for label, w in models.items():
             for i in (0, 24):
-                group = load_plan()[i : i + 24]
+                group = cases[i : i + 24]
                 specs = [dict(normalize(c), half=h) for c in group]
                 raw, x, _ = native.e6(str(ROOT), json.dumps(specs), "student", w, 20, 1, False)
                 for j, (c, r) in enumerate(zip(group, json.loads(raw), strict=True)):

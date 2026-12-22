@@ -4,6 +4,7 @@ import torch
 from v41 import SPLIT, roads, steering, retain
 from v41_gain import adjust
 from v41_trim import shift
+from v41_start import sample, fit
 from v4 import baseline, actor
 from manual import frozen, fingerprint
 
@@ -22,6 +23,17 @@ class Joint(unittest.TestCase):
                     sha = fingerprint(cmd)
                     self.assertNotIn(sha, seen)
                     seen.add(sha)
+
+    def test_startup(self):
+        w = baseline()
+        x = sample(w)
+        u = actor(w, "cpu")
+        y = actor(fit(w, x), "cpu")
+        self.assertLess(y(x).abs().max().item(), u(x).abs().max().item() * 0.1)
+        a = torch.randn(128, 285)
+        for j in range(6):
+            a[:, 44 * j + 24 : 44 * j + 26] = 1.0
+        torch.testing.assert_close(y(a), u(a), rtol=1e-5, atol=3e-6)
 
     def test_common_bias(self):
         w = baseline()
