@@ -50,9 +50,12 @@ struct Gate {
     int count{};
     MotorCommand wheel{};
     void update(Classical &ctrl, const c::Policy &net, const Params &p, const Observation &o,
-                MotorCommand u) {
+                MotorCommand u, double *inference) {
         c::append(history, p, o, u, delta);
+        const auto begin = inference ? Clock::now() : Clock::time_point{};
         const auto mean = net.mean(history);
+        if (inference)
+            *inference = micros(begin, Clock::now());
         if (++count >= c::frames)
             multiplier =
                 std::max(c::innovation(history, p.r), multiplier * float(std::exp(-.010 / .120)));
@@ -82,7 +85,7 @@ inline py::tuple run(const std::string &root, const std::string &cases, const st
     }
     const bool half = specs.at(0).value("half", false);
     const int capacity = (half ? 32000 : 16000) * repeats;
-    py::array_t<double> data({n, capacity, cols}), times({bench ? n : 0, capacity, 4});
+    py::array_t<double> data({n, capacity, cols}), times({bench ? n : 0, capacity, 5});
     auto *dst = data.mutable_data(), *timing = times.mutable_data();
     auto results = parallelTrials(root, specs, jobs, [&](const Trial &trial, int j) {
         auto d = trial.design;
@@ -150,10 +153,11 @@ inline py::tuple run(const std::string &root, const std::string &cases, const st
                 }
                 env.setReference(ref);
             }
+            double inference = 0;
             const auto start = Clock::now();
             auto u = learned ? brain->update(o) : ctrl->update(o, due);
             if (residual && due.outer)
-                gate.update(*ctrl, *net, p, o, u);
+                gate.update(*ctrl, *net, p, o, u, bench ? &inference : nullptr);
             bool pick = ms % 5 == 0;
             if (!teacher || pick)
                 hold = u;
@@ -165,11 +169,12 @@ inline py::tuple run(const std::string &root, const std::string &cases, const st
                 hold = env.last().limited;
             if (bench) {
                 auto &t = env.times[ms * (half ? 2 : 1)];
-                auto *q = timing + (j * capacity + ms) * 4;
+                auto *q = timing + (j * capacity + ms) * 5;
                 q[0] = us;
                 q[1] = t.sense + t.estimate + us;
                 q[2] = micros(prior, Clock::now()) + us;
                 q[3] = t.solve;
+                q[4] = inference;
             }
             ++ms;
         }

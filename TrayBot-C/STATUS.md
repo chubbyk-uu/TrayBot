@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-D 验证高度、载荷模式、制动、转弯、长期漂移和单核时延
+
+在 $z 下分别执行 python rl/e6_special.py special --out "$z/special"、long --out "$z/long"、latency --out "$z/latency2"，用 python rl/e6_report.py special --source "$z/special" --out "$z/special-results" 和 python rl/e6_special.py analyze --source "$z" --out "$z/recheck" 提取指标。六方各过 M3 30/30，M4 十种组合均 20/20（种子 0～19，要求每组至少 18），急停 13/13，双向 S 弯 26/26。各跑 5 场 128 秒无重置长测均完赛，学生、PPO 站立前移 0.295、0.351 m。默认高度 V2.1 抽查 3 局与 CLI 一致，E1 的 V2.1 窗口匹配，补残差计时后 352 场门控成绩不变。CTest 118 和 129 项以及 Python 53 项全过。证据见 reference/rl-e6/special。下一步 python rl/e6_blind.py --out "$z/freeze-final" 先校验留出集。
+
 ## 2026-12-22 · E6-C 核查全部得失场次和标准混合路的半步长敏感性
 
 python rl/e6_run.py half --source "$z/public" --out "$z/half" 后运行 python rl/e6_report.py half --source "$z/half" --out "$z/half-results" --base "$z/pub"。只把积分步长改为 0.5 ms。31×6 场逐拍核对通过。16 条标准混合路六方两档全过，主学生 4.276→4.258 mm，PPO 4.502→4.506 mm。15 场得失局里 V2.1、学生、PPO 分别有 3、4、2 场翻转，保留 1 ms 正式结果和原始窗口，见 reference/rl-e6/half/sensitivity.tsv。下一步 python rl/e6_special.py special --out "$z/special"。

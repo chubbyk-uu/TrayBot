@@ -1,0 +1,5 @@
+{"id": "long/stand/01", "spec": {"kind": "flat", "seed": 0, "speed": 1.2, "test": "stand"}}
+{"id": "long/turn/01", "spec": {"kind": "flat", "seed": 0, "speed": 1.2, "test": "M3", "yaw": 0.6}}
+{"id": "long/slalom/01", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 0, "speed": 1.2, "test": "M3", "yaw": 0.6}}
+{"id": "long/route/01", "spec": {"grade": 8, "kind": "route", "length": 6, "mm": 10, "seed": 0, "speed": 1.2}}
+{"id": "long/wave/01", "spec": {"kind": "wave", "length": 1, "mm": 10, "seed": 0, "speed": 1.2}}
