@@ -39,7 +39,7 @@ def run(root, out):
                 continue
             todo = [c for c in load_plan() if c["id"].startswith("local/") or
                     (c["id"].startswith("flat/") and c["spec"].get("maneuver","straight") in ("straight","brake"))]
-            def replay(c):
+            def replay(c, p=p, cases=cases):
                 return windows(c,p,cases[c["id"]],True,True)[0]
             with ThreadPoolExecutor(len(todo)) as pool:
                 for items in pool.map(replay,todo):

@@ -1,4 +1,5 @@
 """小规模端到端 PPO。两个实验的训练工况、探索抽样和初始权重完全配对。"""
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import copy
@@ -18,175 +19,268 @@ from value_check import restore
 from value_data import SIGMA
 from value_v4 import SCALE, setup
 
-SEED=1400007
-BETA=(0.,.02)
-BATCH=2048
-UPDATES=100
+SEED = 1400007
+BETA = (0.0, 0.02)
+BATCH = 2048
+UPDATES = 100
 
 
 def course():
     # 6 full episodes, 14 truncations. Keep longer episodes first for CPU scheduling.
-    pool = plan("ppo",UPDATES*2)
-    result=[]
-    rng=np.random.default_rng(SEED)
+    pool = plan("ppo", UPDATES * 2)
+    result = []
+    rng = np.random.default_rng(SEED)
     for j in range(UPDATES):
-        group=pool[48*j:48*(j+1)]
-        flat=[c for c in group if c["spec"]["kind"]=="flat" and "challenge" not in c["spec"]]
-        terrain=[c for c in group if c not in flat]
+        group = pool[48 * j : 48 * (j + 1)]
+        flat = [c for c in group if c["spec"]["kind"] == "flat" and "challenge" not in c["spec"]]
+        terrain = [c for c in group if c not in flat]
         rng.shuffle(flat)
         rng.shuffle(terrain)
-        chosen=flat[:6]+terrain[:14]
-        assert len(chosen)==20
-        result.append((chosen,[STEPS]*6+rng.integers(1400,1601,14).tolist()))
-    check_split([c for cases,_ in result for c in cases])
+        chosen = flat[:6] + terrain[:14]
+        assert len(chosen) == 20
+        result.append((chosen, [STEPS] * 6 + rng.integers(1400, 1601, 14).tolist()))
+    check_split([c for cases, _ in result for c in cases])
     return result
 
 
-def kl(a,b,std):
-    return .5*((a-b)/std).square().sum(-1)
+def kl(a, b, std):
+    return 0.5 * ((a - b) / std).square().sum(-1)
 
 
-def surrogate(action,mean,old,anchor,std,adv,beta):
+def surrogate(action, mean, old, anchor, std, adv, beta):
     # The same invertible tanh and torque scaling cancel in the probability ratio.
-    ratio=(kl(action,old,std)-kl(action,mean,std)).exp()
-    return (-torch.minimum(ratio*adv,ratio.clamp(.8,1.2)*adv)+beta*kl(mean,anchor,std)).mean()
+    ratio = (kl(action, old, std) - kl(action, mean, std)).exp()
+    return (-torch.minimum(ratio * adv, ratio.clamp(0.8, 1.2) * adv) + beta * kl(mean, anchor, std)).mean()
 
 
 class Agent:
-    def __init__(self,w,beta):
-        self.net=actor(w,"cuda")
-        self.base=actor(w,"cuda").requires_grad_(False)
-        self.value=restore(ROOT/"reference/rl-e3/A.pt")
-        self.opt=torch.optim.Adam(self.net.parameters(),lr=5e-5,fused=True)
-        self.vopt=torch.optim.Adam(self.value.parameters(),lr=2e-4,fused=True)
-        self.std=torch.tensor(SIGMA,device="cuda")
-        self.beta=beta
-        self.gen=torch.Generator(device="cuda").manual_seed(SEED)
-        self.w=w
+    def __init__(self, w, beta):
+        self.net = actor(w, "cuda")
+        self.base = actor(w, "cuda").requires_grad_(False)
+        self.value = restore(ROOT / "reference/rl-e3/A.pt")
+        self.opt = torch.optim.Adam(self.net.parameters(), lr=5e-5, fused=True)
+        self.vopt = torch.optim.Adam(self.value.parameters(), lr=2e-4, fused=True)
+        self.std = torch.tensor(SIGMA, device="cuda")
+        self.beta = beta
+        self.gen = torch.Generator(device="cuda").manual_seed(SEED)
+        self.w = w
 
     @torch.no_grad()
-    def targets(self,b):
-        n=b.lengths
-        use=np.arange(STEPS)[None,:]<n[:,None]
-        s=torch.from_numpy(b.states[:,:-1][use]).cuda()
-        v=torch.cat([self.value(q) for q in s.split(8192)]).cpu().numpy()
-        bootstrap=self.value(torch.from_numpy(b.states[np.arange(len(n)),n]).cuda()).cpu().numpy()
-        rw=rewards(b)
-        a,y=[],[]
-        pos=0
-        for i,k in enumerate(n):
-            ai,yi=gae(rw[i,:k],np.r_[v[pos:pos+k],bootstrap[i]],b.rows[i]["cut"])
+    def targets(self, b):
+        n = b.lengths
+        use = np.arange(STEPS)[None, :] < n[:, None]
+        s = torch.from_numpy(b.states[:, :-1][use]).cuda()
+        v = torch.cat([self.value(q) for q in s.split(8192)]).cpu().numpy()
+        bootstrap = self.value(torch.from_numpy(b.states[np.arange(len(n)), n]).cuda()).cpu().numpy()
+        rw = rewards(b)
+        a, y = [], []
+        pos = 0
+        for i, k in enumerate(n):
+            ai, yi = gae(rw[i, :k], np.r_[v[pos : pos + k], bootstrap[i]], b.rows[i]["cut"])
             a.append(ai)
             y.append(yi)
-            pos+=k
-        adv=torch.from_numpy(np.concatenate(a)).cuda()
-        target=torch.from_numpy(np.concatenate(y)).cuda()
-        old=torch.from_numpy(b.mu[use]).cuda()
-        action=torch.from_numpy(b.raw[use]).cuda()
-        ref=torch.cat([self.base.mean(q[:,:OBS]) for q in s.split(8192)])
-        return s,old,action,ref,(adv-adv.mean())/(adv.std()+1e-8),target,float(rw.sum(1).mean())
+            pos += k
+        adv = torch.from_numpy(np.concatenate(a)).cuda()
+        target = torch.from_numpy(np.concatenate(y)).cuda()
+        old = torch.from_numpy(b.mu[use]).cuda()
+        action = torch.from_numpy(b.raw[use]).cuda()
+        ref = torch.cat([self.base.mean(q[:, :OBS]) for q in s.split(8192)])
+        return s, old, action, ref, (adv - adv.mean()) / (adv.std() + 1e-8), target, float(rw.sum(1).mean())
 
     @torch.no_grad()
-    def divergence(self,s,old,ref):
-        mean=torch.cat([self.net.mean(q[:,:OBS]) for q in s.split(8192)])
-        return torch.stack((kl(mean,old,self.std).mean(),kl(mean,ref,self.std).mean())).tolist()
+    def divergence(self, s, old, ref):
+        mean = torch.cat([self.net.mean(q[:, :OBS]) for q in s.split(8192)])
+        return torch.stack((kl(mean, old, self.std).mean(), kl(mean, ref, self.std).mean())).tolist()
 
-    def update(self,b):
-        s,old,u,ref,a,y,reward=self.targets(b)
-        old_kl,anchor=self.divergence(s,old,ref)
-        if old_kl>1e-6:
+    def update(self, b):
+        s, old, u, ref, a, y, reward = self.targets(b)
+        old_kl, anchor = self.divergence(s, old, ref)
+        if old_kl > 1e-6:
             raise RuntimeError(f"原生均值和训练模型不一致 {old_kl}")
-        lr=self.opt.param_groups[0]["lr"]
-        accepted=retries=0
-        train_actor=True
-        losses=[]
+        lr = self.opt.param_groups[0]["lr"]
+        accepted = retries = 0
+        train_actor = True
+        losses = []
         for _ in range(3):
-            indices=torch.randperm(len(s),generator=self.gen,device="cuda").split(BATCH)
+            indices = torch.randperm(len(s), generator=self.gen, device="cuda").split(BATCH)
             if train_actor:
                 # Reject an excessive whole-epoch policy change, including Adam moments.
-                backup=copy.deepcopy((self.net.state_dict(),self.opt.state_dict()))
+                backup = copy.deepcopy((self.net.state_dict(), self.opt.state_dict()))
                 for attempt in range(5):
-                    self.opt.param_groups[0]["lr"]=lr
+                    self.opt.param_groups[0]["lr"] = lr
                     for j in indices:
                         self.opt.zero_grad(set_to_none=True)
-                        loss=surrogate(u[j],self.net.mean(s[j,:OBS]),old[j],ref[j],self.std,a[j],self.beta)
+                        loss = surrogate(
+                            u[j], self.net.mean(s[j, :OBS]), old[j], ref[j], self.std, a[j], self.beta
+                        )
                         loss.backward()
-                        torch.nn.utils.clip_grad_norm_(self.net.parameters(),.5,error_if_nonfinite=True)
+                        torch.nn.utils.clip_grad_norm_(self.net.parameters(), 0.5, error_if_nonfinite=True)
                         self.opt.step()
-                    trial,k=self.divergence(s,old,ref)
-                    if trial<=.015:
-                        accepted+=1
-                        old_kl,anchor=trial,k
-                        train_actor=trial<.01
+                    trial, k = self.divergence(s, old, ref)
+                    if trial <= 0.015:
+                        accepted += 1
+                        old_kl, anchor = trial, k
+                        train_actor = trial < 0.01
                         break
                     self.net.load_state_dict(backup[0])
                     self.opt.load_state_dict(copy.deepcopy(backup[1]))
-                    retries+=1
-                    lr*=.4
+                    retries += 1
+                    lr *= 0.4
                 else:
-                    train_actor=False
+                    train_actor = False
             for j in indices:
                 self.vopt.zero_grad(set_to_none=True)
-                loss=F.smooth_l1_loss(self.value(s[j])/SCALE,y[j]/SCALE,beta=.25)
+                loss = F.smooth_l1_loss(self.value(s[j]) / SCALE, y[j] / SCALE, beta=0.25)
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.value.parameters(),1.,error_if_nonfinite=True)
+                torch.nn.utils.clip_grad_norm_(self.value.parameters(), 1.0, error_if_nonfinite=True)
                 self.vopt.step()
                 losses.append(loss.detach())
-        factor=1.1 if old_kl<.005 else .9 if old_kl>.012 else 1.
-        self.opt.param_groups[0]["lr"]=max(2e-7,min(5e-5,lr*factor))
-        self.w=check(self.net.export())
-        return dict(kl=old_kl,anchor_kl=anchor,lr=lr,retries=retries,epochs=accepted,
-                    value_loss=torch.stack(losses).mean().item(),steps=len(s),reward=reward,
-                    n_full=int(b.lengths[:6].sum()),n_short=int(b.lengths[6:].sum()),
-                    early=sum(r["end"] not in ("running","time") for r in b.rows),
-                    complete=sum(r["end"]=="time" for r in b.rows))
+        factor = 1.1 if old_kl < 0.005 else 0.9 if old_kl > 0.012 else 1.0
+        self.opt.param_groups[0]["lr"] = max(2e-7, min(5e-5, lr * factor))
+        self.w = check(self.net.export())
+        return dict(
+            kl=old_kl,
+            anchor_kl=anchor,
+            lr=lr,
+            retries=retries,
+            epochs=accepted,
+            value_loss=torch.stack(losses).mean().item(),
+            steps=len(s),
+            reward=reward,
+            n_full=int(b.lengths[:6].sum()),
+            n_short=int(b.lengths[6:].sum()),
+            early=sum(r["end"] not in ("running", "time") for r in b.rows),
+            complete=sum(r["end"] == "time" for r in b.rows),
+        )
 
-    def save(self,path,step):
-        np.savez(path/f"ppo-{step:04}.npz",weights=self.w,hz=200,ema=True,step=step,beta=self.beta,sigma=SIGMA)
-        torch.save(dict(step=step,beta=self.beta,actor=self.net.state_dict(),critic=self.value.state_dict(),
-                        opt=self.opt.state_dict(),vopt=self.vopt.state_dict(),gen=self.gen.get_state(),
-                        seed=SEED,sigma=SIGMA),path/"last.pt")
+    def save(self, path, step):
+        np.savez(
+            path / f"ppo-{step:04}.npz",
+            weights=self.w,
+            hz=200,
+            ema=True,
+            step=step,
+            beta=self.beta,
+            sigma=SIGMA,
+        )
+        torch.save(
+            dict(
+                step=step,
+                beta=self.beta,
+                actor=self.net.state_dict(),
+                critic=self.value.state_dict(),
+                opt=self.opt.state_dict(),
+                vopt=self.vopt.state_dict(),
+                gen=self.gen.get_state(),
+                seed=SEED,
+                sigma=SIGMA,
+            ),
+            path / "last.pt",
+        )
 
 
-def run(out,updates):
+def save_failure(out, step, name, w, b, i, case, seed):
+    # Regenerate this episode's own exploration stream. Never replay a hand-edited request.
+    eps = np.random.default_rng(seed)
+    if i:
+        eps.standard_normal((i, STEPS, 4), dtype="f")
+    replay = roll([case], w, eps, SIGMA, jobs=1, record=True)
+    n = b.rows[i]["decisions"]
+    if b.rows[i] != replay.rows[0] or not np.array_equal(b.data[i, :n], replay.data[0, :n]):
+        raise RuntimeError("首个异常复现失败")
+    ms = round(1000 * b.rows[i]["duration_s"])
+    np.savez_compressed(
+        out / name / f"failure-{step:04}-{case['spec']['seed']}.npz",
+        weights=w,
+        hz=200,
+        ema=True,
+        seed=seed,
+        index=i,
+        case=json.dumps(case),
+        start_ms=max(0, ms - 1500),
+        trace=replay.trace[0, max(0, ms - 1500) : ms],
+        data=b.data[i, max(0, n - 300) : n],
+    )
+
+
+def run(out, updates):
     setup()
     out.mkdir(parents=True)
-    agents={name:Agent(baseline(),beta) for name,beta in zip(("free","anchor"),BETA,strict=True)}
+    agents = {name: Agent(baseline(), beta) for name, beta in zip(("free", "anchor"), BETA, strict=True)}
     for name in agents:
-        (out/name).mkdir()
-    with ThreadPoolExecutor(2) as pool,(out/"updates.jsonl").open("x") as log,(out/"cases.jsonl").open("x") as records:
-        for step,(cases,ends) in enumerate(course()[:updates],1):
-            start=time.monotonic()
-            noise_seed=SEED+step
-            def sample_one(agent):
-                return roll(cases,agent.w,np.random.default_rng(noise_seed),SIGMA,ends=ends,jobs=12)
-            batches=list(pool.map(sample_one,agents.values()))
-            elapsed=time.monotonic()-start
-            if step==1 and not np.array_equal(batches[0].data,batches[1].data):
+        (out / name).mkdir()
+    with (
+        ThreadPoolExecutor(2) as pool,
+        (out / "updates.jsonl").open("x") as log,
+        (out / "cases.jsonl").open("x") as records,
+    ):
+        for step, (cases, ends) in enumerate(course()[:updates], 1):
+            start = time.monotonic()
+            noise_seed = SEED + step
+
+            def sample_one(agent, cases=cases, noise_seed=noise_seed, ends=ends):
+                return roll(cases, agent.w, np.random.default_rng(noise_seed), SIGMA, ends=ends, jobs=12)
+
+            batches = list(pool.map(sample_one, agents.values()))
+            elapsed = time.monotonic() - start
+            if step == 1 and not np.array_equal(batches[0].data, batches[1].data):
                 raise RuntimeError("两组初始轨迹不同")
-            results=[]
-            for (name,agent),b in zip(agents.items(),batches,strict=True):
-                for case,limit,r in zip(cases,ends,b.rows,strict=True):
-                    print(json.dumps(dict(step=step,model=name,**case,limit=limit,noise_seed=noise_seed,
-                                    **{k:r[k]for k in ("decisions","end","cut","ball_peak_mm","ball_rms_mm","duration_s","speed_mae","pass")}),
-                                    allow_nan=False),file=records)
-                tick=time.monotonic()
-                row=agent.update(b)
-                results.append(dict(step=step,model=name,**row,both_sample_s=elapsed,gpu_update_s=time.monotonic()-tick))
-                if step%20==0 or step==updates:
-                    agent.save(out/name,step)
+            results = []
+            for (name, agent), b in zip(agents.items(), batches, strict=True):
+                for i, (case, limit, r) in enumerate(zip(cases, ends, b.rows, strict=True)):
+                    if r["end"] not in ("time", "running"):
+                        save_failure(out, step, name, agent.w, b, i, case, noise_seed)
+                    print(
+                        json.dumps(
+                            dict(
+                                step=step,
+                                model=name,
+                                **case,
+                                limit=limit,
+                                noise_seed=noise_seed,
+                                **{
+                                    k: r[k]
+                                    for k in (
+                                        "decisions",
+                                        "end",
+                                        "cut",
+                                        "ball_peak_mm",
+                                        "ball_rms_mm",
+                                        "duration_s",
+                                        "speed_mae",
+                                        "pass",
+                                    )
+                                },
+                            ),
+                            allow_nan=False,
+                        ),
+                        file=records,
+                    )
+                tick = time.monotonic()
+                row = agent.update(b)
+                results.append(
+                    dict(
+                        step=step,
+                        model=name,
+                        **row,
+                        both_sample_s=elapsed,
+                        gpu_update_s=time.monotonic() - tick,
+                    )
+                )
+                if step % 20 == 0 or step == updates:
+                    agent.save(out / name, step)
             for row in results:
-                print(json.dumps(row,allow_nan=False),file=log,flush=True)
+                print(json.dumps(row, allow_nan=False), file=log, flush=True)
             records.flush()
-            del batches,b
-    print(updates,"paired updates",torch.cuda.max_memory_allocated()/2**20,"MiB")
+            del batches, b
+    print(updates, "paired updates", torch.cuda.max_memory_allocated() / 2**20, "MiB")
 
 
-if __name__=="__main__":
-    ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out",type=Path,required=True)
-    ap.add_argument("--updates",type=int,default=UPDATES)
-    args=ap.parse_args()
-    if not new_run_target(args.out) or not 1<=args.updates<=UPDATES:
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--updates", type=int, default=UPDATES)
+    args = ap.parse_args()
+    if not new_run_target(args.out) or not 1 <= args.updates <= UPDATES:
         ap.error("请在 run/ 下建新目录，更新次数 1～100")
-    run(args.out,args.updates)
+    run(args.out, args.updates)

@@ -73,7 +73,7 @@ def windows(case, p, ref, full_band=False, vibration=False):
     return metrics, None
 
 
-def timing(paths):
+def timing(paths, keys=("mode", "seed")):
     # A common, independent plant trajectory isolates inference cost from driving outcomes.
     torch.set_num_threads(1)
     cases = timing_cases()[:1]
@@ -97,7 +97,7 @@ def timing(paths):
         if not error < 2e-5:
             raise ValueError("原生与 PyTorch 推理不一致")
         p50, p99 = np.percentile(elapsed[1000::5, 1], (50, 99))
-        rows.append(dict(mode=mode, seed=seed, max_error=error, median_us=p50, p99_us=p99))
+        rows.append(dict({keys[0]: mode, keys[1]: seed}, max_error=error, median_us=p50, p99_us=p99))
     return rows
 
 

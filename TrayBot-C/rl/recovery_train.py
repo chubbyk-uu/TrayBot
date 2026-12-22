@@ -59,7 +59,7 @@ def run(root, out):
         extra, importance = gather(out,cases,seed)
         groups, angles = base.copy(), []
 
-        def annotate(x, f):
+        def annotate(x, f, groups=groups, angles=angles):
             clean, recovery, _ = masks(f)
             groups.append(phases(x,f)[clean|recovery])
             angles.append(native.student_heading(x.copy(),200,bounded=True)[clean|recovery])

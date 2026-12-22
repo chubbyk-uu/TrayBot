@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E4 已复测，保留冻结的 V4-DAgger
+
+D250、200 Hz，285 维带航向积分保护的 1249002，Critic A。轮端和云台探索标准差为 0.02、0.01。两组共享训练种子 1400007，各更新 100 次。额外 KL 系数 0.02 时，1 ms 和 0.5 ms 开发组均过 44/48，与冻结学生逐场相同。系数 0 时分别过 44/48 和 43/48。追加 1320240～1320335，冻结学生与带约束组两档均过 91/96，另一组过 89/96 和 90/96。所有评估局完赛，首项失分都是速度 MAE 超过 0.10 m/s。无约束组停车误差增大，带约束组球距改善没有保持。没有复现强振荡。不进入 E5 扩训，未用 E6 公开清单和最终留出集。
+
+在 `z=run/e25g-OzomZVwl` 按[实验报告](docs/V4-E4.md)运行 paired 和 repeat。两次的 10 份模型与逐局记录一致。训练碰框 free 7 次、anchor 6 次，按原探索序列复现，片段在 repeat 两个模型子目录。用 `python rl/eval_v4.py --run reference/rl-e4 --out "$z/final-dev" > "$z/final-dev.log" 2>&1` 和 `python rl/pair_v4.py --run reference/rl-e4 --out "$z/final-extra" > "$z/final-extra.log" 2>&1` 复测，[归档](reference/rl-e4/)的 1,632 条道路记录、3,850 个抖动窗口和频谱与首次评估一致。最大原生推理误差 4.77×10⁻⁷。训练工程 CTest 129/129，Python 53/53。E3 的 34 份中间数据已重建、核对 SHA-256 后清理，校验表在 `$z/value-data.sha256`。
+
+下次用[归档复测命令](docs/V4-E4.md#复测)核对两份逐场表。若继续研究 PPO，先查台阶、沟槽碰框前 Critic 的预测误差，以及入障后 0.2～1 秒的跟速。新验证组另抽种子。
+
 ## 2026-12-22 · E4 启动配对 PPO
 
 D250，冻结 1249002 和 Critic A，固定轮端 σ=0.02、云台 σ=0.01。[参数与边界](docs/V4-E4.md)。试跑两批，两组首批轨迹逐字节一致，初始步长触发两次回退，8×10⁻⁶ 时接受。导出后原生权重与训练状态一致。StudentV4 和 Python 53/53 通过。在 run/e25g-OzomZVwl 下执行 `CUBLAS_WORKSPACE_CONFIG=:4096:8 python rl/ppo_v4.py --out "$z/paired" > "$z/paired.log" 2>&1`。下一步关探索复测所有检查点，原基线保持冻结。

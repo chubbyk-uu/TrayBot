@@ -1,0 +1,96 @@
+{"id": "valuecheck/0240", "spec": {"kind": "flat", "seed": 1320240, "speed": 0.99068}}
+{"id": "valuecheck/0241", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320241, "speed": 0.83493, "yaw": -0.40788}}
+{"id": "valuecheck/0242", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320242, "speed": 0.65743, "yaw": 0.51872}}
+{"id": "valuecheck/0243", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1320243, "speed": 2.1654}}
+{"id": "valuecheck/0244", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320244, "speed": 2.15488, "yaw": -0.21295}}
+{"id": "valuecheck/0245", "spec": {"kind": "flat", "seed": 1320245, "speed": 1.85798}}
+{"id": "valuecheck/0246", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320246, "speed": 2.46353, "yaw": 0.31908}}
+{"id": "valuecheck/0247", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320247, "speed": 0.99316, "yaw": -0.27286}}
+{"id": "valuecheck/0248", "spec": {"drop": 0.07024, "jitter_us": 359, "kind": "step", "lag_ms": 0.56818, "latency_ms": 12.57646, "length": 0.24114, "mm": 16.55307, "seed": 1320248, "sharp": true, "side": "both", "speed": 1.48597, "start": 3.2244}}
+{"id": "valuecheck/0249", "spec": {"height": 890, "kind": "groove", "length": 0.21072, "mm": 29.39925, "mode": "fixed_mass", "seed": 1320249, "sharp": false, "side": "both", "speed": 1.612, "start": 2.6982}}
+{"id": "valuecheck/0250", "spec": {"challenge": {"ball_mu": 0.44283, "payload_kg": 1.86863, "wheel_mu": 0.52276}, "drop": 0.04664, "jitter_us": 1009, "kind": "pit", "lag_ms": 0.35862, "latency_ms": 5.32936, "length": 0.28404, "mm": 13.39461, "seed": 1320250, "sharp": false, "side": "both", "speed": 1.4963, "start": 2.5278}}
+{"id": "valuecheck/0251", "spec": {"drop": 0.07695, "height": 790, "jitter_us": 1230, "kind": "step", "lag_ms": 2.96883, "latency_ms": 9.63957, "length": 0.3082, "mm": 16.19031, "mode": "fixed_mass", "seed": 1320251, "sharp": true, "side": "right", "speed": 1.69335, "start": 3.544}}
+{"id": "valuecheck/0252", "spec": {"height": 970, "kind": "groove", "length": 0.26392, "mm": 27.97009, "mode": "fixed_mass", "seed": 1320252, "sharp": true, "side": "left", "speed": 1.39861, "start": 2.4647}}
+{"id": "valuecheck/0253", "spec": {"height": 720, "kind": "pit", "length": 0.32845, "mm": 23.73864, "mode": "fixed_mass", "seed": 1320253, "sharp": false, "side": "right", "speed": 1.88249, "start": 3.7883}}
+{"id": "valuecheck/0254", "spec": {"grade": 6.85185, "height": 770, "kind": "uphill", "mode": "linear_density", "seed": 1320254, "speed": 1.07754, "start": 2.2187}}
+{"id": "valuecheck/0255", "spec": {"challenge": {"ball_mu": 1.01417, "payload_kg": 1.15565, "wheel_mu": 1.0661}, "grade": 10.06248, "kind": "downhill", "seed": 1320255, "speed": 1.75908, "start": 3.7769}}
+{"id": "valuecheck/0256", "spec": {"drop": 0.07745, "jitter_us": 2314, "kind": "rough", "lag_ms": 2.36788, "latency_ms": 9.4419, "length": 4.20793, "mm": 10.61744, "seed": 1320256, "speed": 0.92686, "start": 1.9335}}
+{"id": "valuecheck/0257", "spec": {"grade": 15.57197, "height": 850, "kind": "route", "length": 4.80324, "mm": 14.2384, "mode": "fixed_mass", "seed": 1320257, "speed": 1.33868, "start": 2.3459}}
+{"id": "valuecheck/0258", "spec": {"kind": "wave", "length": 1.59153, "mm": 32.14792, "seed": 1320258, "speed": 1.85406, "start": 3.4836}}
+{"id": "valuecheck/0259", "spec": {"grade": 4.10932, "kind": "route", "length": 4.43342, "mm": 9.3085, "seed": 1320259, "speed": 1.67353, "start": 2.9656}}
+{"id": "valuecheck/0260", "spec": {"challenge": {"push_x_Ns": -0.60178}, "kind": "flat", "seed": 1320260, "speed": 2.46965}}
+{"id": "valuecheck/0261", "spec": {"challenge": {"push_y_Ns": 0.88455}, "kind": "flat", "seed": 1320261, "speed": 1.41195}}
+{"id": "valuecheck/0262", "spec": {"height": 990, "kind": "flat", "maneuver": "turn", "mode": "linear_density", "seed": 1320262, "speed": 2.35219, "yaw": 0.22475}}
+{"id": "valuecheck/0263", "spec": {"challenge": {"ball_mu": 0.94369, "payload_kg": 1.67853, "wheel_mu": 0.88638}, "kind": "flat", "seed": 1320263, "speed": 2.29651}}
+{"id": "valuecheck/0264", "spec": {"kind": "flat", "seed": 1320264, "speed": 1.08265}}
+{"id": "valuecheck/0265", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320265, "speed": 1.10957, "yaw": -0.25864}}
+{"id": "valuecheck/0266", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320266, "speed": 1.14153, "yaw": 0.23083}}
+{"id": "valuecheck/0267", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1320267, "speed": 2.22872}}
+{"id": "valuecheck/0268", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320268, "speed": 1.26744, "yaw": -0.52753}}
+{"id": "valuecheck/0269", "spec": {"kind": "flat", "seed": 1320269, "speed": 1.12449}}
+{"id": "valuecheck/0270", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320270, "speed": 1.8055, "yaw": 0.48582}}
+{"id": "valuecheck/0271", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320271, "speed": 2.45889, "yaw": -0.45265}}
+{"id": "valuecheck/0272", "spec": {"kind": "step", "length": 0.32655, "mm": 16.70177, "seed": 1320272, "sharp": false, "side": "both", "speed": 1.65141, "start": 2.9514}}
+{"id": "valuecheck/0273", "spec": {"challenge": {"ball_mu": 0.66664, "payload_kg": 1.4254, "wheel_mu": 0.78838}, "kind": "groove", "length": 0.24291, "mm": 21.90161, "seed": 1320273, "sharp": false, "side": "both", "speed": 1.26196, "start": 2.5962}}
+{"id": "valuecheck/0274", "spec": {"challenge": {"ball_mu": 0.50807, "payload_kg": 0.54395, "wheel_mu": 0.94969}, "drop": 0.04109, "height": 710, "jitter_us": 2295, "kind": "pit", "lag_ms": 1.43049, "latency_ms": 12.41229, "length": 0.33776, "mm": 21.75814, "mode": "linear_density", "seed": 1320274, "sharp": false, "side": "both", "speed": 1.72769, "start": 3.1776}}
+{"id": "valuecheck/0275", "spec": {"kind": "step", "length": 0.33515, "mm": 6.29812, "seed": 1320275, "sharp": false, "side": "right", "speed": 1.20166, "start": 2.0297}}
+{"id": "valuecheck/0276", "spec": {"challenge": {"ball_mu": 0.58489, "payload_kg": 0.65709, "wheel_mu": 0.97771}, "kind": "groove", "length": 0.22719, "mm": 12.64595, "seed": 1320276, "sharp": true, "side": "right", "speed": 1.91094, "start": 3.5549}}
+{"id": "valuecheck/0277", "spec": {"kind": "pit", "length": 0.19481, "mm": 12.19697, "seed": 1320277, "sharp": false, "side": "right", "speed": 1.0487, "start": 2.1159}}
+{"id": "valuecheck/0278", "spec": {"challenge": {"ball_mu": 0.57134, "payload_kg": 0.51626, "wheel_mu": 0.83794}, "drop": 0.04028, "grade": 14.53802, "height": 980, "jitter_us": 1179, "kind": "uphill", "lag_ms": 0.34289, "latency_ms": 8.38501, "mode": "linear_density", "seed": 1320278, "speed": 1.19704, "start": 2.0353}}
+{"id": "valuecheck/0279", "spec": {"challenge": {"ball_mu": 0.96113, "payload_kg": 1.8512, "wheel_mu": 0.73265}, "drop": 0.02528, "grade": 10.96147, "jitter_us": 330, "kind": "downhill", "lag_ms": 3.25831, "latency_ms": 10.42451, "seed": 1320279, "speed": 1.60133, "start": 3.5835}}
+{"id": "valuecheck/0280", "spec": {"challenge": {"ball_mu": 0.42492, "payload_kg": 1.39236, "wheel_mu": 0.85361}, "drop": 0.06348, "height": 830, "jitter_us": 983, "kind": "rough", "lag_ms": 2.54691, "latency_ms": 11.58912, "length": 5.01076, "mm": 11.72461, "mode": "fixed_mass", "seed": 1320280, "speed": 1.09456, "start": 2.3007}}
+{"id": "valuecheck/0281", "spec": {"drop": 0.01289, "grade": 13.8361, "jitter_us": 341, "kind": "route", "lag_ms": 2.00528, "latency_ms": 9.19528, "length": 4.86157, "mm": 12.16502, "seed": 1320281, "speed": 1.67396, "start": 3.7304}}
+{"id": "valuecheck/0282", "spec": {"kind": "wave", "length": 1.30088, "mm": 38.0475, "seed": 1320282, "speed": 1.54367, "start": 3.4274}}
+{"id": "valuecheck/0283", "spec": {"challenge": {"ball_mu": 0.99611, "payload_kg": 1.12374, "wheel_mu": 0.68654}, "drop": 0.01685, "grade": 9.47844, "jitter_us": 493, "kind": "route", "lag_ms": 2.87496, "latency_ms": 12.64159, "length": 4.21963, "mm": 12.70078, "seed": 1320283, "speed": 1.29345, "start": 2.8444}}
+{"id": "valuecheck/0284", "spec": {"challenge": {"push_x_Ns": 0.43046}, "kind": "flat", "seed": 1320284, "speed": 0.93932}}
+{"id": "valuecheck/0285", "spec": {"challenge": {"push_y_Ns": 0.53593}, "kind": "flat", "seed": 1320285, "speed": 1.2034}}
+{"id": "valuecheck/0286", "spec": {"drop": 0.01644, "height": 680, "jitter_us": 2283, "kind": "flat", "lag_ms": 2.4228, "latency_ms": 12.50556, "maneuver": "turn", "mode": "linear_density", "seed": 1320286, "speed": 2.1316, "yaw": 0.29011}}
+{"id": "valuecheck/0287", "spec": {"challenge": {"ball_mu": 0.87253, "payload_kg": 1.27587, "wheel_mu": 0.49353}, "kind": "flat", "seed": 1320287, "speed": 1.22215}}
+{"id": "valuecheck/0288", "spec": {"kind": "flat", "seed": 1320288, "speed": 1.08354}}
+{"id": "valuecheck/0289", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320289, "speed": 1.04381, "yaw": -0.50021}}
+{"id": "valuecheck/0290", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320290, "speed": 0.93064, "yaw": 0.44072}}
+{"id": "valuecheck/0291", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1320291, "speed": 2.17702}}
+{"id": "valuecheck/0292", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320292, "speed": 1.30691, "yaw": 0.35994}}
+{"id": "valuecheck/0293", "spec": {"kind": "flat", "seed": 1320293, "speed": 1.50541}}
+{"id": "valuecheck/0294", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320294, "speed": 1.4678, "yaw": 0.36648}}
+{"id": "valuecheck/0295", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320295, "speed": 1.87369, "yaw": -0.34814}}
+{"id": "valuecheck/0296", "spec": {"height": 800, "kind": "step", "length": 0.18869, "mm": 11.16873, "mode": "fixed_mass", "seed": 1320296, "sharp": true, "side": "both", "speed": 1.54875, "start": 2.8304}}
+{"id": "valuecheck/0297", "spec": {"kind": "groove", "length": 0.21196, "mm": 30.28169, "seed": 1320297, "sharp": false, "side": "both", "speed": 1.60716, "start": 3.1172}}
+{"id": "valuecheck/0298", "spec": {"drop": 0.05225, "height": 960, "jitter_us": 2268, "kind": "pit", "lag_ms": 0.46257, "latency_ms": 8.71581, "length": 0.21469, "mm": 13.95333, "mode": "fixed_mass", "seed": 1320298, "sharp": false, "side": "both", "speed": 1.31781, "start": 2.8591}}
+{"id": "valuecheck/0299", "spec": {"drop": 0.03788, "jitter_us": 1825, "kind": "step", "lag_ms": 2.76159, "latency_ms": 9.21903, "length": 0.33808, "mm": 13.74957, "seed": 1320299, "sharp": false, "side": "left", "speed": 0.91023, "start": 2.086}}
+{"id": "valuecheck/0300", "spec": {"challenge": {"ball_mu": 0.52999, "payload_kg": 1.18431, "wheel_mu": 0.78177}, "kind": "groove", "length": 0.3437, "mm": 26.19358, "seed": 1320300, "sharp": true, "side": "right", "speed": 0.92865, "start": 1.6527}}
+{"id": "valuecheck/0301", "spec": {"kind": "pit", "length": 0.3295, "mm": 26.28899, "seed": 1320301, "sharp": false, "side": "right", "speed": 1.21882, "start": 2.4728}}
+{"id": "valuecheck/0302", "spec": {"grade": 6.33413, "kind": "uphill", "seed": 1320302, "speed": 1.54739, "start": 3.0712}}
+{"id": "valuecheck/0303", "spec": {"drop": 0.07838, "grade": 10.86115, "jitter_us": 984, "kind": "downhill", "lag_ms": 1.26487, "latency_ms": 7.49396, "seed": 1320303, "speed": 1.19445, "start": 2.4547}}
+{"id": "valuecheck/0304", "spec": {"drop": 0.05339, "jitter_us": 2274, "kind": "rough", "lag_ms": 3.26535, "latency_ms": 11.35973, "length": 4.58294, "mm": 17.98645, "seed": 1320304, "speed": 1.23413, "start": 2.553}}
+{"id": "valuecheck/0305", "spec": {"grade": 9.21301, "kind": "route", "length": 4.73839, "mm": 5.4423, "seed": 1320305, "speed": 1.32101, "start": 2.555}}
+{"id": "valuecheck/0306", "spec": {"kind": "wave", "length": 1.90341, "mm": 16.75711, "seed": 1320306, "speed": 1.37761, "start": 2.518}}
+{"id": "valuecheck/0307", "spec": {"grade": 6.03421, "kind": "route", "length": 4.28228, "mm": 7.20098, "seed": 1320307, "speed": 1.27893, "start": 2.5654}}
+{"id": "valuecheck/0308", "spec": {"challenge": {"push_x_Ns": 3.11891}, "kind": "flat", "seed": 1320308, "speed": 1.47051}}
+{"id": "valuecheck/0309", "spec": {"challenge": {"push_y_Ns": -2.5142}, "kind": "flat", "seed": 1320309, "speed": 1.54758}}
+{"id": "valuecheck/0310", "spec": {"drop": 0.05364, "height": 1000, "jitter_us": 1512, "kind": "flat", "lag_ms": 0.41638, "latency_ms": 9.92597, "maneuver": "turn", "mode": "linear_density", "seed": 1320310, "speed": 1.86217, "yaw": -0.37203}}
+{"id": "valuecheck/0311", "spec": {"challenge": {"ball_mu": 0.47161, "payload_kg": 1.87903, "wheel_mu": 0.48699}, "drop": 0.04992, "jitter_us": 680, "kind": "flat", "lag_ms": 1.47726, "latency_ms": 9.89351, "seed": 1320311, "speed": 2.4237}}
+{"id": "valuecheck/0312", "spec": {"kind": "flat", "seed": 1320312, "speed": 1.09486}}
+{"id": "valuecheck/0313", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320313, "speed": 0.70376, "yaw": -0.30402}}
+{"id": "valuecheck/0314", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320314, "speed": 0.66319, "yaw": 0.30405}}
+{"id": "valuecheck/0315", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1320315, "speed": 1.68876}}
+{"id": "valuecheck/0316", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320316, "speed": 2.09441, "yaw": -0.47492}}
+{"id": "valuecheck/0317", "spec": {"kind": "flat", "seed": 1320317, "speed": 2.19806}}
+{"id": "valuecheck/0318", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1320318, "speed": 0.88044, "yaw": -0.52707}}
+{"id": "valuecheck/0319", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1320319, "speed": 2.19083, "yaw": -0.40885}}
+{"id": "valuecheck/0320", "spec": {"drop": 0.03983, "jitter_us": 1312, "kind": "step", "lag_ms": 0.85279, "latency_ms": 6.69386, "length": 0.34595, "mm": 13.24921, "seed": 1320320, "sharp": false, "side": "both", "speed": 1.73746, "start": 3.778}}
+{"id": "valuecheck/0321", "spec": {"drop": 0.07513, "height": 870, "jitter_us": 1344, "kind": "groove", "lag_ms": 1.02392, "latency_ms": 6.13055, "length": 0.33944, "mm": 17.14969, "mode": "fixed_mass", "seed": 1320321, "sharp": false, "side": "both", "speed": 1.60595, "start": 3.2178}}
+{"id": "valuecheck/0322", "spec": {"kind": "pit", "length": 0.30966, "mm": 14.70394, "seed": 1320322, "sharp": false, "side": "both", "speed": 0.94292, "start": 1.5755}}
+{"id": "valuecheck/0323", "spec": {"kind": "step", "length": 0.19461, "mm": 7.98332, "seed": 1320323, "sharp": false, "side": "right", "speed": 1.41079, "start": 3.2174}}
+{"id": "valuecheck/0324", "spec": {"kind": "groove", "length": 0.24805, "mm": 31.79984, "seed": 1320324, "sharp": true, "side": "right", "speed": 1.61705, "start": 3.1467}}
+{"id": "valuecheck/0325", "spec": {"drop": 0.06719, "jitter_us": 1062, "kind": "pit", "lag_ms": 0.45105, "latency_ms": 10.47912, "length": 0.32465, "mm": 16.68514, "seed": 1320325, "sharp": false, "side": "left", "speed": 1.82922, "start": 4.1933}}
+{"id": "valuecheck/0326", "spec": {"challenge": {"ball_mu": 0.82127, "payload_kg": 1.85204, "wheel_mu": 1.01476}, "drop": 0.07085, "grade": 4.70513, "height": 930, "jitter_us": 1970, "kind": "uphill", "lag_ms": 1.70841, "latency_ms": 7.84657, "mode": "fixed_mass", "seed": 1320326, "speed": 1.6903, "start": 3.645}}
+{"id": "valuecheck/0327", "spec": {"grade": 14.52115, "kind": "downhill", "seed": 1320327, "speed": 1.82774, "start": 4.1096}}
+{"id": "valuecheck/0328", "spec": {"challenge": {"ball_mu": 0.83632, "payload_kg": 2.25684, "wheel_mu": 0.4544}, "drop": 0.05527, "jitter_us": 1425, "kind": "rough", "lag_ms": 2.85982, "latency_ms": 8.09819, "length": 5.29017, "mm": 15.02099, "seed": 1320328, "speed": 1.09538, "start": 2.4355}}
+{"id": "valuecheck/0329", "spec": {"grade": 6.91179, "kind": "route", "length": 4.56378, "mm": 10.92137, "seed": 1320329, "speed": 1.05219, "start": 1.8077}}
+{"id": "valuecheck/0330", "spec": {"challenge": {"ball_mu": 0.63297, "payload_kg": 1.55742, "wheel_mu": 0.93586}, "kind": "wave", "length": 1.25481, "mm": 20.68354, "seed": 1320330, "speed": 1.36987, "start": 2.943}}
+{"id": "valuecheck/0331", "spec": {"drop": 0.05994, "grade": 14.39743, "jitter_us": 1751, "kind": "route", "lag_ms": 3.37025, "latency_ms": 12.95201, "length": 5.08105, "mm": 16.98055, "seed": 1320331, "speed": 1.7758, "start": 3.8365}}
+{"id": "valuecheck/0332", "spec": {"challenge": {"push_x_Ns": 1.88798}, "kind": "flat", "seed": 1320332, "speed": 1.50656}}
+{"id": "valuecheck/0333", "spec": {"challenge": {"push_y_Ns": -3.19664}, "kind": "flat", "seed": 1320333, "speed": 1.98917}}
+{"id": "valuecheck/0334", "spec": {"height": 680, "kind": "flat", "maneuver": "turn", "mode": "fixed_mass", "seed": 1320334, "speed": 1.95343, "yaw": 0.37284}}
+{"id": "valuecheck/0335", "spec": {"challenge": {"ball_mu": 0.74398, "payload_kg": 2.17915, "wheel_mu": 0.58845}, "kind": "flat", "seed": 1320335, "speed": 2.051}}

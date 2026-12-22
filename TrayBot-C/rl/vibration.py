@@ -58,21 +58,22 @@ def reference_states():
     return batch[0, 2400::5, :-4].copy()
 
 
-def response_tables(paths, out):
+def response_tables(paths, out, keys=("mode", "seed")):
     x = reference_states()
     rows, detail = [], []
     for mode, seed, path in paths:
         h = history_jacobian(weights(path)["weights"], x)
+        tag = {keys[0]: mode, keys[1]: seed}
         response = sweep(h)
         lateral = response[:, 1::2, 1::2]
         eig = np.linalg.eigvals(lateral)
         rho = abs(np.linalg.eigvals(response)).max(1)
         singular = np.linalg.svd(response, compute_uv=False)[:, 0]
         for f, j in enumerate(response):
-            detail.append(dict(mode=mode, seed=seed, hz=f, rho=rho[f], singular=singular[f],
+            detail.append(dict(tag, hz=f, rho=rho[f], singular=singular[f],
                                **dict(zip(NAMES, abs(j.diagonal()), strict=True))))
         j = response[-1].real
-        rows.append(dict(mode=mode, seed=seed, **dict(zip(NAMES, j.diagonal(), strict=True)),
+        rows.append(dict(tag, **dict(zip(NAMES, j.diagonal(), strict=True)),
                          roll_to_diff=j[1, 3], diff_to_roll=j[3, 1], min_real=eig[-1].real.min(),
                          rho100=rho[-1], max_rho=rho.max(), max_rho_hz=rho.argmax(),
                          max_singular=singular.max(), max_singular_hz=singular.argmax()))
