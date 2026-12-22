@@ -1,0 +1,17 @@
+{
+  "model_sha256": "8b0b87d1bf74b00529765a995f4280c8669236e828c39e2563dff720340b9ed5",
+  "teacher": {
+    "decisions": 19200,
+    "odd": 9600,
+    "clipped": 17,
+    "lagged": 3199
+  },
+  "student": {
+    "steps": 2343114,
+    "decisions": 312712,
+    "clean": 273180,
+    "recovery": 38026,
+    "protected": 532,
+    "different": 312712
+  }
+}

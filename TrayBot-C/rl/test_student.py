@@ -224,6 +224,27 @@ class TestStudent(unittest.TestCase):
                 np.testing.assert_array_equal(d[:, INPUTS], history)
                 np.testing.assert_array_equal(d[:, -4:], native.student_infer(w, d[:, :-4].copy()))
 
+    def test_shadow_replay_and_isolation(self):
+        from bc_data import plan
+        from shadow import collect, verify_student, verify_teacher
+        pilot = plan("pilot", 1)[-2:]
+        rows = verify_teacher(pilot, 2)
+        self.assertGreater(sum(r["clipped"] for r in rows), 0)
+        self.assertGreater(sum(r["lagged"] for r in rows), 0)
+        self.assertEqual(sum(r["odd"] for r in rows), 3200)
+        cases = [pilot[0], dict(pilot[1], spec=dict(pilot[1]["spec"], half=True))]
+        checked = verify_student(cases, self.weights, 2)
+        self.assertTrue(all(r["different"] for r in checked))
+        a = collect(cases, self.weights, 1, record=False)
+        b = collect(cases, self.weights, 2)
+        self.assertFalse(a.path.size)
+        np.testing.assert_array_equal(a.labels, b.labels)
+        for i, r in enumerate(b.rows):
+            self.assertFalse(b.labels[i, r["decisions"]:].any())
+            self.assertFalse(b.path[i, r["counts"]["physics"]:].any())
+        with self.assertRaises(RuntimeError):
+            collect(pilot, self.weights, 1, replay=np.zeros((2, 15999, 4)))
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

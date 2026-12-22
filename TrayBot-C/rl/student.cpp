@@ -1,5 +1,5 @@
 #include "student.hpp"
-#include "trial.hpp"
+#include "shadow.hpp"
 
 namespace traybot::rl::student {
 namespace {
@@ -18,9 +18,9 @@ std::unique_ptr<Policy> load(const Array &weights) {
     return net;
 }
 
-// No teacher, residual or privileged state in the execution path.
-py::tuple sample(const std::string &root, const std::string &cases, const Array &weights, int jobs,
-                 int hz, bool ema, bool trace, bool reuseForward, bool stand) {
+// The deployment sampler passes no audit object and constructs no teacher.
+py::tuple simulate(const std::string &root, const std::string &cases, const Array &weights, int jobs,
+                   int hz, bool ema, bool trace, bool reuseForward, bool stand, Audit *audit) {
     auto specs = Json::parse(cases);
     require(specs.is_array() && !specs.empty() && specs.size() <= 48 && jobs >= 1 && jobs <= 48,
             "invalid student batch");
@@ -56,16 +56,36 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
             score.road.emplace().road = Road::load(d.config.at("road"));
         env.sink = &score;
         Driver driver(*policy, p, d.mode == "linear_density", ema, hz);
-        env.reset(p, sc);
+        const auto &metadata = env.reset(p, sc).metadata;
+        std::unique_ptr<Shadow> shadow;
+        if (audit && audit->enabled) {
+            require(p.rate.motor == 1000 && p.rate.inner == 2000, "unexpected teacher clocks");
+            Params expert = p;
+            expert.recovery = true;
+            shadow = std::make_unique<Shadow>(expert, sc, metadata);
+        }
         auto *row = data + index * length * columns;
         int n = 0, ticks = 0;
         while (env.end == End::None) {
             auto &o = env.observation();
             auto command = driver.update(o);
-            if (driver.due(o.now_us)) {
+            bool decision = driver.due(o.now_us);
+            if (decision)
                 driver.writeDecision(row + n++ * columns);
+            if (shadow) {
+                shadow->update(o);
+                if (audit->replay) {
+                    const auto *u = audit->replay + (index * 16000 + ticks) * 4;
+                    command = {u[0], u[1], u[2], u[3]};
+                }
             }
             env.step(command, 1);
+            if (audit) {
+                audit->record(index, env.last());
+                if (decision && shadow)
+                    Shadow::label({audit->y + (index * length + n - 1) * audit->width}, env.last(),
+                                  shadow.get());
+            }
             if (trace) {
                 const auto &f = env.last();
                 auto *at = dst + ticks * traceWidth;
@@ -87,8 +107,11 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
                     *at++ = position;
             }
             ++ticks;
-            if (p.rate.dt < p.rate.motor && env.end == End::None)
+            if (p.rate.dt < p.rate.motor && env.end == End::None) {
                 env.step(command, int(p.rate.motor / p.rate.dt) - 1);
+                if (audit)
+                    audit->record(index, env.last());
+            }
         }
         std::fill(row + n * columns, row + length * columns, 0.f);
         if (trace)
@@ -101,9 +124,28 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
     return py::make_tuple(Json(reports).dump(), batch, log);
 }
 
+py::tuple sample(const std::string &root, const std::string &cases, const Array &weights, int jobs,
+                 int hz, bool ema, bool trace, bool reuseForward, bool stand) {
+    return simulate(root, cases, weights, jobs, hz, ema, trace, reuseForward, stand, nullptr);
+}
+
+py::tuple audited(const std::string &root, const std::string &cases, const Array &weights, int jobs,
+                  bool enabled, bool record, bool stand, const Tape &replay) {
+    auto specs = Json::parse(cases);
+    require(specs.is_array() && !specs.empty() && specs.size() <= 48, "invalid audit batch");
+    require(weights.size() == Policy::size, "expected E2 284-input policy");
+    int steps = 16000;
+    for (auto &s : specs)
+        if (s.value("half", false))
+            steps = 32000;
+    Audit audit(int(specs.size()), enabled, replay, record ? steps : 0);
+    auto result = simulate(root, cases, weights, jobs, 200, true, false, true, stand, &audit);
+    return py::make_tuple(result[0], result[1], audit.decisions, audit.labels.dump(), audit.trajectory,
+                          audit.physics.dump());
+}
+
 // Timing fixture only. Replay a fixed 1 kHz input to the plant while the student
 // observes and computes shadow actions. Never return a driving score for this path.
-using Tape = py::array_t<double, py::array::c_style>;
 py::tuple profile(const std::string &root, const std::string &cases, const Array &weights,
                   const Tape &requests, int jobs, int hz, bool latency) {
     auto specs = Json::parse(cases);
@@ -205,6 +247,7 @@ void bindStudent(py::module_ &m) {
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
     m.def("student_heading", &headingSeries);
+    m.def("student_shadow", &audited);
     m.def("student_sample", &sample, py::arg("root"), py::arg("cases"), py::arg("weights"),
           py::arg("jobs"), py::arg("hz"), py::arg("ema") = true, py::arg("trace") = false,
           py::arg("reuse_forward") = true, py::arg("stand") = false);
