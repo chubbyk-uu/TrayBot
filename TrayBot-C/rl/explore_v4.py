@@ -33,6 +33,10 @@ def stats(t, raw):
     rms = lambda a: float(np.sqrt(np.mean(a*a)))
     data.update(ball_mm=rms(t[:,24])*1000, body_rate=rms(t[:,25]),tray_rate=rms(t[:,26]),
                 slew=rms(np.diff(applied,axis=0))*1000)
+    for size in (100,200,500):
+        n = len(direct)//size
+        common = direct[:n*size,:2].mean(axis=1)
+        data[f"common_{size}ms"] = rms(common.reshape(n,size).mean(axis=1)) if n else "NA"
     for j, name in enumerate(("left","right","pitch","roll")):
         if j < 2:
             rate = t[:,20+j]
@@ -44,13 +48,13 @@ def stats(t, raw):
     return data
 
 
-def run(out, seed):
+def run(out, seed, grid=GRID):
     out.mkdir(parents=True)
     w = baseline()
     rows, details = [], []
     plan = load_plan()
     entry = {}
-    for wheel,gimbal in GRID:
+    for wheel,gimbal in grid:
         sigma = [wheel,wheel,gimbal,gimbal]
         rng = np.random.default_rng(seed)
         for k,part in enumerate(([STAND],plan[:24],plan[24:])):
@@ -78,7 +82,8 @@ if __name__=="__main__":
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out",type=Path,required=True)
     ap.add_argument("--seed",type=int,default=1400001)
+    ap.add_argument("--e4b",action="store_true")
     args=ap.parse_args()
     if not new_run_target(args.out):
         ap.error("需要 run/ 下的新目录")
-    run(args.out,args.seed)
+    run(args.out,args.seed, [(0,0),(.02,.01),(.03,.01),(.04,.015),(.05,.02)] if args.e4b else GRID)

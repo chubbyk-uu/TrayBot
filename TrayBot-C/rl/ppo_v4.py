@@ -47,10 +47,17 @@ def kl(a, b, std):
     return 0.5 * ((a - b) / std).square().sum(-1)
 
 
-def surrogate(action, mean, old, anchor, std, adv, beta):
+def torque_mse(mean, anchor):
+    # Difference between deterministic requests in N m, before the shared motor envelope.
+    delta = mean.tanh() - anchor.tanh()
+    return 16 * delta[..., :2].square().sum(-1) + 4 * delta[..., 2:].square().sum(-1)
+
+
+def surrogate(action, mean, old, anchor, std, adv, beta, *, mse=False):
     # The same invertible tanh and torque scaling cancel in the probability ratio.
     ratio = (kl(action, old, std) - kl(action, mean, std)).exp()
-    return (-torch.minimum(ratio * adv, ratio.clamp(0.8, 1.2) * adv) + beta * kl(mean, anchor, std)).mean()
+    penalty = torque_mse(mean, anchor) if mse else kl(mean, anchor, std)
+    return (-torch.minimum(ratio * adv, ratio.clamp(0.8, 1.2) * adv) + beta * penalty).mean()
 
 
 class Agent:

@@ -123,6 +123,21 @@ class TestOnline(unittest.TestCase):
         detour[600:2200,8] += .005*.15
         self.assertLess(running(detour).sum(),running(costs).sum())
 
+    def test_mse_and_ratio(self):
+        from ppo_v4 import surrogate, torque_mse, kl
+        from torch.distributions import Normal
+        x=torch.tensor([[.01,-.02,.03,-.01]],dtype=torch.float64)
+        y=torch.zeros_like(x)
+        a=x*.25
+        phys=x.tanh()*torch.tensor([8,8,4,4])
+        torch.testing.assert_close(torque_mse(x,y),phys.square().mean(-1))
+        for scale in (1.,2.):
+            std=scale*torch.tensor([.04,.04,.015,.015],dtype=x.dtype)
+            log_ratio=(Normal(x,std).log_prob(a)-Normal(y,std).log_prob(a)).sum(-1)
+            torch.testing.assert_close(log_ratio,kl(a,y,std)-kl(a,x,std))
+            loss=surrogate(a,x,y,y,std,torch.zeros(1),1.,mse=True)
+            torch.testing.assert_close(loss,phys.square().mean())
+
     def test_boundary(self):
         r=np.array([1.,2.])
         v=np.array([.3,.5,4.])
