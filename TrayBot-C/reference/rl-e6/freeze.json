@@ -1,0 +1,45 @@
+{
+  "archived": {
+    "course-v1/plan.jsonl": 352,
+    "rl-e0/dev.jsonl": 48,
+    "rl-e2/cases.jsonl": 216,
+    "rl-e25c/cases.jsonl": 192,
+    "rl-e25e/cases.jsonl": 216,
+    "rl-e25g/cases.jsonl": 144,
+    "rl-e3/episodes.jsonl": 816,
+    "rl-e3/extra.jsonl": 192,
+    "rl-e4/cases.jsonl": 4000,
+    "rl-e4/extra.jsonl": 96,
+    "rl-e4b/cases.jsonl.gz": 16000,
+    "rl-e4b/episodes.jsonl": 1520,
+    "rl-v3d/plan.jsonl": 352
+  },
+  "counts": {
+    "boundary": 32,
+    "challenge": 104,
+    "regular": 104
+  },
+  "hashes": {
+    "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b",
+    "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+    "reference/rl-e2/bc200.npz": "8b0b87d1bf74b00529765a995f4280c8669236e828c39e2563dff720340b9ed5",
+    "reference/rl-e25g/bounded-1249001.npz": "144df223753bca69bb1a9d3c3f1cead169435b502e0a7f8f918ef226f9055dcc",
+    "reference/rl-e25g/bounded-1249002.npz": "b824842467a17a906d0524e414d7741c5f3378cbea53a66af36ca7848a3d1974",
+    "reference/rl-e25g/bounded-1249003.npz": "8705f6aeeb486476551c381245f13c3dc0ecaf831445c349ad7e7680dfc5a4e4",
+    "reference/rl-e4b/medium/ppo-0400.npz": "cdd8fb793663c76b42bb4c2c4033f258e217f9979e28684983c33e0c85344b0f",
+    "reference/rl-v3c2/B-0250.npz": "c34b758d3bec762bc0f1ce093c6a2882cb0fa0a48e20f9c6da347a9aec352f04",
+    "rl/e6.hpp": "746e368049cf1ca9ecf9b37d4635e29af1a65df4c4924d09fe52707be8a15cfb",
+    "rl/e6.py": "1641b4c2a45563a13b04696fbacdb1e45b58d0c35a85e4b4ee99f2ee1bb04440",
+    "rl/e6_blind.py": "363dff4923aca0c1915b207263cea82fa8c5221760facff5bc68aaf3c17d167e",
+    "rl/e6_report.py": "6dda1043446db564ac26b0f8a090aa1111ae8d29570d436bcf62dfe08b917953",
+    "rl/e6_run.py": "409601ec23f1682b62c74b1e4a6066f7ef03f421037f78a04950b088017539d2",
+    "src/eval.cpp": "e7656e6ef2384bf755f5e05c4073f122aa739561d4f791bba84318d2e5b4eddb",
+    "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b"
+  },
+  "manifest": "b4ea1f472c73d9264489c848a4955e3d8b5645d1909e50c428133f2c36dc98b9",
+  "overlap": 0,
+  "prior_seeds": 19467,
+  "prior_unique": 19730,
+  "seed": 60000000,
+  "v3c2": 6000
+}

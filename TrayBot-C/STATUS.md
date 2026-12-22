@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-E 在首次运行前冻结留出清单、输入哈希与去重检查
+
+运行 python rl/e6_blind.py --out "$z/freeze-final" 并在归档中调用 frozen() 核对清单与文件哈希。按 13 类各 8 场取常规、挑战各 104 场，边界 32 场，传感器种子 60000001～60000240。与已归档及重建的 19730 种输入比对，无重复，已包含 E4 追加 96 场。生成器与冻结摘要见 reference/rl-e6/freeze.json。未运行留出仿真。下一步仅执行一次 python rl/e6_run.py blind --out "$z/blind"。
+
 ## 2026-12-22 · E6-D 验证高度、载荷模式、制动、转弯、长期漂移和单核时延
 
 在 $z 下分别执行 python rl/e6_special.py special --out "$z/special"、long --out "$z/long"、latency --out "$z/latency2"，用 python rl/e6_report.py special --source "$z/special" --out "$z/special-results" 和 python rl/e6_special.py analyze --source "$z" --out "$z/recheck" 提取指标。六方各过 M3 30/30，M4 十种组合均 20/20（种子 0～19，要求每组至少 18），急停 13/13，双向 S 弯 26/26。各跑 5 场 128 秒无重置长测均完赛，学生、PPO 站立前移 0.295、0.351 m。默认高度 V2.1 抽查 3 局与 CLI 一致，E1 的 V2.1 窗口匹配，补残差计时后 352 场门控成绩不变。CTest 118 和 129 项以及 Python 53 项全过。证据见 reference/rl-e6/special。下一步 python rl/e6_blind.py --out "$z/freeze-final" 先校验留出集。
