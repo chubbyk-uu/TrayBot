@@ -137,6 +137,20 @@ class TestStudent(unittest.TestCase):
         self.assertAlmostEqual(1000*np.linalg.norm(log[:, 17:19], axis=1).max(), r["ball_peak_mm"])
         self.assertAlmostEqual(np.rad2deg(log[:, 19]).max(), r["max_tilt_deg"])
 
+    def test_bc_label_masks(self):
+        from bc_data import masks
+        f = dict(status=np.array([2, 2, 2, 1, 3, 4, 5, 6, 7, 2, 2]), submitted=np.ones(11),
+                 blend=np.ones(11), guarded=np.zeros(11), limited_mode=np.zeros(11),
+                 degraded=np.zeros(11), recovery=np.zeros((11, 5)))
+        f["recovery"][1:3, 0] = 1
+        f["limited_mode"][2] = 1
+        f["blend"][9] = .75
+        f["submitted"][10] = 0
+        clean, recovery, protected = masks(f)
+        self.assertEqual(np.flatnonzero(clean).tolist(), [0])
+        self.assertEqual(np.flatnonzero(recovery).tolist(), [1])
+        self.assertEqual(np.flatnonzero(protected).tolist(), [2])
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

@@ -1,0 +1,128 @@
+"""E2 纯行为克隆训练。只读独立示范，梯度不经过教师或仿真。"""
+import argparse
+from collections import Counter
+import json
+import math
+from pathlib import Path
+import time
+
+import numpy as np
+import torch
+from torch.nn import functional as F
+
+from bc_data import VERSION, case, check_split, fields, masks, new_run_target
+from cuda_batch import CudaBackward
+from student import CAPS, HISTORY, INPUTS, Student, sample
+
+
+def chunks(folder, hz, split):
+    src = folder/f"{split}-{hz}"
+    meta = json.loads((src/"manifest.json").read_text())
+    if meta["hz"] != hz or meta["version"] != VERSION:
+        raise ValueError("错误的示范版本或频率")
+    for i in range(0, len(meta["rows"]), meta["jobs"]):
+        x = np.load(src/f"x-{i}.npy", mmap_mode="r")
+        a = np.load(src/f"audit-{i}.npy", mmap_mode="r")
+        for r, obs, audit in zip(meta["rows"][i:i+meta["jobs"]], x, a, strict=True):
+            n = r["labels"]["decisions"]
+            yield r, obs[:n], fields(audit[:n], meta["schema"])
+
+
+def data(args, split):
+    sections, specs = [], []
+    for r, x, f in chunks(args.data, args.hz, split):
+        entry = dict(id=r["id"], spec=r["spec"])
+        if entry != case(split, len(specs)):
+            raise ValueError("示范分组或顺序与生成器不一致")
+        specs.append(entry)
+        clean, recovery, _ = masks(f)
+        # Compare every model on the same reliable validation set including recovery.
+        take = clean | (recovery & (args.recovery or split == "valid"))
+        y = np.array(f["limited"][take]/CAPS, dtype="f")
+        sections.append(np.column_stack([x[take], y]))
+    ds = torch.from_numpy(np.concatenate(sections)).cuda()
+    if args.short:
+        ds[:, HISTORY+6:INPUTS] = 0
+    return specs, ds
+
+
+def drive(cases, weights, args):
+    rows, _, _ = sample([c["spec"] for c in cases], weights, args.hz, jobs=args.jobs, ema=not args.short)
+    return dict(passed=sum(r["pass"] for r in rows), ends=dict(Counter(r["end"] for r in rows)),
+                durations=[round(r["duration_s"], 4) for r in rows])
+
+
+def fit(args):
+    torch.set_num_threads(1)
+    torch.manual_seed(args.seed)
+    start = time.monotonic()
+    train_cases, train = data(args, "train")
+    valid_cases, valid = data(args, "valid")
+    check_split(train_cases+valid_cases)
+    net = Student().cuda()
+    opt = torch.optim.Adam(net.parameters(), lr=args.lr, fused=True)
+
+    def backward(batch):
+        opt.zero_grad(set_to_none=True)
+        mu = net.mean(batch[:, :INPUTS])
+        loss = F.smooth_l1_loss(mu.tanh(), batch[:, INPUTS:], beta=args.beta) + 1e-4*mu.square().mean()
+        loss.backward()
+        return torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)
+
+    batch = args.batch
+    graph = CudaBackward(backward, list(net.parameters()), (train[:batch],))
+    params = dict(vars(args), train=len(train), valid=len(valid), gpu=torch.cuda.get_device_name(),
+                  version=VERSION, torch=torch.__version__)
+    (args.out/"config.json").write_text(json.dumps(params, default=str, indent=2)+"\n")
+    torch.cuda.reset_peak_memory_stats()
+    gpu_time = 0
+    with (args.out/"curve.jsonl").open("x") as log:
+        for epoch in range(1, args.epochs+1):
+            lr = args.lr*(.02+.98*.5*(1+math.cos(math.pi*(epoch-1)/args.epochs)))
+            opt.param_groups[0]["lr"] = lr
+            tick = time.monotonic()
+            for ids in torch.randperm(len(train), device="cuda").split(batch):
+                part = train.index_select(0, ids)
+                if len(ids) == batch:
+                    graph.replay((part,))
+                else:
+                    backward(part)
+                opt.step()
+            torch.cuda.synchronize()
+            gpu_time += time.monotonic()-tick
+            if epoch != 1 and epoch % args.every and epoch != args.epochs:
+                continue
+            with torch.no_grad():
+                pred = torch.cat([net(x[:, :INPUTS]) for x in valid.split(8192)])
+                err = (pred-valid[:, INPUTS:]).abs()
+                valid_loss = F.smooth_l1_loss(pred, valid[:, INPUTS:], beta=args.beta).item()
+                mae = (err.mean(0).cpu().numpy()*CAPS).tolist()
+            w = net.export()
+            np.savez(args.out/f"bc-{epoch:04}.npz", weights=w, hz=args.hz, ema=not args.short, epoch=epoch)
+            check = drive(valid_cases[:4], w, args)
+            row = dict(epoch=epoch, lr=lr, loss=valid_loss, mae=mae, probe=check,
+                       train_s=gpu_time, total_s=time.monotonic()-start,
+                       gpu_peak_mib=torch.cuda.max_memory_allocated()/2**20)
+            print(json.dumps(row, allow_nan=False), file=log, flush=True)
+    print(args.out, epoch, round(valid_loss, 7), np.round(mae, 4), check, round(gpu_time, 2), flush=True)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--data", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--hz", type=int, default=250, choices=(250, 200))
+    ap.add_argument("--jobs", type=int, default=24)
+    ap.add_argument("--seed", type=int, default=1249001)
+    ap.add_argument("--lr", type=float, default=.001)
+    ap.add_argument("--epochs", type=int, default=60)
+    ap.add_argument("--every", type=int, default=10)
+    ap.add_argument("--batch", type=int, default=2048)
+    ap.add_argument("--beta", type=float, default=.05)
+    ap.add_argument("--short", action="store_true")
+    ap.add_argument("--recovery", action="store_true")
+    args = ap.parse_args()
+    if not new_run_target(args.out) or min(args.lr, args.beta, args.epochs, args.every, args.batch) <= 0:
+        ap.error("训练参数需为正，输出目录需为 run/ 下的新目录")
+    args.out.mkdir(parents=True)
+    fit(args)
