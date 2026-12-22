@@ -1,0 +1,8 @@
+model	step	half	id	passed	first	old_mae	new_mae
+medium	100	False	disturb/11	False	speed_mae	0.09532972220873948	0.10026297244453605
+weak	200	False	disturb/01	False	speed_mae	0.08834692557566132	0.10043618752952704
+weak	200	False	disturb/11	False	speed_mae	0.09532972220873948	0.10253315212788569
+weak	200	True	disturb/11	False	speed_mae	0.09886383378884812	0.10405917104714393
+weak	400	False	disturb/11	False	speed_mae	0.09532972220873948	0.10000992887361976
+medium	400	False	disturb/11	False	speed_mae	0.09532972220873948	0.10226775569089623
+weak	400	True	disturb/11	False	speed_mae	0.09886383378884812	0.10111846635568007
