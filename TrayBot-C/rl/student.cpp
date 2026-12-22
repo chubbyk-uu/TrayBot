@@ -1,4 +1,5 @@
 #include "student.hpp"
+#include "e6.hpp"
 #include "online.hpp"
 #include "shadow.hpp"
 
@@ -380,6 +381,11 @@ void bindStudent(py::module_ &m) {
         py::make_tuple(count, channels, frames, stride, Policy::hidden, Policy::size);
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
+    m.def("e6", [](const std::string &root, const std::string &cases, const std::string &arm,
+                   const Array &weights, int jobs, int repeats, bool bench) {
+        auto policy = arm == "student" ? load(weights) : nullptr;
+        return e6::run(root, cases, arm, policy.get(), weights, jobs, repeats, bench);
+    });
     m.def("student_turns", &turns);
     // Diagnostic only. No action likelihood is defined for these interventions.
     m.def("reward_probe", [](const std::string &root, const std::string &cases, const Array &weights,

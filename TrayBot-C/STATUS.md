@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-A 校验六方同场入口和冻结权重
+
+在 run/e6-Km6dm4UF（下文记为 $z）用 python rl/eval_v4.py --run reference/rl-e4b --e4b 400 --out "$z/base" 复现原开发表。python tools/course.py --controller mpc21 --exe build/traybot --jobs 16 --tmp "$z/tmp" --out "$z/cli" 后运行 python rl/e6.py --out "$z/check" --cli "$z/cli/cases.tsv"。D250、8/4 N·m、1 ms，352 场与 CLI、V2.1 旧表逐字节一致，四组各 48 场开发记录匹配。核验字段、种子 1249001～3 等模型校验值见 reference/rl-e6。原生与训练桥 CTest 118/118、129/129，接口自测与 53 个 Python 测试通过。下一步用 python rl/e6_run.py public --out "$z/public" 重跑公开组，留出组未启用。
+
 ## 2026-12-22 · E4-B 结束，分别保留强化学习与模仿学习模型
 
 D250、200 Hz、冻结学生 1249002。按 [E4-B](docs/V4-E4B.md) 在 run/e4b-yLV56Lz3 执行 `python rl/ppo_v4.py --e4b --updates 400 --out "$z/paired" > "$z/paired.log" 2>&1`，种子 1501000，训练工况从 1570000 起。弱、中两组各 8000 局，合计 38,708,136 拍。每 100 批按文档复测，末次弱锚定两档都过 43/48，中锚定 43/48、44/48，冻结学生 44/48、44/48。开发局全部完赛。中锚定正常步长在 disturb/11 速度 MAE 达到 0.10227 m/s，超过 0.10。回报改善的约 61%～65% 来自起步前两秒，过障收益不稳定，未达到追加验证条件。各场得失、权重、抖动和训练结果见 reference/rl-e4b。保留 medium/ppo-0400.npz 作为 PPO 参照，默认控制器未动。

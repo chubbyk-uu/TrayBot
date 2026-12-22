@@ -1,6 +1,17 @@
 #pragma once
 #include "tb/session.hpp"
+#include <numbers>
 namespace traybot {
+inline void perturb(Scenario &sc, Design &variant) {
+    std::mt19937_64 gen(sc.seed);
+    auto uniform = [&] { return std::generate_canonical<double, 53>(gen); };
+    double r = .03 * std::sqrt(uniform()), angle = 2 * std::numbers::pi * uniform();
+    sc.offset = {r * std::cos(angle), r * std::sin(angle)};
+    sc.tilt = uniform() < .5 ? -deg : deg;
+    variant.p.latency = (5 + int(11 * uniform())) * 1000;
+    variant.config["ir"]["latency"] = seconds(variant.p.latency);
+}
+
 inline const char *modeName(Mode m) {
     return m == Mode::Level ? "level" : m == Mode::Feedforward ? "feedforward" : "closed_loop";
 }

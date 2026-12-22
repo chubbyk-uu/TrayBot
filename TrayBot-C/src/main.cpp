@@ -395,15 +395,6 @@ Options parse(int argc, char **argv, Json &c) {
                  std::to_string(getpid()));
     return o;
 }
-void perturb(Scenario &sc, Design &variant) {
-    std::mt19937_64 gen(sc.seed);
-    auto uniform = [&] { return std::generate_canonical<double, 53>(gen); };
-    double r = .03 * std::sqrt(uniform()), angle = 2 * std::numbers::pi * uniform();
-    sc.offset = {r * std::cos(angle), r * std::sin(angle)};
-    sc.tilt = uniform() < .5 ? -deg : deg;
-    variant.p.latency = (5 + int(11 * uniform())) * 1000;
-    variant.config["ir"]["latency"] = seconds(variant.p.latency);
-}
 Json trials(const Options &o, const Design &d, const fs::path &root) {
     Scenario sc;
     sc.maneuver = o.maneuver;
