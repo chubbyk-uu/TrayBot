@@ -84,6 +84,45 @@ class TestOnline(unittest.TestCase):
         with self.assertRaises(ValueError):
             end("numeric")
 
+    def test_ppo(self):
+        from ppo_v4 import surrogate, course
+        from value_data import SIGMA
+        std = torch.tensor(SIGMA)
+        old = torch.zeros(2,4)
+        mean = old.clone().requires_grad_()
+        action = torch.full_like(old,.01)
+        adv = torch.tensor([1.,-1.])
+        loss = surrogate(action,mean,old,old,std,adv,.02)
+        self.assertEqual(loss.item(),0.)
+        loss.backward()
+        self.assertTrue(torch.all(mean.grad[0]<0) and torch.all(mean.grad[1]>0))
+        shifted = old+std
+        penalty = (surrogate(action,shifted,old,old,std,adv,.02)
+                   - surrogate(action,shifted,old,old,std,adv,0))
+        self.assertAlmostEqual(float(penalty),.04,places=6)
+        groups = course()
+        self.assertEqual(len(groups),100)
+        for cases,ends in groups:
+            self.assertEqual(len(cases),20)
+            self.assertEqual(ends[:6],[3200]*6)
+            self.assertTrue(all(1400<=n<=1600 for n in ends[6:]))
+
+    def test_challenge(self):
+        c = load_plan()[22]
+        b = roll([c],self.w,np.random.default_rng(0),0,record=True)
+        costs = b.cost[0]
+        self.assertTrue(np.all(costs[:,0]>0))
+        self.assertAlmostEqual(float(costs[:,0].sum()),16,places=4)
+        # A stationary robot on this forward command and an excursion off the path cost more.
+        parked = np.zeros_like(costs)
+        parked[:,0] = .005
+        parked[600:2200,1] = .005*c["spec"]["speed"]
+        parked[600:2200,2] = .005*(c["spec"]["speed"]-.07)
+        self.assertLess(running(parked).sum(),running(costs).sum())
+        detour = costs.copy()
+        detour[600:2200,8] += .005*.15
+        self.assertLess(running(detour).sum(),running(costs).sum())
+
     def test_boundary(self):
         r=np.array([1.,2.])
         v=np.array([.3,.5,4.])
