@@ -172,6 +172,7 @@ PYBIND11_MODULE(traybot_rl, module) {
     using namespace traybot::rl;
     bindC(module);
     bindHold(module);
+    bindStudent(module);
     module.attr("inputs") = inputs;
     module.attr("width") = width;
     module.attr("odd") = odd;

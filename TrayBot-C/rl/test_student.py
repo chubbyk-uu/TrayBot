@@ -1,0 +1,91 @@
+"""学生独立推理、时序和真值隔离测试。"""
+import unittest
+
+import numpy as np
+import torch
+
+from student import CAPS, CHANNELS, FRAMES, HISTORY, INPUTS, SIZE, STRIDE_MS, Student, native, sample
+
+CASE = dict(kind="flat", speed=1.2, seed=940001)
+
+
+class TestStudent(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.manual_seed(940000)
+        torch.set_num_threads(1)
+        cls.net = Student()
+        cls.weights = cls.net.export()
+
+    def test_mirror_and_inference(self):
+        x = torch.randn(256, INPUTS)
+        m = self.net.reflect(x)
+        self.assertTrue(torch.equal(x, self.net.reflect(m)))
+        a = native.student_infer(self.weights, x.numpy())
+        b = native.student_infer(self.weights, m.numpy())
+        np.testing.assert_allclose(a, b[:, [1, 0, 2, 3]]*[1, 1, 1, -1], atol=2e-6, rtol=0)
+        self.assertLess(np.max(abs(a-self.net(x).detach().numpy())), 2e-5)
+        self.assertTrue(np.all(np.abs(a) <= 1))
+        self.assertEqual((FRAMES-1)*STRIDE_MS, 20)
+
+    def test_closed_loop(self):
+        for hz in (200, 250, 500):
+            with self.subTest(hz=hz):
+                period = 1000//hz
+                rows, batch, log = sample([CASE], self.weights, hz, trace=True)
+                n = rows[0]["decisions"]
+                data = batch[0, :n]
+                x = data[:, :INPUTS]
+                np.testing.assert_array_equal(log[:, 0], np.arange(len(log))*1000)
+                np.testing.assert_array_equal(x[:, HISTORY-CHANNELS+37:HISTORY-CHANNELS+41],
+                                              np.tile((np.arange(n)*period % 2)[:, None], (1, 4)))
+                action = native.student_infer(self.weights, np.ascontiguousarray(x))
+                np.testing.assert_array_equal(data[:, -4:], action)
+                np.testing.assert_array_equal(log[:, 1:5], (action*CAPS)[np.arange(len(log))//period])
+                np.testing.assert_array_equal(log[1:, 13:17], log[:-1, 9:13])
+                np.testing.assert_array_equal(x[:, HISTORY-CHANNELS+26:HISTORY-CHANNELS+30],
+                                              (log[::period, 13:17]/CAPS).astype("f"))
+                self.assertFalse(batch[0, n:].any())
+                self.assertEqual(n, (len(log)+period-1)//period)
+                self.assertGreater(n, 10)
+                self.assertLess(np.max(abs(self.net(torch.tensor(x)).detach().numpy()-action)), 2e-5)
+
+    def test_replay_half_and_mask(self):
+        specs = [CASE, dict(CASE, half=True, jitter_us=1500, drop=.1, lag_ms=3)]
+        a, x, _ = sample(specs, self.weights, 250, jobs=2)
+        b, y, _ = sample(specs, self.weights, 250, reuse_forward=False)
+        self.assertEqual(a, b)
+        np.testing.assert_array_equal(x, y)
+        self.assertEqual(a[1]["counts"]["motor"], a[1]["ticks"])
+        self.assertIn(a[1]["counts"]["physics"], [2*a[1]["ticks"], 2*a[1]["ticks"]-1])
+        _, z, _ = sample([CASE], self.weights, 250, ema=False)
+        self.assertFalse(z[:, :, HISTORY+6:INPUTS].any())
+        self.assertTrue(x[:, :, HISTORY+6:INPUTS].any())
+
+    def test_isolation(self):
+        other = dict(CASE, kind="step", mm=15, length=.2, seed=960041, challenge={"payload_kg": 1.},
+                     lag_ms=3, teacher=[99]*4, critic=[-2]*50)
+        _, batch, _ = sample([CASE, other, dict(CASE, height=970, mode="linear_density")],
+                             self.weights, 200, jobs=2)
+        # Nominal properties are observable, the actual extra load is not.
+        np.testing.assert_array_equal(batch[0, 0, HISTORY:HISTORY+4], batch[1, 0, HISTORY:HISTORY+4])
+        self.assertNotEqual(batch[0, 0, HISTORY], batch[2, 0, HISTORY])
+        self.assertEqual(batch[2, 0, HISTORY+1], 1.)
+        # A changed plant can change subsequent measurements. Re-evaluate an identical
+        # observed vector independently of all simulator and auxiliary buffers.
+        saved = batch[:, 0, :INPUTS].copy()
+        want = batch[:, 0, -4:].copy()
+        batch.fill(np.nan)
+        np.testing.assert_array_equal(native.student_infer(self.weights, saved), want)
+
+    def test_bad_settings(self):
+        with self.assertRaises(RuntimeError):
+            sample([CASE], self.weights, 300)
+        with self.assertRaises(RuntimeError):
+            sample([CASE], self.weights[:-1], 250)
+        with self.assertRaises(ValueError):
+            sample([CASE], np.full(SIZE, np.nan, "f"), 250)
+
+
+if __name__ == "__main__":
+    unittest.main()

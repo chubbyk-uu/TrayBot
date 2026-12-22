@@ -1,0 +1,109 @@
+#include "student.hpp"
+#include "trial.hpp"
+
+namespace traybot::rl::student {
+namespace {
+std::unique_ptr<Policy> load(const Array &weights) {
+    require(weights.ndim() == 1 && weights.size() == Policy::size, "invalid student weight shape");
+    auto net = std::make_unique<Policy>();
+    std::copy_n(weights.data(), Policy::size, net->weights.begin());
+    for (float w : net->weights)
+        if (!std::isfinite(w))
+            throw std::invalid_argument("invalid student weights");
+    return net;
+}
+
+// No teacher, residual or privileged state in the execution path.
+py::tuple sample(const std::string &root, const std::string &cases, const Array &weights, int jobs,
+                 int hz, bool ema, bool trace, bool reuseForward) {
+    auto specs = Json::parse(cases);
+    require(specs.is_array() && !specs.empty() && specs.size() <= 48 && jobs >= 1 && jobs <= 48,
+            "invalid student batch");
+    require(hz == 200 || hz == 250 || hz == 500, "invalid student frequency");
+    require(!trace || specs.size() == 1, "trace requires one student case");
+    auto policy = load(weights);
+    int length = 16 * hz;
+    Array batch({int(specs.size()), length, count + 4});
+    auto *data = batch.mutable_data();
+    // Optional audit columns: t, request, limited, applied, previous_applied.
+    py::array_t<double> log({trace ? 16000 : 0, 17});
+    auto *dst = log.mutable_data();
+    auto reports = parallelTrials(root, specs, jobs, [&](const Trial &trial, int index) {
+        auto &d = trial.design;
+        auto p = d.controllerParams();
+        p.enhanced = true;
+        auto sc = trial.sc;
+        require(sc.duration == 16000000 && p.rate.dt > 0 && p.rate.motor % p.rate.dt == 0,
+                "invalid student clocks");
+        Model model(d, Fixture::Free);
+        Environment env(model, false, reuseForward ? PhysicsStep::ReuseForward : PhysicsStep::Full);
+        Evaluation score(p, sc);
+        score.road.emplace().road = Road::load(d.config.at("road"));
+        env.sink = &score;
+        Driver driver(*policy, p, d.mode == "linear_density", ema, hz);
+        env.reset(p, sc);
+        auto *row = data + index * length * (count + 4);
+        int n = 0, ticks = 0;
+        while (env.end == End::None) {
+            auto &o = env.observation();
+            auto command = driver.update(o);
+            if (driver.due(o.now_us)) {
+                auto *target = row + n++ * (count + 4);
+                std::copy(driver.input.begin(), driver.input.end(), target);
+                std::copy(driver.action.begin(), driver.action.end(), target + count);
+            }
+            env.step(command, 1);
+            if (trace) {
+                const auto &f = env.last();
+                auto *at = dst + ticks * 17;
+                *at++ = double(f.t);
+                for (auto u : {f.request, f.limited, f.applied, f.obs.previous_applied})
+                    for (double x : values(u))
+                        *at++ = x;
+            }
+            ++ticks;
+            if (p.rate.dt < p.rate.motor && env.end == End::None)
+                env.step(command, int(p.rate.motor / p.rate.dt) - 1);
+        }
+        std::fill(row + n * (count + 4), row + length * (count + 4), 0.f);
+        if (trace)
+            std::fill(dst + ticks * 17, dst + 16000 * 17, 0.);
+        auto r = score.metrics(env);
+        r["decisions"] = n;
+        r["ticks"] = ticks;
+        return r;
+    });
+    return py::make_tuple(Json(reports).dump(), batch, log);
+}
+
+Array infer(const Array &weights, const Array &inputs) {
+    auto net = load(weights);
+    require(inputs.ndim() == 2 && inputs.shape(1) == count, "invalid student inputs");
+    int rows = int(inputs.shape(0));
+    Array output({rows, 4});
+    Input x;
+    for (int i = 0; i < rows; ++i) {
+        std::copy_n(inputs.data() + i * count, count, x.begin());
+        auto action = net->action(x);
+        std::copy(action.begin(), action.end(), output.mutable_data() + i * 4);
+    }
+    return output;
+}
+} // namespace
+} // namespace traybot::rl::student
+
+namespace traybot::rl {
+void bindStudent(py::module_ &m) {
+    using namespace student;
+    Input positions{};
+    for (int j = 0; j < count; ++j)
+        positions[j] = float(j + 1);
+    m.attr("student_reflection") = student::reflect(positions);
+    m.attr("student_sizes") =
+        py::make_tuple(count, channels, frames, stride, Policy::hidden, Policy::size);
+    m.def("student_infer", &infer);
+    m.def("student_sample", &sample, py::arg("root"), py::arg("cases"), py::arg("weights"),
+          py::arg("jobs"), py::arg("hz"), py::arg("ema") = true, py::arg("trace") = false,
+          py::arg("reuse_forward") = true);
+}
+} // namespace traybot::rl

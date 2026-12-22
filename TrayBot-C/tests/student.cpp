@@ -1,0 +1,127 @@
+#include "../rl/student.hpp"
+#include <gtest/gtest.h>
+using namespace traybot;
+using namespace traybot::rl::student;
+namespace {
+Observation observed(Us t) {
+    Observation o;
+    o.now_us = o.ball.predicted_to_us = t;
+    Stamp stamp{t / 2000 * 2000, t / 2000 * 2000, true};
+    o.sensors.body.time = o.sensors.tray.time = o.sensors.gimbal.time = o.sensors.wheels.time = stamp;
+    return o;
+}
+
+TEST(Student, OpticalMemory) {
+    Params p;
+    History h;
+    Input x{};
+    for (Us t = 0; t <= 64000; t += 1000) {
+        auto o = observed(t);
+        auto &b = o.ball;
+        b.xy = {.1, -.1}; // moving extrapolation must never enter EMA
+        if (t >= 5000) {
+            b.axis_valid = {true, t <= 50000};
+            b.axis_measurement.fill(Stamp{0, 5000, true});
+            b.corrected_xy = {.01, .02};
+        }
+        if (t >= 14000 && t != 19000) {
+            b.axis_measurement[0] = {10000, 14000, true};
+            b.corrected_xy[0] = -.01;
+        }
+        if (t >= 63000) {
+            b.axis_measurement[1] = {55000, 63000, true};
+            b.corrected_xy[1] = 0;
+            b.axis_valid[1] = true;
+        }
+        h.push(o, true);
+        if (t % 4000)
+            continue;
+        x = h.read(p, false);
+        EXPECT_EQ(x[fresh], float(t == 8000 || t == 16000));
+        EXPECT_EQ(x[fresh + 1], float(t == 8000 || t == 64000));
+        if (t >= 8000) {
+            for (int i = 0; i < 2; ++i) {
+                double tau = i ? .300 : .050;
+                EXPECT_NEAR(x[memory + 7 * i + 5], t < 16000 ? .2 : .4 * std::exp(-.010 / tau) - .2,
+                            1e-6);
+                EXPECT_NEAR(x[memory + 7 * i + 6], t < 64000 ? .4 : .4 * std::exp(-.055 / tau), 1e-6);
+            }
+        }
+        if (t == 52000) {
+            EXPECT_EQ(x[design - channels + 24], 1);
+            EXPECT_EQ(x[design - channels + 25], 0);
+        }
+    }
+    h.reset();
+    h.push(observed(0), true);
+    auto init = h.read(p, false);
+    EXPECT_EQ(init[memory + 5], 0);
+    EXPECT_EQ(init[fresh + 1], 0);
+    EXPECT_THROW(h.push(observed(0), true), std::invalid_argument);
+    auto o = observed(1000);
+    o.ball.axis_measurement[0] = {0, 1500, true};
+    EXPECT_THROW(h.push(o, true), std::invalid_argument);
+}
+
+TEST(Student, PhysicalReflectionAndReset) {
+    Params p;
+    p.H = .83;
+    p.rate.motor = 1000;
+    p.wheel.limit = 8;
+    p.gimbal.limit = 4;
+    Policy net;
+    for (size_t i = 0; i < net.weights.size(); ++i)
+        net.weights[i] = float(.03 * std::sin(.4 * i));
+    Driver a(net, p, true, true, 200), b(net, p, true, true, 200);
+    MotorCommand initial{};
+    for (Us t = 0; t <= 40000; t += 1000) {
+        auto o = observed(t);
+        o.pitch_rad = t * 1e-6;
+        o.world_from_body = o.world_from_tray = {.99, .03, .07, -.11};
+        o.sensors.body.specific_force = o.sensors.tray.specific_force = {1, 2, 3};
+        o.sensors.body.gyro = o.sensors.tray.gyro = {.1, .2, .3};
+        o.sensors.wheels.rate = {2, -3};
+        o.sensors.gimbal.angle = o.sensors.gimbal.rate = {.3, -.2};
+        o.previous_applied = {-.4, .2, .1, .3};
+        o.reference = {1, .4};
+        o.yaw_radps = -.2;
+        o.ball.xy = o.ball.corrected_xy = {.01, .03};
+        o.ball.velocity = {.1, -.3};
+        o.ball.axis_valid = {true, true};
+        o.ball.axis_measurement.fill({0, 0, true});
+        auto u = a.update(o);
+        if (!t)
+            initial = u;
+        for (auto *q : {&o.world_from_body, &o.world_from_tray}) {
+            (*q)[1] *= -1;
+            (*q)[3] *= -1;
+        }
+        for (auto *s : {&o.sensors.body, &o.sensors.tray}) {
+            s->specific_force[1] *= -1;
+            s->gyro[0] *= -1;
+            s->gyro[2] *= -1;
+        }
+        std::swap(o.sensors.wheels.rate[0], o.sensors.wheels.rate[1]);
+        o.sensors.gimbal.angle[1] *= -1;
+        o.sensors.gimbal.rate[1] *= -1;
+        o.previous_applied = {.2, -.4, .1, -.3};
+        o.reference.yaw_radps *= -1;
+        o.yaw_radps *= -1;
+        o.ball.xy[1] *= -1;
+        o.ball.corrected_xy[1] *= -1;
+        o.ball.velocity[1] *= -1;
+        auto v = b.update(o);
+        EXPECT_EQ(a.input, reflect(b.input));
+        EXPECT_EQ(u.left, v.right);
+        EXPECT_EQ(u.pitch, v.pitch);
+        EXPECT_EQ(u.roll, -v.roll);
+    }
+    EXPECT_FLOAT_EQ(a.input[0], .02f / .3f);
+    EXPECT_FLOAT_EQ(a.input[design - channels], .04f / .3f);
+    a.reset();
+    Driver clean(net, p, true, true, 200);
+    EXPECT_EQ(a.update(observed(0)), clean.update(observed(0)));
+    EXPECT_EQ(a.input, clean.input);
+    EXPECT_NE(initial, MotorCommand{});
+}
+} // namespace

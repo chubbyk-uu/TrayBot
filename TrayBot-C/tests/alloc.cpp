@@ -2,6 +2,7 @@
 #include "tb/mpc.hpp"
 #ifdef TB_CHECK_RESIDUAL
 #include "../rl/actor_c.hpp"
+#include "../rl/student.hpp"
 #endif
 #include <algorithm>
 #include <cstdint>
@@ -111,6 +112,41 @@ int main(int argc, char **argv) {
     if (argc > 4 && std::string_view(argv[4]) == "coupled")
         p.configureStudy(ControlStudy::Coupled);
     const bool recoil = p.recovery && argc > 3 && std::string_view(argv[3]) == "recoil";
+#ifdef TB_CHECK_RESIDUAL
+    if (argc > 4 && std::string_view(argv[4]) == "student") {
+        // Record real observations before counting. Untrained requests must not
+        // shorten the 16,000-tick inference test by terminating the vehicle early.
+        std::vector<Observation> frames;
+        {
+            Model model(design, Fixture::Free);
+            Environment env(model);
+            Scenario sc;
+            sc.speed = p.vNom;
+            sc.yaw = p.yawNom;
+            Predictive teacher(p, sc.stage, {});
+            teacher.reset(env.reset(p, sc).metadata);
+            while (env.end == End::None) {
+                frames.push_back(env.observation());
+                env.tick(teacher);
+            }
+        }
+        if (frames.size() != 16000) return 1;
+        rl::student::Policy net;
+        net.weights.fill(.001f);
+        double checksum = 0;
+        for (int hz : {200, 250, 500}) {
+            rl::student::Driver driver(net, p, design.mode == "linear_density", true, hz);
+            driver.update(frames.front());
+            driver.reset();
+            active = true;
+            for (auto &o : frames)
+                checksum += std::abs(driver.update(o).left);
+            active = false;
+        }
+        std::cout << "3 x 16000 student ticks, new=" << cppAlloc << " linked malloc=" << cAlloc << "\n";
+        return cppAlloc || cAlloc || !std::isfinite(checksum) || checksum == 0;
+    }
+#endif
     Road road;
     if (p.adaptive) {
         road.kind = "rough";
