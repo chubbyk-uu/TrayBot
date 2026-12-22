@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-G 汇总六方同场对照并提供离线成绩复核
+
+[完整报告](docs/V4-E6.md)与[分层明细](reference/rl-e6/Tables.md)已归档。D250 8/4 N·m，1 ms。公开、留出两批挑战组中，V3-D 相对 V2.1 分别净增 3、1 场。PPO 相对 DAgger 分别少 4、1 场，留出边界组提前终止从 8 次降到 5 次，均过 18/32。保留 V2.1 作稳球参照和 1249002 学生作独立控制基线。PPO 只有一组配对训练随机数，未扩训或改默认设置。实物和 GUI 未测，本轮为同场离线仿真。
+
+用 python -I -S rl/e6_verify.py > "$z/final.md" 2> "$z/final.log" 和 cmp "$z/final.md" reference/rl-e6/Tables.md 核对，干净目录复核也一致。TB_COMPILE_JOBS=6 bash restore.sh 干净构建 118/118，训练桥 CTest 129/129、Python 53/53。run/e6-Km6dm4UF 保留摘要、日志和失败片段，删除 19.13 GiB 临时数组。下次从 python -I -S rl/e6_verify.py 开始，完整重建命令见报告。240 场仅作已知回归，后续不作独立验证。
+
 ## 2026-12-22 · E6-F 归档首次独立留出 240 场六方结果
 
 冻结提交 ddf36f2 后仅执行一次 python rl/e6_run.py blind --out "$z/blind"，再运行 python rl/e6_report.py blind --source "$z/blind" --out "$z/holdout"。核验清单、模型哈希、1440 个唯一方案与工况配对和逐拍评分。六方常规都过 103/104，挑战依次 89、88、90、91、90、89 /104，边界 20、20、21、20、18、18 /32。PPO 在边界比主学生少 3 次提前终止，未净增通过数。表见 reference/rl-e6/blind。留出集已揭晓，后续不再作为盲测。下一步按 docs/V4-E6.md 核对分层与配对结果并交接。
