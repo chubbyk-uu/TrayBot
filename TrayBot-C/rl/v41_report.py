@@ -40,7 +40,11 @@ def report(folder):
                     peak=max(float(i["peak"]) for i in rows.values()),
                 )
                 for key in ("speed", "yaw", "ball"):
-                    stats[key] = (np.mean([float(i[key]) for i in rows.values()]) if all(i[key] for i in rows.values()) else None)
+                    stats[key] = (
+                        np.mean([float(i[key]) for i in rows.values()])
+                        if all(i[key] for i in rows.values())
+                        else None
+                    )
                     stats["paired_delta_" + key] = (
                         np.mean([float(rows[k][key]) - float(base[k][key]) for k in common])
                         if common

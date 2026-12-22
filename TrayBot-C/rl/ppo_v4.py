@@ -121,6 +121,9 @@ class Agent:
         mean = torch.cat([self.net.mean(q[:, :OBS]) for q in s.split(8192)])
         return torch.stack((kl(mean, old, self.std).mean(), kl(mean, ref, self.std).mean())).tolist()
 
+    def critic_loss(self, prediction, target):
+        return F.smooth_l1_loss(prediction / SCALE, target / SCALE, beta=0.25)
+
     def update(self, b):
         s, old, u, ref, a, y, reward = self.targets(b)
         old_kl, anchor = self.divergence(s, old, ref)
@@ -168,7 +171,7 @@ class Agent:
                     train_actor = False
             for j in indices:
                 self.vopt.zero_grad(set_to_none=True)
-                loss = F.smooth_l1_loss(self.value(s[j]) / SCALE, y[j] / SCALE, beta=0.25)
+                loss = self.critic_loss(self.value(s[j]), y[j])
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.value.parameters(), 1.0, error_if_nonfinite=True)
                 self.vopt.step()

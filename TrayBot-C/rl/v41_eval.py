@@ -72,11 +72,11 @@ def driving(out, models, halves, plan, cmd_fn=None):
     write(out / "drive.tsv", rows)
 
 
-def evaluate(out, paths, full=False):
+def evaluate(out, paths, full=False, half=False):
     out.mkdir()
     models = {label: load(path) for label, path in paths.items()}
     write(out / "models.tsv", [dict(arm=k, sha256=digest(p)) for k, p in paths.items()])
-    halves = [False, True] if full else [False]
+    halves = [False, True] if full else [half]
     if full:
         models["dagger"] = baseline()
         response_tables(
@@ -92,7 +92,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("paths", nargs="+")
-    parser.add_argument("--full", action="store_true")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--full',action='store_true')
+    mode.add_argument('--half',action='store_true')
     args = parser.parse_args()
     paths = {f"m{j}": Path(p) for j, p in enumerate(args.paths)}
-    evaluate(args.out, paths, args.full)
+    evaluate(args.out, paths, args.full, args.half)
