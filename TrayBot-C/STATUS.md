@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 手柄失稳复现和冻结模型横评
+
+实物 Xbox 操作 D250 仿真，标准档、830 mm、种子 0，取前 60 s 输入。主模型在 32～39 s 俯仰峰峰值 58.22°、横滚 43.99°，主频约 0.86～1.00 Hz。球距峰值 190.27 mm，V4 PPO 在 43.595 s 碰框。只保留前进变速、移除转向并换成平地，主模型仍在 20.543 s 碰框。原先的高频检查和预设轨迹不能保证驾驶稳定。V2.1、V3-D 和六个 V5 在这段实录上球距峰值 6.03～7.91 mm。没有改变模型和原验收。尚未确定振荡反馈路径，未重训。
+
+[报告和命令](docs/ManualDrive.md)。运行 tools/drive_oscillation.py 和 rl/drive_compare.py，65 次仿真见 reference/drive-dagger。CLI 与训练构建两条入口的 10 组对照均一致。原始记录在 run/dagger-pad-KvODu5uw/live 与 preview，清理了可重建的复跑逐帧文件。训练构建 130 项、Python 53 项、E6 汇总复核通过。复测用 `PYTHONPATH=build-rl:rl:tools python rl/drive_compare.py "$(mktemp -d run/drive-XXXXXXXX)/models"`。
+
 ## 2026-12-22 · DAgger 手柄试驾
 
 桌面和无窗口 drive 都能选择冻结的 V4-DAgger 1249002，200 Hz 直接输出四路请求。按现有档位对摇杆指令做加速度和加加速度整形，原始输入独立记录。没有修改权重、旧评测和默认控制器。

@@ -1,5 +1,6 @@
 #include "student.hpp"
 #include "e6.hpp"
+#include "drive.hpp"
 #include "online.hpp"
 #include "shadow.hpp"
 
@@ -385,6 +386,11 @@ void bindStudent(py::module_ &m) {
                    const Array &weights, int jobs, int repeats, bool bench) {
         auto policy = arm == "student" ? load(weights) : nullptr;
         return e6::run(root, cases, arm, policy.get(), weights, jobs, repeats, bench);
+    });
+    m.def("drive_replay", [](const std::string &root, const std::string &arm, const Array &weights,
+                             const py::array_t<double, py::array::c_style> &stick, bool arena, bool half) {
+        auto policy = arm == "student" ? load(weights) : nullptr;
+        return drive::replay(root, arm, policy.get(), weights, stick, arena, half);
     });
     m.def("student_turns", &turns);
     // Diagnostic only. No action likelihood is defined for these interventions.
