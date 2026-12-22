@@ -1,20 +1,34 @@
 #pragma once
 #include "e6.hpp"
 #include "high.hpp"
+#include "shadow.hpp"
 
 namespace traybot::rl::drive {
 // Offline manual-driving comparison. The host supplies only timestamped stick
 // commands resampled at the outer-loop clock, never a reference from a policy.
 inline py::tuple replay(const std::string &root, const std::string &arm,
                         const student::Policy *studentNet, const Array &weights,
-                        const py::array_t<double, py::array::c_style> &stick, bool arena, bool half) {
+                        const py::array_t<double, py::array::c_style> &stick, bool arena, bool half,
+                        const Json &options = nullptr) {
+    const bool study = !options.is_null();
+    const Json spec = study ? options : Json::object();
+    const bool sport = spec.value("sport", false), raw = spec.value("raw", false);
+    const bool collect = spec.value("collect", false);
+    const int mask = spec.value("mask", 0), start = spec.value("start_ms", 0);
+    const bool hold = spec.value("hold", false);
+    const bool shadow = studentNet && (collect || mask || spec.value("shadow", false));
+    require(mask >= 0 && mask <= 15 && start >= 0 && start % 5 == 0, "invalid intervention");
+    require(studentNet || (!raw && !collect && !mask), "student option without student");
+    const bool classical = arm == "classical";
     const bool residual = arm == "gate", highLevel = arm == "active" || arm == "gated";
-    require(studentNet || residual || highLevel || arm == "mpc21", "unknown manual policy");
-    require(stick.ndim() == 2 && stick.shape(0) == 6000 && stick.shape(1) == 2,
-            "expected 60 seconds at 100 Hz");
+    require(studentNet || residual || highLevel || arm == "mpc21" || arm == "mpc" || classical,
+            "unknown manual policy");
+    require(stick.ndim() == 2 && stick.shape(0) > 0 && stick.shape(0) <= 18000 &&
+                (study || stick.shape(0) == 6000) && stick.shape(1) == 2,
+            "expected up to 180 seconds at 100 Hz");
     auto cfg = readJson(fs::path(root) / "traybot.json");
     selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
-    cfg["drive_profile"] = "standard";
+    cfg["drive_profile"] = sport ? "sport" : "standard";
     if (arena) {
         Road r;
         r.kind = "arena";
@@ -28,24 +42,34 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     const auto design = assemble(cfg, readJson(fs::path(root) / "boxes_mm.json"));
     auto p = design.controllerParams();
     p.adaptive = p.recovery = true;
-    p.enhanced = !studentNet;
+    p.enhanced = !classical && arm != "mpc" && (!studentNet || spec.value("enhanced", false));
     Scenario sc;
     sc.stage = Stage::Drive;
     sc.maneuver = Maneuver::Straight;
-    sc.duration = 60000000;
+    sc.duration = stick.shape(0) * 10000;
+    sc.seed = spec.value("seed", 0);
     Model model(design, Fixture::Free);
     Environment env(model, false);
     Evaluation score(p, sc);
     env.sink = &score;
     auto reset = env.reset(p, sc).metadata;
-    std::unique_ptr<Predictive> ctrl;
+    std::unique_ptr<Classical> ctrl;
     std::optional<student::Driver> brain;
     if (studentNet)
         brain.emplace(*studentNet, p, design.mode == "linear_density", true, 200);
-    else {
-        ctrl = std::make_unique<Predictive>(p, sc.stage, MpcSettings{});
+    if (!studentNet || shadow) {
+        if (classical)
+            ctrl = std::make_unique<Classical>(p, sc.stage, sc.mode);
+        else {
+            auto teacherParams = p;
+            if (shadow)
+                teacherParams.enhanced = true;
+            ctrl = std::make_unique<Predictive>(teacherParams, sc.stage, MpcSettings{});
+        }
         ctrl->reset(reset);
     }
+    auto *mpc = dynamic_cast<Predictive *>(ctrl.get());
+    require(!highLevel || mpc, "high-level action requires MPC");
     auto copy = [&](auto &net) {
         require(weights.ndim() == 1 && weights.size() == net.size, "incorrect policy size");
         std::copy_n(weights.data(), net.size, net.weights.begin());
@@ -59,7 +83,14 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     e6::Gate gate;
     high::Signals signals;
     Shaper forward, turn;
-    py::array_t<double> trace({60000, 6});
+    const int ticks = int(sc.duration / 1000);
+    py::array_t<double> trace({ticks, study ? 28 : 6});
+    // Student features, heading, four clean teacher labels, reliable label flag.
+    Array samples({collect ? ticks / 5 : 0, student::count + 6});
+    std::fill_n(samples.mutable_data(), samples.size(), 0.f);
+    student::Handover change{start, hold ? 200 : 500, mask};
+    MotorCommand expert{};
+    MotionCommand target{}, shaped{};
     auto *row = trace.mutable_data();
     std::fill_n(row, trace.size(), 0.);
     const auto *command = stick.data();
@@ -68,40 +99,70 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
         while (env.end == End::None) {
             const auto &o = env.observation();
             auto due = p.rate.at(o.now_us);
+            const int ms = int(o.now_us / 1000);
             if (due.outer) {
                 MotionCommand ref{command[0], command[1]};
                 command += 2;
                 require(std::abs(ref.forward_mps) <= p.vNom && std::abs(ref.yaw_radps) <= p.yawNom,
                         "invalid stick");
-                if (brain) {
-                    double dt = seconds(p.rate.outer);
-                    ref.forward_mps = forward.advance(ref.forward_mps, p.vNom, p.aNom, p.jerk, dt, true);
-                    ref.yaw_radps =
-                        turn.advance(ref.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, dt, true);
-                }
-                env.setReference(ref);
+                target = ref;
+                double dt = seconds(p.rate.outer);
+                shaped.forward_mps = forward.advance(ref.forward_mps, p.vNom, p.aNom, p.jerk, dt, true);
+                shaped.yaw_radps =
+                    turn.advance(ref.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, dt, true);
+                env.setReference(brain && !raw ? shaped : target);
+            }
+            if (shadow) {
+                auto teacherObs = o;
+                teacherObs.reference = target;
+                auto commandNow = ctrl->update(teacherObs, due);
+                if (!hold || ms % 5 == 0)
+                    expert = commandNow;
             }
             if (highLevel && due.imu_encoder)
                 signals.sense(o, p.r);
             if (highLevel && due.outer) {
-                auto x = signals.features(o, p, design.mode == "linear_density", ctrl->preference());
+                auto x = signals.features(o, p, design.mode == "linear_density", mpc->preference());
                 auto mu = high.mean(x);
                 MpcBias::Values request;
                 for (int j = 0; j < 3; j++)
                     request[j] =
                         MpcBias::maximum[j] * (std::tanh(mu[j]) * (arm == "gated" ? x[41] : 1.f));
-                ctrl->prefer(request);
+                mpc->prefer(request);
             }
             auto u = brain ? brain->update(o) : ctrl->update(o, due);
+            if (mask && ms >= start)
+                u = change.mix(u, expert);
             if (residual && due.outer)
                 gate.update(*ctrl, low, p, o, u, nullptr);
             env.step(u, int(p.rate.motor / p.rate.dt), ctrl ? ctrl->info : ControlInfo{},
                      residual ? &gate.wheel : nullptr);
-            const auto &v = env.last().truth;
+            const auto &f = env.last();
+            const auto &v = f.truth;
+            if (collect && ms % 5 == 0) {
+                auto *a = samples.mutable_data() + ms / 5 * (student::count + 6);
+                a = std::copy(brain->input.begin(), brain->input.end(), a);
+                *a++ = brain->heading;
+                for (double val : values(applyLimits(p, expert, f.rates)))
+                    *a++ = float(val);
+                *a = float(ctrl->info.prediction.status == SolveStatus::Solved);
+            }
             for (const auto &pair : {v.angle, v.ball, v.absolute})
                 row = std::copy(pair.begin(), pair.end(), row);
+            if (study) {
+                for (double value :
+                     {v.forward, v.yaw, shaped.forward_mps, shaped.yaw_radps, v.x, v.y, v.lean, v.pitch})
+                    *row++ = value;
+                for (const auto &cmd : {f.applied, f.request, expert})
+                    for (double value : values(cmd))
+                        *row++ = value;
+                *row++ = f.obs.ball.xy[0];
+                *row++ = f.obs.ball.xy[1];
+            }
         }
     }
+    if (study)
+        return py::make_tuple(score.metrics(env).dump(), trace, samples);
     return py::make_tuple(score.metrics(env).dump(), trace);
 }
 } // namespace traybot::rl::drive

@@ -392,6 +392,14 @@ void bindStudent(py::module_ &m) {
         auto policy = arm == "student" ? load(weights) : nullptr;
         return drive::replay(root, arm, policy.get(), weights, stick, arena, half);
     });
+    m.def("manual", [](const std::string &root, const std::string &arm, const Array &weights,
+                       const py::array_t<double, py::array::c_style> &stick, bool arena, bool half,
+                       const std::string &options) {
+        auto policy = arm == "student" ? load(weights) : nullptr;
+        auto spec = Json::parse(options);
+        require(spec.is_object(), "expected manual options");
+        return drive::replay(root, arm, policy.get(), weights, stick, arena, half, spec);
+    });
     m.def("student_turns", &turns);
     // Diagnostic only. No action likelihood is defined for these interventions.
     m.def("reward_probe", [](const std::string &root, const std::string &cases, const Array &weights,

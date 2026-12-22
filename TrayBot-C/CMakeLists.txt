@@ -83,10 +83,11 @@ if(TRAYBOT_RL)
     add_test(NAME StudentSampler COMMAND "${Python_EXECUTABLE}" rl/test_student.py)
     add_test(NAME StudentV4 COMMAND "${Python_EXECUTABLE}" rl/test_v4.py)
     add_test(NAME HighV5 COMMAND "${Python_EXECUTABLE}" rl/test_v5.py)
+    add_test(NAME ManualSuite COMMAND "${Python_EXECUTABLE}" rl/test_manual.py)
     add_executable(student_tests tests/student.cpp)
     target_link_libraries(student_tests PRIVATE tb_core GTest::gtest_main)
     gtest_discover_tests(student_tests)
-    set_tests_properties(ResidualSampler ResidualC TeacherHold StudentSampler StudentV4 HighV5 PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    set_tests_properties(ResidualSampler ResidualC TeacherHold StudentSampler StudentV4 HighV5 ManualSuite PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         ENVIRONMENT "PYTHONPATH=$<TARGET_FILE_DIR:traybot_rl>;OPENBLAS_NUM_THREADS=1;OMP_NUM_THREADS=1")
   endif()
 endif()

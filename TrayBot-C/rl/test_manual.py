@@ -1,0 +1,44 @@
+import unittest
+import numpy as np
+from e6 import read
+from manual import bands, frozen, policies, commands, run, REF
+
+
+class Manual(unittest.TestCase):
+    def test_spectrum(self):
+        t = np.arange(5000) * 0.001
+        for freq, channel in [(1, 1), (15, 2), (80, 3), (120, 4)]:
+            a = bands(np.sin(t[:, None] * freq * 2 * np.pi))
+            self.assertEqual(np.argmax(a), channel)
+            self.assertAlmostEqual(a[channel], 2**-0.5, places=3)
+
+    def test_input(self):
+        plan = frozen()
+        self.assertEqual(len(plan), 24)
+        for c in plan:
+            u = commands(c)
+            self.assertTrue(np.all(abs(u) <= ([1.9, 2] if c["sport"] else [1.2, 0.6])))
+            self.assertFalse(np.any(u[-100:]))
+
+    def test_replay(self):
+        c = frozen()[0]
+        arms = policies()
+        for label in ("dagger", "mpc21"):
+            m, x, _ = run(c, arms[label])
+            old = next(
+                r for r in read(REF / "drive-dagger/results.tsv") if r["case"] == f"arena-{label}-1"
+            )
+            self.assertEqual(m["ball_peak_mm"], float(old["peak_mm"]))
+            self.assertEqual(len(x), 60000)
+            if label == "dagger":
+                _, other, s = run(c, arms[label], collect=True)
+                np.testing.assert_array_equal(x[:, :22], other[:, :22])
+                self.assertEqual(s.shape, (12000, 290))
+                self.assertTrue(np.isfinite(s).all())
+            else:
+                _, student, _ = run(c, arms["dagger"], mask=15, enhanced=True)
+                np.testing.assert_array_equal(x[:, :8], student[:, :8])
+
+
+if __name__ == "__main__":
+    unittest.main()
