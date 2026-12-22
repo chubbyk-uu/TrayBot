@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · V4-DAgger 冻结
+
+[第三轮](docs/V4-E25G.md)三颗种子保持 17,940 次更新，两档均过 131/144，无退步和提前终止。D250、200 Hz、285 维、标记 2，主模型 `reference/rl-e25g/bounded-1249002.npz` 两档均过 44/48。原始 F1 留在 reference/rl-e25f。实测目录 `z=run/e25g-OzomZVwl`。分步运行 `bash tools/dagger-second.sh --recovery` 的采集与训练、`rl/bc_eval.py` 两档复测和 `python rl/recovery_eval.py --run "$z" --out "$z/g-eval" > "$z/g-eval.log" 2>&1`。归档复测到 verify，逐场结果一致。原生 118/118、Student 6/6、Python 53/53。120 个可重建输入核对哈希后清理，保留失分轨迹。下一步从冻结模型扫描探索噪声，预热 Critic。
+
 ## 2026-12-22 · E2.5-G 复核过障恢复
 
 D250，带保护 F1 三颗种子 1249001～1249003。用 `z=run/e25g-OzomZVwl`，`python rl/check_heading.py --out "$z/bounded" > "$z/bounded.log" 2>&1` 核对 294 组一致，权重存入 reference/rl-e25f。重建 build-rl 后执行 `python rl/recovery_gap.py --weights "$z/bounded" --out "$z/gap" > "$z/gap.log" 2>&1`，562 个窗口。两档失分 41 次，在 4.5 秒切换到 200 Hz 教师后有 14 次达标，接管不计分。[报告](docs/V4-E25G.md)和 reference/rl-e25g/recovery.tsv。下一步补一次全新恢复样本，仍按原门槛复测。

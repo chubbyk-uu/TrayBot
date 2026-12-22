@@ -12,6 +12,7 @@ train=()
 train_only=false
 for option in "$@"; do
     case "$option" in
+        --recovery) prefix=e25g ;;
         --vibration)
             prefix=e25f
             control=reference/rl-e25e/heading
@@ -19,7 +20,7 @@ for option in "$@"; do
             train=(--vibration)
             ;;
         --train-only) train_only=true ;;
-        *) echo "用法 bash tools/dagger-second.sh [--train-only] [--vibration]" >&2; exit 2 ;;
+        *) echo "用法 bash tools/dagger-second.sh [--train-only] [--vibration | --recovery]" >&2; exit 2 ;;
     esac
 done
 mkdir -p run
@@ -39,6 +40,19 @@ python rl/dagger.py --out "$z/correct" > "$z/correct.log" 2>&1
 for s in stand2 dagger2; do
     python rl/dagger.py --split "$s" --out "$z/$s" > "$z/$s.log" 2>&1
 done
+if [[ $prefix == e25g ]]; then
+    python rl/recovery_gap.py --weights reference/rl-e25f --out "$z/gap" > "$z/gap.log" 2>&1
+    python rl/recovery_train.py --run "$z" --out "$z/third" > "$z/third.log" 2>&1
+    if [[ $train_only == true ]]; then exit 0; fi
+    for step in normal half; do
+        flags=()
+        if [[ $step == half ]]; then flags=(--half); fi
+        python rl/bc_eval.py "${flags[@]}" --trace --out "$z/$step" "$z"/third/*/bc-0060.npz > "$z/$step.log" 2>&1
+    done
+    python rl/recovery_eval.py --run "$z" --out "$z/g-eval" > "$z/g-eval.log" 2>&1
+    cat "$z/g-eval.log"
+    exit 0
+fi
 python rl/dagger_second.py "${train[@]}" --run "$z" --out "$z/models" > "$z/train.log" 2>&1
 if [[ $train_only == true ]]; then
     exit 0
