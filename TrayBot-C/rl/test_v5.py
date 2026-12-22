@@ -24,6 +24,52 @@ class TestHigh(unittest.TestCase):
             self.assertTrue((x[:, 15:17] == base.frames(0)[:, 15:17]).all())
             self.assertTrue(np.allclose(x[5500:, 25:28], 0))
 
+    def test_likelihood(self):
+        import torch
+        from v5_net import Actor, log_ratio
+        from torch.distributions import Normal
+
+        torch.manual_seed(710)
+        net = Actor()
+        torch.nn.init.normal_(net.net[-1].weight, 0, 0.025)
+        for rho in (0.0, 0.92):
+            b = rollout(hard()[:2], "gated", weights=net.flat(), sigma=0.20, rho=rho, seed=1234)
+            a = torch.tensor(b.data, dtype=torch.float64)
+            x = a[:, :, :48].float()
+            mu = net(x)
+            self.assertTrue(torch.allclose(mu.double(), a[:, :, 88:91], atol=2e-6))
+            self.assertTrue(torch.allclose(mu, net(x[:, :, net.perm] * net.sign) * net.flip, atol=1e-6))
+            self.assertTrue(
+                torch.equal(
+                    a[:, :, 97:100][a[:, :, 41] == 0], torch.zeros_like(a[:, :, 97:100][a[:, :, 41] == 0])
+                )
+            )
+            rng = np.random.default_rng(1234)
+            white = torch.from_numpy(rng.standard_normal((2, 1600, 3), dtype="f"))
+            mat = torch.from_numpy(rng.standard_normal((2, 80, 3, 4), dtype="f"))
+            h = torch.cat((torch.ones_like(x[:, :, :1]), x[:, :, 39:42]), 2)
+            shift = (
+                (
+                    mat.repeat_interleave(20, dim=1) * torch.nn.functional.normalize(h, dim=-1)[:, :, None, :]
+                ).sum(-1)
+                * rho
+                * 0.20
+            )
+            self.assertTrue(torch.allclose(shift, a[:, :, 91:94].float(), atol=2e-6))
+            std = 0.20 * np.sqrt(1 - rho**2)
+            self.assertTrue(torch.allclose(mu + shift + std * white, a[:, :, 94:97].float(), atol=2e-6))
+
+            def joint(m, a=a, std=std, mat=mat):
+                return Normal(m + a[:, :, 91:94], std).log_prob(a[:, :, 94:97]).sum((1, 2)) + Normal(
+                    0.0, 1.0
+                ).log_prob(mat).sum((1, 2, 3))
+
+            old = a[:, :, 88:91]
+            new = old + 0.003
+            self.assertTrue(
+                torch.allclose(log_ratio(a, new, 0.2, rho).sum(1), joint(new) - joint(old), atol=1e-8)
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

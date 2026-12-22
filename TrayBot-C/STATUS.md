@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · V5-2 验证探索概率、奖励方向与双头价值预热
+
+独立高斯与平滑组均 52/60，前者站立扰动小。固定轨迹自检通过。72000000 起 480 局训练，73000000 起 144 局核对，任务/风险解释方差 0.760/0.866。运行 rl/v5_scan.py、v5_sanity.py、v5_pool.py、v5_value.py，见 docs/V5.md。run/v5-DnRzsHwT/samples、value 和 reference/rl-v5 留证。rl/test_v5.py、Python 53 项通过。下一步以 critic.pt 跑三组配对。
+
 ## 2026-12-22 · V5-1 扫描八个冲击相位，选用 100 Hz 高层反馈
 
 python rl/v5_phase.py "$z/phase2" 共 256 场，记录在 run/v5-DnRzsHwT/phase2 和 reference/rl-v5。初次用平地做台阶对照在起步时已分离，改用同类后移障碍定位，验证探针不抢跑。100/50/25 Hz 实发延迟中位数 19/25/39 ms，均过 48/64。下一步对照探索、奖励和价值预热。
