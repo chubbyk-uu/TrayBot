@@ -126,14 +126,18 @@ struct History {
 struct Heading {
     static constexpr int index = design - channels + 6;
     double gain, angle{};
-    explicit Heading(int hz) {
+    bool accumulate;
+    explicit Heading(int hz, bool full = false) : accumulate(full) {
         if (hz != 200 && hz != 250 && hz != 500)
             throw std::invalid_argument("invalid student frequency");
-        gain = -std::expm1(-1. / (2. * hz));
+        gain = full ? 1. / hz : -std::expm1(-1. / (2. * hz));
     }
     float step(float normalizedError) {
-        const float previous = float(angle / .25);
-        angle = clip(angle + gain * (2. * .6 * normalizedError - angle), .25);
+        const float previous = float(clip(angle / .25, 4.));
+        if (accumulate)
+            angle += gain * .6 * normalizedError;
+        else
+            angle = clip(angle + gain * (2. * .6 * normalizedError - angle), .25);
         return previous;
     }
 };
@@ -143,7 +147,7 @@ struct Policy {
                          size = (count + 1) * hidden + (hidden + 1) * hidden + (hidden + 1) * 4;
     std::array<float, size> weights{};
     // Optional first-layer column follows the original flat weights on disk.
-    bool useHeading{};
+    bool useHeading{}, accumulate{};
     std::array<float, hidden> headingWeights{};
     Action predict(const Input &x, float heading) const {
         const auto *ptr = weights.data();
@@ -178,7 +182,7 @@ class Driver {
     Input input{};
     Action action{};
     Driver(const Policy &net, const Params &nominal, bool density, bool ema, int hz)
-        : policy(net), p(nominal), linear(density), useMemory(ema), integral(hz) {
+        : policy(net), p(nominal), linear(density), useMemory(ema), integral(hz, net.accumulate) {
         if (p.rate.motor != 1000)
             throw std::invalid_argument("invalid student frequency");
         periodUs = 1000000 / hz;

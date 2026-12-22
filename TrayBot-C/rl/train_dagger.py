@@ -9,18 +9,18 @@ import numpy as np
 
 import bc
 from bc_data import fields, new_run_target
-from dagger import SEEDS, VERSION, baseline, scenarios, training_rows
+from dagger import SEEDS, VERSION, scenarios, source_model, training_rows
 from shadow import digest
 
 WEIGHTS = {"equal": (1., 1., 1., 1.), "taper": (.25, .5, .75, 1.)}
 
 
-def corrections(folder, seed):
+def corrections(folder, seed, version=VERSION, annotate=None):
     meta = json.loads((folder/"manifest.json").read_text())
-    if (meta["version"] != VERSION or meta["seed"] != seed or
-            meta["model"] != hashlib.sha256(baseline(seed).read_bytes()).hexdigest()):
+    if (meta["version"] != version or meta["seed"] != seed or
+            meta["model"] != hashlib.sha256(source_model(seed, version).read_bytes()).hexdigest()):
         raise ValueError("纠错示范版本或来源错误")
-    expected = scenarios()
+    expected = scenarios(version)
     with (folder/"samples.tsv").open() as f:
         audit = list(csv.DictReader(f, delimiter="\t"))
     rows = meta["rows"]
@@ -37,9 +37,12 @@ def corrections(folder, seed):
             n = r["metrics"]["decisions"]
             if digest(x[:n]) != a["states"] or digest(y[:n]) != a["labels"]:
                 raise ValueError("纠错输入或标签校验失败")
-            data, tail, counts = training_rows(x[:n], fields(y[:n], meta["schema"]), r["metrics"])
+            labels = fields(y[:n], meta["schema"])
+            data, tail, counts = training_rows(x[:n], labels, r["metrics"])
             if any(r[k] != v for k, v in counts.items()):
                 raise ValueError("纠错标签掩码不一致")
+            if annotate:
+                annotate(x[:n, :bc.INPUTS], labels)
             sections.append(data)
             bands.append(tail)
     if len(sections) != len(expected):

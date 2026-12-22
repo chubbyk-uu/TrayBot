@@ -13,13 +13,14 @@ CAPS = np.array([8, 8, 4, 4], dtype=np.float32)
 
 
 class Student(nn.Module):
-    def __init__(self, heading=False):
+    def __init__(self, heading=False, *, accumulate=False):
         super().__init__()
         self.net = nn.Sequential(nn.Linear(INPUTS, HIDDEN), nn.Tanh(),
                                  nn.Linear(HIDDEN, HIDDEN), nn.Tanh(), nn.Linear(HIDDEN, 4))
         positions = torch.tensor(native.student_reflection, dtype=torch.long)
-        self.heading = heading
-        if heading:
+        self.accumulate = accumulate
+        self.heading = heading or accumulate
+        if self.heading:
             # Preserve the initial policy and RNG stream for paired experiments.
             first = self.net[0]
             first.weight = nn.Parameter(torch.cat((first.weight.detach(), torch.zeros(HIDDEN, 1)), dim=1))
@@ -51,6 +52,8 @@ class Student(nn.Module):
         w = torch.nn.utils.parameters_to_vector(params).detach().cpu().float().numpy()
         if w.shape != (SIZE + int(self.heading)*HIDDEN,) or not np.isfinite(w).all():
             raise ValueError("无效学生权重")
+        if self.accumulate:
+            return np.append(w, np.float32(1))
         return w
 
 

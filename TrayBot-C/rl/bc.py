@@ -1,6 +1,7 @@
 """E2 纯行为克隆训练。只读独立示范，梯度不经过教师或仿真。"""
 import argparse
 from collections import Counter
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -59,7 +60,9 @@ def data(args, split):
         take = clean | (recovery & (args.recovery or split == "valid"))
         y = np.array(f["limited"][take]/CAPS, dtype="f")
         # Integrate the unfiltered episode first, including gaps in teacher labels.
-        obs = np.column_stack((x, native.student_heading(x, args.hz))) if args.heading else x
+        obs = x
+        if args.heading or args.accumulate:
+            obs = np.column_stack((x, native.student_heading(x, args.hz, args.accumulate)))
         sections.append(np.column_stack([obs[take], y]))
     ds = torch.from_numpy(np.concatenate(sections)).cuda()
     if args.short:
@@ -76,7 +79,7 @@ def drive(cases, weights, args):
                 durations=[round(r["duration_s"], 4) for r in rows])
 
 
-def fit(args, aggregate=None):
+def fit(args, aggregate=None, *, original_weights=None):
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
     start = time.monotonic()
@@ -89,13 +92,17 @@ def fit(args, aggregate=None):
     scales = None
     if aggregate is not None:
         rows, weight = aggregate
-        if (rows.shape[1:] != (INPUTS+4,) or weight.shape != (len(rows),) or not len(rows)
+        if (rows.shape[1:] != (train.shape[1],) or weight.shape != (len(rows),) or not len(rows)
                 or args.heading or args.short or args.torque != "full" or args.hz != 200
                 or not args.recovery or not np.isfinite(weight).all() or (weight <= 0).any()):
             raise ValueError("纠错样本配置不符")
         train = torch.cat((train, torch.from_numpy(rows).to(train)))
-        scales = torch.cat((train.new_ones(budget), torch.from_numpy(weight).to(train)))
-    net = Student(heading=args.heading).cuda()
+        if original_weights is not None and (original_weights.shape != (budget,) or
+                not np.isfinite(original_weights).all() or (original_weights <= 0).any()):
+            raise ValueError("原示范权重无效")
+        original = train.new_ones(budget) if original_weights is None else torch.from_numpy(original_weights).to(train)
+        scales = torch.cat((original, torch.from_numpy(weight).to(train)))
+    net = Student(heading=args.heading, accumulate=args.accumulate).cuda()
     blocked = masked_columns(args.torque)
     if blocked:
         # Zero inputs give zero gradients. Zero initial columns keep the deployed
@@ -122,6 +129,7 @@ def fit(args, aggregate=None):
     inputs = (train[:batch],) if scales is None else (train[:batch], scales[:batch])
     graph = CudaBackward(backward, list(net.parameters()), inputs)
     sampled = torch.zeros((), device="cuda", dtype=torch.long)
+    draws = hashlib.sha256()
     updates = 0
     params = dict(vars(args), train=len(train), valid=len(valid), gpu=torch.cuda.get_device_name(),
                   version=VERSION, torch=torch.__version__)
@@ -138,6 +146,7 @@ def fit(args, aggregate=None):
             order = torch.randperm(len(train), device="cuda")[:budget]
             if scales is not None:
                 sampled += (order >= budget).sum()
+                draws.update(order.cpu().numpy().data)
             if args.torque == "drop":
                 keep = torch.rand(len(train), device="cuda", generator=mask_rng) >= .5
             for i, ids in enumerate(order.split(batch)):
@@ -169,7 +178,8 @@ def fit(args, aggregate=None):
                        train_s=gpu_time, total_s=time.monotonic()-start,
                        gpu_peak_mib=torch.cuda.max_memory_allocated()/2**20)
             if scales is not None:
-                row.update(updates=updates, extra_draws=sampled.item(), total_draws=epoch*budget)
+                row.update(updates=updates, extra_draws=sampled.item(), total_draws=epoch*budget,
+                           order_sha256=draws.hexdigest())
             print(json.dumps(row, allow_nan=False), file=log, flush=True)
     print(args.out, epoch, round(valid_loss, 7), np.round(mae, 4), check, round(gpu_time, 2), flush=True)
 
@@ -188,7 +198,9 @@ def parser():
     ap.add_argument("--beta", type=float, default=.05)
     ap.add_argument("--gimbal", type=float, choices=(1., 2.), default=1.)
     ap.add_argument("--short", action="store_true")
-    ap.add_argument("--heading", action="store_true")
+    heading = ap.add_mutually_exclusive_group()
+    heading.add_argument("--heading", action="store_true")
+    heading.add_argument("--accumulate", action="store_true")
     ap.add_argument("--recovery", action="store_true")
     ap.add_argument("--torque", choices=MODES, default="full")
     return ap

@@ -356,6 +356,41 @@ class TestStudent(unittest.TestCase):
             self.assertFalse(b.states[:, :, HISTORY-CHANNELS+34:HISTORY-CHANNELS+36].any())
             self.assertNotIn("handover_ms", b.rows[0])
 
+    def test_quiet_weights(self):
+        from dagger_second import phases, restore
+        x = np.zeros((8, INPUTS), "f")
+        f = dict(t=np.array([999, 1000, 1999, 2000, 15000, 15001, 15999, 16000])*1000,
+                 limited=np.zeros((8, 4)))
+        x[2, HISTORY-CHANNELS+3] = .2
+        f["limited"][5, 0] = -.05
+        np.testing.assert_array_equal(phases(x, f), [0, 1, 0, 0, 2, 0, 2, 0])
+        groups = np.array([0, 1, 2, 0, 0, 0])
+        w = restore(groups, np.array([1., 1., 1., .25, .5, .75]), 3)
+        np.testing.assert_allclose(np.bincount(groups, weights=w), [1.5]*3)
+        self.assertAlmostEqual(w[3]/w[0], .25)
+
+    def test_accumulated_heading(self):
+        x = np.zeros((601, INPUTS), "f")
+        x[:300, HISTORY-CHANNELS+6] = 2
+        x[300:, HISTORY-CHANNELS+6] = -2
+        y = native.student_heading(x, 200, True)
+        np.testing.assert_allclose(y[[0, 1, 100, 300, 500, 600]], [0, .024, 2.4, 4, 2.4, 0], atol=1e-6)
+        np.testing.assert_array_equal(native.student_heading(-x, 200, True), -y)
+        model = Student(accumulate=True)
+        with torch.no_grad():
+            model.net[0].weight[:, -1].normal_(std=.08)
+        w = model.export()
+        rows, batch, _ = sample([CASE, dict(CASE, half=True)], w, 200, jobs=2)
+        for r, data in zip(rows, batch, strict=True):
+            obs = data[:r["decisions"], :-4].copy()
+            np.testing.assert_array_equal(obs[:, INPUTS], native.student_heading(obs[:, :INPUTS].copy(), 200, True))
+            action = native.student_infer(w, obs)
+            np.testing.assert_array_equal(action, data[:len(obs), -4:])
+            np.testing.assert_allclose(action, model(torch.from_numpy(obs)).detach().numpy(), atol=2e-5, rtol=0)
+        w[-1] = 0
+        with self.assertRaises(RuntimeError):
+            native.student_infer(w, x)
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)
