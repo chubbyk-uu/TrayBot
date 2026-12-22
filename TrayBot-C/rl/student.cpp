@@ -64,6 +64,8 @@ py::tuple simulate(const std::string &root, const std::string &cases, const Arra
             expert.recovery = true;
             shadow = std::make_unique<Shadow>(expert, sc, metadata);
         }
+        const auto handover = audit && !audit->handovers.empty() ? audit->handovers[index] : Handover{};
+        MotorCommand heldLabel{};
         auto *row = data + index * length * columns;
         int n = 0, ticks = 0;
         while (env.end == End::None) {
@@ -77,11 +79,15 @@ py::tuple simulate(const std::string &root, const std::string &cases, const Arra
                 if (audit->replay) {
                     const auto *u = audit->replay + (index * 16000 + ticks) * 4;
                     command = {u[0], u[1], u[2], u[3]};
+                } else if (ticks >= handover.start) {
+                    command = handover.hz == 500 || decision ? shadow->request : heldLabel;
                 }
             }
             env.step(command, 1);
             if (audit) {
                 audit->record(index, env.last());
+                if (handover.hz == 200 && ticks >= handover.start && decision)
+                    heldLabel = env.last().limited;
                 if (decision && shadow)
                     Shadow::label({audit->y + (index * length + n - 1) * audit->width}, env.last(),
                                   shadow.get());
@@ -119,6 +125,16 @@ py::tuple simulate(const std::string &root, const std::string &cases, const Arra
         auto r = score.metrics(env);
         r["decisions"] = n;
         r["ticks"] = ticks;
+        if (handover.hz) {
+            require(ticks > handover.start, "student stopped before planned handover");
+            r["handover_ms"] = handover.start;
+            r["teacher_hz"] = handover.hz;
+            r["pass"] = false;
+        }
+        if (audit && audit->replay) {
+            r["teacher_replay"] = true;
+            r["pass"] = false;
+        }
         return r;
     });
     return py::make_tuple(Json(reports).dump(), batch, log);
@@ -130,15 +146,22 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
 }
 
 py::tuple audited(const std::string &root, const std::string &cases, const Array &weights, int jobs,
-                  bool enabled, bool record, bool stand, const Tape &replay) {
+                  bool enabled, bool record, bool stand, const Tape &replay,
+                  const std::vector<std::pair<int, int>> &switches) {
     auto specs = Json::parse(cases);
     require(specs.is_array() && !specs.empty() && specs.size() <= 48, "invalid audit batch");
-    require(weights.size() == Policy::size, "expected E2 284-input policy");
+    require(switches.empty() || (enabled && record && !replay.size() && switches.size() == specs.size()),
+            "invalid handover batch");
     int steps = 16000;
     for (auto &s : specs)
         if (s.value("half", false))
             steps = 32000;
     Audit audit(int(specs.size()), enabled, replay, record ? steps : 0);
+    for (auto [start, frequency] : switches) {
+        require(start >= 0 && start < 16000 && start % 5 == 0 && (frequency == 200 || frequency == 500),
+                "invalid handover time or frequency");
+        audit.handovers.push_back({start, frequency});
+    }
     auto result = simulate(root, cases, weights, jobs, 200, true, false, true, stand, &audit);
     return py::make_tuple(result[0], result[1], audit.decisions, audit.labels.dump(), audit.trajectory,
                           audit.physics.dump());

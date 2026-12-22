@@ -67,8 +67,14 @@ struct Shadow {
 };
 
 using Tape = py::array_t<double, py::array::c_style>;
+// Diagnostics only. All cut times are fixed before the paired run, in motor ticks.
+struct Handover {
+    int start = 16000;
+    int hz{};
+};
 struct Audit {
     bool enabled;
+    std::vector<Handover> handovers;
     const double *replay;
     int steps;
     Json labels, physics;

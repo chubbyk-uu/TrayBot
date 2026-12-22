@@ -245,6 +245,26 @@ class TestStudent(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             collect(pilot, self.weights, 1, replay=np.zeros((2, 15999, 4)))
 
+    def test_handover(self):
+        from bc_data import plan
+        from e0 import rollout
+        from shadow import collect
+        pilot = plan("pilot", 1)[-1]
+        cases = [pilot, dict(pilot, spec=dict(pilot["spec"], half=True))]
+        for hz in (500, 200):
+            _, ref, cols = rollout(cases, 2, 0 if hz == 500 else 200, limited=hz == 200)
+            actual = collect(cases, self.weights, 2, switches=[(0, hz)]*2)
+            for i, row in enumerate(actual.rows):
+                self.assertFalse(row["pass"])
+                self.assertEqual(row["teacher_hz"], hz)
+                self.assertEqual(row["handover_ms"], 0)
+                self.assertEqual(row["end"], "time")
+                for key in ("qpos", "qvel", "request", "limited", "applied"):
+                    np.testing.assert_array_equal(actual.trajectory(i)[key][::i+1], ref[i, :, cols[key]])
+        for settings in ([(2, 200)], [(0, 250)], [(-5, 500)], [(16000, 500)], [(0, 200)]*2):
+            with self.assertRaises(RuntimeError):
+                collect([pilot], self.weights, 1, switches=settings)
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)
