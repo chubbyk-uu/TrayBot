@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2.5-G 复核过障恢复
+
+D250，带保护 F1 三颗种子 1249001～1249003。用 `z=run/e25g-OzomZVwl`，`python rl/check_heading.py --out "$z/bounded" > "$z/bounded.log" 2>&1` 核对 294 组一致，权重存入 reference/rl-e25f。重建 build-rl 后执行 `python rl/recovery_gap.py --weights "$z/bounded" --out "$z/gap" > "$z/gap.log" 2>&1`，562 个窗口。两档失分 41 次，在 4.5 秒切换到 200 Hz 教师后有 14 次达标，接管不计分。[报告](docs/V4-E25G.md)和 reference/rl-e25g/recovery.tsv。下一步补一次全新恢复样本，仍按原门槛复测。
+
 ## 2026-12-22 · E2.5-F 连续转弯复测结束，后续先用带积分保护的 F1
 
 D250，200 Hz，训练种子 1249001～1249003，左右 S 弯 920110、920111，两档步长。用 `python rl/check_turns.py --out "$z/turns-final" > "$z/turns-final.log" 2>&1`，`z=run/e25f-5emIB8rk`。每次连续执行六轮 16 秒指令。原有限路面上两版各 12 次均在第二段驶出 ±19 m 横向边界，越界早于航向饱和至少 3.45 秒。保留全部失败，从越界前半秒到终止的轨迹在 turns-final。另用无限平面比较，F1 和保护版各 12 次全部完成 96 秒，各段指标一致。最大累计误差 0.1071 rad，未触及 ±1 rad。无限平面结果不计入开发成绩。长时间实体手柄驾驶和有路面支撑时的闭环退饱和未测。

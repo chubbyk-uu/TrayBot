@@ -60,6 +60,10 @@ struct Shadow {
         c.array("applied", values(f.applied));
         const auto &v = f.truth;
         c.array("ball", v.ball);
+        c.fields("attitude", v.pitch, v.roll);
+        c.array("touch", v.wheelTouch);
+        c.array("normal", v.normal);
+        c.array("joint", f.obs.sensors.gimbal.angle);
         c.fields("motion", v.forward, v.yaw, v.lean);
         c.fields("position", v.x, v.y, v.wheelY[0], v.wheelY[1]);
         return c.size;
