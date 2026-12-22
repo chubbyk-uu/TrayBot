@@ -92,9 +92,9 @@ def score(plan, arms, out):
                         solves=sum(r["mpc"]["status"].values()),
                         stand_delta=rms(delta[500:1500]),
                         impact_delta=rms(delta[t : t + 500]) if l >= t + 500 else None,
-                        idle_hf=rms(band_rms(x[500:1500, 5:9], 1000)),
-                        stop_hf=rms(band_rms(x[15000:, 5:9], 1000)) if len(x) == 16000 else None,
                         pref=rms(x[:, 22:25] / [0.5, 0.03, 0.03]) if w is not None else None,
+                        stop_hf=rms(band_rms(x[15000:, 5:9], 1000)) if len(x) == 16000 else None,
+                        idle_hf=rms(band_rms(x[500:1500, 5:9], 1000)),
                     )
                     results.append(record)
                     if (r["end"] != "time" or record["gain"]) and w is not None:
