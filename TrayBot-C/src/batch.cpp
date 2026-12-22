@@ -128,11 +128,11 @@ Json replay(const Options &o) {
         const int sensors = meta.at("trial").value("sensor_version", 1);
         require(sensors == 1 || sensors == 2, "unknown sensor version");
         opts.legacySensors = sensors == 1;
-        if (isDagger(controller)) {
+        if (isStudent(controller)) {
             const auto &trial = meta.at("trial");
             opts.legacyDaggerEstimator = controller == "dagger" && !trial.contains("ball_estimator");
             require(opts.legacyDaggerEstimator || trial.value("ball_estimator", "") == "imu_compensated",
-                    "unknown DAgger ball estimator");
+                    "unknown student ball estimator");
         }
         auto study = meta.at("trial").value("control_study", "default");
         auto choice = std::find(std::begin(studyNames), std::end(studyNames), study);
@@ -153,12 +153,12 @@ Json replay(const Options &o) {
         auto fresh = runCase(d, sc, o.out / "rerun", opts);
         if (sensors >= 2 && (controller == "mpc" || controller == "mpc21"))
             checkPlans(o.run, o.out / "rerun");
-        if (isDagger(controller))
+        if (isStudent(controller))
             require(fresh.at("trial").at("actor_sha256") == meta.at("trial").at("actor_sha256"),
-                    "DAgger checkpoint changed");
-        if (controller == "dagger41-quiet")
+                    "student checkpoint changed");
+        if (isStudent(controller) && controller.ends_with("-quiet"))
             require(fresh.at("trial").at("rest_feedback") == meta.at("trial").at("rest_feedback"),
-                    "DAgger rest feedback changed");
+                    "student rest feedback changed");
         auto delta = firstDifference(o.run, o.out / "rerun");
         bool ok = delta.is_null() && fresh.at("end") == old.at("end") &&
                   fresh.at("valid") == old.at("valid") && fresh.at("pass") == old.at("pass") &&

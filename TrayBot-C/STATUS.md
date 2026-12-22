@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 开放 V4.1 PPO 原生驾驶与驻车反馈，核对四路力矩和回放
+
+D250，84100001，16 批 PPO 沿用 ppo-16-0.npz。python rl/v41_replay.py run/dual-LDQ228lj 对齐 Xbox、运动档、飞智和键盘各 4 种配置。16 次重新积分一致，采样器和原生程序四路请求与实发力矩最大差 5.01×10⁻¹² N·m 以内。运动档仍有跟速及停车失分。build、build-ui 分别通过 119/119、123/123。两种 quiet 均经 ROS 键盘节点验证，最低一秒 58 和 55 FPS，实时倍率约 1。未新增真人手柄试驾。证据见 reference/rl-v41-dual/{native,gui}.tsv 和 run/dual-LDQ228lj/ppo-test.log。下一步 python rl/v41_fault.py run/dual-LDQ228lj/fault。
+
 ## 2026-12-22 · 接入独立 ROS 2 键盘桥，超时和重置后清空驾驶指令
 
 D250，默认种子 0。bash tools/ros2-drive.sh --controller mpc21 --stabilization recovery --terrain arena --duration-s 17，另一个终端 bash tools/ros2-drive.sh keys。通过伪终端发送实际节点按键，本机 XKB 配置首发间隔 400 ms、重复间隔 25 ms。7 种指令、停发、关闭节点和无 ROS 回放通过，RTX 5080 平均 59.41 FPS、最低一秒 54、实时倍率 0.999995。DAgger 窗口暂停和重置时不沿用旧指令，终止桥后归零。build 与 build-ui 构建、CTest 119/119 和 123/123、reference/smoke.cpp 通过。日志在 run/dual-LDQ228lj/{kbd-check,ros2,pause2}.log。下一步用同样命令换 PPO 和 DAgger 复测。

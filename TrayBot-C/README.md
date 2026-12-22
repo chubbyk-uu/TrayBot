@@ -329,6 +329,13 @@ bash tools/ros2-drive.sh keys
 
 ## V4.1 手柄试驾
 
+`ppo41` 和 `ppo41-quiet` 加载联合训练种子 84100001 微调 16 批的 PPO 权重。`dagger41` 和 `dagger41-quiet` 加载该种子微调前的权重。两条路线的 `-quiet` 共用驻车降增益，运动指令和机械参数相同。用 ROS 2 键盘可运行 `bash tools/ros2-drive.sh --controller ppo41-quiet --terrain arena`。用手柄时运行
+
+```bash
+./build-ui/traybot drive --controller ppo41-quiet --terrain arena --input gamepad
+```
+
+
 停车后观察盘面，建议先用 `dagger41-quiet`。它与 `dagger41` 使用同一份权重，在车和球都接近静止时逐渐减小球位和球速反馈。重放飞智手柄实录，停车横滚角 RMS 从 0.314° 降至 0.046°。参见[实录对比和剩余问题](docs/V41-Idle.md)。
 
 ```bash

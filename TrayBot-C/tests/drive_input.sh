@@ -90,3 +90,13 @@ awk -F, 'NR==1 {for(i=1;i<=NF;i++) col[$i]=i; next}
     }' "$root/quiet/telemetry.csv"
 "$exe" replay --verify --run "$root/quiet" --out "$root/quiet-verify"
 cmp "$root/quiet/replay.bin" "$root/quiet-verify/rerun/replay.bin"
+printf 't_us,wall_us,action,forward,yaw,rate\n0,0,0,0,0,0\n100000,0,0,1,0,0\n1000000,0,0,0,0,0\n' > "$root/inputs.csv"
+for policy in ppo41 ppo41-quiet; do
+    "$exe" drive --headless --controller "$policy" --inputs "$root" --duration-s 2 --out "$root/$policy"
+    grep -q '"controller": "'"$policy"'"' "$root/$policy/manifest.json"
+    grep -q '7be57dc41dea00cf9d03699985293e748e1f8b484445167503bd4bd8a203c30c' "$root/$policy/manifest.json"
+    "$exe" replay --verify --run "$root/$policy" --out "$root/$policy-verify"
+    cmp "$root/$policy/replay.bin" "$root/$policy-verify/rerun/replay.bin"
+done
+grep -q rest_feedback "$root/ppo41-quiet/manifest.json"
+if grep -q rest_feedback "$root/ppo41/manifest.json"; then exit 1; fi

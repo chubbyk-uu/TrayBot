@@ -80,19 +80,18 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         base["mast_mass_mode"] = "fixed_mass";
         p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
     }
-    const bool dagger = isDagger(opts.controller);
-    const bool quiet = opts.controller == "dagger41-quiet";
-    const bool joint = quiet || opts.controller == "dagger41";
-    if (dagger)
+    const bool student = isStudent(opts.controller);
+    const bool quiet = student && opts.controller.ends_with("-quiet");
+    if (student)
         require(sc.stage == Stage::Drive && sc.mode == Mode::ClosedLoop &&
                     d.config.value("hardware", "") == "d250" && p.wheel.limit == 8 &&
                     p.gimbal.limit == 4,
-                "V4-DAgger needs D250 drive with 8/4 Nm limits");
+                "student needs D250 drive with 8/4 Nm limits");
     bool useMpc = (opts.controller == "mpc" || opts.controller == "mpc21") && sc.stage != Stage::M1 &&
                   sc.mode == Mode::ClosedLoop;
     // The student learned from the IMU-compensated optical filter in E6.
     // Keep the same estimator in drive mode without instantiating an MPC.
-    p.enhanced = (useMpc && opts.controller == "mpc21") || (dagger && !opts.legacyDaggerEstimator);
+    p.enhanced = (useMpc && opts.controller == "mpc21") || (student && !opts.legacyDaggerEstimator);
     p.impactFeedback = opts.impactFeedback;
     p.configureStudy(opts.study);
     p.rollingYaw = opts.rollingYaw;
@@ -152,7 +151,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     meta["trial"] = {{"stage", stageName(sc.stage)},
                      {"stabilization", opts.stabilization},
-                     {"controller", (useMpc || dagger) ? opts.controller : "classical"},
+                     {"controller", (useMpc || student) ? opts.controller : "classical"},
                      {"maneuver", maneuverName(sc.maneuver)},
                      {"budget_us", cfg.budget},
                      {"margin_m", cfg.margin},
@@ -175,8 +174,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                      {"logging", record}};
     if (opts.input == "ros2")
         meta["trial"]["input_device"] = "ros2";
-    if (dagger) {
-        meta["trial"]["actor_sha256"] = DAggerDrive::sha(joint);
+    if (student) {
+        meta["trial"]["actor_sha256"] = StudentDrive::sha(opts.controller);
         meta["trial"]["actor_hz"] = 200;
         if (quiet) {
             constexpr auto rest = rl::student::RestFeedback::quiet();
@@ -234,8 +233,9 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     env.sink = &eval;
     std::unique_ptr<Controller> algorithm;
-    if (dagger)
-        algorithm = std::make_unique<DAggerDrive>(p, d.mode == "linear_density", joint, quiet);
+    if (student)
+        algorithm =
+            std::make_unique<StudentDrive>(p, d.mode == "linear_density", opts.controller, quiet);
     else if (useMpc)
         algorithm = std::make_unique<Predictive>(p, sc.stage, cfg);
     else
@@ -344,7 +344,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
             // The student learned from smooth trajectory references. Keep raw stick
             // commands in inputs.csv and shape only the manual velocity reference.
             auto ref = target;
-            if (dagger) {
+            if (student) {
                 const double dt = seconds(p.rate.outer);
                 ref.forward_mps =
                     studentSpeed.advance(target.forward_mps, p.vNom, p.aNom, p.jerk, dt, true);
