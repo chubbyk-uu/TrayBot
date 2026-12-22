@@ -14,6 +14,8 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     const Json spec = study ? options : Json::object();
     const bool sport = spec.value("sport", false), raw = spec.value("raw", false);
     const bool collect = spec.value("collect", false);
+    const bool matchProfile = spec.value("match_profile", false);
+    require(!matchProfile || (collect && sport && !raw), "matching is for sport labels only");
     const int mask = spec.value("mask", 0), start = spec.value("start_ms", 0);
     const bool hold = spec.value("hold", false);
     const bool shadow = studentNet && (collect || mask || spec.value("shadow", false));
@@ -64,6 +66,10 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
             auto teacherParams = p;
             if (shadow)
                 teacherParams.enhanced = true;
+            // Training only. Keep sport speed, accel and jerk from the design, but
+            // teach the base shaper used by the student without extra yaw clipping.
+            if (matchProfile)
+                teacherParams.sportDrive = false;
             ctrl = std::make_unique<Predictive>(teacherParams, sc.stage, MpcSettings{});
         }
         ctrl->reset(reset);

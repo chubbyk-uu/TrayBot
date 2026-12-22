@@ -20,6 +20,20 @@ class Manual(unittest.TestCase):
             self.assertTrue(np.all(abs(u) <= ([1.9, 2] if c["sport"] else [1.2, 0.6])))
             self.assertFalse(np.any(u[-100:]))
 
+    def test_teacher_profile(self):
+        c = frozen()[1]
+        a = policies()["dagger"]
+        cmd = np.zeros((500, 2))
+        cmd[100:] = [1.4, 1.4]
+        _, x, s = run(c, a, cmd=cmd, enhanced=True, collect=True)
+        _, y, t = run(c, a, cmd=cmd, enhanced=True, collect=True, match_profile=True)
+        np.testing.assert_array_equal(x[:, :22], y[:, :22])
+        np.testing.assert_array_equal(s[:, :285], t[:, :285])
+        self.assertTrue(np.any(s[:, 285:289] != t[:, 285:289]))
+        self.assertTrue(np.all(abs(t[:, 285:289]) <= [8, 8, 4, 4]))
+        with self.assertRaisesRegex((RuntimeError, ValueError), "sport labels"):
+            run(c, a, cmd=cmd, match_profile=True)
+
     def test_replay(self):
         c = frozen()[0]
         arms = policies()

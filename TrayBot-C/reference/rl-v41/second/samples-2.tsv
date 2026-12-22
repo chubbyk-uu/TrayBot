@@ -1,0 +1,105 @@
+group	seed	seconds	end	kept	source
+obstacle	85102000	16.0	time	3190	"{""height"": 990, ""kind"": ""step"", ""length"": 0.24095, ""mm"": 17.19188, ""mode"": ""linear_density"", ""seed"": 85102000, ""sharp"": true, ""side"": ""right"", ""speed"": 1.06732, ""start"": 2.1682}"
+obstacle	85102001	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.59986, ""wheel_mu"": 0.6314}, ""drop"": 0.01035, ""jitter_us"": 2335, ""kind"": ""pit"", ""lag_ms"": 1.04131, ""latency_ms"": 7.07504, ""length"": 0.37902, ""mm"": 27.46559, ""seed"": 85102001, ""sharp"": false, ""side"": ""right"", ""speed"": 1.52809, ""start"": 3.3547}"
+obstacle	85102002	16.0	time	3176	"{""challenge"": {""payload_kg"": 2.24742, ""wheel_mu"": 0.79884}, ""kind"": ""groove"", ""length"": 0.2683, ""mm"": 18.42736, ""seed"": 85102002, ""sharp"": true, ""side"": ""left"", ""speed"": 1.03691, ""start"": 2.2518}"
+obstacle	85102003	16.0	time	3190	"{""grade"": 12.04021, ""kind"": ""route"", ""length"": 4.55368, ""mm"": 11.29475, ""seed"": 85102003, ""speed"": 1.5542, ""start"": 3.0842}"
+obstacle	85102004	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.52863, ""wheel_mu"": 0.42338}, ""drop"": 0.04368, ""jitter_us"": 2252, ""kind"": ""rough"", ""lag_ms"": 2.07587, ""latency_ms"": 6.52147, ""length"": 4.86097, ""mm"": 5.17134, ""seed"": 85102004, ""speed"": 1.66925, ""start"": 3.3408}"
+obstacle	85102005	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.50464, ""wheel_mu"": 0.90489}, ""height"": 830, ""kind"": ""step"", ""length"": 0.37673, ""mm"": 14.3535, ""mode"": ""fixed_mass"", ""seed"": 85102005, ""sharp"": false, ""side"": ""both"", ""speed"": 1.72472, ""start"": 3.2952}"
+obstacle	85102006	16.0	time	3168	"{""drop"": 0.05616, ""height"": 920, ""jitter_us"": 2327, ""kind"": ""groove"", ""lag_ms"": 0.62562, ""latency_ms"": 12.62373, ""length"": 0.3021, ""mm"": 33.4437, ""mode"": ""fixed_mass"", ""seed"": 85102006, ""sharp"": false, ""side"": ""left"", ""speed"": 0.80436, ""start"": 1.4018}"
+obstacle	85102007	16.0	time	3190	"{""height"": 1030, ""kind"": ""wave"", ""length"": 1.32638, ""mm"": 21.68547, ""mode"": ""linear_density"", ""seed"": 85102007, ""speed"": 2.02669, ""start"": 4.1069}"
+obstacle	85102008	16.0	time	3190	"{""kind"": ""step"", ""length"": 0.33629, ""mm"": 12.35038, ""seed"": 85102008, ""sharp"": true, ""side"": ""right"", ""speed"": 1.04439, ""start"": 1.8581}"
+obstacle	85102009	16.0	time	3190	"{""height"": 920, ""kind"": ""pit"", ""length"": 0.34244, ""mm"": 37.1477, ""mode"": ""linear_density"", ""seed"": 85102009, ""sharp"": false, ""side"": ""both"", ""speed"": 2.0298, ""start"": 3.8421}"
+obstacle	85102010	5.920999999999999	rim	1105	"{""kind"": ""groove"", ""length"": 0.29385, ""mm"": 26.65023, ""seed"": 85102010, ""sharp"": true, ""side"": ""left"", ""speed"": 1.95095, ""start"": 4.0701}"
+obstacle	85102011	16.0	time	3184	"{""grade"": 8.90165, ""kind"": ""route"", ""length"": 4.73832, ""mm"": 16.92378, ""seed"": 85102011, ""speed"": 1.85392, ""start"": 3.9268}"
+obstacle	85102012	16.0	time	3182	"{""drop"": 0.0167, ""height"": 740, ""jitter_us"": 1235, ""kind"": ""rough"", ""lag_ms"": 2.64186, ""latency_ms"": 10.56537, ""length"": 4.76804, ""mm"": 16.02808, ""mode"": ""fixed_mass"", ""seed"": 85102012, ""speed"": 1.82951, ""start"": 3.4611}"
+obstacle	85102013	16.0	time	3190	"{""height"": 710, ""kind"": ""step"", ""length"": 0.33005, ""mm"": 22.79127, ""mode"": ""fixed_mass"", ""seed"": 85102013, ""sharp"": true, ""side"": ""left"", ""speed"": 1.10728, ""start"": 1.8629}"
+obstacle	85102014	16.0	time	3132	"{""drop"": 0.01675, ""jitter_us"": 375, ""kind"": ""groove"", ""lag_ms"": 2.3215, ""latency_ms"": 11.48506, ""length"": 0.31043, ""mm"": 19.86971, ""seed"": 85102014, ""sharp"": false, ""side"": ""right"", ""speed"": 1.65095, ""start"": 2.9271}"
+obstacle	85102015	16.0	time	3190	"{""kind"": ""wave"", ""length"": 1.39625, ""mm"": 14.56957, ""seed"": 85102015, ""speed"": 0.81777, ""start"": 1.7689}"
+obstacle	85102016	16.0	time	2980	"{""kind"": ""step"", ""length"": 0.27764, ""mm"": 16.18059, ""seed"": 85102016, ""sharp"": true, ""side"": ""right"", ""speed"": 1.95757, ""start"": 4.2987}"
+obstacle	85102017	16.0	time	3190	"{""kind"": ""pit"", ""length"": 0.28692, ""mm"": 39.37702, ""seed"": 85102017, ""sharp"": false, ""side"": ""right"", ""speed"": 1.60051, ""start"": 2.9611}"
+obstacle	85102018	5.859	rim	1070	"{""challenge"": {""payload_kg"": 2.73698, ""wheel_mu"": 0.91237}, ""drop"": 0.01265, ""jitter_us"": 1968, ""kind"": ""groove"", ""lag_ms"": 1.8929, ""latency_ms"": 11.29587, ""length"": 0.25641, ""mm"": 14.88653, ""seed"": 85102018, ""sharp"": true, ""side"": ""left"", ""speed"": 1.95396, ""start"": 3.4274}"
+obstacle	85102019	16.0	time	3190	"{""drop"": 0.01641, ""grade"": 15.47962, ""jitter_us"": 2118, ""kind"": ""route"", ""lag_ms"": 2.977, ""latency_ms"": 6.89406, ""length"": 4.19336, ""mm"": 14.57868, ""seed"": 85102019, ""speed"": 1.05975, ""start"": 1.9567}"
+obstacle	85102020	16.0	time	3190	"{""kind"": ""rough"", ""length"": 5.08222, ""mm"": 6.40275, ""seed"": 85102020, ""speed"": 1.48164, ""start"": 2.688}"
+obstacle	85102021	16.0	time	3190	"{""kind"": ""step"", ""length"": 0.30045, ""mm"": 15.58102, ""seed"": 85102021, ""sharp"": true, ""side"": ""right"", ""speed"": 1.3674, ""start"": 2.5189}"
+obstacle	85102022	16.0	time	3190	"{""drop"": 0.01994, ""height"": 890, ""jitter_us"": 2352, ""kind"": ""groove"", ""lag_ms"": 0.57895, ""latency_ms"": 5.19256, ""length"": 0.21376, ""mm"": 10.8553, ""mode"": ""linear_density"", ""seed"": 85102022, ""sharp"": false, ""side"": ""left"", ""speed"": 1.30708, ""start"": 2.3474}"
+obstacle	85102023	16.0	time	3188	"{""drop"": 0.03939, ""jitter_us"": 977, ""kind"": ""wave"", ""lag_ms"": 1.59367, ""latency_ms"": 12.25749, ""length"": 1.57352, ""mm"": 17.34751, ""seed"": 85102023, ""speed"": 2.03682, ""start"": 4.5672}"
+obstacle	85102024	6.512	rim	1072	"{""kind"": ""step"", ""length"": 0.23516, ""mm"": 19.80085, ""seed"": 85102024, ""sharp"": true, ""side"": ""right"", ""speed"": 1.99724, ""start"": 3.9966}"
+obstacle	85102025	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.84042, ""wheel_mu"": 0.82573}, ""kind"": ""pit"", ""length"": 0.26836, ""mm"": 21.24838, ""seed"": 85102025, ""sharp"": false, ""side"": ""left"", ""speed"": 1.49355, ""start"": 3.1313}"
+obstacle	85102026	16.0	time	3180	"{""challenge"": {""payload_kg"": 1.76807, ""wheel_mu"": 0.82281}, ""drop"": 0.06183, ""height"": 690, ""jitter_us"": 2418, ""kind"": ""groove"", ""lag_ms"": 0.81116, ""latency_ms"": 7.51738, ""length"": 0.2029, ""mm"": 36.07281, ""mode"": ""linear_density"", ""seed"": 85102026, ""sharp"": true, ""side"": ""right"", ""speed"": 1.47708, ""start"": 2.7663}"
+obstacle	85102027	16.0	time	3182	"{""challenge"": {""payload_kg"": 1.28311, ""wheel_mu"": 0.74736}, ""drop"": 0.05868, ""grade"": 9.86007, ""jitter_us"": 782, ""kind"": ""route"", ""lag_ms"": 2.21799, ""latency_ms"": 11.35154, ""length"": 4.95819, ""mm"": 14.12965, ""seed"": 85102027, ""speed"": 0.87533, ""start"": 1.4652}"
+obstacle	85102028	16.0	time	3190	"{""drop"": 0.01596, ""height"": 710, ""jitter_us"": 882, ""kind"": ""rough"", ""lag_ms"": 2.77656, ""latency_ms"": 8.86393, ""length"": 4.77243, ""mm"": 16.45499, ""mode"": ""linear_density"", ""seed"": 85102028, ""speed"": 1.54246, ""start"": 2.8159}"
+obstacle	85102029	6.258	tilt	1060	"{""kind"": ""step"", ""length"": 0.18764, ""mm"": 23.56472, ""seed"": 85102029, ""sharp"": true, ""side"": ""left"", ""speed"": 1.90042, ""start"": 3.7417}"
+obstacle	85102030	16.0	time	3190	"{""height"": 820, ""kind"": ""groove"", ""length"": 0.35264, ""mm"": 20.97681, ""mode"": ""fixed_mass"", ""seed"": 85102030, ""sharp"": true, ""side"": ""both"", ""speed"": 1.38548, ""start"": 2.7701}"
+obstacle	85102031	16.0	time	3188	"{""drop"": 0.01524, ""jitter_us"": 701, ""kind"": ""wave"", ""lag_ms"": 1.82417, ""latency_ms"": 12.99256, ""length"": 1.24349, ""mm"": 30.81689, ""seed"": 85102031, ""speed"": 0.97084, ""start"": 1.8641}"
+domain	85102032	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.23827, ""wheel_mu"": 0.90254}, ""drop"": 0.01519, ""grade"": 8.88746, ""jitter_us"": 1122, ""kind"": ""uphill"", ""lag_ms"": 2.16372, ""latency_ms"": 10.15087, ""seed"": 85102032, ""speed"": 1.39393, ""start"": 2.4279}"
+domain	85102033	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.30296, ""wheel_mu"": 1.04818}, ""drop"": 0.06383, ""grade"": 4.17856, ""jitter_us"": 1104, ""kind"": ""downhill"", ""lag_ms"": 1.08189, ""latency_ms"": 7.47245, ""seed"": 85102033, ""speed"": 1.79114, ""start"": 3.7593}"
+domain	85102034	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.41333, ""wheel_mu"": 0.32912}, ""kind"": ""flat"", ""maneuver"": ""brake"", ""seed"": 85102034, ""speed"": 1.75524}"
+domain	85102035	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.78498, ""wheel_mu"": 0.71172}, ""kind"": ""flat"", ""maneuver"": ""brake"", ""seed"": 85102035, ""speed"": 0.81405}"
+domain	85102036	16.0	time	3190	"{""challenge"": {""payload_kg"": 2.02408, ""wheel_mu"": 0.62022}, ""grade"": 12.54658, ""kind"": ""uphill"", ""seed"": 85102036, ""speed"": 1.47116, ""start"": 2.8295}"
+domain	85102037	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.97124, ""wheel_mu"": 0.78801}, ""drop"": 0.02979, ""grade"": 9.59844, ""jitter_us"": 358, ""kind"": ""downhill"", ""lag_ms"": 1.41374, ""latency_ms"": 9.55723, ""seed"": 85102037, ""speed"": 1.4833, ""start"": 2.5737}"
+domain	85102038	16.0	time	3190	"{""challenge"": {""payload_kg"": 2.0127, ""wheel_mu"": 0.72231}, ""drop"": 0.0281, ""jitter_us"": 414, ""kind"": ""flat"", ""lag_ms"": 2.46291, ""latency_ms"": 5.22309, ""maneuver"": ""slalom"", ""seed"": 85102038, ""speed"": 1.75871, ""yaw"": -0.37314}"
+domain	85102039	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.19725, ""wheel_mu"": 0.52225}, ""kind"": ""flat"", ""maneuver"": ""slalom"", ""seed"": 85102039, ""speed"": 1.62894, ""yaw"": 0.21792}"
+domain	85102040	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.29405, ""wheel_mu"": 0.39358}, ""grade"": 13.88459, ""kind"": ""uphill"", ""seed"": 85102040, ""speed"": 1.79755, ""start"": 3.0446}"
+domain	85102041	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.77693, ""wheel_mu"": 0.37448}, ""grade"": 13.71292, ""height"": 720, ""kind"": ""downhill"", ""mode"": ""fixed_mass"", ""seed"": 85102041, ""speed"": 1.90653, ""start"": 4.2581}"
+domain	85102042	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.68491, ""wheel_mu"": 0.76656}, ""kind"": ""flat"", ""maneuver"": ""turn"", ""seed"": 85102042, ""speed"": 1.49315, ""yaw"": -0.42067}"
+domain	85102043	16.0	time	3190	"{""challenge"": {""payload_kg"": 1.32977, ""wheel_mu"": 0.71692}, ""height"": 730, ""kind"": ""flat"", ""maneuver"": ""turn"", ""mode"": ""fixed_mass"", ""seed"": 85102043, ""speed"": 1.01698, ""yaw"": -0.31899}"
+domain	85102044	16.0	time	3188	"{""challenge"": {""payload_kg"": 2.14945, ""wheel_mu"": 0.26525}, ""drop"": 0.04674, ""grade"": 11.77133, ""jitter_us"": 1330, ""kind"": ""uphill"", ""lag_ms"": 1.76241, ""latency_ms"": 12.99678, ""seed"": 85102044, ""speed"": 0.84814, ""start"": 1.6744}"
+domain	85102045	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.67179, ""wheel_mu"": 0.44676}, ""grade"": 6.73746, ""height"": 930, ""kind"": ""downhill"", ""mode"": ""fixed_mass"", ""seed"": 85102045, ""speed"": 1.3752, ""start"": 2.9309}"
+domain	85102046	16.0	time	3190	"{""challenge"": {""payload_kg"": 0.89785, ""wheel_mu"": 0.74763}, ""kind"": ""flat"", ""maneuver"": ""straight"", ""seed"": 85102046, ""speed"": 1.53855}"
+domain	85102047	16.0	time	3190	"{""challenge"": {""payload_kg"": 2.42863, ""wheel_mu"": 0.83919}, ""kind"": ""flat"", ""maneuver"": ""straight"", ""seed"": 85102047, ""speed"": 1.36517}"
+drive	85102100	20.0	time	3996	expert/d61cc0458ca20206a531e4af8385d357786fa1908a6907bd8fa900a8125feaaf
+drive	85102101	20.0	time	3996	student/64b736325ec91ec19dcfa8471337b6132e993a0497aa086ed71658a704e82b2b
+drive	85102102	20.0	time	3996	student/e66bd9dab0889c8be5b9c71b47a077296380bed147e144b40d877e20299ef92d
+drive	85102103	20.0	time	3996	student/48ff19774665563de7afc4ee3ddf57b2c66487442acc212ee3f9beacf94789e5
+drive	85102104	20.0	time	3996	expert/bfeca6ab52a0400f024be7c32f3fdd30927cb1443624401cf6531e0d1c9efd83
+drive	85102105	20.0	time	3996	student/3813a13244fbe3e69a1a52f84c88f3c0870aeee9313fe5bdcf3d933c46baaa84
+drive	85102106	20.0	time	3996	student/fc007fcd2b8b1c6648c154f6f37206ceae4fc8453c6ed7c017252f6c28028b71
+drive	85102107	20.0	time	3996	student/453191076578946a8e5aed4f2d1950a64f71bb2dcfea29a7d11cf7bfa4b28f61
+drive	85102108	20.0	time	3996	expert/70afb039d116ed6f8e9979e23be0be18bc1b056415cd1f9bcaa28e1378d55e76
+drive	85102109	20.0	time	3996	student/d3449dacb4302e08dea8a62de47c697e8eb4cfdb0609540b81181e69771da61e
+drive	85102110	20.0	time	3996	student/77f2a39485ba70db9e22ca790a9ab1dc0aac9f953908ed5d6da9e1fc56f6b712
+drive	85102111	20.0	time	3996	student/a13d9146f47b730ac0c540e084fe629f71ef8d027c7055aa3cead2b72b2e8fe0
+drive	85102112	20.0	time	3996	expert/6fecd7d457fd2676760af386669950701ab3470c98e7ebd9c1cc62a2ec35fb7b
+drive	85102113	20.0	time	3996	student/5d72dc12fb9f7f2ac6c176254d7f15ca182025bda488efcbbdbc3e2155de4168
+drive	85102114	20.0	time	3996	student/5e669b6d409cdbe10b2ad57592c19cbe13c760bc40e3144603eae36d232467fb
+drive	85102115	20.0	time	3996	student/3925060bdf0409a6f9bc5a19cff355ef38e023c5803d851265f680f9a9a235ab
+drive	85102116	20.0	time	3996	expert/e2aa8e8e4263a4af8f89a4ce390c1e704c9ce1ea96f3f3c5eadd2f8ee91cee4c
+drive	85102117	20.0	time	3996	student/157165086a3c0e27b610fcd9bd52b8b2219be0f793078582a0b8a031be80aeaf
+drive	85102118	20.0	time	3996	student/1cc2ca9d86e4549e13f329173cf1e49070849a773862235537645fee2bd1c27c
+drive	85102119	20.0	time	3996	student/b601f3950a05efac6d84701f1ec965fecf90e831a1f8039955399df9a757126c
+drive	85102120	20.0	time	3996	expert/381a9dd84bf01ba437de53d3eb152ac6bc121b2a8fdfb1ea2e96da66f5a06e00
+drive	85102121	20.0	time	3996	student/1c2a00b1804f29eba3c9ba390ebc7bad18e26d593b91589389d88a4188ee2343
+drive	85102122	20.0	time	3996	student/80fcab8af328cb5400807d0a3257feb8407532d5168ff9a1123fcf9116d2f650
+drive	85102123	20.0	time	3996	student/00bc8c76ace04888cdfd68504307dd3357898453de4519917aa931cd962d72e5
+drive	85102124	20.0	time	3996	expert/afb238b801875672a9d514ccb4643cb809534162731de6e48b0078370115bc40
+drive	85102125	20.0	time	3996	student/afbaa7e4553f411e66d04a655ef77f00c5ec61ca1bdc007794ca918992490c8f
+drive	85102126	20.0	time	3996	student/e429548b9c27c34ce142f5ac93ffe86bf735244b03e7c9ed7fc5d8e815aa40c7
+drive	85102127	20.0	time	3996	student/d731b667a6e469279cb52356b51be3f91675de341bb3593d977ed4f642c2c035
+drive	85102128	20.0	time	3996	expert/9f1984abb1377329c1c3430d126b876b1bf50a849ec32f9521a93ad1e82fa2e9
+drive	85102129	20.0	time	3996	student/b7e22c2b2d471c3c01f632fda70d167743fb19527b807f1a2a659781d31ff52a
+drive	85102130	20.0	time	3996	student/5273b150484f3b31ed04a799b1553774d07b4edbb4108ea0cc0b5ba6cd436dc0
+drive	85102131	20.0	time	3996	student/5f7f3c24be0ad77848d6ad1d356250d7592f30e0655fae6f470a016d77ddf758
+sport	85102132	20.0	time	3996	expert/2fcfaeb5d646ef5e73f17da0aa3e0561eb63f80fa4bf7d22f869c64c13850085
+sport	85102133	20.0	time	3996	student/39c641d83e35147d545e787a6ff8f0050dccc607eee76a0b64b418dc05080626
+sport	85102134	20.0	time	3996	student/f73ed6ff99561fcefac60a71754036becd37cd79273f63717bfc4f512df1aa6a
+sport	85102135	20.0	time	3996	student/dfcb1e6abfef542b1a3cf275f838f4ff0f33586e81f36ccede72fcba6b541533
+sport	85102136	20.0	time	3996	expert/627b90800f13aa396b4585f2bfdc66eb122d4e1a764b074dbc092a12cbcd3727
+sport	85102137	20.0	time	1788	student/e8933d27ca2c7dd581903d264822d11a71129bcc130732d8305fe4c9cc561e47
+sport	85102138	20.0	time	2430	student/3e1638c4d8b6b8c54a7dbe8ef6fddcffcd5d9862e6421e0312fc4e226330dd12
+sport	85102139	20.0	time	3996	student/24e72a3a3df0c4f963a2751c4061f23278c8f89f5ee98f371751d7b06888f4bb
+sport	85102140	20.0	time	3996	expert/856988c8bbb2e1f18143815c128ff5f246edd03d6d6b24854372f1591d93fc7f
+sport	85102141	20.0	time	3996	student/45ecab71aa235396eccf3084cd1de49e3d10ab48072f8924e14a4a216bcd388f
+sport	85102142	20.0	time	2236	student/715c924528dbb5e96769d77543c53f0e5383966e106c8a0fbb3704d9299c5157
+sport	85102143	20.0	time	3996	student/7f8803d7a5468ad9aef18a2405e81f1ceb2d7e6aad520966a83da0a4d03b09ce
+sport	85102144	20.0	time	3996	expert/71c7bf0b9a1adf3d28229215e3ecc305144c2d508876ce63d305d2bddb137a29
+sport	85102145	20.0	time	3908	student/610e4c0312ffa8ca0eb8975ab38c15e87491dd942527bcb2c1527f3c1589254c
+sport	85102146	20.0	time	3738	student/5fe7750dc570b4a700d990c57817bd57a8ae0b42e374f94695262251b9fdd218
+sport	85102147	20.0	time	3846	student/df33f651afe63c0a126f0387aba422765825b39c86b65d1e4d137950bfaa499b
+stop	85102148	20.0	time	3996	student/0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39
+stop	85102149	20.0	time	3996	student/119661e4002fdf64f904c493d0a6a4f35029f99d807e4d81a1a95fe185acc408
+stop	85102150	20.0	time	3996	student/a295ab919b00ce1364f8fabd9d80211b416996169f2a894314d0be7e605243c0
+stop	85102151	20.0	time	3996	student/1c54bae4aa354e7445d2262e3b25a3c9130e1d5ebc95bae89144d026f13d4fd5
+stop	85102152	20.0	time	3996	student/0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39
+stop	85102153	20.0	time	3996	student/fec5cb360d64922b708fd609ef4559d512666bb6ccad84cf23bc16b90e47f440
+stop	85102154	20.0	time	3996	student/e099c2615076ff021369b20f62ca37cfc0cb02eca8eacb8cfcdc91bb688338c7
+stop	85102155	20.0	time	3996	student/8c9bc70529a11efc27c94fb0f4994016d7099bb39531515bb051bacf8a30dbbd
