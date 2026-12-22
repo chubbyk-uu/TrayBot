@@ -265,6 +265,56 @@ class TestStudent(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 collect([pilot], self.weights, 1, switches=settings)
 
+    def test_partial_handover(self):
+        from dagger import training_rows
+        from shadow import collect
+        from diagnose_dagger import modes, peak
+
+        case = dict(id="test", spec=CASE)
+        bits = [1, 2, 4, 8]
+        t = 50
+        base = collect([case], self.weights, 1)
+        run = collect([case]*4, self.weights, 4, switches=[(t, 200)]*4, teacher_masks=bits)
+        for i, bit in enumerate(bits):
+            r = run.rows[i]
+            self.assertFalse(r["pass"])
+            self.assertEqual(r["teacher_mask"], bit)
+            np.testing.assert_array_equal(run.path[i, :t], base.path[0, :t])
+            f = run.label(i)
+            with self.assertRaises(ValueError):
+                training_rows(run.states[i], f, r)
+            n = r["decisions"]
+            expected = modes(run.states[i, :n, -4:]*CAPS.astype(float))
+            expected[t//5:, i] = modes(f["request"])[t//5:, i]
+            v = run.trajectory(i)
+            np.testing.assert_allclose(modes(v["request"][::5]), expected, atol=1e-12, rtol=0)
+            np.testing.assert_array_equal(v["request"][t+1:t+5], np.tile(v["limited"][t], (4, 1)))
+        for mask, hz in ((0, 200), (16, 200), (2, 500)):
+            with self.assertRaises(RuntimeError):
+                collect([case], self.weights, 1, switches=[(0, hz)], teacher_masks=[mask])
+        for freq in (1, 18, 41):
+            self.assertEqual(peak(3+np.sin(2*np.pi*freq*np.arange(4000)/1000)), freq)
+
+    def test_steering_history(self):
+        from dagger_coverage import observations, steering
+        case = dict(id="test", spec=CASE)
+        x = np.zeros((3200, INPUTS+4), "f")
+        # Steering error is only present before the eligible label window.
+        x[:200, HISTORY-CHANNELS+6] = -.25
+        f = dict(t=np.arange(len(x))*5000, previous=np.zeros((len(x), 4)),
+                 limited=np.tile([-.2, .2, 0., 0.], (len(x), 1)), yaw=np.zeros((len(x), 3)),
+                 recovery=np.zeros((len(x), 5)), yaw_integral=np.full(len(x), .15),
+                 course_blend=np.zeros(len(x)))
+        good = np.arange(len(x)) > 3000
+        row = steering(case, 1, observations(x, f), f, good, x)
+        self.assertEqual(row["selected"], 199)
+        self.assertEqual(row["history_overlap"], 199)
+        self.assertEqual(row["history_aligned"], 199)
+        self.assertEqual(row["ema_aligned"], 0)
+        f["limited"] *= -1
+        reverse = steering(case, 1, observations(x, f), f, good, x)
+        self.assertEqual(reverse["history_aligned"], 0)
+
     def test_dagger_training_rows(self):
         from dagger import bands, scenarios, training_rows
         from train_dagger import WEIGHTS

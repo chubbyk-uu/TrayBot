@@ -80,7 +80,8 @@ py::tuple simulate(const std::string &root, const std::string &cases, const Arra
                     const auto *u = audit->replay + (index * 16000 + ticks) * 4;
                     command = {u[0], u[1], u[2], u[3]};
                 } else if (ticks >= handover.start) {
-                    command = handover.hz == 500 || decision ? shadow->request : heldLabel;
+                    command = handover.hz == 500 || decision ? handover.mix(command, shadow->request)
+                                                             : heldLabel;
                 }
             }
             env.step(command, 1);
@@ -129,6 +130,7 @@ py::tuple simulate(const std::string &root, const std::string &cases, const Arra
             require(ticks > handover.start, "student stopped before planned handover");
             r["handover_ms"] = handover.start;
             r["teacher_hz"] = handover.hz;
+            r["teacher_mask"] = handover.mask;
             r["pass"] = false;
         }
         if (audit && audit->replay) {
@@ -147,11 +149,12 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
 
 py::tuple audited(const std::string &root, const std::string &cases, const Array &weights, int jobs,
                   bool enabled, bool record, bool stand, const Tape &replay,
-                  const std::vector<std::pair<int, int>> &switches) {
+                  const std::vector<std::pair<int, int>> &switches, const std::vector<int> &masks) {
     auto specs = Json::parse(cases);
     require(specs.is_array() && !specs.empty() && specs.size() <= 48, "invalid audit batch");
     require(switches.empty() || (enabled && record && !replay.size() && switches.size() == specs.size()),
             "invalid handover batch");
+    require(masks.empty() || masks.size() == switches.size(), "invalid handover masks");
     int steps = 16000;
     for (auto &s : specs)
         if (s.value("half", false))
@@ -160,7 +163,9 @@ py::tuple audited(const std::string &root, const std::string &cases, const Array
     for (auto [start, frequency] : switches) {
         require(start >= 0 && start < 16000 && start % 5 == 0 && (frequency == 200 || frequency == 500),
                 "invalid handover time or frequency");
-        audit.handovers.push_back({start, frequency});
+        int mask = masks.empty() ? 15 : masks[audit.handovers.size()];
+        require(mask > 0 && mask <= 15 && (mask == 15 || frequency == 200), "invalid partial handover");
+        audit.handovers.push_back({start, frequency, mask});
     }
     auto result = simulate(root, cases, weights, jobs, 200, true, false, true, stand, &audit);
     return py::make_tuple(result[0], result[1], audit.decisions, audit.labels.dump(), audit.trajectory,
@@ -270,7 +275,9 @@ void bindStudent(py::module_ &m) {
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
     m.def("student_heading", &headingSeries);
-    m.def("student_shadow", &audited);
+    m.def("student_shadow", &audited, py::arg("root"), py::arg("cases"), py::arg("weights"),
+          py::arg("jobs"), py::arg("enabled"), py::arg("record"), py::arg("stand"), py::arg("replay"),
+          py::arg("switches"), py::arg("masks") = std::vector<int>{});
     m.def("student_sample", &sample, py::arg("root"), py::arg("cases"), py::arg("weights"),
           py::arg("jobs"), py::arg("hz"), py::arg("ema") = true, py::arg("trace") = false,
           py::arg("reuse_forward") = true, py::arg("stand") = false);

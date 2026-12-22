@@ -29,13 +29,14 @@ class Batch:
         return fields(self.path[i, :self.rows[i]["counts"]["physics"]], self.layout)
 
 
-def collect(cases, w, jobs, *, enabled=True, record=True, stand=False, replay=None, switches=()):
+def collect(cases, w, jobs, *, enabled=True, record=True, stand=False, replay=None, switches=(),
+            teacher_masks=()):
     specs = json.dumps([c["spec"] for c in cases], allow_nan=False)
     tape = np.empty(0, dtype=float) if replay is None else np.ascontiguousarray(replay, dtype=float)
     if not np.isfinite(tape).all():
         raise ValueError("无效回放力矩")
     raw, x, y, schema, path, layout = native.student_shadow(
-        str(ROOT), specs, w, jobs, enabled, record, stand, tape, switches)
+        str(ROOT), specs, w, jobs, enabled, record, stand, tape, switches, teacher_masks)
     batch = Batch(json.loads(raw), x, y, json.loads(schema), path, json.loads(layout))
     for i, r in enumerate(batch.rows):
         if not r["valid"] or r["end"] == "numeric":

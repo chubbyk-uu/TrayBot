@@ -71,6 +71,25 @@ using Tape = py::array_t<double, py::array::c_style>;
 struct Handover {
     int start = 16000;
     int hz{};
+    int mask = 15;
+
+    // Diagnostic intervention on requests. The plant still limits all four motors.
+    MotorCommand mix(MotorCommand student, MotorCommand teacher) const {
+        if (mask == 15)
+            return teacher;
+        if (mask & 3) {
+            auto &a = (mask & 1) ? teacher : student;
+            auto &b = (mask & 2) ? teacher : student;
+            double common = (a.right + a.left) * .5, diff = (b.right - b.left) * .5;
+            student.left = common - diff;
+            student.right = common + diff;
+        }
+        if (mask & 4)
+            student.pitch = teacher.pitch;
+        if (mask & 8)
+            student.roll = teacher.roll;
+        return student;
+    }
 };
 struct Audit {
     bool enabled;
