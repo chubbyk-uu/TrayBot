@@ -70,3 +70,23 @@ grep -q '"end": "time"' "$root/joint/metrics.json"
 awk '/"ball_peak_mm":/ {ok=($2+0>0 && $2+0<11)} END {exit !ok}' "$root/joint/metrics.json"
 "$exe" replay --verify --run "$root/joint" --out "$root/joint-verify"
 cmp "$root/joint/replay.bin" "$root/joint-verify/rerun/replay.bin"
+# A stationary user can see low-frequency tray movement even if the ball is near center.
+mkdir "$root/still"
+head -2 reference/rl-v41/idle/inputs.csv > "$root/still/inputs.csv"
+"$exe" drive --headless --controller dagger41-quiet --terrain arena --inputs "$root/still" \
+    --duration-s 12 --out "$root/quiet"
+grep -q '"controller": "dagger41-quiet"' "$root/quiet/manifest.json"
+grep -q '"end": "time"' "$root/quiet/metrics.json"
+awk -F, 'NR==1 {for(i=1;i<=NF;i++) col[$i]=i; next}
+    $1>=4000000 {
+        p=$(col["q_pitch"]); r=$(col["q_roll"])
+        x=$(col["ball_x"]); y=$(col["ball_y"])
+        sp+=p; sr+=r; pp+=p*p; rr+=r*r; ball+=x*x+y*y; n++
+    }
+    END {
+        if(!col["q_pitch"] || !col["q_roll"] || !col["ball_x"] || !col["ball_y"] || n!=8000) exit 1
+        a=0.1*atan2(0,-1)/180
+        if(pp/n-(sp/n)^2>a*a || rr/n-(sr/n)^2>a*a || ball/n>0.002^2) exit 1
+    }' "$root/quiet/telemetry.csv"
+"$exe" replay --verify --run "$root/quiet" --out "$root/quiet-verify"
+cmp "$root/quiet/replay.bin" "$root/quiet-verify/rerun/replay.bin"

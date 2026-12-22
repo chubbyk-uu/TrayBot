@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 开放 dagger41-quiet 手柄试驾并将驻车摆动加入原生回归
+
+D250 原手柄记录按 docs/V41-Idle.md 复放，1 ms 和 0.5 ms 停车横滚 RMS 分别为 0.046° / 0.040°，主步长球距 RMS 1.46 mm，原版 1.40 mm。动态全程球距峰值仍有 92.14 / 97.83 mm。原生回放 127920 帧逐字节一致，摘要和前后对比图见 reference/rl-v41/idle。清理了可重建的重复轨迹，保留 run/v41-gamepad-s80MbZqH/drive 用户原始记录。原生和窗口 CTest 118/122 项各自全过，训练版相关复测 9 项通过。run/quiet-p0QsLWne/window 中位手柄验证 RTX 5080 平均 60.05 FPS，最低连续一秒 59 FPS，实时倍率 0.99999。未做新动态人工试驾。复测命令 SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x37d7/0x2502 ./build-ui/traybot drive --controller dagger41-quiet --hardware d250 --terrain arena --input gamepad。
+
 ## 2026-12-22 · 减轻 V4.1 驻车小幅摆动并验证再起步和道路回归
 
 D250 三份冻结权重 84100001～3，按 docs/V41-Idle.md 运行 python rl/v41_quiet.py "$z/verify.tsv" .25,.20、v41_rest_eval.py、v41_restart.py。run/quiet-p0QsLWne 与 reference/rl-v41/idle 留有逐场结果。实录末 24 秒主模型俯仰和横滚 RMS 0.051° / 0.046°，球距 RMS 1.459 mm。432 场逐场得失为零，第三颗 128 秒净漂移增至 42.6 mm。新指令 216 个停车窗中 1 个球距 RMS 高于 2 mm。训练版 CTest 132 项、V4.1 自测 5 项、Python 工具 53 项、接口自测通过。下一步用原生程序重放 reference/rl-v41/idle 及验证窗口。

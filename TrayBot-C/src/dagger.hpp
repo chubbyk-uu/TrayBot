@@ -41,8 +41,11 @@ class DAggerDrive final : public Controller {
             return "bc66c7c418ea159a3666a9c61c7ebd6b0f3e944e0fe0931c51a3f8da912bfada";
         return "b824842467a17a906d0524e414d7741c5f3378cbea53a66af36ca7848a3d1974";
     }
-    DAggerDrive(const Params &p, bool linear, bool joint)
-        : policy(load(joint)), driver(policy, p, linear, true, 200) {}
+    DAggerDrive(const Params &p, bool linear, bool joint, bool quiet)
+        : policy(load(joint)), driver(policy, p, linear, true, 200) {
+        if (quiet)
+            driver.rest = rl::student::RestFeedback::quiet();
+    }
     void reset(const Reset &) noexcept override { driver.reset(); }
     MotorCommand update(const Observation &o, Due) noexcept override { return driver.update(o); }
 };

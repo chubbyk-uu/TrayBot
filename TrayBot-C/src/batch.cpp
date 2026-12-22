@@ -156,6 +156,9 @@ Json replay(const Options &o) {
         if (isDagger(controller))
             require(fresh.at("trial").at("actor_sha256") == meta.at("trial").at("actor_sha256"),
                     "DAgger checkpoint changed");
+        if (controller == "dagger41-quiet")
+            require(fresh.at("trial").at("rest_feedback") == meta.at("trial").at("rest_feedback"),
+                    "DAgger rest feedback changed");
         auto delta = firstDifference(o.run, o.out / "rerun");
         bool ok = delta.is_null() && fresh.at("end") == old.at("end") &&
                   fresh.at("valid") == old.at("valid") && fresh.at("pass") == old.at("pass") &&

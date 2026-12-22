@@ -222,6 +222,8 @@ struct View {
 std::string algorithmLabel(const std::string &controller, const std::string &mode) {
     if (mode != "closed_loop")
         return mode;
+    if (controller == "dagger41-quiet")
+        return "V4.1   /   DAgger Quiet";
     if (controller == "dagger41")
         return "V4.1   /   DAgger";
     if (controller == "dagger")

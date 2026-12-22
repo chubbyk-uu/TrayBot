@@ -38,6 +38,8 @@ python rl/v41_idle.py "$z/probe" >"$z/probe.log" 2>&1
 
 ### 复核结果
 
+![同一手柄实录最后 12 秒的俯仰和横滚](../reference/rl-v41/idle/rest.png)
+
 | 主模型，手柄实录最后 24 秒 | 原 V4.1 | 修正后 | V2.1 |
 |---|---:|---:|---:|
 | 俯仰角 RMS ° | 0.180 | 0.051 | 0.065 |
@@ -64,4 +66,19 @@ python rl/v41_quiet.py "$z/verify.tsv" .25,.20 >"$z/verify.log" 2>&1
 python rl/v41_quiet.py "$z/drift.tsv" --drift >"$z/drift.log" 2>&1
 python rl/v41_rest_eval.py "$z/check" >"$z/check.log" 2>&1
 python rl/v41_restart.py "$z/restart" >"$z/restart.log" 2>&1
+```
+
+## 原生试驾和回放
+
+`dagger41-quiet` 使用第一颗种子 84100001。保留原版 `dagger41` 和所有旧回放入口。两档步长[原生数据](../reference/rl-v41/idle/native.tsv)与训练评测入口一致，均取每个 1 ms 周期结束时的样本。主步长重新积分 127920 帧，回放文件逐字节相同。新增 DriveInput 回归使用驾驶场中位输入，检查末 8 秒的双轴摆动和球距。单元测试另查光幕失效、扰动、重新起步、镜像、复位及零分配。
+
+RTX 5080 的 15 秒窗口检查启用飞智手柄，摇杆处于中位。平均 60.05 FPS，最低连续一秒 59 FPS，实时倍率 0.99999。动态操作使用用户之前的实录，未重新人工试驾。
+
+```bash
+for dt in 1 0.5; do
+  ./build/traybot drive --controller dagger41-quiet --headless --hardware d250 --inputs reference/rl-v41/idle --terrain arena --duration-s 127.92 --dt-ms "$dt" --out "$z/live-$dt" >"$z/live-$dt.log" 2>&1
+done
+./build/traybot replay --verify --run "$z/live-1" --out "$z/replay" >"$z/replay.log" 2>&1
+cmp "$z/live-1/replay.bin" "$z/replay/rerun/replay.bin"
+SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x37d7/0x2502 ./build-ui/traybot drive --controller dagger41-quiet --input gamepad --terrain arena --hardware d250 --speed 1 --duration-s 15 --out "$z/window" >"$z/window.log" 2>&1
 ```

@@ -315,7 +315,15 @@ V3 尝试用一个小网络修正 V2.1 的四路力矩。第二轮消除了直�
 
 ## V4.1 手柄试驾
 
-新增 `dagger41` 供对照，使用联合训练的第一颗种子 84100001，保持原生 200 Hz 四路力矩控制。用之前的 60 秒手柄实录复测，球距 RMS 为 2.54 mm，峰值 9.77 mm。新驾驶指令两档各 24 局均跑满，运动档只有 4 局满足全部指标，主要差距在跟速。见[三份模型和独立复核](docs/V41.md)。命令在 TrayBot-C 下执行，WSL 桥接使用 `gamepad start` 和 `gamepad status`。
+停车后观察盘面，建议先用 `dagger41-quiet`。它与 `dagger41` 使用同一份权重，在车和球都接近静止时逐渐减小球位和球速反馈。重放飞智手柄实录，停车横滚角 RMS 从 0.314° 降至 0.046°。参见[实录对比和剩余问题](docs/V41-Idle.md)。
+
+```bash
+./build-ui/traybot drive --controller dagger41-quiet --hardware d250 --terrain arena --input gamepad
+```
+
+若 WSL 同时有空闲 Xbox 和在线飞智设备，先用 `gamepad status` 核对连接。可在上面命令前加 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x37d7/0x2502`，选择本项目实测的飞智虚拟设备。
+
+保留 `dagger41` 供对照，使用联合训练的第一颗种子 84100001，保持原生 200 Hz 四路力矩控制。用之前的 60 秒手柄实录复测，球距 RMS 为 2.54 mm，峰值 9.77 mm。新驾驶指令两档各 24 局均跑满，运动档只有 4 局满足全部指标，主要差距在跟速。见[三份模型和独立复核](docs/V41.md)。命令在 TrayBot-C 下执行，WSL 桥接使用 `gamepad start` 和 `gamepad status`。
 
 ```bash
 ./build-ui/traybot drive --controller dagger41 --hardware d250 --terrain arena --input gamepad
