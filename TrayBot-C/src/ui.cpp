@@ -222,6 +222,8 @@ struct View {
 std::string algorithmLabel(const std::string &controller, const std::string &mode) {
     if (mode != "closed_loop")
         return mode;
+    if (controller == "dagger41")
+        return "V4.1   /   DAgger";
     if (controller == "dagger")
         return "V4   /   DAgger";
     return controller == "mpc21" ? "V2.1   /   MPC"
@@ -553,7 +555,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         save(dir / "metrics.json", score.dump(2));
         // In an open-ended DAgger test drive keep the failed frame visible.
         // Metrics and the replay above already contain the original failure.
-        if (drive && opts.controller == "dagger" && !bench && !opts.duration &&
+        if (drive && isDagger(opts.controller) && !bench && !opts.duration &&
             score.at("end") != "time" && score.at("end") != "numeric") {
             v.badge = "END   /   A or R";
             auto due = Clock::now();

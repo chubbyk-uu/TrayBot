@@ -313,6 +313,16 @@ V3 尝试用一个小网络修正 V2.1 的四路力矩。第二轮消除了直�
 
 [配对试验](docs/V5.md)在 96 个新开发工况上比较了常驻和冲击门控两种策略。1 ms 下六份 V5 与 V2.1 均通过 69 场，没有救回提前终止局。128 秒零指令时，常驻策略漂移 0.28～0.62 m，门控保持原位。[接口与选频](docs/V5-E0.md)记录了三路修正的实际作用。原有驾驶配置不变。
 
+## V4.1 手柄试驾
+
+新增 `dagger41` 供对照，使用联合训练的第一颗种子 84100001，保持原生 200 Hz 四路力矩控制。用之前的 60 秒手柄实录复测，球距 RMS 为 2.54 mm，峰值 9.77 mm。新驾驶指令两档各 24 局均跑满，运动档只有 4 局满足全部指标，主要差距在跟速。见[三份模型和独立复核](docs/V41.md)。命令在 TrayBot-C 下执行，WSL 桥接使用 `gamepad start` 和 `gamepad status`。
+
+```bash
+./build-ui/traybot drive --controller dagger41 --hardware d250 --terrain arena --input gamepad
+```
+
+窗口会显示 V4.1 / DAgger。沿用下方的手柄键位。要比较运动档，在命令末尾加 `--drive-profile sport`。旧版 `dagger` 保持原样。
+
 ## V4 手柄试驾
 
 在 TrayBot-C 目录下运行。WSL 使用本机 Xbox 桥接时先执行 `gamepad start`，用 `gamepad status` 确认连接。

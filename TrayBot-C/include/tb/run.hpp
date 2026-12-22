@@ -12,6 +12,9 @@ inline void perturb(Scenario &sc, Design &variant) {
     variant.config["ir"]["latency"] = seconds(variant.p.latency);
 }
 
+inline bool isDagger(const std::string &name) {
+    return name == "dagger" || name == "dagger41";
+}
 inline const char *modeName(Mode m) {
     return m == Mode::Level ? "level" : m == Mode::Feedforward ? "feedforward" : "closed_loop";
 }

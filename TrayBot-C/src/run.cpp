@@ -80,7 +80,8 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         base["mast_mass_mode"] = "fixed_mass";
         p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
     }
-    const bool dagger = opts.controller == "dagger";
+    const bool dagger = isDagger(opts.controller);
+    const bool joint = opts.controller == "dagger41";
     if (dagger)
         require(sc.stage == Stage::Drive && sc.mode == Mode::ClosedLoop &&
                     d.config.value("hardware", "") == "d250" && p.wheel.limit == 8 &&
@@ -172,7 +173,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                      {"K", {p.lqr.K[0], p.lqr.K[1], p.lqr.K[2], p.lqr.K[3]}},
                      {"logging", record}};
     if (dagger) {
-        meta["trial"]["actor_sha256"] = DAggerDrive::sha;
+        meta["trial"]["actor_sha256"] = DAggerDrive::sha(joint);
         meta["trial"]["actor_hz"] = 200;
         if (p.enhanced)
             meta["trial"]["ball_estimator"] = "imu_compensated";
@@ -227,7 +228,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     env.sink = &eval;
     std::unique_ptr<Controller> algorithm;
     if (dagger)
-        algorithm = std::make_unique<DAggerDrive>(p, d.mode == "linear_density");
+        algorithm = std::make_unique<DAggerDrive>(p, d.mode == "linear_density", joint);
     else if (useMpc)
         algorithm = std::make_unique<Predictive>(p, sc.stage, cfg);
     else

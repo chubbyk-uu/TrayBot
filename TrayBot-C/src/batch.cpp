@@ -128,10 +128,10 @@ Json replay(const Options &o) {
         const int sensors = meta.at("trial").value("sensor_version", 1);
         require(sensors == 1 || sensors == 2, "unknown sensor version");
         opts.legacySensors = sensors == 1;
-        if (controller == "dagger") {
+        if (isDagger(controller)) {
             const auto &trial = meta.at("trial");
-            opts.legacyDaggerEstimator = !trial.contains("ball_estimator");
-            require(opts.legacyDaggerEstimator || trial.at("ball_estimator") == "imu_compensated",
+            opts.legacyDaggerEstimator = controller == "dagger" && !trial.contains("ball_estimator");
+            require(opts.legacyDaggerEstimator || trial.value("ball_estimator", "") == "imu_compensated",
                     "unknown DAgger ball estimator");
         }
         auto study = meta.at("trial").value("control_study", "default");
@@ -153,6 +153,9 @@ Json replay(const Options &o) {
         auto fresh = runCase(d, sc, o.out / "rerun", opts);
         if (sensors >= 2 && (controller == "mpc" || controller == "mpc21"))
             checkPlans(o.run, o.out / "rerun");
+        if (isDagger(controller))
+            require(fresh.at("trial").at("actor_sha256") == meta.at("trial").at("actor_sha256"),
+                    "DAgger checkpoint changed");
         auto delta = firstDifference(o.run, o.out / "rerun");
         bool ok = delta.is_null() && fresh.at("end") == old.at("end") &&
                   fresh.at("valid") == old.at("valid") && fresh.at("pass") == old.at("pass") &&
