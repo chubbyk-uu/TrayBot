@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-C 核查全部得失场次和标准混合路的半步长敏感性
+
+python rl/e6_run.py half --source "$z/public" --out "$z/half" 后运行 python rl/e6_report.py half --source "$z/half" --out "$z/half-results" --base "$z/pub"。只把积分步长改为 0.5 ms。31×6 场逐拍核对通过。16 条标准混合路六方两档全过，主学生 4.276→4.258 mm，PPO 4.502→4.506 mm。15 场得失局里 V2.1、学生、PPO 分别有 3、4、2 场翻转，保留 1 ms 正式结果和原始窗口，见 reference/rl-e6/half/sensitivity.tsv。下一步 python rl/e6_special.py special --out "$z/special"。
+
 ## 2026-12-22 · E6-B 归档公开组六方成绩与同频、纯 BC 和三种子对照
 
 在 $z 运行 python rl/e6_run.py public --out "$z/public" 和 python rl/e6_report.py public --source "$z/public" --out "$z/pub"。D250、1 ms、原清单和评分窗口。10 组各跑 352 场。V1、V2、V2.1、V3-D 与归档逐字节一致，逐拍指标和原生评分吻合，Python 53 项通过。六方常规均 154/156，挑战依次 132、128、134、137、138、134 /156，边界 28、27、26、26、24、24 /40。PPO 在挑战组相对主学生丢 4 场，未救回。详见 reference/rl-e6/public。下一步 python rl/e6_run.py half --source "$z/public" --out "$z/half"，对照三方得失涉及的全部 15 场与 16 条标准混合路。
