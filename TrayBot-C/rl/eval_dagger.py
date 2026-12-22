@@ -12,11 +12,14 @@ import torch
 
 from bc import WHEEL_EMA
 from benchmark_student import replay as timing_replay, scenarios as timing_cases, tape
+from bc_data import case, check_split, plan as training_plan
 from bc_eval import table, weights
-from dagger import SEEDS, baseline
-from e0 import ROOT, load_plan, new_run_target
+from dagger import BLOCKS, SEEDS, baseline, scenarios, source_model
+from dagger_second import MODES
+from diagnose_dagger import modes, peak
+from e0 import ROOT, STAND, load_plan, new_run_target
 from jitter import measure, student_trace
-from student import CHANNELS, FRAMES, INPUTS, Student, native
+from student import CHANNELS, FRAMES, HIDDEN, INPUTS, SIZE, Student, native, sample
 from train_dagger import WEIGHTS
 
 
@@ -34,7 +37,15 @@ def response(w, x, columns):
     return float((native.student_infer(w, a)-native.student_infer(w, b))[:, :2].mean()*400)
 
 
-def windows(case, p, ref):
+def motor_stats(u):
+    result = {}
+    for name, series in zip(("common", "diff", "pitch", "roll"), modes(u).T, strict=True):
+        result[name+"_ac"] = series.std()
+        result[name+"_full_peak_hz"] = peak(series)
+    return result
+
+
+def windows(case, p, ref, full_band=False):
     rows, logs, cols = student_trace(case, p)
     r = rows[0]
     if r != dict(ref, id=case["id"]):
@@ -54,6 +65,8 @@ def windows(case, p, ref):
         if start is not None and start+1000 <= len(log):
             data, _ = measure(log, cols, start)
             item.update(data)
+            if full_band:
+                item.update(motor_stats(log[start:start+1000, cols["applied"]]))
         metrics.append(item)
     return metrics, None
 
@@ -67,11 +80,18 @@ def timing(paths):
     for mode, seed, path in paths:
         w = weights(path)["weights"]
         x, elapsed = timing_replay(cases, requests, expected, 1, 200, w, latency=True)
-        net = Student()
-        torch.nn.utils.vector_to_parameters(torch.from_numpy(w), net.net.parameters())
+        full = len(w) == SIZE+HIDDEN+1
+        net = Student(heading=len(w) > SIZE, accumulate=full)
+        flat = torch.from_numpy(w[:SIZE])
+        if len(w) > SIZE:
+            first = flat[:INPUTS*HIDDEN].view(HIDDEN, INPUTS)
+            extra = torch.from_numpy(w[SIZE:SIZE+HIDDEN])
+            flat = torch.cat((torch.column_stack((first, extra)).flatten(), flat[INPUTS*HIDDEN:]))
+        torch.nn.utils.vector_to_parameters(flat, net.net.parameters())
+        np.testing.assert_array_equal(net.export(), w)
         with torch.no_grad():
-            y = net(torch.from_numpy(x[0, :, :INPUTS])).numpy()
-        error = float(abs(y-x[0, :, INPUTS:]).max())
+            y = net(torch.from_numpy(x[0, :, :-4])).numpy()
+        error = float(abs(y-x[0, :, -4:]).max())
         if not error < 2e-5:
             raise ValueError("原生与 PyTorch 推理不一致")
         p50, p99 = np.percentile(elapsed[1000::5, 1], (50, 99))
@@ -79,45 +99,92 @@ def timing(paths):
     return rows
 
 
-def run(root, out, jobs):
-    obs = np.load(root/"demos/valid-200/x-0.npy", mmap_mode="r")[0, 200:400]
+def stand_sweep(paths, out, jobs):
+    # The first 24 cases were part of DAgger. Keep the new 24 separate.
+    tests = [case("stand2", i) for i in range(48)]
+    check_split(training_plan("pilot", 1)+training_plan("train", BLOCKS)+training_plan("valid", 1)
+                +scenarios()+scenarios("dagger2")+tests)
+    entries = []
+    for mode, seed, path in paths:
+        policy = weights(path)
+        for half in (False, True):
+            specs = [dict(t["spec"], half=half) for t in tests]
+            rows, _, _ = sample(specs, **policy, stand=True, jobs=jobs)
+            saved = set()
+            for i, (test, row) in enumerate(zip(tests, rows, strict=True)):
+                group = "train" if i < 24 else "dev"
+                if row["end"] != "time" and group not in saved:
+                    result, _, trace = sample([specs[i]], **policy, stand=True, trace=True)
+                    if result[0] != row:
+                        raise RuntimeError("高度复测失败")
+                    np.savez_compressed(out/f"{mode}-{seed}-{half}-stand-{i}.npz", trace=trace)
+                    saved.add(group)
+                entries.append(dict(mode=mode, seed=seed, half=half, group=group, id=test["id"],
+                                    height=specs[i]["height"], mast=specs[i]["mode"], passed=row["pass"],
+                                    **{k: row[k] if row[k] is not None else "NA" for k in
+                                       ("end", "duration_s", "ball_rms_mm", "ball_peak_mm", "yaw_mae",
+                                        "speed_mae", "stop_mae", "max_tilt_deg")}))
+    table(out/"stand.tsv", entries)
+
+
+def run(root, out, jobs, second=False):
+    trajectory = np.load(root/"demos/valid-200/x-0.npy", mmap_mode="r")[0]
+    obs = trajectory[200:400]
+    extended = np.column_stack((obs, native.student_heading(trajectory, 200, True)[200:400]))
     inst = [i*CHANNELS+j for i in range(FRAMES) for j in (26, 27)]
     plan = load_plan()
     paths = []
     road, stats, jitter, curves = [], [], [], []
-    with (ROOT/"reference/rl-e22/scores.tsv").open() as f:
-        frozen = {(r["model"], r["id"]): r for r in csv.DictReader(f, delimiter="\t")}
+    if second:
+        control, variants = "taper", MODES
+        with (ROOT/"reference/rl-e25c/scores.tsv").open() as f:
+            frozen = {(int(r["seed"]), r["half"] == "True", r["id"]): r
+                      for r in csv.DictReader(f, delimiter="\t") if r["mode"] == control}
+    else:
+        control, variants = "bc", ("expert", *WEIGHTS)
+        with (ROOT/"reference/rl-e22/scores.tsv").open() as f:
+            frozen = {(r["model"], r["id"]): r for r in csv.DictReader(f, delimiter="\t")}
     for seed in SEEDS:
         for half in (False, True):
             step = "half" if half else "normal"
-            base = baseline(seed)
+            base = source_model(seed, "dagger2") if second else baseline(seed)
             ref_name = f"full-200-60-{seed}"+("-half" if half else "")
             folder = root/f"base-{step}"/f"{base.parent.name}-{base.stem}"
             original = scores(folder)
             for ident, r in original.items():
-                old = frozen[ref_name, ident]
+                old = frozen[seed, half, ident] if second else frozen[ref_name, ident]
                 if (str(r["pass"]) != old["passed"] or r["end"] != old["end"]
                         or r["ball_rms_mm"] != float(old["ball_rms_mm"])):
-                    raise ValueError("E2 基线未能复现")
-            for mode in ("bc", "expert", *WEIGHTS):
+                    raise ValueError("对照基线未能复现")
+            for mode in (control, *variants):
                 name = f"{mode}-{seed}"
                 model_dir, scores_dir, mid_dir = ("expert", "expert", "expert-mid") if mode == "expert" else (
                     "models", "new", "intermediate")
-                model = base if mode == "bc" else root/model_dir/name/"bc-0060.npz"
-                dest = folder if mode == "bc" else root/f"{scores_dir}-{step}"/f"{name}-bc-0060"
+                model = base if mode == control else root/model_dir/name/"bc-0060.npz"
+                dest = folder if mode == control else root/f"{scores_dir}-{step}"/f"{name}-bc-0060"
                 if not half:
                     paths.append((mode, seed, model))
                 current = scores(dest)
                 stand = json.loads((dest/"stand.json").read_text())
                 p = weights(model)
                 tag = dict(mode=mode, seed=seed, half=half)
+                extra = {}
+                if second:
+                    rows, _, trace = sample([dict(STAND["spec"], half=half)], stand=True, trace=True, **p)
+                    if rows[0] != stand:
+                        raise RuntimeError("站立轨迹复测失败")
+                    extra = dict(stand_end=stand["end"])
+                    if len(trace) == 16000:
+                        extra.update(motor_stats(trace[12000:, 9:13]))
+                    if len(trace) != 16000:
+                        np.savez_compressed(out/f"{name}-{step}-stand.npz", trace=trace)
                 cases = [dict(c, spec=dict(c["spec"], half=half)) for c in plan
                          if c["spec"].get("maneuver") == "slalom" or not half and (
                             c["id"].startswith("local/") or c["id"].startswith("flat/")
                             and c["spec"].get("maneuver", "straight") in ("straight", "brake"))]
                 turns = {}
                 def replay(c):
-                    return windows(c, p, current[c["id"]])
+                    return windows(c, p, current[c["id"]], second)
                 with ThreadPoolExecutor(jobs) as pool:
                     for c, (metrics, yaw) in zip(cases, pool.map(replay, cases), strict=True):
                         if yaw is not None:
@@ -132,15 +199,16 @@ def run(root, out, jobs):
                 ok = {k for k, r in current.items() if r["pass"]}
                 old = {k for k, r in original.items() if r["pass"]}
                 completed = [r for r in current.values() if r["end"] == "time"]
+                x = extended if len(p["weights"]) > SIZE else obs
                 stats.append(dict(**tag, stand=stand["pass"], stand_speed=stand["stop_mae"],
                     stand_yaw=stand["yaw_mae"], stand_rms_mm=stand["ball_rms_mm"],
                     complete=len(completed), passed=len(ok), won=len(ok-old), lost=len(old-ok),
                     **{k: sum(i.startswith(k) for i in ok) for k in ("flat", "mixed", "local", "disturb")},
                     **{k: mean(r[k] for r in completed) if completed else "NA"
                        for k in ("ball_rms_mm", "ball_peak_mm", "speed_mae", "yaw_mae", "stop_mae")},
-                    gain_instant=response(p["weights"], obs, inst), gain_ema=response(p["weights"], obs, WHEEL_EMA),
-                    sha256=hashlib.sha256(model.read_bytes()).hexdigest()))
-                if half or mode == "bc":
+                    gain_instant=response(p["weights"], x, inst), gain_ema=response(p["weights"], x, WHEEL_EMA),
+                    sha256=hashlib.sha256(model.read_bytes()).hexdigest(), **extra))
+                if half or mode == control:
                     continue
                 for line in (model.parent/"curve.jsonl").read_text().splitlines():
                     log = json.loads(line)
@@ -157,8 +225,13 @@ def run(root, out, jobs):
     columns = max(jitter, key=len)
     jitter = [{k: r.get(k, "NA") if r.get(k) is not None else "NA" for k in columns} for r in jitter]
     for name, data in (("summary", stats), ("scores", road), ("jitter", jitter), ("curves", curves)):
+        if second:
+            keys = max(data, key=len)
+            data = [{k: r.get(k) if r.get(k) is not None else "NA" for k in keys} for r in data]
         table(out/f"{name}.tsv", data)
     table(out/"timing.tsv", timing(paths))
+    if second:
+        stand_sweep(paths, out, jobs)
     print(len(road), "cases", len(jitter), "windows", sum(r["ball_rms_mm"] != "NA" for r in jitter), "complete")
 
 
@@ -167,8 +240,9 @@ if __name__ == "__main__":
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--jobs", type=int, default=16)
+    ap.add_argument("--second", action="store_true", help="与第一轮降权模型逐场配对")
     a = ap.parse_args()
     if not new_run_target(a.out) or not 1 <= a.jobs <= 48:
         ap.error("需要 run/ 下的新目录和 1～48 个线程")
     a.out.mkdir(parents=True)
-    run(a.run, a.out, a.jobs)
+    run(a.run, a.out, a.jobs, a.second)

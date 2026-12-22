@@ -1,5 +1,23 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2.5-E 第二轮评估结束，暂不冻结
+
+D250，200 Hz，三颗种子 1249001～1249003，开发 920100～920147，站立 920099。第一轮降权模型在 1 / 0.5 ms 下通过 122 / 121 次（每档 144 次）。第二轮 A 组合并数据为 118 / 118，B 组恢复小力矩训练权重为 118 / 120，C 组增加航向记忆为 121 / 121。C 组 288 次全部完赛，46 次失分均为速度 MAE 超过 0.10 m/s。正常步长 23 次失分中 22 次以欠速为主。左右单轮过槽最大横移均值从 0.891 m 降到 0.464 m。另断开 C 组航向输入，288 次中有 26 次提前终止。
+
+正常步长下停车末秒球距 RMS 由第一轮 2.79 mm 升至 C 组 9.98 mm。第二、三颗模型在原地每 5 ms 反向出力，差动和横滚出现约 100 Hz 的振荡，三组都有。新站立工况 1290024～1290047 在每档每组均过 72/72，但稳球精度没有改善。下一步先分通道定位振荡，检查历史实发力矩与角速度的反馈，再看入障后跟速。未用公开及最终留出清单，未进入 PPO，默认控制器不变。
+
+[完整报告](docs/V4-E25E.md)与归档 `reference/rl-e25e/`。实测目录 `z=run/e25e-Szg2a3X9`。按 [tools/dagger-second.sh](tools/dagger-second.sh) 分步运行采集、训练及两档 `rl/bc_eval.py`，汇总用 `python rl/eval_dagger.py --second --run "$z" --out "$z/evaluation" --jobs 24 > "$z/eval.log" 2>&1`，诊断用 `python rl/check_second.py --run "$z" --out "$z/controls" > "$z/controls.log" 2>&1`。保留 new-normal、new-half 失败轨迹和 controls/traces 站立轨迹。用 `bash tools/dagger-second.sh --train-only` 在新目录重做采集和训练，120 个数组及 45 个检查点一致。已清理两批共 13.07 GiB 可重建数组，完整脚本的评估段分步验证。原生 118/118、采样 127/127、接口自测和 Python 53/53 通过。
+
+归档复测从下列命令开始，预期原地通过、37/48、48 场完赛。
+
+~~~bash
+unset LD_LIBRARY_PATH
+export PYTHONPATH="$PWD/build-rl" PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p run
+z=$(mktemp -d run/e25e-check-XXXXXXXX)
+python rl/bc_eval.py --out "$z/normal" reference/rl-e25e/heading-1249001.npz > "$z/normal.log" 2>&1
+~~~
+
 ## 2026-12-22 · E2.5-E 三组训练完成
 
 D250，200 Hz，种子 1249001～1249003。原教师和两轮学生数据合并后每颗种子约 186～188 万拍。A 组均匀抽取（pool），B 组只调小力矩样本的训练权重（quiet），C 组在 B 上增加从复位起累计的偏航误差（heading）。A 组中停车小力矩样本的损失权重占 1.67%～1.89%，B、C 恢复到 5.01%。每颗种子三个模型的 36,706,080 次抽样顺序哈希一致。RTX 5080 上各模型更新 17,940 次，按第 60 轮保存，九份权重和抽样记录在 `reference/rl-e25e/`。复测了 E2.2 漏积分的兼容性。
