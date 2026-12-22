@@ -118,6 +118,12 @@ void Environment::scan() noexcept {
             }
         ++edge;
     }
+    if (scanFault.axes && s.sample_us >= scanFault.begin && s.sample_us < scanFault.end) {
+        if (scanFault.axes & 1)
+            b.along_y.reset();
+        if (scanFault.axes & 2)
+            b.along_x.reset();
+    }
     pending.generated = b;
     if (queued == queue.size()) {
         end = End::Numeric;

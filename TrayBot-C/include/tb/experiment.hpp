@@ -136,6 +136,11 @@ class Environment {
     void integrate(MotorCommand, const ControlInfo &, const MotorCommand *) noexcept;
 
   public:
+    // Optional optical outage at acquisition, before delivery and filtering.
+    struct ScanFault {
+        Us begin{}, end{};
+        int axes{};
+    } scanFault;
     Counts counts{};
     End end = End::None;
     Sink *sink = nullptr;

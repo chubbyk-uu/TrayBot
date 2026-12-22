@@ -54,6 +54,14 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     Environment env(model, false);
     Evaluation score(p, sc);
     env.sink = &score;
+    const bool diagnose = spec.value("diagnose", false);
+    if (spec.contains("blank")) {
+        const auto fault = spec.at("blank").get<std::vector<int>>();
+        require(diagnose && !collect && fault.size() == 3 && fault[0] >= 0 &&
+                    fault[0] < fault[1] && Us(fault[1]) * 1000 <= sc.duration &&
+                    fault[2] >= 1 && fault[2] <= 3, "invalid blank interval");
+        env.scanFault = {Us(fault[0]) * 1000, Us(fault[1]) * 1000, fault[2]};
+    }
     auto reset = env.reset(p, sc).metadata;
     std::unique_ptr<Classical> ctrl;
     std::optional<student::Driver> brain;
@@ -102,9 +110,9 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     high::Signals signals;
     Shaper forward, turn;
     const int ticks = int(sc.duration / 1000);
-    py::array_t<double> trace({ticks, study ? 28 : 6});
+    py::array_t<double> trace({ticks, diagnose ? 35 : study ? 28 : 6});
     // Student features, heading, four clean teacher labels, reliable label flag.
-    Array samples({collect ? ticks / 5 : 0, student::count + 6});
+    Array samples({(collect || (diagnose && studentNet)) ? ticks / 5 : 0, student::count + 6});
     std::fill_n(samples.mutable_data(), samples.size(), 0.f);
     student::Handover change{start, hold ? 200 : 500, mask};
     MotorCommand expert{};
@@ -157,13 +165,15 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
                      residual ? &gate.wheel : nullptr);
             const auto &f = env.last();
             const auto &v = f.truth;
-            if (collect && ms % 5 == 0) {
+            if ((collect || (diagnose && brain)) && ms % 5 == 0) {
                 auto *a = samples.mutable_data() + ms / 5 * (student::count + 6);
                 a = std::copy(brain->input.begin(), brain->input.end(), a);
                 *a++ = brain->heading;
-                for (double val : values(applyLimits(p, expert, f.rates)))
-                    *a++ = float(val);
-                *a = float(ctrl->info.prediction.status == SolveStatus::Solved);
+                if (collect) {
+                    for (double val : values(applyLimits(p, expert, f.rates)))
+                        *a++ = float(val);
+                    *a = float(ctrl->info.prediction.status == SolveStatus::Solved);
+                }
             }
             for (const auto &pair : {v.angle, v.ball, v.absolute})
                 row = std::copy(pair.begin(), pair.end(), row);
@@ -176,6 +186,15 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
                         *row++ = value;
                 *row++ = f.obs.ball.xy[0];
                 *row++ = f.obs.ball.xy[1];
+                if (diagnose) {
+                    *row++ = f.obs.ball.axis_valid[0];
+                    *row++ = f.obs.ball.axis_valid[1];
+                    *row++ = brain ? brain->rest.settled : 0.;
+                    for (bool touch : v.wheelTouch)
+                        *row++ = touch;
+                    for (double force : v.normal)
+                        *row++ = force;
+                }
             }
         }
     }

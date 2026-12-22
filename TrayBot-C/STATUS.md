@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 验证光幕失效窗口并冻结 V4.1 双路线清单
+
+D250，92100000。python rl/v41_fault.py run/dual-LDQ228lj/fault 的 648 场失效与 54 场对照均跑满，最大局部球距 28.18 mm。原生、桌面、采样 CTest 分别通过 119、123、133 项，Python 53 项，新增 test_scan_outage 另测通过。见 docs/V41-Fault.md 和 reference/rl-v41-dual/fault.tsv。旧开发 576 场道路和 288 场驾驶关闭修正后复现，PPO 打开修正有两颗种子驻车超出 50 mm。本次不重新训练或回选。python rl/v41_unseen.py run/dual-LDQ228lj 生成 240 条道路和 24 条驾驶，封存 SHA-256 e432d84497661776f73221baef4dd7e8eea184fcd3bbea8f27cc20f74f7bf34e，仍在跑独立复核。下一步 python rl/v41_corner.py run/dual-LDQ228lj/corner。
+
 ## 2026-12-22 · 开放 V4.1 PPO 原生驾驶与驻车反馈，核对四路力矩和回放
 
 D250，84100001，16 批 PPO 沿用 ppo-16-0.npz。python rl/v41_replay.py run/dual-LDQ228lj 对齐 Xbox、运动档、飞智和键盘各 4 种配置。16 次重新积分一致，采样器和原生程序四路请求与实发力矩最大差 5.01×10⁻¹² N·m 以内。运动档仍有跟速及停车失分。build、build-ui 分别通过 119/119、123/123。两种 quiet 均经 ROS 键盘节点验证，最低一秒 58 和 55 FPS，实时倍率约 1。未新增真人手柄试驾。证据见 reference/rl-v41-dual/{native,gui}.tsv 和 run/dual-LDQ228lj/ppo-test.log。下一步 python rl/v41_fault.py run/dual-LDQ228lj/fault。

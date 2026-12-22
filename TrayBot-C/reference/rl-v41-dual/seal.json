@@ -1,0 +1,3161 @@
+{
+ "archived_seeds": 18509,
+ "archived_specs": 17166,
+ "arms": [
+  "mpc21",
+  "D1",
+  "D1-quiet",
+  "D2",
+  "D2-quiet",
+  "D3",
+  "D3-quiet",
+  "P1",
+  "P1-quiet",
+  "P2",
+  "P2-quiet",
+  "P3",
+  "P3-quiet"
+ ],
+ "drives": [
+  {
+   "arena": false,
+   "id": "restart-93200000",
+   "seconds": 50,
+   "seed": 93200000,
+   "sha256": "bec2696884fae24c959fd6f507b68bd4e52ec64e4114c7f2a3a1ecc8eee8e68e",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "restart-93200001",
+   "seconds": 50,
+   "seed": 93200001,
+   "sha256": "82e99f3ca64a4887a5f6c2dd0ed657d9efc477fcfe586fc0e18e366fc13e55de",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "restart-93200002",
+   "seconds": 50,
+   "seed": 93200002,
+   "sha256": "b2ccb011178d179a5c4b652e2d6da2d0315abf0f52b45640dcc5dec231cc653d",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "restart-93200003",
+   "seconds": 50,
+   "seed": 93200003,
+   "sha256": "b2918d3809b806e6a92caf94d72ba2e38481165ebcf3073ee930dc95672e4431",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "restart-93200004",
+   "seconds": 50,
+   "seed": 93200004,
+   "sha256": "4a6ceefa88cac85534ae14b6289bd93fdb2eaf54aca7bb05d1b7741d3a0ddeb6",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "restart-93200005",
+   "seconds": 50,
+   "seed": 93200005,
+   "sha256": "4fd5b073b655ef3847fb867a608a899f6afc8aa2c5b077d67b0c3ef006b69ed1",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "restart-93200006",
+   "seconds": 50,
+   "seed": 93200006,
+   "sha256": "128d12d09a5d8000aed16f007772de96622ed82d8b69519b379b95cbd189fbf4",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "restart-93200007",
+   "seconds": 50,
+   "seed": 93200007,
+   "sha256": "7f5e330740ceff7eff9eb121bff9650b94d948480c0a19d3e8432025b8ecd0ce",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "restart-93200008",
+   "seconds": 50,
+   "seed": 93200008,
+   "sha256": "07c792cf5159c25641a4a119ac8435f56e96b43bbf6da4f5995e3cc479d05525",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "restart-93200009",
+   "seconds": 50,
+   "seed": 93200009,
+   "sha256": "d57b4486450e236a07bf407be6d92d5f82a0b2fa9f03fec15065c8a2538111b4",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "restart-93200010",
+   "seconds": 50,
+   "seed": 93200010,
+   "sha256": "6c9fa74560fd00ed3efcb537f255c2c94afd96fa46c47dcf81b1ac67534fbe02",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "restart-93200011",
+   "seconds": 50,
+   "seed": 93200011,
+   "sha256": "97df2feb24dfb8ea1984072526b1b30a2ca0999edaf0153dab8d67c16e007b7f",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "curve-93200012",
+   "seconds": 36,
+   "seed": 93200012,
+   "sha256": "3e1be1025faf81b604c98e683a4b120ca9c01249fe05814fbcc2195b8c5e4639",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "curve-93200013",
+   "seconds": 36,
+   "seed": 93200013,
+   "sha256": "0219e6a0e4df49b4d28acc66e666b6a8525b7543ab6fe325aa55f13b011fdbf8",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "curve-93200014",
+   "seconds": 36,
+   "seed": 93200014,
+   "sha256": "5be07e6289b73240e2a51d52e4424901694e157f7a3b8c3b84e34efc1978252b",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "curve-93200015",
+   "seconds": 36,
+   "seed": 93200015,
+   "sha256": "74bf2e594ebc58b9f230a5d9ad3fb8d4892db047b02eb2a9f605e4e2d9bbfd0b",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "curve-93200016",
+   "seconds": 36,
+   "seed": 93200016,
+   "sha256": "c16d63c7be25232af6291580425e1ec35b740e58d501bf0322881ee7ed6e27a0",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "curve-93200017",
+   "seconds": 36,
+   "seed": 93200017,
+   "sha256": "e737611acdf6891c57419d0348b158e8fec7870083fdedbfa09203ddbbc6f4e3",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "curve-93200018",
+   "seconds": 36,
+   "seed": 93200018,
+   "sha256": "bfa8838ad97345f098c7f24f7da2fd1c28d5ecb1830b896890cb09a2c866852b",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "curve-93200019",
+   "seconds": 36,
+   "seed": 93200019,
+   "sha256": "13288758022fddb2e7f70c6870cf53b71bf2ca8410d6823ddb5702c513a2e62c",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "curve-93200020",
+   "seconds": 36,
+   "seed": 93200020,
+   "sha256": "8ca86011f884ca87eb3af59ab4e6049c6199472fbb461ee564e2ec6505f45713",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "curve-93200021",
+   "seconds": 36,
+   "seed": 93200021,
+   "sha256": "d02c3b7384660e13a3fd852e9518bf996e5c2233b358dac3f076b95da46b1817",
+   "sport": true
+  },
+  {
+   "arena": false,
+   "id": "curve-93200022",
+   "seconds": 36,
+   "seed": 93200022,
+   "sha256": "010e0c466a0ee7e002d5f2042d93f791231425556947cbfc2cb32f49354cd35e",
+   "sport": false
+  },
+  {
+   "arena": false,
+   "id": "curve-93200023",
+   "seconds": 36,
+   "seed": 93200023,
+   "sha256": "dc4cdb0bdf3fb5ab1c6a9aa7b0ed5ab9cde0bfd736d8cbf27eb463eed3585f53",
+   "sport": true
+  }
+ ],
+ "hashes": {
+  "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b",
+  "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+  "reference/rl-v41/ppo/ppo-16-0.npz": "7be57dc41dea00cf9d03699985293e748e1f8b484445167503bd4bd8a203c30c",
+  "reference/rl-v41/ppo/ppo-16-1.npz": "3328bedddb8c062b558196aa3600822ddf3bc262266ff866d3f2d568bd89d733",
+  "reference/rl-v41/ppo/ppo-16-2.npz": "43dfe5c424a6c07c5774148e26670cc0fa92697bbb10cf5d79e98201031ff6c7",
+  "reference/rl-v41/start/start-3.npz": "bc66c7c418ea159a3666a9c61c7ebd6b0f3e944e0fe0931c51a3f8da912bfada",
+  "reference/rl-v41/start/start-4.npz": "05c9aa8b0377e7a066b0e9a57b6fc1726b55f5b2939e996876a748dc3890afec",
+  "reference/rl-v41/start/start-5.npz": "61d78ff8fe29886cc6eb988d4b5f5a5483c4d7f2214ab25cf8ef77b3f3847e08",
+  "rl/drive.hpp": "57a4dc8e836af4e4c0c986a9962e95446150d7effdbfd94702a1b64ba6957a21",
+  "rl/e6.hpp": "b0748a9fe7b8e6bd29ad73d72f2e8a93c95a4ea0f0fa9b8244b7f0d94788e972",
+  "rl/e6_blind.py": "6f63dc958797939419656580275fb6f292fa507477d171c5931fef3155a6ff13",
+  "rl/manual.py": "6ca4c7943321957571ba1f01b3a0711f880b12df93351130ad12a75be933240b",
+  "rl/manual_check.py": "f758facbcbc932a7b8b08f032e6ce1491dcc40874355e356dab2d703e7d9d056",
+  "rl/student.hpp": "57aa8e8bb68564785858059597d07062d7d19308538825ffa10e62b520c59be7",
+  "rl/v41_drives.py": "b4427b42e42337f32a65a85105f5e5ec1a7e4d1aebc88a8086d063f6afff566a",
+  "rl/v41_dual.py": "07ea75b76de0b2bb189ac0e4d56f7ab462182aaf7175f06a47bba8471d258718",
+  "rl/v41_restart.py": "87650cf5d30c9f0827891c851c8a05649e3e34a85587e453296f8b2da42c0901",
+  "rl/v41_unseen.py": "df439ffe9c2149e5136ddee299ac491e192f6435696183ee0da0be6d7ffc5752",
+  "src/eval.cpp": "e7656e6ef2384bf755f5e05c4073f122aa739561d4f791bba84318d2e5b4eddb",
+  "src/experiment.cpp": "507ce859cd22b9b73435a20b6f47c7112b9247c46a20df35aaaabde1db607aa5",
+  "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b"
+ },
+ "manifest": "1d74b0c07ccb5e7ca700d0814b69cb590c26c05564b07dab16983433281db991",
+ "overlap": 0,
+ "roads": [
+  {
+   "id": "regular/motion/01",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "brake",
+    "seed": 93000001,
+    "speed": 0.6331553
+   }
+  },
+  {
+   "id": "regular/motion/02",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "turn",
+    "seed": 93000002,
+    "speed": 1.1895039,
+    "yaw": -0.6
+   }
+  },
+  {
+   "id": "regular/motion/03",
+   "spec": {
+    "kind": "flat",
+    "seed": 93000003,
+    "speed": 2.1121682
+   }
+  },
+  {
+   "id": "regular/motion/04",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "turn",
+    "seed": 93000004,
+    "speed": 1.1542987,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/motion/05",
+   "spec": {
+    "kind": "flat",
+    "seed": 93000005,
+    "speed": 1.1413896
+   }
+  },
+  {
+   "id": "regular/motion/06",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "turn",
+    "seed": 93000006,
+    "speed": 0.6258028,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/motion/07",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "brake",
+    "seed": 93000007,
+    "speed": 1.1482252
+   }
+  },
+  {
+   "id": "regular/motion/08",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "turn",
+    "seed": 93000008,
+    "speed": 2.0995803,
+    "yaw": -0.6
+   }
+  },
+  {
+   "id": "regular/slope/01",
+   "spec": {
+    "grade": 12,
+    "kind": "downhill",
+    "seed": 93000009,
+    "speed": 0.8147623,
+    "start": 1.52427
+   }
+  },
+  {
+   "id": "regular/slope/02",
+   "spec": {
+    "grade": 4,
+    "kind": "uphill",
+    "seed": 93000010,
+    "speed": 1.5178256,
+    "start": 3.16233
+   }
+  },
+  {
+   "id": "regular/slope/03",
+   "spec": {
+    "grade": 12,
+    "kind": "uphill",
+    "seed": 93000011,
+    "speed": 0.8469789,
+    "start": 1.80357
+   }
+  },
+  {
+   "id": "regular/slope/04",
+   "spec": {
+    "grade": 4,
+    "kind": "downhill",
+    "seed": 93000012,
+    "speed": 1.6545073,
+    "start": 3.43779
+   }
+  },
+  {
+   "id": "regular/slope/05",
+   "spec": {
+    "grade": 8,
+    "kind": "downhill",
+    "seed": 93000013,
+    "speed": 0.7740619,
+    "start": 1.53403
+   }
+  },
+  {
+   "id": "regular/slope/06",
+   "spec": {
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000014,
+    "speed": 0.8138775,
+    "start": 1.76867
+   }
+  },
+  {
+   "id": "regular/slope/07",
+   "spec": {
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000015,
+    "speed": 1.5106227,
+    "start": 2.99826
+   }
+  },
+  {
+   "id": "regular/slope/08",
+   "spec": {
+    "grade": 12,
+    "kind": "downhill",
+    "seed": 93000016,
+    "speed": 1.5575024,
+    "start": 3.01377
+   }
+  },
+  {
+   "id": "regular/wave/01",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 20,
+    "seed": 93000017,
+    "speed": 0.7826588,
+    "start": 1.63264
+   }
+  },
+  {
+   "id": "regular/wave/02",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 30,
+    "seed": 93000018,
+    "speed": 0.8533049,
+    "start": 1.55043
+   }
+  },
+  {
+   "id": "regular/wave/03",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 30,
+    "seed": 93000019,
+    "speed": 0.7916633,
+    "start": 1.68028
+   }
+  },
+  {
+   "id": "regular/wave/04",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 20,
+    "seed": 93000020,
+    "speed": 1.6166174,
+    "start": 3.14634
+   }
+  },
+  {
+   "id": "regular/wave/05",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 30,
+    "seed": 93000021,
+    "speed": 1.6258512,
+    "start": 3.0328
+   }
+  },
+  {
+   "id": "regular/wave/06",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 20,
+    "seed": 93000022,
+    "speed": 1.4910437,
+    "start": 2.72953
+   }
+  },
+  {
+   "id": "regular/wave/07",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 10,
+    "seed": 93000023,
+    "speed": 1.5881546,
+    "start": 3.17695
+   }
+  },
+  {
+   "id": "regular/wave/08",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 30,
+    "seed": 93000024,
+    "speed": 1.589071,
+    "start": 3.4258
+   }
+  },
+  {
+   "id": "regular/step/01",
+   "spec": {
+    "kind": "step",
+    "mm": 15,
+    "seed": 93000025,
+    "sharp": true,
+    "side": "left",
+    "speed": 1.149154,
+    "start": 2.07686
+   }
+  },
+  {
+   "id": "regular/step/02",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000026,
+    "sharp": true,
+    "side": "right",
+    "speed": 0.6229481,
+    "start": 1.32236
+   }
+  },
+  {
+   "id": "regular/step/03",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000027,
+    "sharp": false,
+    "side": "both",
+    "speed": 1.1334496,
+    "start": 2.0821
+   }
+  },
+  {
+   "id": "regular/step/04",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000028,
+    "sharp": false,
+    "side": "left",
+    "speed": 1.151504,
+    "start": 2.10948
+   }
+  },
+  {
+   "id": "regular/step/05",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000029,
+    "sharp": true,
+    "side": "both",
+    "speed": 0.627192,
+    "start": 1.36481
+   }
+  },
+  {
+   "id": "regular/step/06",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000030,
+    "sharp": false,
+    "side": "right",
+    "speed": 1.1792562,
+    "start": 2.41512
+   }
+  },
+  {
+   "id": "regular/step/07",
+   "spec": {
+    "kind": "step",
+    "mm": 5,
+    "seed": 93000031,
+    "sharp": false,
+    "side": "right",
+    "speed": 2.0311573,
+    "start": 4.44165
+   }
+  },
+  {
+   "id": "regular/step/08",
+   "spec": {
+    "kind": "step",
+    "mm": 5,
+    "seed": 93000032,
+    "sharp": false,
+    "side": "left",
+    "speed": 2.0073847,
+    "start": 4.04283
+   }
+  },
+  {
+   "id": "regular/groove/01",
+   "spec": {
+    "kind": "groove",
+    "length": 0.1,
+    "mm": 5,
+    "seed": 93000033,
+    "sharp": false,
+    "side": "right",
+    "speed": 1.864543,
+    "start": 3.72133
+   }
+  },
+  {
+   "id": "regular/groove/02",
+   "spec": {
+    "kind": "groove",
+    "length": 0.1,
+    "mm": 5,
+    "seed": 93000034,
+    "sharp": false,
+    "side": "left",
+    "speed": 2.0759879,
+    "start": 4.14556
+   }
+  },
+  {
+   "id": "regular/groove/03",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 20,
+    "seed": 93000035,
+    "sharp": true,
+    "side": "both",
+    "speed": 1.1274841,
+    "start": 2.44484
+   }
+  },
+  {
+   "id": "regular/groove/04",
+   "spec": {
+    "kind": "groove",
+    "length": 0.4,
+    "mm": 10,
+    "seed": 93000036,
+    "sharp": false,
+    "side": "left",
+    "speed": 1.1506366,
+    "start": 2.52045
+   }
+  },
+  {
+   "id": "regular/groove/05",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 10,
+    "seed": 93000037,
+    "sharp": true,
+    "side": "both",
+    "speed": 0.6043458,
+    "start": 1.09191
+   }
+  },
+  {
+   "id": "regular/groove/06",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 20,
+    "seed": 93000038,
+    "sharp": true,
+    "side": "right",
+    "speed": 1.1499089,
+    "start": 2.0922
+   }
+  },
+  {
+   "id": "regular/groove/07",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 20,
+    "seed": 93000039,
+    "sharp": true,
+    "side": "left",
+    "speed": 1.1792771,
+    "start": 2.50158
+   }
+  },
+  {
+   "id": "regular/groove/08",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 10,
+    "seed": 93000040,
+    "sharp": true,
+    "side": "right",
+    "speed": 0.6304095,
+    "start": 1.20808
+   }
+  },
+  {
+   "id": "regular/pit/01",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 20,
+    "seed": 93000041,
+    "side": "left",
+    "speed": 1.1594058,
+    "start": 2.47047
+   }
+  },
+  {
+   "id": "regular/pit/02",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 20,
+    "seed": 93000042,
+    "side": "right",
+    "speed": 1.1430946,
+    "start": 2.22057
+   }
+  },
+  {
+   "id": "regular/pit/03",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 30,
+    "seed": 93000043,
+    "side": "both",
+    "speed": 1.1440099,
+    "start": 2.20932
+   }
+  },
+  {
+   "id": "regular/pit/04",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 20,
+    "seed": 93000044,
+    "side": "right",
+    "speed": 0.6181048,
+    "start": 1.34257
+   }
+  },
+  {
+   "id": "regular/pit/05",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 10,
+    "seed": 93000045,
+    "side": "both",
+    "speed": 1.9657863,
+    "start": 4.11834
+   }
+  },
+  {
+   "id": "regular/pit/06",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 20,
+    "seed": 93000046,
+    "side": "left",
+    "speed": 0.6013906,
+    "start": 1.12619
+   }
+  },
+  {
+   "id": "regular/pit/07",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 10,
+    "seed": 93000047,
+    "side": "right",
+    "speed": 1.903725,
+    "start": 4.0743
+   }
+  },
+  {
+   "id": "regular/pit/08",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 20,
+    "seed": 93000048,
+    "side": "both",
+    "speed": 1.1968798,
+    "start": 2.40833
+   }
+  },
+  {
+   "id": "regular/rough/01",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 15,
+    "seed": 93000049,
+    "speed": 0.9538768,
+    "start": 2.09599
+   }
+  },
+  {
+   "id": "regular/rough/02",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 15,
+    "seed": 93000050,
+    "speed": 1.0436579,
+    "start": 2.28386
+   }
+  },
+  {
+   "id": "regular/rough/03",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 10,
+    "seed": 93000051,
+    "speed": 1.0226311,
+    "start": 1.93561
+   }
+  },
+  {
+   "id": "regular/rough/04",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 5,
+    "seed": 93000052,
+    "speed": 1.6605276,
+    "start": 3.59373
+   }
+  },
+  {
+   "id": "regular/rough/05",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 15,
+    "seed": 93000053,
+    "speed": 1.5289966,
+    "start": 3.20858
+   }
+  },
+  {
+   "id": "regular/rough/06",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 5,
+    "seed": 93000054,
+    "speed": 0.9676171,
+    "start": 2.10494
+   }
+  },
+  {
+   "id": "regular/rough/07",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 5,
+    "seed": 93000055,
+    "speed": 1.5594446,
+    "start": 3.37512
+   }
+  },
+  {
+   "id": "regular/rough/08",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 10,
+    "seed": 93000056,
+    "speed": 1.570972,
+    "start": 2.97827
+   }
+  },
+  {
+   "id": "regular/route/01",
+   "spec": {
+    "grade": 12,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 5,
+    "seed": 93000057,
+    "speed": 1.1617152,
+    "start": 2.51119
+   }
+  },
+  {
+   "id": "regular/route/02",
+   "spec": {
+    "grade": 12,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 10,
+    "seed": 93000058,
+    "speed": 1.1352995,
+    "start": 2.26324
+   }
+  },
+  {
+   "id": "regular/route/03",
+   "spec": {
+    "grade": 8,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 5,
+    "seed": 93000059,
+    "speed": 1.596526,
+    "start": 2.88763
+   }
+  },
+  {
+   "id": "regular/route/04",
+   "spec": {
+    "grade": 8,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 10,
+    "seed": 93000060,
+    "speed": 1.0075406,
+    "start": 2.15423
+   }
+  },
+  {
+   "id": "regular/route/05",
+   "spec": {
+    "grade": 4,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 15,
+    "seed": 93000061,
+    "speed": 1.1788032,
+    "start": 2.25706
+   }
+  },
+  {
+   "id": "regular/route/06",
+   "spec": {
+    "grade": 4,
+    "kind": "route",
+    "length": 4.0,
+    "mm": 10,
+    "seed": 93000062,
+    "speed": 0.8036719,
+    "start": 1.58877
+   }
+  },
+  {
+   "id": "regular/route/07",
+   "spec": {
+    "grade": 8,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 15,
+    "seed": 93000063,
+    "speed": 1.1931318,
+    "start": 2.5554
+   }
+  },
+  {
+   "id": "regular/route/08",
+   "spec": {
+    "grade": 4,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 10,
+    "seed": 93000064,
+    "speed": 1.1408366,
+    "start": 2.13159
+   }
+  },
+  {
+   "id": "regular/push/01",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": -2.0
+    },
+    "kind": "flat",
+    "seed": 93000065,
+    "speed": 1.1399827
+   }
+  },
+  {
+   "id": "regular/push/02",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": -2.0
+    },
+    "kind": "flat",
+    "seed": 93000066,
+    "speed": 1.1182405
+   }
+  },
+  {
+   "id": "regular/push/03",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": -1.0
+    },
+    "kind": "flat",
+    "seed": 93000067,
+    "speed": 1.1676928
+   }
+  },
+  {
+   "id": "regular/push/04",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": 0.25
+    },
+    "kind": "flat",
+    "seed": 93000068,
+    "speed": 1.1342953
+   }
+  },
+  {
+   "id": "regular/push/05",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": 1.0
+    },
+    "kind": "flat",
+    "seed": 93000069,
+    "speed": 1.1996747
+   }
+  },
+  {
+   "id": "regular/push/06",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": 2.0
+    },
+    "kind": "flat",
+    "seed": 93000070,
+    "speed": 1.1162289
+   }
+  },
+  {
+   "id": "regular/push/07",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": 2.0
+    },
+    "kind": "flat",
+    "seed": 93000071,
+    "speed": 1.1992344
+   }
+  },
+  {
+   "id": "regular/push/08",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": -1.0
+    },
+    "kind": "flat",
+    "seed": 93000072,
+    "speed": 1.1923615
+   }
+  },
+  {
+   "id": "regular/payload/01",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.5
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000073,
+    "speed": 1.1931666,
+    "start": 2.22195
+   }
+  },
+  {
+   "id": "regular/payload/02",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.5
+    },
+    "kind": "flat",
+    "seed": 93000074,
+    "speed": 1.1529282,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/payload/03",
+   "spec": {
+    "challenge": {
+     "payload_kg": 2.0
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000075,
+    "speed": 1.1795926,
+    "start": 2.39535
+   }
+  },
+  {
+   "id": "regular/payload/04",
+   "spec": {
+    "challenge": {
+     "payload_kg": 2.0
+    },
+    "kind": "flat",
+    "seed": 93000076,
+    "speed": 1.1478791,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/payload/05",
+   "spec": {
+    "challenge": {
+     "payload_kg": 1.0
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000077,
+    "speed": 1.1292084,
+    "start": 2.28052
+   }
+  },
+  {
+   "id": "regular/payload/06",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.25
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000078,
+    "speed": 1.1652147,
+    "start": 2.31305
+   }
+  },
+  {
+   "id": "regular/payload/07",
+   "spec": {
+    "challenge": {
+     "payload_kg": 1.0
+    },
+    "kind": "flat",
+    "seed": 93000079,
+    "speed": 1.1681772,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/payload/08",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.5
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000080,
+    "speed": 1.1511303,
+    "start": 2.3823
+   }
+  },
+  {
+   "id": "regular/grip/01",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.5
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000081,
+    "speed": 1.1230805,
+    "start": 2.06914
+   }
+  },
+  {
+   "id": "regular/grip/02",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.5
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000082,
+    "speed": 1.1839597,
+    "start": 2.55286
+   }
+  },
+  {
+   "id": "regular/grip/03",
+   "spec": {
+    "challenge": {
+     "ball_mu": 1.2
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000083,
+    "speed": 1.157206,
+    "start": 2.31288
+   }
+  },
+  {
+   "id": "regular/grip/04",
+   "spec": {
+    "challenge": {
+     "ball_mu": 0.5
+    },
+    "kind": "flat",
+    "seed": 93000084,
+    "speed": 1.1608215,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/grip/05",
+   "spec": {
+    "challenge": {
+     "ball_mu": 1.2
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000085,
+    "speed": 1.1443042,
+    "start": 2.26778
+   }
+  },
+  {
+   "id": "regular/grip/06",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.5
+    },
+    "kind": "flat",
+    "seed": 93000086,
+    "speed": 1.1920035,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/grip/07",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 1.2
+    },
+    "kind": "flat",
+    "seed": 93000087,
+    "speed": 1.1242981,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/grip/08",
+   "spec": {
+    "challenge": {
+     "ball_mu": 0.5
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000088,
+    "speed": 1.1955066,
+    "start": 2.36229
+   }
+  },
+  {
+   "id": "regular/delay/01",
+   "spec": {
+    "grade": 8,
+    "kind": "uphill",
+    "lag_ms": 1,
+    "seed": 93000089,
+    "speed": 1.1848332,
+    "start": 2.60425
+   }
+  },
+  {
+   "id": "regular/delay/02",
+   "spec": {
+    "drop": 0.03,
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000090,
+    "speed": 1.1774256,
+    "start": 2.15344
+   }
+  },
+  {
+   "id": "regular/delay/03",
+   "spec": {
+    "jitter_us": 1500,
+    "kind": "flat",
+    "seed": 93000091,
+    "speed": 1.1272573,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/delay/04",
+   "spec": {
+    "kind": "flat",
+    "lag_ms": 1,
+    "seed": 93000092,
+    "speed": 1.1520899,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/delay/05",
+   "spec": {
+    "drop": 0.03,
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000093,
+    "speed": 1.1399274,
+    "start": 2.37894
+   }
+  },
+  {
+   "id": "regular/delay/06",
+   "spec": {
+    "jitter_us": 1500,
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000094,
+    "speed": 1.162141,
+    "start": 2.24084
+   }
+  },
+  {
+   "id": "regular/delay/07",
+   "spec": {
+    "kind": "rough",
+    "latency_ms": 8,
+    "mm": 10,
+    "seed": 93000095,
+    "speed": 1.1593313,
+    "start": 2.22321
+   }
+  },
+  {
+   "id": "regular/delay/08",
+   "spec": {
+    "kind": "flat",
+    "latency_ms": 8,
+    "seed": 93000096,
+    "speed": 1.1272948,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "regular/combined/01",
+   "spec": {
+    "challenge": {
+     "payload_kg": 1.068,
+     "wheel_mu": 0.737
+    },
+    "drop": 0.02,
+    "grade": 8,
+    "height": 780,
+    "jitter_us": 582,
+    "kind": "uphill",
+    "lag_ms": 0.5,
+    "latency_ms": 5,
+    "mode": "linear_density",
+    "seed": 93000097,
+    "speed": 1.1267053,
+    "start": 2.28116
+   }
+  },
+  {
+   "id": "regular/combined/02",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.435,
+     "wheel_mu": 0.935
+    },
+    "drop": 0.02,
+    "height": 1030,
+    "jitter_us": 2576,
+    "kind": "pit",
+    "lag_ms": 0.5,
+    "latency_ms": 7,
+    "mm": 18,
+    "mode": "fixed_mass",
+    "seed": 93000098,
+    "side": "right",
+    "speed": 1.2323709,
+    "start": 2.35033
+   }
+  },
+  {
+   "id": "regular/combined/03",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.811,
+     "wheel_mu": 0.75
+    },
+    "drop": 0.02,
+    "height": 930,
+    "jitter_us": 2170,
+    "kind": "groove",
+    "lag_ms": 0.5,
+    "latency_ms": 8,
+    "length": 0.22,
+    "mm": 12,
+    "mode": "linear_density",
+    "seed": 93000099,
+    "side": "right",
+    "speed": 1.3326456,
+    "start": 2.60522
+   }
+  },
+  {
+   "id": "regular/combined/04",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.294,
+     "wheel_mu": 0.843
+    },
+    "drop": 0.02,
+    "height": 780,
+    "jitter_us": 2309,
+    "kind": "step",
+    "lag_ms": 0.5,
+    "latency_ms": 11,
+    "mm": 8,
+    "mode": "fixed_mass",
+    "seed": 93000100,
+    "side": "right",
+    "speed": 1.0158419,
+    "start": 2.00545
+   }
+  },
+  {
+   "id": "regular/combined/05",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.786,
+     "wheel_mu": 0.808
+    },
+    "drop": 0.02,
+    "height": 670,
+    "jitter_us": 1677,
+    "kind": "groove",
+    "lag_ms": 0.5,
+    "latency_ms": 11,
+    "length": 0.22,
+    "mm": 12,
+    "mode": "linear_density",
+    "seed": 93000101,
+    "side": "left",
+    "speed": 1.1903872,
+    "start": 2.14838
+   }
+  },
+  {
+   "id": "regular/combined/06",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.842,
+     "wheel_mu": 0.73
+    },
+    "drop": 0.02,
+    "height": 1030,
+    "jitter_us": 1022,
+    "kind": "step",
+    "lag_ms": 0.5,
+    "latency_ms": 9,
+    "mm": 8,
+    "mode": "fixed_mass",
+    "seed": 93000102,
+    "side": "left",
+    "speed": 0.9991414,
+    "start": 2.18507
+   }
+  },
+  {
+   "id": "regular/combined/07",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.357,
+     "wheel_mu": 0.754
+    },
+    "drop": 0.02,
+    "height": 930,
+    "jitter_us": 2998,
+    "kind": "pit",
+    "lag_ms": 0.5,
+    "latency_ms": 9,
+    "mm": 18,
+    "mode": "fixed_mass",
+    "seed": 93000103,
+    "side": "left",
+    "speed": 1.5171153,
+    "start": 3.00431
+   }
+  },
+  {
+   "id": "regular/combined/08",
+   "spec": {
+    "challenge": {
+     "payload_kg": 1.318,
+     "wheel_mu": 0.584
+    },
+    "drop": 0.02,
+    "grade": 8,
+    "height": 930,
+    "jitter_us": 2801,
+    "kind": "route",
+    "lag_ms": 0.5,
+    "latency_ms": 11,
+    "length": 4.0,
+    "mm": 10,
+    "mode": "linear_density",
+    "seed": 93000104,
+    "speed": 1.4092343,
+    "start": 2.89765
+   }
+  },
+  {
+   "id": "challenge/motion/01",
+   "spec": {
+    "kind": "flat",
+    "seed": 93000105,
+    "speed": 2.1537659
+   }
+  },
+  {
+   "id": "challenge/motion/02",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "brake",
+    "seed": 93000106,
+    "speed": 2.891555
+   }
+  },
+  {
+   "id": "challenge/motion/03",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "slalom",
+    "seed": 93000107,
+    "speed": 2.9701646,
+    "yaw": -0.6
+   }
+  },
+  {
+   "id": "challenge/motion/04",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "slalom",
+    "seed": 93000108,
+    "speed": 2.5725804,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/motion/05",
+   "spec": {
+    "kind": "flat",
+    "seed": 93000109,
+    "speed": 2.8831618
+   }
+  },
+  {
+   "id": "challenge/motion/06",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "slalom",
+    "seed": 93000110,
+    "speed": 2.2983997,
+    "yaw": -0.6
+   }
+  },
+  {
+   "id": "challenge/motion/07",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "slalom",
+    "seed": 93000111,
+    "speed": 2.896278,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/motion/08",
+   "spec": {
+    "kind": "flat",
+    "maneuver": "brake",
+    "seed": 93000112,
+    "speed": 2.1831783
+   }
+  },
+  {
+   "id": "challenge/slope/01",
+   "spec": {
+    "grade": 18,
+    "kind": "uphill",
+    "seed": 93000113,
+    "speed": 1.5105714,
+    "start": 2.77649
+   }
+  },
+  {
+   "id": "challenge/slope/02",
+   "spec": {
+    "grade": 16,
+    "kind": "downhill",
+    "seed": 93000114,
+    "speed": 0.7825276,
+    "start": 1.71292
+   }
+  },
+  {
+   "id": "challenge/slope/03",
+   "spec": {
+    "grade": 20,
+    "kind": "uphill",
+    "seed": 93000115,
+    "speed": 0.7484381,
+    "start": 1.60683
+   }
+  },
+  {
+   "id": "challenge/slope/04",
+   "spec": {
+    "grade": 20,
+    "kind": "downhill",
+    "seed": 93000116,
+    "speed": 1.7050281,
+    "start": 3.54009
+   }
+  },
+  {
+   "id": "challenge/slope/05",
+   "spec": {
+    "grade": 16,
+    "kind": "downhill",
+    "seed": 93000117,
+    "speed": 1.554051,
+    "start": 3.1315
+   }
+  },
+  {
+   "id": "challenge/slope/06",
+   "spec": {
+    "grade": 20,
+    "kind": "uphill",
+    "seed": 93000118,
+    "speed": 1.6203773,
+    "start": 3.25593
+   }
+  },
+  {
+   "id": "challenge/slope/07",
+   "spec": {
+    "grade": 18,
+    "kind": "downhill",
+    "seed": 93000119,
+    "speed": 1.5108702,
+    "start": 3.03764
+   }
+  },
+  {
+   "id": "challenge/slope/08",
+   "spec": {
+    "grade": 16,
+    "kind": "uphill",
+    "seed": 93000120,
+    "speed": 0.7594635,
+    "start": 1.51674
+   }
+  },
+  {
+   "id": "challenge/wave/01",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 40,
+    "seed": 93000121,
+    "speed": 1.139574,
+    "start": 2.21963
+   }
+  },
+  {
+   "id": "challenge/wave/02",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 40,
+    "seed": 93000122,
+    "speed": 1.8540331,
+    "start": 3.57482
+   }
+  },
+  {
+   "id": "challenge/wave/03",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 50,
+    "seed": 93000123,
+    "speed": 1.9017389,
+    "start": 3.83832
+   }
+  },
+  {
+   "id": "challenge/wave/04",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 50,
+    "seed": 93000124,
+    "speed": 1.1680955,
+    "start": 2.3486
+   }
+  },
+  {
+   "id": "challenge/wave/05",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 40,
+    "seed": 93000125,
+    "speed": 1.175708,
+    "start": 2.42585
+   }
+  },
+  {
+   "id": "challenge/wave/06",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 40,
+    "seed": 93000126,
+    "speed": 0.7489504,
+    "start": 1.49114
+   }
+  },
+  {
+   "id": "challenge/wave/07",
+   "spec": {
+    "kind": "wave",
+    "length": 1.0,
+    "mm": 50,
+    "seed": 93000127,
+    "speed": 0.7697161,
+    "start": 1.40349
+   }
+  },
+  {
+   "id": "challenge/wave/08",
+   "spec": {
+    "kind": "wave",
+    "length": 2.0,
+    "mm": 40,
+    "seed": 93000128,
+    "speed": 1.7800822,
+    "start": 3.68562
+   }
+  },
+  {
+   "id": "challenge/step/01",
+   "spec": {
+    "kind": "step",
+    "mm": 15,
+    "seed": 93000129,
+    "sharp": true,
+    "side": "left",
+    "speed": 2.1290753,
+    "start": 4.45524
+   }
+  },
+  {
+   "id": "challenge/step/02",
+   "spec": {
+    "kind": "step",
+    "mm": 15,
+    "seed": 93000130,
+    "sharp": true,
+    "side": "both",
+    "speed": 1.8721952,
+    "start": 3.51769
+   }
+  },
+  {
+   "id": "challenge/step/03",
+   "spec": {
+    "kind": "step",
+    "mm": 20,
+    "seed": 93000131,
+    "sharp": false,
+    "side": "right",
+    "speed": 1.1656586,
+    "start": 2.367
+   }
+  },
+  {
+   "id": "challenge/step/04",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000132,
+    "sharp": false,
+    "side": "right",
+    "speed": 2.8145532,
+    "start": 5.31235
+   }
+  },
+  {
+   "id": "challenge/step/05",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000133,
+    "sharp": false,
+    "side": "left",
+    "speed": 2.9926556,
+    "start": 5.74196
+   }
+  },
+  {
+   "id": "challenge/step/06",
+   "spec": {
+    "kind": "step",
+    "mm": 10,
+    "seed": 93000134,
+    "sharp": false,
+    "side": "both",
+    "speed": 2.8987251,
+    "start": 5.67323
+   }
+  },
+  {
+   "id": "challenge/step/07",
+   "spec": {
+    "kind": "step",
+    "mm": 25,
+    "seed": 93000135,
+    "sharp": true,
+    "side": "both",
+    "speed": 0.798234,
+    "start": 1.48885
+   }
+  },
+  {
+   "id": "challenge/step/08",
+   "spec": {
+    "kind": "step",
+    "mm": 20,
+    "seed": 93000136,
+    "sharp": false,
+    "side": "left",
+    "speed": 1.1342141,
+    "start": 2.44893
+   }
+  },
+  {
+   "id": "challenge/groove/01",
+   "spec": {
+    "kind": "groove",
+    "length": 0.4,
+    "mm": 30,
+    "seed": 93000137,
+    "sharp": false,
+    "side": "both",
+    "speed": 0.8196627,
+    "start": 1.71075
+   }
+  },
+  {
+   "id": "challenge/groove/02",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 30,
+    "seed": 93000138,
+    "sharp": false,
+    "side": "left",
+    "speed": 1.5550234,
+    "start": 3.3817
+   }
+  },
+  {
+   "id": "challenge/groove/03",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 30,
+    "seed": 93000139,
+    "sharp": false,
+    "side": "right",
+    "speed": 1.5230304,
+    "start": 2.85624
+   }
+  },
+  {
+   "id": "challenge/groove/04",
+   "spec": {
+    "kind": "groove",
+    "length": 0.4,
+    "mm": 30,
+    "seed": 93000140,
+    "sharp": false,
+    "side": "left",
+    "speed": 0.8481109,
+    "start": 1.6587
+   }
+  },
+  {
+   "id": "challenge/groove/05",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 40,
+    "seed": 93000141,
+    "sharp": true,
+    "side": "right",
+    "speed": 1.1999912,
+    "start": 2.48218
+   }
+  },
+  {
+   "id": "challenge/groove/06",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 25,
+    "seed": 93000142,
+    "sharp": true,
+    "side": "both",
+    "speed": 1.8923533,
+    "start": 3.94832
+   }
+  },
+  {
+   "id": "challenge/groove/07",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 25,
+    "seed": 93000143,
+    "sharp": true,
+    "side": "left",
+    "speed": 2.0298462,
+    "start": 3.65589
+   }
+  },
+  {
+   "id": "challenge/groove/08",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 25,
+    "seed": 93000144,
+    "sharp": true,
+    "side": "right",
+    "speed": 1.9482094,
+    "start": 3.69645
+   }
+  },
+  {
+   "id": "challenge/pit/01",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 40,
+    "seed": 93000145,
+    "side": "left",
+    "speed": 0.617588,
+    "start": 1.32339
+   }
+  },
+  {
+   "id": "challenge/pit/02",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 40,
+    "seed": 93000146,
+    "side": "both",
+    "speed": 1.5315477,
+    "start": 2.94059
+   }
+  },
+  {
+   "id": "challenge/pit/03",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 40,
+    "seed": 93000147,
+    "side": "right",
+    "speed": 0.6272884,
+    "start": 1.36114
+   }
+  },
+  {
+   "id": "challenge/pit/04",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 40,
+    "seed": 93000148,
+    "side": "left",
+    "speed": 2.1207049,
+    "start": 4.44857
+   }
+  },
+  {
+   "id": "challenge/pit/05",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 40,
+    "seed": 93000149,
+    "side": "right",
+    "speed": 1.1769997,
+    "start": 2.39459
+   }
+  },
+  {
+   "id": "challenge/pit/06",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 40,
+    "seed": 93000150,
+    "side": "both",
+    "speed": 1.1850341,
+    "start": 2.37281
+   }
+  },
+  {
+   "id": "challenge/pit/07",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 40,
+    "seed": 93000151,
+    "side": "both",
+    "speed": 0.6298949,
+    "start": 1.27364
+   }
+  },
+  {
+   "id": "challenge/pit/08",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 40,
+    "seed": 93000152,
+    "side": "left",
+    "speed": 1.6024965,
+    "start": 3.36081
+   }
+  },
+  {
+   "id": "challenge/rough/01",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 18,
+    "seed": 93000153,
+    "speed": 1.6728466,
+    "start": 3.51283
+   }
+  },
+  {
+   "id": "challenge/rough/02",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 20,
+    "seed": 93000154,
+    "speed": 1.9957917,
+    "start": 4.23511
+   }
+  },
+  {
+   "id": "challenge/rough/03",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 20,
+    "seed": 93000155,
+    "speed": 1.5883922,
+    "start": 3.1671
+   }
+  },
+  {
+   "id": "challenge/rough/04",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 18,
+    "seed": 93000156,
+    "speed": 1.5943532,
+    "start": 3.17728
+   }
+  },
+  {
+   "id": "challenge/rough/05",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 20,
+    "seed": 93000157,
+    "speed": 2.0913985,
+    "start": 4.33435
+   }
+  },
+  {
+   "id": "challenge/rough/06",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 20,
+    "seed": 93000158,
+    "speed": 1.1879854,
+    "start": 2.45774
+   }
+  },
+  {
+   "id": "challenge/rough/07",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 18,
+    "seed": 93000159,
+    "speed": 1.1286117,
+    "start": 2.28661
+   }
+  },
+  {
+   "id": "challenge/rough/08",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 20,
+    "seed": 93000160,
+    "speed": 1.5676038,
+    "start": 3.25689
+   }
+  },
+  {
+   "id": "challenge/route/01",
+   "spec": {
+    "grade": 16,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 20,
+    "seed": 93000161,
+    "speed": 1.1707316,
+    "start": 2.27221
+   }
+  },
+  {
+   "id": "challenge/route/02",
+   "spec": {
+    "grade": 8,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 15,
+    "seed": 93000162,
+    "speed": 2.0683169,
+    "start": 4.21967
+   }
+  },
+  {
+   "id": "challenge/route/03",
+   "spec": {
+    "grade": 12,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 20,
+    "seed": 93000163,
+    "speed": 1.5137402,
+    "start": 3.06406
+   }
+  },
+  {
+   "id": "challenge/route/04",
+   "spec": {
+    "grade": 16,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 15,
+    "seed": 93000164,
+    "speed": 1.1263451,
+    "start": 2.37576
+   }
+  },
+  {
+   "id": "challenge/route/05",
+   "spec": {
+    "grade": 8,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 20,
+    "seed": 93000165,
+    "speed": 1.1775296,
+    "start": 2.13351
+   }
+  },
+  {
+   "id": "challenge/route/06",
+   "spec": {
+    "grade": 12,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 10,
+    "seed": 93000166,
+    "speed": 2.0448104,
+    "start": 3.94727
+   }
+  },
+  {
+   "id": "challenge/route/07",
+   "spec": {
+    "grade": 12,
+    "kind": "route",
+    "length": 6.0,
+    "mm": 20,
+    "seed": 93000167,
+    "speed": 1.1264319,
+    "start": 2.44412
+   }
+  },
+  {
+   "id": "challenge/route/08",
+   "spec": {
+    "grade": 16,
+    "kind": "route",
+    "length": 4.0,
+    "mm": 15,
+    "seed": 93000168,
+    "speed": 0.8487573,
+    "start": 1.62156
+   }
+  },
+  {
+   "id": "challenge/push/01",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": 4.0
+    },
+    "kind": "flat",
+    "seed": 93000169,
+    "speed": 1.1558724
+   }
+  },
+  {
+   "id": "challenge/push/02",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": 3.0
+    },
+    "kind": "flat",
+    "seed": 93000170,
+    "speed": 1.1239096
+   }
+  },
+  {
+   "id": "challenge/push/03",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": -3.0
+    },
+    "kind": "flat",
+    "seed": 93000171,
+    "speed": 1.1715819
+   }
+  },
+  {
+   "id": "challenge/push/04",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": -4.0
+    },
+    "kind": "flat",
+    "seed": 93000172,
+    "speed": 1.1173096
+   }
+  },
+  {
+   "id": "challenge/push/05",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": -3.0
+    },
+    "kind": "flat",
+    "seed": 93000173,
+    "speed": 1.1426354
+   }
+  },
+  {
+   "id": "challenge/push/06",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": -5.0
+    },
+    "kind": "flat",
+    "seed": 93000174,
+    "speed": 1.138229
+   }
+  },
+  {
+   "id": "challenge/push/07",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": -4.0
+    },
+    "kind": "flat",
+    "seed": 93000175,
+    "speed": 1.1478944
+   }
+  },
+  {
+   "id": "challenge/push/08",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": 4.0
+    },
+    "kind": "flat",
+    "seed": 93000176,
+    "speed": 1.1390472
+   }
+  },
+  {
+   "id": "challenge/payload/01",
+   "spec": {
+    "challenge": {
+     "payload_kg": 3.0
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000177,
+    "speed": 1.1867376,
+    "start": 2.17396
+   }
+  },
+  {
+   "id": "challenge/payload/02",
+   "spec": {
+    "challenge": {
+     "payload_kg": 4.0
+    },
+    "kind": "flat",
+    "seed": 93000178,
+    "speed": 1.1297542,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/payload/03",
+   "spec": {
+    "challenge": {
+     "payload_kg": 3.5
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000179,
+    "speed": 1.1667625,
+    "start": 2.43812
+   }
+  },
+  {
+   "id": "challenge/payload/04",
+   "spec": {
+    "challenge": {
+     "payload_kg": 2.5
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000180,
+    "speed": 1.1398136,
+    "start": 2.31963
+   }
+  },
+  {
+   "id": "challenge/payload/05",
+   "spec": {
+    "challenge": {
+     "payload_kg": 3.5
+    },
+    "kind": "flat",
+    "seed": 93000181,
+    "speed": 1.193151,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/payload/06",
+   "spec": {
+    "challenge": {
+     "payload_kg": 2.5
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000182,
+    "speed": 1.1555558,
+    "start": 2.41672
+   }
+  },
+  {
+   "id": "challenge/payload/07",
+   "spec": {
+    "challenge": {
+     "payload_kg": 2.5
+    },
+    "kind": "flat",
+    "seed": 93000183,
+    "speed": 1.1591372,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/payload/08",
+   "spec": {
+    "challenge": {
+     "payload_kg": 4.0
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000184,
+    "speed": 1.1345085,
+    "start": 2.27326
+   }
+  },
+  {
+   "id": "challenge/grip/01",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.2
+    },
+    "kind": "flat",
+    "seed": 93000185,
+    "speed": 1.1916161,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/grip/02",
+   "spec": {
+    "challenge": {
+     "ball_mu": 0.2
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000186,
+    "speed": 1.1187294,
+    "start": 2.44105
+   }
+  },
+  {
+   "id": "challenge/grip/03",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.35
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000187,
+    "speed": 1.1631874,
+    "start": 2.25102
+   }
+  },
+  {
+   "id": "challenge/grip/04",
+   "spec": {
+    "challenge": {
+     "ball_mu": 0.2
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000188,
+    "speed": 1.1959689,
+    "start": 2.4015
+   }
+  },
+  {
+   "id": "challenge/grip/05",
+   "spec": {
+    "challenge": {
+     "ball_mu": 0.35
+    },
+    "kind": "flat",
+    "seed": 93000189,
+    "speed": 1.1618619,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/grip/06",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.35
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000190,
+    "speed": 1.1812706,
+    "start": 2.20625
+   }
+  },
+  {
+   "id": "challenge/grip/07",
+   "spec": {
+    "challenge": {
+     "ball_mu": 0.35
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000191,
+    "speed": 1.1944288,
+    "start": 2.15079
+   }
+  },
+  {
+   "id": "challenge/grip/08",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.2
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000192,
+    "speed": 1.1933647,
+    "start": 2.2571
+   }
+  },
+  {
+   "id": "challenge/delay/01",
+   "spec": {
+    "drop": 0.1,
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000193,
+    "speed": 1.1200296,
+    "start": 2.33376
+   }
+  },
+  {
+   "id": "challenge/delay/02",
+   "spec": {
+    "kind": "flat",
+    "latency_ms": 15,
+    "seed": 93000194,
+    "speed": 1.1785464,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/delay/03",
+   "spec": {
+    "grade": 8,
+    "kind": "uphill",
+    "lag_ms": 4,
+    "seed": 93000195,
+    "speed": 1.1318834,
+    "start": 2.36678
+   }
+  },
+  {
+   "id": "challenge/delay/04",
+   "spec": {
+    "kind": "flat",
+    "lag_ms": 4,
+    "seed": 93000196,
+    "speed": 1.1504162,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "challenge/delay/05",
+   "spec": {
+    "kind": "rough",
+    "latency_ms": 15,
+    "mm": 10,
+    "seed": 93000197,
+    "speed": 1.1571097,
+    "start": 2.31115
+   }
+  },
+  {
+   "id": "challenge/delay/06",
+   "spec": {
+    "grade": 8,
+    "jitter_us": 4000,
+    "kind": "uphill",
+    "seed": 93000198,
+    "speed": 1.1463844,
+    "start": 2.43288
+   }
+  },
+  {
+   "id": "challenge/delay/07",
+   "spec": {
+    "grade": 8,
+    "kind": "uphill",
+    "latency_ms": 15,
+    "seed": 93000199,
+    "speed": 1.1746056,
+    "start": 2.15028
+   }
+  },
+  {
+   "id": "challenge/delay/08",
+   "spec": {
+    "kind": "rough",
+    "lag_ms": 4,
+    "mm": 10,
+    "seed": 93000200,
+    "speed": 1.1763242,
+    "start": 2.43952
+   }
+  },
+  {
+   "id": "challenge/combined/01",
+   "spec": {
+    "challenge": {
+     "payload_kg": 1.217,
+     "wheel_mu": 0.707
+    },
+    "drop": 0.06,
+    "height": 780,
+    "jitter_us": 1407,
+    "kind": "groove",
+    "lag_ms": 2,
+    "latency_ms": 11,
+    "length": 0.22,
+    "mm": 25,
+    "mode": "linear_density",
+    "seed": 93000201,
+    "side": "left",
+    "speed": 1.2477204,
+    "start": 2.40407
+   }
+  },
+  {
+   "id": "challenge/combined/02",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.603,
+     "wheel_mu": 0.803
+    },
+    "drop": 0.06,
+    "height": 670,
+    "jitter_us": 2767,
+    "kind": "pit",
+    "lag_ms": 2,
+    "latency_ms": 8,
+    "mm": 35,
+    "mode": "fixed_mass",
+    "seed": 93000202,
+    "side": "right",
+    "speed": 1.3839933,
+    "start": 2.56341
+   }
+  },
+  {
+   "id": "challenge/combined/03",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.329,
+     "wheel_mu": 0.702
+    },
+    "drop": 0.06,
+    "grade": 16,
+    "height": 780,
+    "jitter_us": 1698,
+    "kind": "downhill",
+    "lag_ms": 2,
+    "latency_ms": 12,
+    "mode": "fixed_mass",
+    "seed": 93000203,
+    "speed": 1.2384335,
+    "start": 2.25955
+   }
+  },
+  {
+   "id": "challenge/combined/04",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.738,
+     "wheel_mu": 0.625
+    },
+    "drop": 0.06,
+    "height": 930,
+    "jitter_us": 1605,
+    "kind": "groove",
+    "lag_ms": 2,
+    "latency_ms": 11,
+    "length": 0.22,
+    "mm": 25,
+    "mode": "linear_density",
+    "seed": 93000204,
+    "side": "right",
+    "speed": 1.7787186,
+    "start": 3.80188
+   }
+  },
+  {
+   "id": "challenge/combined/05",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.903,
+     "wheel_mu": 0.671
+    },
+    "drop": 0.06,
+    "grade": 16,
+    "height": 670,
+    "jitter_us": 945,
+    "kind": "uphill",
+    "lag_ms": 2,
+    "latency_ms": 6,
+    "mode": "linear_density",
+    "seed": 93000205,
+    "speed": 1.1166831,
+    "start": 2.35234
+   }
+  },
+  {
+   "id": "challenge/combined/06",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.517,
+     "wheel_mu": 0.664
+    },
+    "drop": 0.06,
+    "height": 1030,
+    "jitter_us": 2629,
+    "kind": "pit",
+    "lag_ms": 2,
+    "latency_ms": 6,
+    "mm": 35,
+    "mode": "fixed_mass",
+    "seed": 93000206,
+    "side": "left",
+    "speed": 1.736722,
+    "start": 3.67015
+   }
+  },
+  {
+   "id": "challenge/combined/07",
+   "spec": {
+    "challenge": {
+     "payload_kg": 0.632,
+     "wheel_mu": 0.686
+    },
+    "drop": 0.06,
+    "height": 930,
+    "jitter_us": 1788,
+    "kind": "step",
+    "lag_ms": 2,
+    "latency_ms": 9,
+    "mm": 18,
+    "mode": "fixed_mass",
+    "seed": 93000207,
+    "side": "left",
+    "speed": 1.0235818,
+    "start": 2.06765
+   }
+  },
+  {
+   "id": "challenge/combined/08",
+   "spec": {
+    "challenge": {
+     "payload_kg": 1.341,
+     "wheel_mu": 0.634
+    },
+    "drop": 0.06,
+    "height": 930,
+    "jitter_us": 1931,
+    "kind": "step",
+    "lag_ms": 2,
+    "latency_ms": 9,
+    "mm": 18,
+    "mode": "fixed_mass",
+    "seed": 93000208,
+    "side": "right",
+    "speed": 1.2982771,
+    "start": 2.84507
+   }
+  },
+  {
+   "id": "boundary/slope/01",
+   "spec": {
+    "grade": 25,
+    "kind": "downhill",
+    "length": 3.6,
+    "seed": 93000209,
+    "speed": 1.1776022,
+    "start": 2.52845
+   }
+  },
+  {
+   "id": "boundary/slope/02",
+   "spec": {
+    "grade": 25,
+    "kind": "uphill",
+    "length": 3.6,
+    "seed": 93000210,
+    "speed": 1.1189548,
+    "start": 2.07171
+   }
+  },
+  {
+   "id": "boundary/slope/03",
+   "spec": {
+    "grade": 25,
+    "kind": "downhill",
+    "length": 3.6,
+    "seed": 93000211,
+    "speed": 2.0708328,
+    "start": 4.26701
+   }
+  },
+  {
+   "id": "boundary/slope/04",
+   "spec": {
+    "grade": 25,
+    "kind": "uphill",
+    "length": 3.6,
+    "seed": 93000212,
+    "speed": 2.0237475,
+    "start": 3.70961
+   }
+  },
+  {
+   "id": "boundary/step/01",
+   "spec": {
+    "kind": "step",
+    "mm": 30,
+    "seed": 93000213,
+    "sharp": false,
+    "side": "both",
+    "speed": 1.1786492,
+    "start": 2.20041
+   }
+  },
+  {
+   "id": "boundary/step/02",
+   "spec": {
+    "kind": "step",
+    "mm": 30,
+    "seed": 93000214,
+    "sharp": false,
+    "side": "right",
+    "speed": 1.1507786,
+    "start": 2.33464
+   }
+  },
+  {
+   "id": "boundary/step/03",
+   "spec": {
+    "kind": "step",
+    "mm": 30,
+    "seed": 93000215,
+    "sharp": true,
+    "side": "left",
+    "speed": 1.1491608,
+    "start": 2.24152
+   }
+  },
+  {
+   "id": "boundary/step/04",
+   "spec": {
+    "kind": "step",
+    "mm": 30,
+    "seed": 93000216,
+    "sharp": false,
+    "side": "left",
+    "speed": 1.1634271,
+    "start": 2.39171
+   }
+  },
+  {
+   "id": "boundary/step/05",
+   "spec": {
+    "kind": "step",
+    "mm": 30,
+    "seed": 93000217,
+    "sharp": true,
+    "side": "both",
+    "speed": 1.138875,
+    "start": 2.22095
+   }
+  },
+  {
+   "id": "boundary/step/06",
+   "spec": {
+    "kind": "step",
+    "mm": 30,
+    "seed": 93000218,
+    "sharp": true,
+    "side": "right",
+    "speed": 1.1822123,
+    "start": 2.57991
+   }
+  },
+  {
+   "id": "boundary/groove/01",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 50,
+    "seed": 93000219,
+    "sharp": false,
+    "side": "right",
+    "speed": 1.194032,
+    "start": 2.23492
+   }
+  },
+  {
+   "id": "boundary/groove/02",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 50,
+    "seed": 93000220,
+    "sharp": false,
+    "side": "both",
+    "speed": 1.1526707,
+    "start": 2.35344
+   }
+  },
+  {
+   "id": "boundary/groove/03",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 50,
+    "seed": 93000221,
+    "sharp": false,
+    "side": "left",
+    "speed": 1.1271863,
+    "start": 2.23674
+   }
+  },
+  {
+   "id": "boundary/groove/04",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 50,
+    "seed": 93000222,
+    "sharp": true,
+    "side": "right",
+    "speed": 1.1672547,
+    "start": 2.47103
+   }
+  },
+  {
+   "id": "boundary/groove/05",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 50,
+    "seed": 93000223,
+    "sharp": true,
+    "side": "both",
+    "speed": 1.1819574,
+    "start": 2.49275
+   }
+  },
+  {
+   "id": "boundary/groove/06",
+   "spec": {
+    "kind": "groove",
+    "length": 0.22,
+    "mm": 50,
+    "seed": 93000224,
+    "sharp": true,
+    "side": "left",
+    "speed": 1.1497841,
+    "start": 2.37234
+   }
+  },
+  {
+   "id": "boundary/pit/01",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 50,
+    "seed": 93000225,
+    "side": "both",
+    "speed": 1.1964375,
+    "start": 2.29917
+   }
+  },
+  {
+   "id": "boundary/pit/02",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 50,
+    "seed": 93000226,
+    "side": "right",
+    "speed": 1.1940139,
+    "start": 2.62279
+   }
+  },
+  {
+   "id": "boundary/pit/03",
+   "spec": {
+    "kind": "pit",
+    "length": 0.4,
+    "mm": 50,
+    "seed": 93000227,
+    "side": "left",
+    "speed": 1.1833101,
+    "start": 2.39308
+   }
+  },
+  {
+   "id": "boundary/pit/04",
+   "spec": {
+    "kind": "pit",
+    "length": 0.24,
+    "mm": 50,
+    "seed": 93000228,
+    "side": "left",
+    "speed": 1.1332533,
+    "start": 2.16631
+   }
+  },
+  {
+   "id": "boundary/rough/01",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 30,
+    "seed": 93000229,
+    "speed": 1.6338773,
+    "start": 3.41578
+   }
+  },
+  {
+   "id": "boundary/rough/02",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 30,
+    "seed": 93000230,
+    "speed": 1.0122223,
+    "start": 1.93837
+   }
+  },
+  {
+   "id": "boundary/rough/03",
+   "spec": {
+    "kind": "rough",
+    "length": 6.0,
+    "mm": 30,
+    "seed": 93000231,
+    "speed": 1.1865171,
+    "start": 2.50293
+   }
+  },
+  {
+   "id": "boundary/rough/04",
+   "spec": {
+    "kind": "rough",
+    "length": 4.0,
+    "mm": 30,
+    "seed": 93000232,
+    "speed": 1.0046227,
+    "start": 1.83239
+   }
+  },
+  {
+   "id": "boundary/push/01",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": 6.0
+    },
+    "kind": "flat",
+    "seed": 93000233,
+    "speed": 1.1897836
+   }
+  },
+  {
+   "id": "boundary/push/02",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": -6.0
+    },
+    "kind": "flat",
+    "seed": 93000234,
+    "speed": 1.169303
+   }
+  },
+  {
+   "id": "boundary/push/03",
+   "spec": {
+    "challenge": {
+     "push_x_Ns": 6.0
+    },
+    "kind": "flat",
+    "seed": 93000235,
+    "speed": 1.1930914
+   }
+  },
+  {
+   "id": "boundary/push/04",
+   "spec": {
+    "challenge": {
+     "push_y_Ns": -6.0
+    },
+    "kind": "flat",
+    "seed": 93000236,
+    "speed": 1.1837882
+   }
+  },
+  {
+   "id": "boundary/grip/01",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.1
+    },
+    "kind": "flat",
+    "seed": 93000237,
+    "speed": 1.584312,
+    "yaw": 0.6
+   }
+  },
+  {
+   "id": "boundary/grip/02",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.1
+    },
+    "kind": "rough",
+    "mm": 10,
+    "seed": 93000238,
+    "speed": 1.6203418,
+    "start": 3.1708
+   }
+  },
+  {
+   "id": "boundary/grip/03",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.1
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000239,
+    "speed": 1.5630574,
+    "start": 2.86643
+   }
+  },
+  {
+   "id": "boundary/grip/04",
+   "spec": {
+    "challenge": {
+     "wheel_mu": 0.1
+    },
+    "grade": 8,
+    "kind": "uphill",
+    "seed": 93000240,
+    "speed": 0.9704939,
+    "start": 1.87664
+   }
+  }
+ ],
+ "seed": 93000000,
+ "tiers": {
+  "boundary": 32,
+  "challenge": 104,
+  "regular": 104
+ }
+}

@@ -17,8 +17,8 @@ FOLDER = REF / "rl-e6"
 BOUNDARY = dict(slope=4, step=6, groove=6, pit=4, rough=4, push=4, grip=4)
 
 
-def generate():
-    rng = random.Random(RNG_SEED)
+def generate(seed=RNG_SEED):
+    rng = random.Random(seed)
     groups = defaultdict(list)
     for c in public():
         tier, family, _ = c["id"].split("/")
@@ -56,7 +56,7 @@ def generate():
             speed = round(rng.uniform(lo, hi), 7)
             while speed == round(speed, 5):
                 speed = round(rng.uniform(lo, hi), 7)
-            s = dict(base, speed=speed, seed=RNG_SEED + 1 + len(plan))
+            s = dict(base, speed=speed, seed=seed + 1 + len(plan))
             if s["kind"] != "flat":
                 s["start"] = round(speed * rng.uniform(1.80, 2.20), 5)
             plan.append(dict(id=f"{tier}/{family}/{j:02}", spec=s))

@@ -5,6 +5,23 @@ from manual import bands, frozen, policies, commands, run, REF
 
 
 class Manual(unittest.TestCase):
+    def test_scan_outage(self):
+        c = frozen()[1]
+        a = policies()["dagger"]
+        cmd = np.zeros((100, 2))
+        _, x, _ = run(c, a, cmd=cmd, enhanced=True)
+        _, base, _ = run(c, a, cmd=cmd, enhanced=True, diagnose=True)
+        np.testing.assert_array_equal(x, base[:, :28])
+        for half in (True, False):
+            for mask in (1, 2, 3):
+                _, y, s = run(c, a, half, cmd, enhanced=True, diagnose=True, blank=[300, 500, mask])
+                self.assertTrue(y[300:345, 28:30].all())
+                self.assertTrue(y[550:, 28:30].all())
+                for j in range(2):
+                    valid = not mask & (1 << j)
+                    self.assertTrue((y[360:500, 28+j] == valid).all())
+                    self.assertTrue((s[72:100, 244+j] == valid).all())
+
     def test_spectrum(self):
         t = np.arange(5000) * 0.001
         for freq, channel in [(1, 1), (15, 2), (80, 3), (120, 4)]:

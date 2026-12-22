@@ -1,13 +1,14 @@
 """对齐原生驾驶、重新积分和采样器。只清除已验证且可由原始输入再生的逐帧文件。"""
 
-from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
 import numpy as np
-from e6 import check, digest, ROOT, REF, write
-from manual import run, measure
+from e6 import REF, ROOT, check, digest, write
+from manual import measure, run
 from v4 import load
 from v41_idle import HOME
 
@@ -18,7 +19,7 @@ def verify(job):
     ppo = controller.startswith("ppo")
     quiet = controller.endswith("quiet")
     path = HOME / ("ppo/ppo-16-0.npz" if ppo else "start/start-3.npz")
-    c = dict(id=case, arena=arena, seed=0, sport=not arena)
+    c = {"id": case, "arena": arena, "seed": 0, "sport": not arena}
     raw = np.loadtxt(source / "inputs.csv", delimiter=",", skiprows=1)
     check(not raw[:, 2].any() and (np.diff(raw[:, 0]) >= 0).all(), source)
     ix = np.searchsorted(raw[:, 0], np.arange(round(seconds * 100)) * 10000, side="right") - 1
