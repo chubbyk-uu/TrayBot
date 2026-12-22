@@ -1,0 +1,9 @@
+half	tier	policy	n	seed1	seed2	seed3	median	worst	max_early
+False	dev	D	48	44	44	44	44	44	0
+False	dev	D-quiet	48	44	44	44	44	44	0
+False	dev	P	48	44	44	44	44	44	0
+False	dev	P-quiet	48	44	44	44	44	44	0
+True	dev	D	48	44	44	44	44	44	0
+True	dev	D-quiet	48	44	44	44	44	44	0
+True	dev	P	48	44	44	44	44	44	0
+True	dev	P-quiet	48	44	44	44	44	44	0

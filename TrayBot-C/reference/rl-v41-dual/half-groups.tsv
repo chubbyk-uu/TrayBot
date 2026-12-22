@@ -1,0 +1,222 @@
+half	tier	family	arm	n	passed	early	reasons	early_mean_s	rescued	lost	quiet_wins	quiet_losses
+True	regular	all	mpc21	10	9	0			0	0	0	0
+True	regular	route	mpc21	9	9	0			0	0	0	0
+True	regular	all	D1	10	9	0			0	0	0	0
+True	regular	route	D1	9	9	0			0	0	0	0
+True	regular	all	D1-quiet	10	9	0			0	0	0	0
+True	regular	route	D1-quiet	9	9	0			0	0	0	0
+True	regular	all	D2	10	10	0			1	0	0	0
+True	regular	route	D2	9	9	0			0	0	0	0
+True	regular	all	D2-quiet	10	10	0			1	0	0	0
+True	regular	route	D2-quiet	9	9	0			0	0	0	0
+True	regular	all	D3	10	9	0			0	0	0	0
+True	regular	route	D3	9	9	0			0	0	0	0
+True	regular	all	D3-quiet	10	9	0			0	0	0	0
+True	regular	route	D3-quiet	9	9	0			0	0	0	0
+True	regular	all	P1	10	9	0			0	0	0	0
+True	regular	route	P1	9	9	0			0	0	0	0
+True	regular	all	P1-quiet	10	9	0			0	0	0	0
+True	regular	route	P1-quiet	9	9	0			0	0	0	0
+True	regular	all	P2	10	10	0			1	0	0	0
+True	regular	route	P2	9	9	0			0	0	0	0
+True	regular	all	P2-quiet	10	10	0			1	0	0	0
+True	regular	route	P2-quiet	9	9	0			0	0	0	0
+True	regular	all	P3	10	9	0			0	0	0	0
+True	regular	route	P3	9	9	0			0	0	0	0
+True	regular	all	P3-quiet	10	9	0			0	0	0	0
+True	regular	route	P3-quiet	9	9	0			0	0	0	0
+True	regular	push	mpc21	1	0	0			0	0	0	0
+True	regular	push	D1	1	0	0			0	0	0	0
+True	regular	push	D1-quiet	1	0	0			0	0	0	0
+True	regular	push	D2	1	1	0			1	0	0	0
+True	regular	push	D2-quiet	1	1	0			1	0	0	0
+True	regular	push	D3	1	0	0			0	0	0	0
+True	regular	push	D3-quiet	1	0	0			0	0	0	0
+True	regular	push	P1	1	0	0			0	0	0	0
+True	regular	push	P1-quiet	1	0	0			0	0	0	0
+True	regular	push	P2	1	1	0			1	0	0	0
+True	regular	push	P2-quiet	1	1	0			1	0	0	0
+True	regular	push	P3	1	0	0			0	0	0	0
+True	regular	push	P3-quiet	1	0	0			0	0	0	0
+True	challenge	all	mpc21	24	17	0			0	0	0	0
+True	challenge	slope	mpc21	1	0	0			0	0	0	0
+True	challenge	all	D1	24	15	1	tilt=1	6.5135	3	5	0	0
+True	challenge	slope	D1	1	0	0			0	0	0	0
+True	challenge	all	D1-quiet	24	17	1	tilt=1	6.553	3	3	3	1
+True	challenge	slope	D1-quiet	1	1	0			1	0	1	0
+True	challenge	all	D2	24	17	2	rim=2	8.318	5	5	0	0
+True	challenge	slope	D2	1	1	0			1	0	0	0
+True	challenge	all	D2-quiet	24	17	2	rim=2	8.2915	5	5	0	0
+True	challenge	slope	D2-quiet	1	1	0			1	0	0	0
+True	challenge	all	D3	24	14	3	fallen=1,rim=2	9.646833333333333	3	6	0	0
+True	challenge	slope	D3	1	0	0			0	0	0	0
+True	challenge	all	D3-quiet	24	15	2	rim=2	8.89225	3	5	3	2
+True	challenge	slope	D3-quiet	1	0	0			0	0	0	0
+True	challenge	all	P1	24	17	2	rim=1,tilt=1	7.813750000000001	3	3	0	0
+True	challenge	slope	P1	1	0	0			0	0	0	0
+True	challenge	all	P1-quiet	24	16	1	tilt=1	6.552	4	5	3	4
+True	challenge	slope	P1-quiet	1	1	0			1	0	1	0
+True	challenge	all	P2	24	19	2	fallen=1,rim=1	8.69925	6	4	0	0
+True	challenge	slope	P2	1	1	0			1	0	0	0
+True	challenge	all	P2-quiet	24	16	2	rim=2	8.232	6	7	1	4
+True	challenge	slope	P2-quiet	1	1	0			1	0	0	0
+True	challenge	all	P3	24	16	2	rim=2	10.202	4	5	0	0
+True	challenge	slope	P3	1	0	0			0	0	0	0
+True	challenge	all	P3-quiet	24	13	3	rim=3	10.0525	2	6	0	3
+True	challenge	slope	P3-quiet	1	0	0			0	0	0	0
+True	challenge	step	mpc21	2	2	0			0	0	0	0
+True	challenge	step	D1	2	1	1	tilt=1	6.5135	0	1	0	0
+True	challenge	step	D1-quiet	2	1	1	tilt=1	6.553	0	1	0	0
+True	challenge	step	D2	2	0	1	rim=1	7.178	0	2	0	0
+True	challenge	step	D2-quiet	2	0	1	rim=1	6.9375	0	2	0	0
+True	challenge	step	D3	2	0	1	fallen=1	7.737	0	2	0	0
+True	challenge	step	D3-quiet	2	1	1	rim=1	6.9005	0	1	1	0
+True	challenge	step	P1	2	1	1	tilt=1	6.6355	0	1	0	0
+True	challenge	step	P1-quiet	2	1	1	tilt=1	6.552	0	1	0	0
+True	challenge	step	P2	2	0	1	fallen=1	7.9035	0	2	0	0
+True	challenge	step	P2-quiet	2	0	1	rim=1	6.7615	0	2	0	0
+True	challenge	step	P3	2	0	1	rim=1	7.42	0	2	0	0
+True	challenge	step	P3-quiet	2	0	1	rim=1	6.8845	0	2	0	0
+True	challenge	groove	mpc21	2	2	0			0	0	0	0
+True	challenge	groove	D1	2	1	0			0	1	0	0
+True	challenge	groove	D1-quiet	2	1	0			0	1	0	0
+True	challenge	groove	D2	2	1	0			0	1	0	0
+True	challenge	groove	D2-quiet	2	1	0			0	1	0	0
+True	challenge	groove	D3	2	1	0			0	1	0	0
+True	challenge	groove	D3-quiet	2	0	0			0	2	0	1
+True	challenge	groove	P1	2	1	0			0	1	0	0
+True	challenge	groove	P1-quiet	2	1	0			0	1	0	0
+True	challenge	groove	P2	2	1	0			0	1	0	0
+True	challenge	groove	P2-quiet	2	0	0			0	2	0	1
+True	challenge	groove	P3	2	1	0			0	1	0	0
+True	challenge	groove	P3-quiet	2	1	0			0	1	0	0
+True	challenge	pit	mpc21	2	0	0			0	0	0	0
+True	challenge	pit	D1	2	2	0			2	0	0	0
+True	challenge	pit	D1-quiet	2	2	0			2	0	0	0
+True	challenge	pit	D2	2	2	0			2	0	0	0
+True	challenge	pit	D2-quiet	2	2	0			2	0	0	0
+True	challenge	pit	D3	2	2	0			2	0	0	0
+True	challenge	pit	D3-quiet	2	2	0			2	0	0	0
+True	challenge	pit	P1	2	2	0			2	0	0	0
+True	challenge	pit	P1-quiet	2	2	0			2	0	0	0
+True	challenge	pit	P2	2	2	0			2	0	0	0
+True	challenge	pit	P2-quiet	2	2	0			2	0	0	0
+True	challenge	pit	P3	2	2	0			2	0	0	0
+True	challenge	pit	P3-quiet	2	2	0			2	0	0	0
+True	challenge	rough	mpc21	2	1	0			0	0	0	0
+True	challenge	rough	D1	2	0	0			0	1	0	0
+True	challenge	rough	D1-quiet	2	0	0			0	1	0	0
+True	challenge	rough	D2	2	0	0			0	1	0	0
+True	challenge	rough	D2-quiet	2	0	0			0	1	0	0
+True	challenge	rough	D3	2	0	0			0	1	0	0
+True	challenge	rough	D3-quiet	2	0	0			0	1	0	0
+True	challenge	rough	P1	2	2	0			1	0	0	0
+True	challenge	rough	P1-quiet	2	0	0			0	1	0	2
+True	challenge	rough	P2	2	2	0			1	0	0	0
+True	challenge	rough	P2-quiet	2	0	0			0	1	0	2
+True	challenge	rough	P3	2	0	0			0	1	0	0
+True	challenge	rough	P3-quiet	2	0	0			0	1	0	0
+True	challenge	route	mpc21	8	7	0			0	0	0	0
+True	challenge	route	D1	8	7	0			0	0	0	0
+True	challenge	route	D1-quiet	8	7	0			0	0	0	0
+True	challenge	route	D2	8	7	0			0	0	0	0
+True	challenge	route	D2-quiet	8	7	0			0	0	0	0
+True	challenge	route	D3	8	7	0			0	0	0	0
+True	challenge	route	D3-quiet	8	8	0			1	0	1	0
+True	challenge	route	P1	8	7	0			0	0	0	0
+True	challenge	route	P1-quiet	8	6	0			0	1	0	1
+True	challenge	route	P2	8	8	0			1	0	0	0
+True	challenge	route	P2-quiet	8	8	0			1	0	0	0
+True	challenge	route	P3	8	8	0			1	0	0	0
+True	challenge	route	P3-quiet	8	7	0			0	0	0	1
+True	challenge	payload	mpc21	4	4	0			0	0	0	0
+True	challenge	payload	D1	4	2	0			0	2	0	0
+True	challenge	payload	D1-quiet	4	4	0			0	0	2	0
+True	challenge	payload	D2	4	3	1	rim=1	9.458	0	1	0	0
+True	challenge	payload	D2-quiet	4	3	1	rim=1	9.6455	0	1	0	0
+True	challenge	payload	D3	4	2	2	rim=2	10.60175	0	2	0	0
+True	challenge	payload	D3-quiet	4	3	1	rim=1	10.884	0	1	1	0
+True	challenge	payload	P1	4	3	1	rim=1	8.992	0	1	0	0
+True	challenge	payload	P1-quiet	4	3	0			0	1	1	1
+True	challenge	payload	P2	4	3	1	rim=1	9.495	0	1	0	0
+True	challenge	payload	P2-quiet	4	2	1	rim=1	9.7025	0	2	0	1
+True	challenge	payload	P3	4	3	1	rim=1	12.984	0	1	0	0
+True	challenge	payload	P3-quiet	4	2	2	rim=2	11.6365	0	2	0	1
+True	challenge	combined	mpc21	3	1	0			0	0	0	0
+True	challenge	combined	D1	3	2	0			1	0	0	0
+True	challenge	combined	D1-quiet	3	1	0			0	0	0	1
+True	challenge	combined	D2	3	3	0			2	0	0	0
+True	challenge	combined	D2-quiet	3	3	0			2	0	0	0
+True	challenge	combined	D3	3	2	0			1	0	0	0
+True	challenge	combined	D3-quiet	3	1	0			0	0	0	1
+True	challenge	combined	P1	3	1	0			0	0	0	0
+True	challenge	combined	P1-quiet	3	2	0			1	0	1	0
+True	challenge	combined	P2	3	2	0			1	0	0	0
+True	challenge	combined	P2-quiet	3	3	0			2	0	1	0
+True	challenge	combined	P3	3	2	0			1	0	0	0
+True	challenge	combined	P3-quiet	3	1	0			0	0	0	1
+True	boundary	all	mpc21	10	9	0			0	0	0	0
+True	boundary	slope	mpc21	1	1	0			0	0	0	0
+True	boundary	all	D1	10	2	2	tilt=2	7.72275	0	7	0	0
+True	boundary	slope	D1	1	1	0			0	0	0	0
+True	boundary	all	D1-quiet	10	4	1	tilt=1	7.3565	0	5	2	0
+True	boundary	slope	D1-quiet	1	1	0			0	0	0	0
+True	boundary	all	D2	10	3	1	rim=1	13.875	0	6	0	0
+True	boundary	slope	D2	1	0	0			0	1	0	0
+True	boundary	all	D2-quiet	10	3	1	tilt=1	12.1505	0	6	0	0
+True	boundary	slope	D2-quiet	1	0	0			0	1	0	0
+True	boundary	all	D3	10	5	0			0	4	0	0
+True	boundary	slope	D3	1	1	0			0	0	0	0
+True	boundary	all	D3-quiet	10	4	1	tilt=1	7.2915	1	6	1	2
+True	boundary	slope	D3-quiet	1	1	0			0	0	0	0
+True	boundary	all	P1	10	4	1	tilt=1	6.2325	0	5	0	0
+True	boundary	slope	P1	1	1	0			0	0	0	0
+True	boundary	all	P1-quiet	10	3	2	tilt=2	7.384	0	6	0	1
+True	boundary	slope	P1-quiet	1	1	0			0	0	0	0
+True	boundary	all	P2	10	2	2	rim=1,tilt=1	10.58375	0	7	0	0
+True	boundary	slope	P2	1	0	0			0	1	0	0
+True	boundary	all	P2-quiet	10	2	1	tilt=1	10.679	0	7	0	0
+True	boundary	slope	P2-quiet	1	0	0			0	1	0	0
+True	boundary	all	P3	10	1	1	tilt=1	4.4265	0	8	0	0
+True	boundary	slope	P3	1	0	0			0	1	0	0
+True	boundary	all	P3-quiet	10	4	2	tilt=2	8.778	1	6	3	0
+True	boundary	slope	P3-quiet	1	1	0			0	0	1	0
+True	boundary	step	mpc21	5	5	0			0	0	0	0
+True	boundary	step	D1	5	1	0			0	4	0	0
+True	boundary	step	D1-quiet	5	1	0			0	4	0	0
+True	boundary	step	D2	5	1	0			0	4	0	0
+True	boundary	step	D2-quiet	5	1	0			0	4	0	0
+True	boundary	step	D3	5	1	0			0	4	0	0
+True	boundary	step	D3-quiet	5	1	0			0	4	0	0
+True	boundary	step	P1	5	1	0			0	4	0	0
+True	boundary	step	P1-quiet	5	1	0			0	4	0	0
+True	boundary	step	P2	5	1	0			0	4	0	0
+True	boundary	step	P2-quiet	5	1	0			0	4	0	0
+True	boundary	step	P3	5	1	0			0	4	0	0
+True	boundary	step	P3-quiet	5	1	0			0	4	0	0
+True	boundary	rough	mpc21	2	1	0			0	0	0	0
+True	boundary	rough	D1	2	0	0			0	1	0	0
+True	boundary	rough	D1-quiet	2	1	0			0	0	1	0
+True	boundary	rough	D2	2	1	0			0	0	0	0
+True	boundary	rough	D2-quiet	2	1	0			0	0	0	0
+True	boundary	rough	D3	2	1	0			0	0	0	0
+True	boundary	rough	D3-quiet	2	1	0			1	1	1	1
+True	boundary	rough	P1	2	1	0			0	0	0	0
+True	boundary	rough	P1-quiet	2	1	0			0	0	0	0
+True	boundary	rough	P2	2	1	0			0	0	0	0
+True	boundary	rough	P2-quiet	2	1	0			0	0	0	0
+True	boundary	rough	P3	2	0	0			0	1	0	0
+True	boundary	rough	P3-quiet	2	2	0			1	0	2	0
+True	boundary	grip	mpc21	2	2	0			0	0	0	0
+True	boundary	grip	D1	2	0	2	tilt=2	7.72275	0	2	0	0
+True	boundary	grip	D1-quiet	2	1	1	tilt=1	7.3565	0	1	1	0
+True	boundary	grip	D2	2	1	1	rim=1	13.875	0	1	0	0
+True	boundary	grip	D2-quiet	2	1	1	tilt=1	12.1505	0	1	0	0
+True	boundary	grip	D3	2	2	0			0	0	0	0
+True	boundary	grip	D3-quiet	2	1	1	tilt=1	7.2915	0	1	0	1
+True	boundary	grip	P1	2	1	1	tilt=1	6.2325	0	1	0	0
+True	boundary	grip	P1-quiet	2	0	2	tilt=2	7.384	0	2	0	1
+True	boundary	grip	P2	2	0	2	rim=1,tilt=1	10.58375	0	2	0	0
+True	boundary	grip	P2-quiet	2	0	1	tilt=1	10.679	0	2	0	0
+True	boundary	grip	P3	2	0	1	tilt=1	4.4265	0	2	0	0
+True	boundary	grip	P3-quiet	2	0	2	tilt=2	8.778	0	2	0	0

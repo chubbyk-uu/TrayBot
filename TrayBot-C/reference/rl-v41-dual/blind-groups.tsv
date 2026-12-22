@@ -1,0 +1,469 @@
+half	tier	family	arm	n	passed	early	reasons	early_mean_s	rescued	lost	quiet_wins	quiet_losses
+False	regular	all	mpc21	104	101	0			0	0	0	0
+False	regular	motion	mpc21	8	8	0			0	0	0	0
+False	regular	all	D1	104	102	0			1	0	0	0
+False	regular	motion	D1	8	8	0			0	0	0	0
+False	regular	all	D1-quiet	104	102	0			1	0	0	0
+False	regular	motion	D1-quiet	8	8	0			0	0	0	0
+False	regular	all	D2	104	102	0			1	0	0	0
+False	regular	motion	D2	8	8	0			0	0	0	0
+False	regular	all	D2-quiet	104	102	0			1	0	0	0
+False	regular	motion	D2-quiet	8	8	0			0	0	0	0
+False	regular	all	D3	104	102	0			1	0	0	0
+False	regular	motion	D3	8	8	0			0	0	0	0
+False	regular	all	D3-quiet	104	102	0			1	0	0	0
+False	regular	motion	D3-quiet	8	8	0			0	0	0	0
+False	regular	all	P1	104	102	0			1	0	0	0
+False	regular	motion	P1	8	8	0			0	0	0	0
+False	regular	all	P1-quiet	104	102	0			1	0	0	0
+False	regular	motion	P1-quiet	8	8	0			0	0	0	0
+False	regular	all	P2	104	103	0			2	0	0	0
+False	regular	motion	P2	8	8	0			0	0	0	0
+False	regular	all	P2-quiet	104	102	0			1	0	0	1
+False	regular	motion	P2-quiet	8	8	0			0	0	0	0
+False	regular	all	P3	104	102	0			1	0	0	0
+False	regular	motion	P3	8	8	0			0	0	0	0
+False	regular	all	P3-quiet	104	102	0			1	0	0	0
+False	regular	motion	P3-quiet	8	8	0			0	0	0	0
+False	regular	slope	mpc21	8	8	0			0	0	0	0
+False	regular	slope	D1	8	8	0			0	0	0	0
+False	regular	slope	D1-quiet	8	8	0			0	0	0	0
+False	regular	slope	D2	8	8	0			0	0	0	0
+False	regular	slope	D2-quiet	8	8	0			0	0	0	0
+False	regular	slope	D3	8	8	0			0	0	0	0
+False	regular	slope	D3-quiet	8	8	0			0	0	0	0
+False	regular	slope	P1	8	8	0			0	0	0	0
+False	regular	slope	P1-quiet	8	8	0			0	0	0	0
+False	regular	slope	P2	8	8	0			0	0	0	0
+False	regular	slope	P2-quiet	8	8	0			0	0	0	0
+False	regular	slope	P3	8	8	0			0	0	0	0
+False	regular	slope	P3-quiet	8	8	0			0	0	0	0
+False	regular	wave	mpc21	8	7	0			0	0	0	0
+False	regular	wave	D1	8	8	0			1	0	0	0
+False	regular	wave	D1-quiet	8	8	0			1	0	0	0
+False	regular	wave	D2	8	8	0			1	0	0	0
+False	regular	wave	D2-quiet	8	8	0			1	0	0	0
+False	regular	wave	D3	8	8	0			1	0	0	0
+False	regular	wave	D3-quiet	8	8	0			1	0	0	0
+False	regular	wave	P1	8	8	0			1	0	0	0
+False	regular	wave	P1-quiet	8	8	0			1	0	0	0
+False	regular	wave	P2	8	8	0			1	0	0	0
+False	regular	wave	P2-quiet	8	8	0			1	0	0	0
+False	regular	wave	P3	8	8	0			1	0	0	0
+False	regular	wave	P3-quiet	8	8	0			1	0	0	0
+False	regular	step	mpc21	8	8	0			0	0	0	0
+False	regular	step	D1	8	8	0			0	0	0	0
+False	regular	step	D1-quiet	8	8	0			0	0	0	0
+False	regular	step	D2	8	8	0			0	0	0	0
+False	regular	step	D2-quiet	8	8	0			0	0	0	0
+False	regular	step	D3	8	8	0			0	0	0	0
+False	regular	step	D3-quiet	8	8	0			0	0	0	0
+False	regular	step	P1	8	8	0			0	0	0	0
+False	regular	step	P1-quiet	8	8	0			0	0	0	0
+False	regular	step	P2	8	8	0			0	0	0	0
+False	regular	step	P2-quiet	8	8	0			0	0	0	0
+False	regular	step	P3	8	8	0			0	0	0	0
+False	regular	step	P3-quiet	8	8	0			0	0	0	0
+False	regular	groove	mpc21	8	8	0			0	0	0	0
+False	regular	groove	D1	8	8	0			0	0	0	0
+False	regular	groove	D1-quiet	8	8	0			0	0	0	0
+False	regular	groove	D2	8	8	0			0	0	0	0
+False	regular	groove	D2-quiet	8	8	0			0	0	0	0
+False	regular	groove	D3	8	8	0			0	0	0	0
+False	regular	groove	D3-quiet	8	8	0			0	0	0	0
+False	regular	groove	P1	8	8	0			0	0	0	0
+False	regular	groove	P1-quiet	8	8	0			0	0	0	0
+False	regular	groove	P2	8	8	0			0	0	0	0
+False	regular	groove	P2-quiet	8	8	0			0	0	0	0
+False	regular	groove	P3	8	8	0			0	0	0	0
+False	regular	groove	P3-quiet	8	8	0			0	0	0	0
+False	regular	pit	mpc21	8	8	0			0	0	0	0
+False	regular	pit	D1	8	8	0			0	0	0	0
+False	regular	pit	D1-quiet	8	8	0			0	0	0	0
+False	regular	pit	D2	8	8	0			0	0	0	0
+False	regular	pit	D2-quiet	8	8	0			0	0	0	0
+False	regular	pit	D3	8	8	0			0	0	0	0
+False	regular	pit	D3-quiet	8	8	0			0	0	0	0
+False	regular	pit	P1	8	8	0			0	0	0	0
+False	regular	pit	P1-quiet	8	8	0			0	0	0	0
+False	regular	pit	P2	8	8	0			0	0	0	0
+False	regular	pit	P2-quiet	8	8	0			0	0	0	0
+False	regular	pit	P3	8	8	0			0	0	0	0
+False	regular	pit	P3-quiet	8	8	0			0	0	0	0
+False	regular	rough	mpc21	8	8	0			0	0	0	0
+False	regular	rough	D1	8	8	0			0	0	0	0
+False	regular	rough	D1-quiet	8	8	0			0	0	0	0
+False	regular	rough	D2	8	8	0			0	0	0	0
+False	regular	rough	D2-quiet	8	8	0			0	0	0	0
+False	regular	rough	D3	8	8	0			0	0	0	0
+False	regular	rough	D3-quiet	8	8	0			0	0	0	0
+False	regular	rough	P1	8	8	0			0	0	0	0
+False	regular	rough	P1-quiet	8	8	0			0	0	0	0
+False	regular	rough	P2	8	8	0			0	0	0	0
+False	regular	rough	P2-quiet	8	8	0			0	0	0	0
+False	regular	rough	P3	8	8	0			0	0	0	0
+False	regular	rough	P3-quiet	8	8	0			0	0	0	0
+False	regular	route	mpc21	8	8	0			0	0	0	0
+False	regular	route	D1	8	8	0			0	0	0	0
+False	regular	route	D1-quiet	8	8	0			0	0	0	0
+False	regular	route	D2	8	8	0			0	0	0	0
+False	regular	route	D2-quiet	8	8	0			0	0	0	0
+False	regular	route	D3	8	8	0			0	0	0	0
+False	regular	route	D3-quiet	8	8	0			0	0	0	0
+False	regular	route	P1	8	8	0			0	0	0	0
+False	regular	route	P1-quiet	8	8	0			0	0	0	0
+False	regular	route	P2	8	8	0			0	0	0	0
+False	regular	route	P2-quiet	8	8	0			0	0	0	0
+False	regular	route	P3	8	8	0			0	0	0	0
+False	regular	route	P3-quiet	8	8	0			0	0	0	0
+False	regular	push	mpc21	8	6	0			0	0	0	0
+False	regular	push	D1	8	6	0			0	0	0	0
+False	regular	push	D1-quiet	8	6	0			0	0	0	0
+False	regular	push	D2	8	6	0			0	0	0	0
+False	regular	push	D2-quiet	8	6	0			0	0	0	0
+False	regular	push	D3	8	6	0			0	0	0	0
+False	regular	push	D3-quiet	8	6	0			0	0	0	0
+False	regular	push	P1	8	6	0			0	0	0	0
+False	regular	push	P1-quiet	8	6	0			0	0	0	0
+False	regular	push	P2	8	7	0			1	0	0	0
+False	regular	push	P2-quiet	8	6	0			0	0	0	1
+False	regular	push	P3	8	6	0			0	0	0	0
+False	regular	push	P3-quiet	8	6	0			0	0	0	0
+False	regular	payload	mpc21	8	8	0			0	0	0	0
+False	regular	payload	D1	8	8	0			0	0	0	0
+False	regular	payload	D1-quiet	8	8	0			0	0	0	0
+False	regular	payload	D2	8	8	0			0	0	0	0
+False	regular	payload	D2-quiet	8	8	0			0	0	0	0
+False	regular	payload	D3	8	8	0			0	0	0	0
+False	regular	payload	D3-quiet	8	8	0			0	0	0	0
+False	regular	payload	P1	8	8	0			0	0	0	0
+False	regular	payload	P1-quiet	8	8	0			0	0	0	0
+False	regular	payload	P2	8	8	0			0	0	0	0
+False	regular	payload	P2-quiet	8	8	0			0	0	0	0
+False	regular	payload	P3	8	8	0			0	0	0	0
+False	regular	payload	P3-quiet	8	8	0			0	0	0	0
+False	regular	grip	mpc21	8	8	0			0	0	0	0
+False	regular	grip	D1	8	8	0			0	0	0	0
+False	regular	grip	D1-quiet	8	8	0			0	0	0	0
+False	regular	grip	D2	8	8	0			0	0	0	0
+False	regular	grip	D2-quiet	8	8	0			0	0	0	0
+False	regular	grip	D3	8	8	0			0	0	0	0
+False	regular	grip	D3-quiet	8	8	0			0	0	0	0
+False	regular	grip	P1	8	8	0			0	0	0	0
+False	regular	grip	P1-quiet	8	8	0			0	0	0	0
+False	regular	grip	P2	8	8	0			0	0	0	0
+False	regular	grip	P2-quiet	8	8	0			0	0	0	0
+False	regular	grip	P3	8	8	0			0	0	0	0
+False	regular	grip	P3-quiet	8	8	0			0	0	0	0
+False	regular	delay	mpc21	8	8	0			0	0	0	0
+False	regular	delay	D1	8	8	0			0	0	0	0
+False	regular	delay	D1-quiet	8	8	0			0	0	0	0
+False	regular	delay	D2	8	8	0			0	0	0	0
+False	regular	delay	D2-quiet	8	8	0			0	0	0	0
+False	regular	delay	D3	8	8	0			0	0	0	0
+False	regular	delay	D3-quiet	8	8	0			0	0	0	0
+False	regular	delay	P1	8	8	0			0	0	0	0
+False	regular	delay	P1-quiet	8	8	0			0	0	0	0
+False	regular	delay	P2	8	8	0			0	0	0	0
+False	regular	delay	P2-quiet	8	8	0			0	0	0	0
+False	regular	delay	P3	8	8	0			0	0	0	0
+False	regular	delay	P3-quiet	8	8	0			0	0	0	0
+False	regular	combined	mpc21	8	8	0			0	0	0	0
+False	regular	combined	D1	8	8	0			0	0	0	0
+False	regular	combined	D1-quiet	8	8	0			0	0	0	0
+False	regular	combined	D2	8	8	0			0	0	0	0
+False	regular	combined	D2-quiet	8	8	0			0	0	0	0
+False	regular	combined	D3	8	8	0			0	0	0	0
+False	regular	combined	D3-quiet	8	8	0			0	0	0	0
+False	regular	combined	P1	8	8	0			0	0	0	0
+False	regular	combined	P1-quiet	8	8	0			0	0	0	0
+False	regular	combined	P2	8	8	0			0	0	0	0
+False	regular	combined	P2-quiet	8	8	0			0	0	0	0
+False	regular	combined	P3	8	8	0			0	0	0	0
+False	regular	combined	P3-quiet	8	8	0			0	0	0	0
+False	challenge	all	mpc21	104	91	0			0	0	0	0
+False	challenge	motion	mpc21	8	8	0			0	0	0	0
+False	challenge	all	D1	104	89	1	fallen=1	8.536	1	3	0	0
+False	challenge	motion	D1	8	8	0			0	0	0	0
+False	challenge	all	D1-quiet	104	88	2	fallen=1,rim=1	8.068999999999999	0	3	1	2
+False	challenge	motion	D1-quiet	8	8	0			0	0	0	0
+False	challenge	all	D2	104	84	1	rim=1	9.501	0	7	0	0
+False	challenge	motion	D2	8	8	0			0	0	0	0
+False	challenge	all	D2-quiet	104	86	1	rim=1	10.259	0	5	2	0
+False	challenge	motion	D2-quiet	8	8	0			0	0	0	0
+False	challenge	all	D3	104	88	0			1	4	0	0
+False	challenge	motion	D3	8	8	0			0	0	0	0
+False	challenge	all	D3-quiet	104	88	0			1	4	0	0
+False	challenge	motion	D3-quiet	8	8	0			0	0	0	0
+False	challenge	all	P1	104	86	1	fallen=1	8.57	0	5	0	0
+False	challenge	motion	P1	8	8	0			0	0	0	0
+False	challenge	all	P1-quiet	104	88	2	rim=2	7.35	0	3	2	0
+False	challenge	motion	P1-quiet	8	8	0			0	0	0	0
+False	challenge	all	P2	104	84	1	rim=1	10.137	0	7	0	0
+False	challenge	motion	P2	8	8	0			0	0	0	0
+False	challenge	all	P2-quiet	104	84	2	rim=2	9.761500000000002	0	7	1	1
+False	challenge	motion	P2-quiet	8	8	0			0	0	0	0
+False	challenge	all	P3	104	85	1	rim=1	10.822	1	7	0	0
+False	challenge	motion	P3	8	8	0			0	0	0	0
+False	challenge	all	P3-quiet	104	87	0			1	5	2	0
+False	challenge	motion	P3-quiet	8	8	0			0	0	0	0
+False	challenge	slope	mpc21	8	7	0			0	0	0	0
+False	challenge	slope	D1	8	7	0			0	0	0	0
+False	challenge	slope	D1-quiet	8	7	0			0	0	0	0
+False	challenge	slope	D2	8	7	0			0	0	0	0
+False	challenge	slope	D2-quiet	8	7	0			0	0	0	0
+False	challenge	slope	D3	8	7	0			0	0	0	0
+False	challenge	slope	D3-quiet	8	7	0			0	0	0	0
+False	challenge	slope	P1	8	7	0			0	0	0	0
+False	challenge	slope	P1-quiet	8	7	0			0	0	0	0
+False	challenge	slope	P2	8	7	0			0	0	0	0
+False	challenge	slope	P2-quiet	8	7	0			0	0	0	0
+False	challenge	slope	P3	8	6	0			0	1	0	0
+False	challenge	slope	P3-quiet	8	7	0			0	0	1	0
+False	challenge	wave	mpc21	8	7	0			0	0	0	0
+False	challenge	wave	D1	8	7	0			0	0	0	0
+False	challenge	wave	D1-quiet	8	7	0			0	0	0	0
+False	challenge	wave	D2	8	7	0			0	0	0	0
+False	challenge	wave	D2-quiet	8	7	0			0	0	0	0
+False	challenge	wave	D3	8	7	0			0	0	0	0
+False	challenge	wave	D3-quiet	8	7	0			0	0	0	0
+False	challenge	wave	P1	8	7	0			0	0	0	0
+False	challenge	wave	P1-quiet	8	7	0			0	0	0	0
+False	challenge	wave	P2	8	7	0			0	0	0	0
+False	challenge	wave	P2-quiet	8	7	0			0	0	0	0
+False	challenge	wave	P3	8	7	0			0	0	0	0
+False	challenge	wave	P3-quiet	8	7	0			0	0	0	0
+False	challenge	step	mpc21	8	7	0			0	0	0	0
+False	challenge	step	D1	8	6	1	fallen=1	8.536	0	1	0	0
+False	challenge	step	D1-quiet	8	6	2	fallen=1,rim=1	8.068999999999999	0	1	0	0
+False	challenge	step	D2	8	3	0			0	4	0	0
+False	challenge	step	D2-quiet	8	4	0			0	3	1	0
+False	challenge	step	D3	8	4	0			0	3	0	0
+False	challenge	step	D3-quiet	8	4	0			0	3	0	0
+False	challenge	step	P1	8	5	1	fallen=1	8.57	0	2	0	0
+False	challenge	step	P1-quiet	8	6	2	rim=2	7.35	0	1	1	0
+False	challenge	step	P2	8	3	0			0	4	0	0
+False	challenge	step	P2-quiet	8	3	0			0	4	0	0
+False	challenge	step	P3	8	3	0			0	4	0	0
+False	challenge	step	P3-quiet	8	3	0			0	4	0	0
+False	challenge	groove	mpc21	8	7	0			0	0	0	0
+False	challenge	groove	D1	8	7	0			0	0	0	0
+False	challenge	groove	D1-quiet	8	7	0			0	0	0	0
+False	challenge	groove	D2	8	7	0			0	0	0	0
+False	challenge	groove	D2-quiet	8	7	0			0	0	0	0
+False	challenge	groove	D3	8	7	0			0	0	0	0
+False	challenge	groove	D3-quiet	8	7	0			0	0	0	0
+False	challenge	groove	P1	8	7	0			0	0	0	0
+False	challenge	groove	P1-quiet	8	7	0			0	0	0	0
+False	challenge	groove	P2	8	7	0			0	0	0	0
+False	challenge	groove	P2-quiet	8	7	0			0	0	0	0
+False	challenge	groove	P3	8	7	0			0	0	0	0
+False	challenge	groove	P3-quiet	8	7	0			0	0	0	0
+False	challenge	pit	mpc21	8	7	0			0	0	0	0
+False	challenge	pit	D1	8	7	0			0	0	0	0
+False	challenge	pit	D1-quiet	8	7	0			0	0	0	0
+False	challenge	pit	D2	8	7	0			0	0	0	0
+False	challenge	pit	D2-quiet	8	7	0			0	0	0	0
+False	challenge	pit	D3	8	7	0			0	0	0	0
+False	challenge	pit	D3-quiet	8	7	0			0	0	0	0
+False	challenge	pit	P1	8	7	0			0	0	0	0
+False	challenge	pit	P1-quiet	8	7	0			0	0	0	0
+False	challenge	pit	P2	8	7	0			0	0	0	0
+False	challenge	pit	P2-quiet	8	7	0			0	0	0	0
+False	challenge	pit	P3	8	7	0			0	0	0	0
+False	challenge	pit	P3-quiet	8	7	0			0	0	0	0
+False	challenge	rough	mpc21	8	7	0			0	0	0	0
+False	challenge	rough	D1	8	6	0			0	1	0	0
+False	challenge	rough	D1-quiet	8	6	0			0	1	0	0
+False	challenge	rough	D2	8	6	0			0	1	0	0
+False	challenge	rough	D2-quiet	8	6	0			0	1	0	0
+False	challenge	rough	D3	8	6	0			0	1	0	0
+False	challenge	rough	D3-quiet	8	6	0			0	1	0	0
+False	challenge	rough	P1	8	6	0			0	1	0	0
+False	challenge	rough	P1-quiet	8	6	0			0	1	0	0
+False	challenge	rough	P2	8	6	0			0	1	0	0
+False	challenge	rough	P2-quiet	8	6	0			0	1	0	0
+False	challenge	rough	P3	8	6	0			0	1	0	0
+False	challenge	rough	P3-quiet	8	6	0			0	1	0	0
+False	challenge	route	mpc21	8	6	0			0	0	0	0
+False	challenge	route	D1	8	6	0			0	0	0	0
+False	challenge	route	D1-quiet	8	5	0			0	1	0	1
+False	challenge	route	D2	8	6	0			0	0	0	0
+False	challenge	route	D2-quiet	8	6	0			0	0	0	0
+False	challenge	route	D3	8	6	0			0	0	0	0
+False	challenge	route	D3-quiet	8	6	0			0	0	0	0
+False	challenge	route	P1	8	5	0			0	1	0	0
+False	challenge	route	P1-quiet	8	5	0			0	1	0	0
+False	challenge	route	P2	8	5	0			0	1	0	0
+False	challenge	route	P2-quiet	8	6	0			0	0	1	0
+False	challenge	route	P3	8	6	0			0	0	0	0
+False	challenge	route	P3-quiet	8	6	0			0	0	0	0
+False	challenge	push	mpc21	8	4	0			0	0	0	0
+False	challenge	push	D1	8	4	0			0	0	0	0
+False	challenge	push	D1-quiet	8	4	0			0	0	0	0
+False	challenge	push	D2	8	4	0			0	0	0	0
+False	challenge	push	D2-quiet	8	4	0			0	0	0	0
+False	challenge	push	D3	8	4	0			0	0	0	0
+False	challenge	push	D3-quiet	8	4	0			0	0	0	0
+False	challenge	push	P1	8	4	0			0	0	0	0
+False	challenge	push	P1-quiet	8	4	0			0	0	0	0
+False	challenge	push	P2	8	4	0			0	0	0	0
+False	challenge	push	P2-quiet	8	4	0			0	0	0	0
+False	challenge	push	P3	8	4	0			0	0	0	0
+False	challenge	push	P3-quiet	8	4	0			0	0	0	0
+False	challenge	payload	mpc21	8	8	0			0	0	0	0
+False	challenge	payload	D1	8	8	0			0	0	0	0
+False	challenge	payload	D1-quiet	8	8	0			0	0	0	0
+False	challenge	payload	D2	8	6	1	rim=1	9.501	0	2	0	0
+False	challenge	payload	D2-quiet	8	7	1	rim=1	10.259	0	1	1	0
+False	challenge	payload	D3	8	8	0			0	0	0	0
+False	challenge	payload	D3-quiet	8	8	0			0	0	0	0
+False	challenge	payload	P1	8	8	0			0	0	0	0
+False	challenge	payload	P1-quiet	8	8	0			0	0	0	0
+False	challenge	payload	P2	8	7	1	rim=1	10.137	0	1	0	0
+False	challenge	payload	P2-quiet	8	6	2	rim=2	9.761500000000002	0	2	0	1
+False	challenge	payload	P3	8	7	1	rim=1	10.822	0	1	0	0
+False	challenge	payload	P3-quiet	8	8	0			0	0	1	0
+False	challenge	grip	mpc21	8	8	0			0	0	0	0
+False	challenge	grip	D1	8	8	0			0	0	0	0
+False	challenge	grip	D1-quiet	8	8	0			0	0	0	0
+False	challenge	grip	D2	8	8	0			0	0	0	0
+False	challenge	grip	D2-quiet	8	8	0			0	0	0	0
+False	challenge	grip	D3	8	8	0			0	0	0	0
+False	challenge	grip	D3-quiet	8	8	0			0	0	0	0
+False	challenge	grip	P1	8	8	0			0	0	0	0
+False	challenge	grip	P1-quiet	8	8	0			0	0	0	0
+False	challenge	grip	P2	8	8	0			0	0	0	0
+False	challenge	grip	P2-quiet	8	8	0			0	0	0	0
+False	challenge	grip	P3	8	8	0			0	0	0	0
+False	challenge	grip	P3-quiet	8	8	0			0	0	0	0
+False	challenge	delay	mpc21	8	8	0			0	0	0	0
+False	challenge	delay	D1	8	8	0			0	0	0	0
+False	challenge	delay	D1-quiet	8	8	0			0	0	0	0
+False	challenge	delay	D2	8	8	0			0	0	0	0
+False	challenge	delay	D2-quiet	8	8	0			0	0	0	0
+False	challenge	delay	D3	8	8	0			0	0	0	0
+False	challenge	delay	D3-quiet	8	8	0			0	0	0	0
+False	challenge	delay	P1	8	8	0			0	0	0	0
+False	challenge	delay	P1-quiet	8	8	0			0	0	0	0
+False	challenge	delay	P2	8	8	0			0	0	0	0
+False	challenge	delay	P2-quiet	8	8	0			0	0	0	0
+False	challenge	delay	P3	8	8	0			0	0	0	0
+False	challenge	delay	P3-quiet	8	8	0			0	0	0	0
+False	challenge	combined	mpc21	8	7	0			0	0	0	0
+False	challenge	combined	D1	8	7	0			1	1	0	0
+False	challenge	combined	D1-quiet	8	7	0			0	0	1	1
+False	challenge	combined	D2	8	7	0			0	0	0	0
+False	challenge	combined	D2-quiet	8	7	0			0	0	0	0
+False	challenge	combined	D3	8	8	0			1	0	0	0
+False	challenge	combined	D3-quiet	8	8	0			1	0	0	0
+False	challenge	combined	P1	8	6	0			0	1	0	0
+False	challenge	combined	P1-quiet	8	7	0			0	0	1	0
+False	challenge	combined	P2	8	7	0			0	0	0	0
+False	challenge	combined	P2-quiet	8	7	0			0	0	0	0
+False	challenge	combined	P3	8	8	0			1	0	0	0
+False	challenge	combined	P3-quiet	8	8	0			1	0	0	0
+False	boundary	all	mpc21	32	20	5	tilt=5	4.6774000000000004	0	0	0	0
+False	boundary	slope	mpc21	4	2	0			0	0	0	0
+False	boundary	all	D1	32	18	5	tilt=5	4.6712	1	3	0	0
+False	boundary	slope	D1	4	1	0			0	1	0	0
+False	boundary	all	D1-quiet	32	19	5	tilt=5	4.9014	1	2	1	0
+False	boundary	slope	D1-quiet	4	2	0			0	0	1	0
+False	boundary	all	D2	32	18	5	tilt=5	4.7146	1	3	0	0
+False	boundary	slope	D2	4	1	0			0	1	0	0
+False	boundary	all	D2-quiet	32	19	5	tilt=5	5.2774	1	2	1	0
+False	boundary	slope	D2-quiet	4	1	0			0	1	0	0
+False	boundary	all	D3	32	18	5	tilt=5	4.5266	1	3	0	0
+False	boundary	slope	D3	4	1	0			0	1	0	0
+False	boundary	all	D3-quiet	32	18	5	tilt=5	4.7274	1	3	0	0
+False	boundary	slope	D3-quiet	4	1	0			0	1	0	0
+False	boundary	all	P1	32	18	5	tilt=5	4.3274	1	3	0	0
+False	boundary	slope	P1	4	1	0			0	1	0	0
+False	boundary	all	P1-quiet	32	18	5	tilt=5	4.5864	1	3	1	1
+False	boundary	slope	P1-quiet	4	2	0			0	0	1	0
+False	boundary	all	P2	32	18	5	tilt=5	4.6894	1	3	0	0
+False	boundary	slope	P2	4	1	0			0	1	0	0
+False	boundary	all	P2-quiet	32	18	5	tilt=5	4.8584000000000005	1	3	0	0
+False	boundary	slope	P2-quiet	4	1	0			0	1	0	0
+False	boundary	all	P3	32	17	5	tilt=5	4.4372	1	4	0	0
+False	boundary	slope	P3	4	1	0			0	1	0	0
+False	boundary	all	P3-quiet	32	17	5	tilt=5	4.3152	1	4	0	0
+False	boundary	slope	P3-quiet	4	1	0			0	1	0	0
+False	boundary	step	mpc21	6	6	0			0	0	0	0
+False	boundary	step	D1	6	4	0			0	2	0	0
+False	boundary	step	D1-quiet	6	4	0			0	2	0	0
+False	boundary	step	D2	6	4	0			0	2	0	0
+False	boundary	step	D2-quiet	6	5	0			0	1	1	0
+False	boundary	step	D3	6	4	0			0	2	0	0
+False	boundary	step	D3-quiet	6	4	0			0	2	0	0
+False	boundary	step	P1	6	4	0			0	2	0	0
+False	boundary	step	P1-quiet	6	4	0			0	2	0	0
+False	boundary	step	P2	6	4	0			0	2	0	0
+False	boundary	step	P2-quiet	6	4	0			0	2	0	0
+False	boundary	step	P3	6	4	0			0	2	0	0
+False	boundary	step	P3-quiet	6	4	0			0	2	0	0
+False	boundary	groove	mpc21	6	2	1	tilt=1	5.899	0	0	0	0
+False	boundary	groove	D1	6	3	1	tilt=1	5.793	1	0	0	0
+False	boundary	groove	D1-quiet	6	3	1	tilt=1	5.799	1	0	0	0
+False	boundary	groove	D2	6	3	1	tilt=1	5.817	1	0	0	0
+False	boundary	groove	D2-quiet	6	3	1	tilt=1	5.818	1	0	0	0
+False	boundary	groove	D3	6	3	1	tilt=1	5.815	1	0	0	0
+False	boundary	groove	D3-quiet	6	3	1	tilt=1	5.819	1	0	0	0
+False	boundary	groove	P1	6	3	1	tilt=1	5.796	1	0	0	0
+False	boundary	groove	P1-quiet	6	3	1	tilt=1	5.803	1	0	0	0
+False	boundary	groove	P2	6	3	1	tilt=1	5.817	1	0	0	0
+False	boundary	groove	P2-quiet	6	3	1	tilt=1	5.814	1	0	0	0
+False	boundary	groove	P3	6	3	1	tilt=1	5.811	1	0	0	0
+False	boundary	groove	P3-quiet	6	3	1	tilt=1	5.814	1	0	0	0
+False	boundary	pit	mpc21	4	4	0			0	0	0	0
+False	boundary	pit	D1	4	4	0			0	0	0	0
+False	boundary	pit	D1-quiet	4	4	0			0	0	0	0
+False	boundary	pit	D2	4	4	0			0	0	0	0
+False	boundary	pit	D2-quiet	4	4	0			0	0	0	0
+False	boundary	pit	D3	4	4	0			0	0	0	0
+False	boundary	pit	D3-quiet	4	4	0			0	0	0	0
+False	boundary	pit	P1	4	4	0			0	0	0	0
+False	boundary	pit	P1-quiet	4	4	0			0	0	0	0
+False	boundary	pit	P2	4	4	0			0	0	0	0
+False	boundary	pit	P2-quiet	4	4	0			0	0	0	0
+False	boundary	pit	P3	4	4	0			0	0	0	0
+False	boundary	pit	P3-quiet	4	4	0			0	0	0	0
+False	boundary	rough	mpc21	4	4	0			0	0	0	0
+False	boundary	rough	D1	4	4	0			0	0	0	0
+False	boundary	rough	D1-quiet	4	4	0			0	0	0	0
+False	boundary	rough	D2	4	4	0			0	0	0	0
+False	boundary	rough	D2-quiet	4	4	0			0	0	0	0
+False	boundary	rough	D3	4	4	0			0	0	0	0
+False	boundary	rough	D3-quiet	4	4	0			0	0	0	0
+False	boundary	rough	P1	4	4	0			0	0	0	0
+False	boundary	rough	P1-quiet	4	3	0			0	1	0	1
+False	boundary	rough	P2	4	4	0			0	0	0	0
+False	boundary	rough	P2-quiet	4	4	0			0	0	0	0
+False	boundary	rough	P3	4	3	0			0	1	0	0
+False	boundary	rough	P3-quiet	4	3	0			0	1	0	0
+False	boundary	push	mpc21	4	2	0			0	0	0	0
+False	boundary	push	D1	4	2	0			0	0	0	0
+False	boundary	push	D1-quiet	4	2	0			0	0	0	0
+False	boundary	push	D2	4	2	0			0	0	0	0
+False	boundary	push	D2-quiet	4	2	0			0	0	0	0
+False	boundary	push	D3	4	2	0			0	0	0	0
+False	boundary	push	D3-quiet	4	2	0			0	0	0	0
+False	boundary	push	P1	4	2	0			0	0	0	0
+False	boundary	push	P1-quiet	4	2	0			0	0	0	0
+False	boundary	push	P2	4	2	0			0	0	0	0
+False	boundary	push	P2-quiet	4	2	0			0	0	0	0
+False	boundary	push	P3	4	2	0			0	0	0	0
+False	boundary	push	P3-quiet	4	2	0			0	0	0	0
+False	boundary	grip	mpc21	4	0	4	tilt=4	4.372	0	0	0	0
+False	boundary	grip	D1	4	0	4	tilt=4	4.39075	0	0	0	0
+False	boundary	grip	D1-quiet	4	0	4	tilt=4	4.677	0	0	0	0
+False	boundary	grip	D2	4	0	4	tilt=4	4.439	0	0	0	0
+False	boundary	grip	D2-quiet	4	0	4	tilt=4	5.14225	0	0	0	0
+False	boundary	grip	D3	4	0	4	tilt=4	4.2044999999999995	0	0	0	0
+False	boundary	grip	D3-quiet	4	0	4	tilt=4	4.4545	0	0	0	0
+False	boundary	grip	P1	4	0	4	tilt=4	3.96025	0	0	0	0
+False	boundary	grip	P1-quiet	4	0	4	tilt=4	4.2822499999999994	0	0	0	0
+False	boundary	grip	P2	4	0	4	tilt=4	4.4075	0	0	0	0
+False	boundary	grip	P2-quiet	4	0	4	tilt=4	4.6195	0	0	0	0
+False	boundary	grip	P3	4	0	4	tilt=4	4.09375	0	0	0	0
+False	boundary	grip	P3-quiet	4	0	4	tilt=4	3.9405	0	0	0	0

@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 归档 V4.1 两条路线的公开、独立与专项结果，交接 V6
+
+[双路线报告](docs/V41-Dual.md)完成。D250、8/4 N·m，84100001～3 的 DAgger、16 批 PPO 分别开关驻车修正，对照 V2.1。公开常规、挑战、边界的通过中位数 D quiet 为 154/156、129/156、22/40，P quiet 为 154、130、23。新道路 93000001～93000240 两者分别为 102/104、88/104、19/32 和 102、87、18，V2.1 为 101、91、20。新驾驶 93200000～93200023 全部完赛。P quiet 三颗种子驻车漂移 31.6、135.2、92.3 mm，后两颗超过 50 mm。两条路线后两颗种子均在 630 mm 线密度高速转弯失分，运动档 0/4。保留 dagger41-quiet 试驾，不替换默认控制器。未重训，未新增真人手柄实驾。
+
+在 run/dual-LDQ228lj/ 完成 python rl/v41_dual.py "$z" dev、public、special、half、blind 以及 python rl/v41_drives.py "$z" manual 和 restart。独立样本只测一次。按报告脚本归档到 reference/rl-v41-dual/，逐场核验 13247 条道路及专项结果，另有 26 条 M3 临界场复核。导出暂存区复用本机 build-rl，21 项摘要和清单逐字节复核，驾驶单测 5 项与 Python 53 项通过。E6 历史版 41ca13e 复核表一致。清理约 985 MB 可再生逐帧输出，保留原始指令与故障片段。日志见 export-verify.log、main-road.log、new-test.log 和 idle-latency.log。
+
+下次可从 V6 外环接口开始，尚未启动训练。先用 PYTHONPATH=build-rl:rl:tools python rl/v41_dual.py "$(mktemp -d run/v6-base-XXXXXXXX)" dev 复核。V4.1 留出集已揭晓，V6 泛化另抽新样本。
+
 ## 2026-12-22 · 定位飞智实录混合坡顶偏球，补充平地与入弯扰动对照
 
 D250，种子 0，python rl/v41_corner.py run/dual-LDQ228lj/corner。60 场跑满，D1 quiet 半步长峰值 97.83 mm 出现在约 30.37 秒，左轮短暂离地，驻车反馈已退出约 30 秒。两条微调入弯路径超过 100 mm 评分线，均未碰框。见 docs/V41-Corner.md 和 reference/rl-v41-dual/corner.tsv。下一步汇总 python rl/v41_dual.py run/dual-LDQ228lj public 等已启动任务，留出清单不重复运行。

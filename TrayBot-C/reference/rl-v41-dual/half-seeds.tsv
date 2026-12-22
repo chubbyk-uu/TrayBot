@@ -1,0 +1,13 @@
+half	tier	policy	n	seed1	seed2	seed3	median	worst	max_early
+True	regular	D	10	9	10	9	9	9	0
+True	regular	D-quiet	10	9	10	9	9	9	0
+True	regular	P	10	9	10	9	9	9	0
+True	regular	P-quiet	10	9	10	9	9	9	0
+True	challenge	D	24	15	17	14	15	14	3
+True	challenge	D-quiet	24	17	17	15	17	15	2
+True	challenge	P	24	17	19	16	17	16	2
+True	challenge	P-quiet	24	16	16	13	16	13	3
+True	boundary	D	10	2	3	5	3	2	2
+True	boundary	D-quiet	10	4	3	4	4	3	1
+True	boundary	P	10	4	2	1	2	1	2
+True	boundary	P-quiet	10	3	2	4	3	2	2

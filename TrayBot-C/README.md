@@ -329,6 +329,8 @@ bash tools/ros2-drive.sh keys
 
 ## V4.1 手柄试驾
 
+[双路线复测](docs/V41-Dual.md)包含两种模型的遥控、停车、光幕故障和道路结果。长期停车优先用 `dagger41-quiet`。PPO 驻车版三颗种子中有两颗的 128 秒净位移超过 50 mm。
+
 `ppo41` 和 `ppo41-quiet` 加载联合训练种子 84100001 微调 16 批的 PPO 权重。`dagger41` 和 `dagger41-quiet` 加载该种子微调前的权重。两条路线的 `-quiet` 共用驻车降增益，运动指令和机械参数相同。用 ROS 2 键盘可运行 `bash tools/ros2-drive.sh --controller ppo41-quiet --terrain arena`。用手柄时运行
 
 ```bash

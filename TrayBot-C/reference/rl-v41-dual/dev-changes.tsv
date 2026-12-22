@@ -1,0 +1,13 @@
+id	half	base	arm	old_pass	new_pass	old_end	new_end	old_s	new_s
+mixed/11	False	mpc21	D1	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	D1-quiet	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	D2	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	D2-quiet	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	D3	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	D3-quiet	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	P1	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	P1-quiet	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	P2	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	P2-quiet	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	P3	True	False	time	time	16.0	16.0
+mixed/11	False	mpc21	P3-quiet	True	False	time	time	16.0	16.0
