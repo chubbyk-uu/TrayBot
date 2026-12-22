@@ -15,7 +15,7 @@ std::unique_ptr<Policy> load(const Array &weights) {
 
 // No teacher, residual or privileged state in the execution path.
 py::tuple sample(const std::string &root, const std::string &cases, const Array &weights, int jobs,
-                 int hz, bool ema, bool trace, bool reuseForward) {
+                 int hz, bool ema, bool trace, bool reuseForward, bool stand) {
     auto specs = Json::parse(cases);
     require(specs.is_array() && !specs.empty() && specs.size() <= 48 && jobs >= 1 && jobs <= 48,
             "invalid student batch");
@@ -25,20 +25,28 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
     int length = 16 * hz;
     Array batch({int(specs.size()), length, count + 4});
     auto *data = batch.mutable_data();
-    // Optional audit columns: t, request, limited, applied, previous_applied.
-    py::array_t<double> log({trace ? 16000 : 0, 17});
+    // Optional audit columns: t, request, limited, applied, previous_applied, ball xy, lean, pitch,
+    // speed, yaw.
+    py::array_t<double> log({trace ? 16000 : 0, 23});
     auto *dst = log.mutable_data();
     auto reports = parallelTrials(root, specs, jobs, [&](const Trial &trial, int index) {
         auto &d = trial.design;
         auto p = d.controllerParams();
-        p.enhanced = true;
+        p.enhanced = p.adaptive = true; // Same attitude and optical estimators as the teacher.
         auto sc = trial.sc;
         require(sc.duration == 16000000 && p.rate.dt > 0 && p.rate.motor % p.rate.dt == 0,
                 "invalid student clocks");
         Model model(d, Fixture::Free);
         Environment env(model, false, reuseForward ? PhysicsStep::ReuseForward : PhysicsStep::Full);
+        if (stand) {
+            require(d.config.at("road").at("kind") == "flat" && sc.yaw == 0,
+                    "stand requires flat ground");
+            sc.speed = 0;
+            sc.stress = false;
+        }
         Evaluation score(p, sc);
-        score.road.emplace().road = Road::load(d.config.at("road"));
+        if (!stand)
+            score.road.emplace().road = Road::load(d.config.at("road"));
         env.sink = &score;
         Driver driver(*policy, p, d.mode == "linear_density", ema, hz);
         env.reset(p, sc);
@@ -55,11 +63,14 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
             env.step(command, 1);
             if (trace) {
                 const auto &f = env.last();
-                auto *at = dst + ticks * 17;
+                auto *at = dst + ticks * 23;
                 *at++ = double(f.t);
                 for (auto u : {f.request, f.limited, f.applied, f.obs.previous_applied})
                     for (double x : values(u))
                         *at++ = x;
+                auto &v = f.truth;
+                for (double y : {v.ball[0], v.ball[1], v.lean, v.pitch, v.forward, v.yaw})
+                    *at++ = y;
             }
             ++ticks;
             if (p.rate.dt < p.rate.motor && env.end == End::None)
@@ -67,7 +78,7 @@ py::tuple sample(const std::string &root, const std::string &cases, const Array 
         }
         std::fill(row + n * (count + 4), row + length * (count + 4), 0.f);
         if (trace)
-            std::fill(dst + ticks * 17, dst + 16000 * 17, 0.);
+            std::fill(dst + ticks * 23, dst + 16000 * 23, 0.);
         auto r = score.metrics(env);
         r["decisions"] = n;
         r["ticks"] = ticks;
@@ -99,7 +110,7 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
     auto reports = parallelTrials(root, specs, jobs, [&](const Trial &trial, int index) {
         const auto &d = trial.design;
         auto p = d.controllerParams();
-        p.enhanced = true;
+        p.enhanced = p.adaptive = true; // Same attitude and optical estimators as the teacher.
         require(p.rate.dt == 1000 && trial.sc.duration == 16000000, "timing requires 16 s at 1 ms");
         Model model(d, Fixture::Free);
         Environment env(model, false, PhysicsStep::ReuseForward);
@@ -170,6 +181,6 @@ void bindStudent(py::module_ &m) {
     m.def("student_infer", &infer);
     m.def("student_sample", &sample, py::arg("root"), py::arg("cases"), py::arg("weights"),
           py::arg("jobs"), py::arg("hz"), py::arg("ema") = true, py::arg("trace") = false,
-          py::arg("reuse_forward") = true);
+          py::arg("reuse_forward") = true, py::arg("stand") = false);
 }
 } // namespace traybot::rl

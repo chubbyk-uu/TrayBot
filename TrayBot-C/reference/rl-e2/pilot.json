@@ -1,0 +1,26 @@
+[
+  {
+    "hz": 0,
+    "cases": 6,
+    "decisions": 48000,
+    "clipped": 40,
+    "lagged": 7999,
+    "sha256": "272fdd09b03751fa9eeeedb527c5a6b24ae8542ffaa8b4a89ef057ce231e3c3d"
+  },
+  {
+    "hz": 250,
+    "cases": 6,
+    "decisions": 24000,
+    "clipped": 24,
+    "lagged": 3999,
+    "sha256": "33dd70fc9b6f7e0580d339d14ababbbd49095f4b222adad4809e22133322fcf5"
+  },
+  {
+    "hz": 200,
+    "cases": 6,
+    "decisions": 19200,
+    "clipped": 17,
+    "lagged": 3199,
+    "sha256": "3a45d9cd66f6dd00fd952a41ed0b6954e4fda33ceea711898e6977bd5e9025ef"
+  }
+]

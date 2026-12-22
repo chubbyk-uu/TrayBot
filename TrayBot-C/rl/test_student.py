@@ -118,6 +118,25 @@ class TestStudent(unittest.TestCase):
         self.assertAlmostEqual(r["positive_J"], 2)
         self.assertEqual(power.shape, (501, 5))
 
+    def test_demo_alignment(self):
+        from bc_data import plan, check_split, verify
+        pilots = plan("pilot", 1)
+        check_split(pilots+plan("train", 8)+plan("valid", 1))
+        with self.assertRaises(ValueError):
+            check_split([pilots[0], pilots[0]])
+        # Roll estimates must match even with asynchronous optics and unilateral contact.
+        result = verify(pilots[-2:], 2, 200)
+        self.assertEqual(result["decisions"], 6400)
+        self.assertGreater(result["lagged"], 0)
+        self.assertGreater(result["clipped"], 0)
+
+    def test_stationary_trace(self):
+        rows, _, log = sample([CASE], self.weights, 250, trace=True, stand=True)
+        r = rows[0]
+        self.assertNotIn("road", r)
+        self.assertAlmostEqual(1000*np.linalg.norm(log[:, 17:19], axis=1).max(), r["ball_peak_mm"])
+        self.assertAlmostEqual(np.rad2deg(log[:, 19]).max(), r["max_tilt_deg"])
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

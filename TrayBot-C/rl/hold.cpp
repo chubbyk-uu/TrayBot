@@ -1,5 +1,6 @@
 // V4 E0: change only the rate at which the actuator request is replaced.
 // The teacher, estimator and sensors always run on their original clocks.
+#include "student.hpp"
 #include "trial.hpp"
 
 namespace traybot::rl {
@@ -26,6 +27,37 @@ struct Trace {
         size += int(v.size());
     }
     void stamp(const char *name, Stamp s) { fields(name, s.sample_us, s.available_us, s.valid); }
+    int label(const Frame &before, const Frame &after, Us source) {
+        const auto &o = before.obs;
+        const auto &c = before.info;
+        const auto &mpc = c.prediction;
+        fields("t", o.now_us);
+        fields("source", source);
+        stamp("body", o.sensors.body.time);
+        stamp("tray", o.sensors.tray.time);
+        stamp("wheels", o.sensors.wheels.time);
+        stamp("gimbal", o.sensors.gimbal.time);
+        stamp("x", o.ball.axis_measurement[0]);
+        stamp("y", o.ball.axis_measurement[1]);
+        array("previous", values(o.previous_applied));
+        array("request", values(before.request));
+        array("limited", values(before.limited));
+        array("applied", values(before.applied));
+        fields("status", int(mpc.status));
+        fields("mpc_source", mpc.sample);
+        fields("submitted", mpc.submitted);
+        fields("blend", mpc.blend);
+        fields("degraded", c.degraded);
+        fields("limited_mode", c.limited);
+        fields("guarded", c.guarded);
+        fields("recovery", c.steeringRecovery, c.brakingRecovery, c.rollRecovery, c.pitchRecovery,
+               c.loadResponse);
+        fields("next_t", after.t + after.dt);
+        fields("end", int(after.end));
+        array("next_qpos", after.qpos);
+        array("next_qvel", after.qvel);
+        return size;
+    }
     int write(const Frame &f, MotorCommand teacher, Us source, bool decision) {
         const auto &o = f.obs;
         const auto &s = o.sensors;
@@ -69,7 +101,7 @@ struct Trace {
 };
 
 py::tuple hold(const std::string &root, const std::string &cases, int jobs, int hz, bool limited,
-               int phase, bool record, bool stand) {
+               int phase, bool record, bool stand, bool demo) {
     auto specs = Json::parse(cases);
     require(specs.is_array() && !specs.empty() && specs.size() <= 48 && jobs >= 1 && jobs <= 48,
             "invalid E0 batch");
@@ -77,10 +109,15 @@ py::tuple hold(const std::string &root, const std::string &cases, int jobs, int 
     const Us period = hz ? 1000000 / hz : 2000;
     require(phase >= 0 && phase < period && phase % 1000 == 0 && (hz || (!phase && !limited)),
             "invalid E0 phase or baseline");
+    require(!demo || (!stand && record && phase == 0 && (hz == 0 || limited)), "invalid demonstration");
     Json layout;
-    const int width = Trace{nullptr, &layout}.write({}, {}, 0, false);
+    const int width = demo ? Trace{nullptr, &layout}.label({}, {}, 0)
+                           : Trace{nullptr, &layout}.write({}, {}, 0, false);
     constexpr int rows = 16000;
-    py::array_t<double> data({record ? int(specs.size()) : 0, rows, width});
+    const int capacity = demo ? int(16000000 / period) : rows;
+    py::array_t<double> data({record ? int(specs.size()) : 0, capacity, width});
+    Array inputs({demo ? int(specs.size()) : 0, capacity, student::count});
+    auto *features = inputs.mutable_data();
     auto *output = data.mutable_data();
     auto results = parallelTrials(root, specs, jobs, [&](const Trial &trial, int k) {
         const auto &d = trial.design;
@@ -106,6 +143,9 @@ py::tuple hold(const std::string &root, const std::string &cases, int jobs, int 
         options.brake = sc.maneuver == Maneuver::Brake;
         Predictive teacher(p, sc.stage, options);
         teacher.reset(env.reset(p, sc).metadata);
+        student::History history;
+        Frame before{};
+        Us labelSource = 0;
         MotorCommand held{};
         Us source = 0;
         int ticks = 0, decisions = 0;
@@ -119,6 +159,15 @@ py::tuple hold(const std::string &root, const std::string &cases, int jobs, int 
                 source = t;
             // Seed offset trials at reset. Only the first hold is shortened.
             const bool pick = hz ? t == 0 || t % period == phase : due.inner;
+            if (demo) {
+                history.push(o, true);
+                if (pick) {
+                    auto x = history.read(p, d.mode == "linear_density");
+                    std::copy(x.begin(), x.end(),
+                              features + (k * capacity + decisions) * student::count);
+                    labelSource = source;
+                }
+            }
             decisions += pick;
             if (!hz || pick)
                 held = u;
@@ -128,26 +177,44 @@ py::tuple hold(const std::string &root, const std::string &cases, int jobs, int 
             // exact pre-lag clamp. Hold that value on subsequent motor ticks.
             if (pick && limited)
                 held = f.limited;
-            if (record)
+            if (demo && pick)
+                before = f;
+            if (record && !demo)
                 Trace{output + (k * rows + ticks) * width}.write(f, u, source, pick);
             ++ticks;
             if (p.rate.dt < p.rate.motor && env.end == End::None)
                 env.step(held, int(p.rate.motor / p.rate.dt) - 1, teacher.info);
+            if (demo && (env.end != End::None || (t + p.rate.motor) % period == 0))
+                Trace{output + (k * capacity + decisions - 1) * width}.label(before, env.last(),
+                                                                             labelSource);
         }
         if (record)
-            std::fill(output + (k * rows + ticks) * width, output + (k + 1) * rows * width, 0.);
+            std::fill(output + (k * capacity + (demo ? decisions : ticks)) * width,
+                      output + (k + 1) * capacity * width, 0.);
+        if (demo)
+            std::fill(features + (k * capacity + decisions) * student::count,
+                      features + (k + 1) * capacity * student::count, 0.f);
         auto result = score.metrics(env);
         result["ticks"] = ticks;
         result["decisions"] = decisions;
         return result;
     });
+    if (demo)
+        return py::make_tuple(Json(results).dump(), inputs, data, layout.dump());
     return py::make_tuple(Json(results).dump(), data, layout.dump());
 }
 } // namespace
 
 void bindHold(py::module_ &m) {
-    m.def("hold", &hold, py::arg("root"), py::arg("cases"), py::arg("jobs"), py::arg("hz"),
-          py::arg("limited") = false, py::arg("phase") = 0, py::arg("record") = true,
-          py::arg("stand") = false);
+    m.def("demonstrate", [](const std::string &root, const std::string &cases, int jobs, int hz) {
+        return hold(root, cases, jobs, hz, hz != 0, 0, true, false, true);
+    });
+    m.def(
+        "hold",
+        [](const std::string &root, const std::string &cases, int jobs, int hz, bool limited, int phase,
+           bool record,
+           bool stand) { return hold(root, cases, jobs, hz, limited, phase, record, stand, false); },
+        py::arg("root"), py::arg("cases"), py::arg("jobs"), py::arg("hz"), py::arg("limited") = false,
+        py::arg("phase") = 0, py::arg("record") = true, py::arg("stand") = false);
 }
 } // namespace traybot::rl

@@ -42,9 +42,9 @@ class Student(nn.Module):
         return w
 
 
-def sample(specs, weights, hz, jobs=1, ema=True, trace=False, reuse_forward=True):
+def sample(specs, weights, hz, jobs=1, ema=True, trace=False, reuse_forward=True, stand=False):
     raw, data, log = native.student_sample(str(ROOT), json.dumps(specs, allow_nan=False),
-                                           weights, jobs, hz, ema, trace, reuse_forward)
+                                           weights, jobs, hz, ema, trace, reuse_forward, stand)
     rows = json.loads(raw)
     for row in rows:
         if not row["valid"] or row["end"] == "numeric":

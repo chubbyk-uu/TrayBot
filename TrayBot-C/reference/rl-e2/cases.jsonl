@@ -1,0 +1,216 @@
+{"id": "train/0000", "spec": {"kind": "flat", "seed": 1250000, "speed": 0.88945}}
+{"id": "train/0001", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250001, "speed": 0.90339, "yaw": -0.52434}}
+{"id": "train/0002", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250002, "speed": 0.76391, "yaw": 0.58982}}
+{"id": "train/0003", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250003, "speed": 1.12475}}
+{"id": "train/0004", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250004, "speed": 2.34525, "yaw": -0.22569}}
+{"id": "train/0005", "spec": {"kind": "flat", "seed": 1250005, "speed": 1.58772}}
+{"id": "train/0006", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250006, "speed": 0.87294, "yaw": 0.31537}}
+{"id": "train/0007", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250007, "speed": 1.38256, "yaw": -0.44345}}
+{"id": "train/0008", "spec": {"kind": "step", "length": 0.28865, "mm": 12.51858, "seed": 1250008, "sharp": true, "side": "both", "speed": 1.069, "start": 2.4289}}
+{"id": "train/0009", "spec": {"challenge": {"ball_mu": 1.0459, "payload_kg": 1.24565, "wheel_mu": 0.81955}, "drop": 0.04698, "jitter_us": 944, "kind": "groove", "lag_ms": 2.91415, "latency_ms": 12.04852, "length": 0.20794, "mm": 35.70427, "seed": 1250009, "sharp": false, "side": "both", "speed": 1.64603, "start": 3.4851}}
+{"id": "train/0010", "spec": {"kind": "pit", "length": 0.34743, "mm": 11.38462, "seed": 1250010, "sharp": false, "side": "both", "speed": 1.09413, "start": 1.8157}}
+{"id": "train/0011", "spec": {"kind": "step", "length": 0.30329, "mm": 11.42845, "seed": 1250011, "sharp": false, "side": "right", "speed": 0.91487, "start": 2.0432}}
+{"id": "train/0012", "spec": {"height": 840, "kind": "groove", "length": 0.17422, "mm": 36.93451, "mode": "fixed_mass", "seed": 1250012, "sharp": true, "side": "left", "speed": 1.53226, "start": 3.2178}}
+{"id": "train/0013", "spec": {"challenge": {"ball_mu": 0.51051, "payload_kg": 2.17916, "wheel_mu": 0.91412}, "drop": 0.0721, "height": 730, "jitter_us": 1762, "kind": "pit", "lag_ms": 1.77898, "latency_ms": 12.07226, "length": 0.3368, "mm": 29.26525, "mode": "linear_density", "seed": 1250013, "sharp": false, "side": "left", "speed": 1.24709, "start": 2.2967}}
+{"id": "train/0014", "spec": {"grade": 12.09262, "kind": "uphill", "seed": 1250014, "speed": 1.23683, "start": 2.0982}}
+{"id": "train/0015", "spec": {"grade": 11.99138, "kind": "downhill", "seed": 1250015, "speed": 1.67123, "start": 3.2842}}
+{"id": "train/0016", "spec": {"challenge": {"ball_mu": 0.579, "payload_kg": 1.33889, "wheel_mu": 0.83853}, "drop": 0.05991, "jitter_us": 2389, "kind": "rough", "lag_ms": 0.85882, "latency_ms": 7.54981, "length": 4.8425, "mm": 16.28838, "seed": 1250016, "speed": 1.05224, "start": 2.2109}}
+{"id": "train/0017", "spec": {"grade": 15.02398, "kind": "route", "length": 4.95571, "mm": 14.26232, "seed": 1250017, "speed": 1.73207, "start": 2.9407}}
+{"id": "train/0018", "spec": {"drop": 0.03833, "jitter_us": 812, "kind": "wave", "lag_ms": 2.19044, "latency_ms": 6.47283, "length": 1.63087, "mm": 12.51751, "seed": 1250018, "speed": 1.02457, "start": 2.2071}}
+{"id": "train/0019", "spec": {"grade": 6.64563, "kind": "route", "length": 4.99725, "mm": 11.60901, "seed": 1250019, "speed": 0.92283, "start": 1.5744}}
+{"id": "train/0020", "spec": {"challenge": {"push_x_Ns": -0.57143}, "kind": "flat", "seed": 1250020, "speed": 1.87826}}
+{"id": "train/0021", "spec": {"challenge": {"push_y_Ns": -0.29833}, "kind": "flat", "seed": 1250021, "speed": 1.73098}}
+{"id": "train/0022", "spec": {"height": 700, "kind": "flat", "maneuver": "turn", "mode": "fixed_mass", "seed": 1250022, "speed": 2.5291, "yaw": 0.3643}}
+{"id": "train/0023", "spec": {"challenge": {"ball_mu": 0.60315, "payload_kg": 1.11296, "wheel_mu": 0.80614}, "kind": "flat", "seed": 1250023, "speed": 2.3655}}
+{"id": "train/0024", "spec": {"kind": "flat", "seed": 1250024, "speed": 1.07099}}
+{"id": "train/0025", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250025, "speed": 1.04451, "yaw": -0.22773}}
+{"id": "train/0026", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250026, "speed": 0.71668, "yaw": 0.30519}}
+{"id": "train/0027", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250027, "speed": 0.89804}}
+{"id": "train/0028", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250028, "speed": 1.21277, "yaw": -0.29786}}
+{"id": "train/0029", "spec": {"kind": "flat", "seed": 1250029, "speed": 1.12344}}
+{"id": "train/0030", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250030, "speed": 2.22818, "yaw": 0.33322}}
+{"id": "train/0031", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250031, "speed": 2.14643, "yaw": 0.44919}}
+{"id": "train/0032", "spec": {"drop": 0.02748, "height": 820, "jitter_us": 2236, "kind": "step", "lag_ms": 3.03102, "latency_ms": 8.75053, "length": 0.30393, "mm": 21.97317, "mode": "fixed_mass", "seed": 1250032, "sharp": true, "side": "both", "speed": 1.16, "start": 2.2298}}
+{"id": "train/0033", "spec": {"challenge": {"ball_mu": 0.85494, "payload_kg": 1.86945, "wheel_mu": 0.85267}, "height": 1010, "kind": "groove", "length": 0.31029, "mm": 33.82303, "mode": "fixed_mass", "seed": 1250033, "sharp": false, "side": "both", "speed": 1.85905, "start": 3.9521}}
+{"id": "train/0034", "spec": {"drop": 0.03242, "height": 1000, "jitter_us": 975, "kind": "pit", "lag_ms": 1.95245, "latency_ms": 10.20222, "length": 0.32411, "mm": 32.46237, "mode": "fixed_mass", "seed": 1250034, "sharp": false, "side": "both", "speed": 1.21184, "start": 2.7258}}
+{"id": "train/0035", "spec": {"challenge": {"ball_mu": 0.8763, "payload_kg": 1.56358, "wheel_mu": 0.73307}, "kind": "step", "length": 0.22746, "mm": 20.09568, "seed": 1250035, "sharp": true, "side": "left", "speed": 0.93542, "start": 1.6643}}
+{"id": "train/0036", "spec": {"kind": "groove", "length": 0.33729, "mm": 14.88283, "seed": 1250036, "sharp": false, "side": "left", "speed": 1.32394, "start": 2.4661}}
+{"id": "train/0037", "spec": {"kind": "pit", "length": 0.19405, "mm": 30.08103, "seed": 1250037, "sharp": false, "side": "left", "speed": 1.53544, "start": 3.3423}}
+{"id": "train/0038", "spec": {"grade": 9.84953, "height": 1030, "kind": "uphill", "mode": "fixed_mass", "seed": 1250038, "speed": 1.35989, "start": 2.4494}}
+{"id": "train/0039", "spec": {"drop": 0.07896, "grade": 10.36779, "height": 810, "jitter_us": 1613, "kind": "downhill", "lag_ms": 0.46491, "latency_ms": 10.44446, "mode": "fixed_mass", "seed": 1250039, "speed": 1.64235, "start": 2.752}}
+{"id": "train/0040", "spec": {"drop": 0.06766, "jitter_us": 1034, "kind": "rough", "lag_ms": 2.25492, "latency_ms": 7.26607, "length": 5.06558, "mm": 16.50542, "seed": 1250040, "speed": 1.01887, "start": 2.2626}}
+{"id": "train/0041", "spec": {"grade": 15.94743, "kind": "route", "length": 4.85829, "mm": 17.67316, "seed": 1250041, "speed": 1.88878, "start": 3.7215}}
+{"id": "train/0042", "spec": {"challenge": {"ball_mu": 0.92336, "payload_kg": 1.8174, "wheel_mu": 1.07524}, "kind": "wave", "length": 1.30786, "mm": 14.36215, "seed": 1250042, "speed": 1.67258, "start": 2.9252}}
+{"id": "train/0043", "spec": {"grade": 15.21805, "height": 970, "kind": "route", "length": 5.27239, "mm": 13.75071, "mode": "fixed_mass", "seed": 1250043, "speed": 1.75198, "start": 3.5111}}
+{"id": "train/0044", "spec": {"challenge": {"push_x_Ns": -1.47841}, "kind": "flat", "seed": 1250044, "speed": 1.2347}}
+{"id": "train/0045", "spec": {"challenge": {"push_y_Ns": -1.13506}, "kind": "flat", "seed": 1250045, "speed": 2.52796}}
+{"id": "train/0046", "spec": {"challenge": {"ball_mu": 0.71271, "payload_kg": 2.26217, "wheel_mu": 1.09018}, "drop": 0.06563, "height": 690, "jitter_us": 2392, "kind": "flat", "lag_ms": 3.49728, "latency_ms": 5.9464, "maneuver": "turn", "mode": "fixed_mass", "seed": 1250046, "speed": 1.14214, "yaw": -0.50702}}
+{"id": "train/0047", "spec": {"challenge": {"ball_mu": 0.47384, "payload_kg": 0.25274, "wheel_mu": 0.8671}, "drop": 0.03739, "jitter_us": 1831, "kind": "flat", "lag_ms": 1.1484, "latency_ms": 10.69074, "seed": 1250047, "speed": 1.51655}}
+{"id": "train/0048", "spec": {"kind": "flat", "seed": 1250048, "speed": 0.99829}}
+{"id": "train/0049", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250049, "speed": 0.59006, "yaw": -0.38384}}
+{"id": "train/0050", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250050, "speed": 0.61273, "yaw": 0.37178}}
+{"id": "train/0051", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250051, "speed": 2.33986}}
+{"id": "train/0052", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250052, "speed": 1.14761, "yaw": 0.34649}}
+{"id": "train/0053", "spec": {"kind": "flat", "seed": 1250053, "speed": 1.47442}}
+{"id": "train/0054", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250054, "speed": 2.22375, "yaw": -0.28504}}
+{"id": "train/0055", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250055, "speed": 1.75002, "yaw": 0.32115}}
+{"id": "train/0056", "spec": {"height": 900, "kind": "step", "length": 0.33779, "mm": 22.005, "mode": "linear_density", "seed": 1250056, "sharp": false, "side": "both", "speed": 1.5308, "start": 2.7844}}
+{"id": "train/0057", "spec": {"kind": "groove", "length": 0.27597, "mm": 30.67545, "seed": 1250057, "sharp": false, "side": "both", "speed": 1.77952, "start": 3.9871}}
+{"id": "train/0058", "spec": {"drop": 0.02843, "jitter_us": 508, "kind": "pit", "lag_ms": 1.32031, "latency_ms": 9.76668, "length": 0.25861, "mm": 29.21877, "seed": 1250058, "sharp": false, "side": "both", "speed": 1.34567, "start": 2.8985}}
+{"id": "train/0059", "spec": {"kind": "step", "length": 0.31335, "mm": 7.64308, "seed": 1250059, "sharp": false, "side": "right", "speed": 1.89423, "start": 3.1797}}
+{"id": "train/0060", "spec": {"kind": "groove", "length": 0.21391, "mm": 37.45455, "seed": 1250060, "sharp": true, "side": "left", "speed": 1.77109, "start": 3.9885}}
+{"id": "train/0061", "spec": {"kind": "pit", "length": 0.18217, "mm": 14.58254, "seed": 1250061, "sharp": false, "side": "left", "speed": 0.93615, "start": 1.6216}}
+{"id": "train/0062", "spec": {"drop": 0.06824, "grade": 10.28489, "jitter_us": 803, "kind": "uphill", "lag_ms": 1.53437, "latency_ms": 5.23021, "seed": 1250062, "speed": 1.71798, "start": 3.7148}}
+{"id": "train/0063", "spec": {"drop": 0.07682, "grade": 14.34015, "jitter_us": 858, "kind": "downhill", "lag_ms": 1.65497, "latency_ms": 9.03414, "seed": 1250063, "speed": 0.95119, "start": 1.8111}}
+{"id": "train/0064", "spec": {"drop": 0.06199, "height": 980, "jitter_us": 2042, "kind": "rough", "lag_ms": 1.50468, "latency_ms": 7.92594, "length": 4.67292, "mm": 5.02167, "mode": "fixed_mass", "seed": 1250064, "speed": 1.2971, "start": 2.8717}}
+{"id": "train/0065", "spec": {"grade": 6.33839, "kind": "route", "length": 4.96086, "mm": 17.77857, "seed": 1250065, "speed": 1.01756, "start": 2.0468}}
+{"id": "train/0066", "spec": {"challenge": {"ball_mu": 0.46033, "payload_kg": 1.17352, "wheel_mu": 0.66224}, "kind": "wave", "length": 1.75115, "mm": 33.53145, "seed": 1250066, "speed": 1.21678, "start": 2.5449}}
+{"id": "train/0067", "spec": {"grade": 6.96121, "kind": "route", "length": 4.22524, "mm": 13.86079, "seed": 1250067, "speed": 1.08862, "start": 2.2682}}
+{"id": "train/0068", "spec": {"challenge": {"push_x_Ns": -1.46317}, "kind": "flat", "seed": 1250068, "speed": 1.22867}}
+{"id": "train/0069", "spec": {"challenge": {"push_y_Ns": -2.22835}, "kind": "flat", "seed": 1250069, "speed": 2.25409}}
+{"id": "train/0070", "spec": {"height": 870, "kind": "flat", "maneuver": "turn", "mode": "fixed_mass", "seed": 1250070, "speed": 1.71051, "yaw": -0.36563}}
+{"id": "train/0071", "spec": {"challenge": {"ball_mu": 0.50968, "payload_kg": 1.87799, "wheel_mu": 1.07138}, "kind": "flat", "seed": 1250071, "speed": 1.1875}}
+{"id": "train/0072", "spec": {"kind": "flat", "seed": 1250072, "speed": 1.05594}}
+{"id": "train/0073", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250073, "speed": 0.7161, "yaw": -0.33826}}
+{"id": "train/0074", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250074, "speed": 0.94749, "yaw": 0.18997}}
+{"id": "train/0075", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250075, "speed": 2.32641}}
+{"id": "train/0076", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250076, "speed": 2.04188, "yaw": 0.26792}}
+{"id": "train/0077", "spec": {"kind": "flat", "seed": 1250077, "speed": 2.03394}}
+{"id": "train/0078", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250078, "speed": 1.71638, "yaw": 0.1909}}
+{"id": "train/0079", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250079, "speed": 2.16509, "yaw": 0.33619}}
+{"id": "train/0080", "spec": {"challenge": {"ball_mu": 0.8793, "payload_kg": 0.38912, "wheel_mu": 0.63879}, "kind": "step", "length": 0.33944, "mm": 9.98413, "seed": 1250080, "sharp": false, "side": "both", "speed": 1.03737, "start": 1.9078}}
+{"id": "train/0081", "spec": {"challenge": {"ball_mu": 0.51364, "payload_kg": 0.95492, "wheel_mu": 0.8599}, "kind": "groove", "length": 0.36355, "mm": 23.71491, "seed": 1250081, "sharp": false, "side": "both", "speed": 1.18532, "start": 2.1775}}
+{"id": "train/0082", "spec": {"kind": "pit", "length": 0.20181, "mm": 14.48292, "seed": 1250082, "sharp": false, "side": "both", "speed": 1.81004, "start": 3.2686}}
+{"id": "train/0083", "spec": {"kind": "step", "length": 0.36654, "mm": 16.96155, "seed": 1250083, "sharp": true, "side": "left", "speed": 1.67123, "start": 3.1933}}
+{"id": "train/0084", "spec": {"drop": 0.0789, "jitter_us": 1986, "kind": "groove", "lag_ms": 1.80852, "latency_ms": 6.38243, "length": 0.29497, "mm": 19.49204, "seed": 1250084, "sharp": true, "side": "left", "speed": 1.67466, "start": 2.8291}}
+{"id": "train/0085", "spec": {"kind": "pit", "length": 0.25559, "mm": 30.27188, "seed": 1250085, "sharp": false, "side": "left", "speed": 0.958, "start": 1.7169}}
+{"id": "train/0086", "spec": {"challenge": {"ball_mu": 0.60456, "payload_kg": 2.45217, "wheel_mu": 0.57327}, "drop": 0.0344, "grade": 8.15619, "height": 880, "jitter_us": 965, "kind": "uphill", "lag_ms": 0.94245, "latency_ms": 7.99157, "mode": "fixed_mass", "seed": 1250086, "speed": 1.72311, "start": 3.2729}}
+{"id": "train/0087", "spec": {"grade": 15.04239, "kind": "downhill", "seed": 1250087, "speed": 1.79325, "start": 3.0552}}
+{"id": "train/0088", "spec": {"challenge": {"ball_mu": 0.51678, "payload_kg": 2.40033, "wheel_mu": 0.98787}, "drop": 0.04649, "jitter_us": 1180, "kind": "rough", "lag_ms": 1.29086, "latency_ms": 6.94492, "length": 4.89627, "mm": 5.3362, "seed": 1250088, "speed": 1.42522, "start": 2.5715}}
+{"id": "train/0089", "spec": {"grade": 4.65634, "kind": "route", "length": 5.17544, "mm": 6.48506, "seed": 1250089, "speed": 1.88013, "start": 3.1725}}
+{"id": "train/0090", "spec": {"drop": 0.03779, "jitter_us": 1688, "kind": "wave", "lag_ms": 0.89227, "latency_ms": 7.65501, "length": 1.50385, "mm": 15.0577, "seed": 1250090, "speed": 1.5788, "start": 2.8648}}
+{"id": "train/0091", "spec": {"grade": 10.36524, "height": 700, "kind": "route", "length": 4.64583, "mm": 7.47479, "mode": "fixed_mass", "seed": 1250091, "speed": 1.52608, "start": 3.0603}}
+{"id": "train/0092", "spec": {"challenge": {"push_x_Ns": 2.77959}, "kind": "flat", "seed": 1250092, "speed": 1.46816}}
+{"id": "train/0093", "spec": {"challenge": {"push_y_Ns": 0.54496}, "kind": "flat", "seed": 1250093, "speed": 2.10866}}
+{"id": "train/0094", "spec": {"height": 1000, "kind": "flat", "maneuver": "turn", "mode": "fixed_mass", "seed": 1250094, "speed": 1.37812, "yaw": 0.39956}}
+{"id": "train/0095", "spec": {"challenge": {"ball_mu": 0.86873, "payload_kg": 2.0072, "wheel_mu": 0.44677}, "kind": "flat", "seed": 1250095, "speed": 0.87994}}
+{"id": "train/0096", "spec": {"kind": "flat", "seed": 1250096, "speed": 1.06074}}
+{"id": "train/0097", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250097, "speed": 0.88876, "yaw": -0.3911}}
+{"id": "train/0098", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250098, "speed": 0.64709, "yaw": 0.54779}}
+{"id": "train/0099", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250099, "speed": 0.98963}}
+{"id": "train/0100", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250100, "speed": 2.40235, "yaw": -0.44674}}
+{"id": "train/0101", "spec": {"kind": "flat", "seed": 1250101, "speed": 0.85437}}
+{"id": "train/0102", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250102, "speed": 1.82489, "yaw": 0.20791}}
+{"id": "train/0103", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250103, "speed": 2.38624, "yaw": -0.4114}}
+{"id": "train/0104", "spec": {"challenge": {"ball_mu": 0.56645, "payload_kg": 0.43038, "wheel_mu": 0.65872}, "height": 860, "kind": "step", "length": 0.36073, "mm": 8.26687, "mode": "linear_density", "seed": 1250104, "sharp": true, "side": "both", "speed": 1.28658, "start": 2.9003}}
+{"id": "train/0105", "spec": {"height": 780, "kind": "groove", "length": 0.18173, "mm": 29.49956, "mode": "fixed_mass", "seed": 1250105, "sharp": false, "side": "both", "speed": 1.17364, "start": 2.4856}}
+{"id": "train/0106", "spec": {"height": 1020, "kind": "pit", "length": 0.23591, "mm": 30.11297, "mode": "fixed_mass", "seed": 1250106, "sharp": false, "side": "both", "speed": 1.21028, "start": 2.6635}}
+{"id": "train/0107", "spec": {"challenge": {"ball_mu": 0.95513, "payload_kg": 0.23485, "wheel_mu": 0.89015}, "kind": "step", "length": 0.21, "mm": 11.67266, "seed": 1250107, "sharp": true, "side": "left", "speed": 1.40493, "start": 2.3975}}
+{"id": "train/0108", "spec": {"kind": "groove", "length": 0.23691, "mm": 32.96207, "seed": 1250108, "sharp": false, "side": "left", "speed": 1.65544, "start": 3.3863}}
+{"id": "train/0109", "spec": {"challenge": {"ball_mu": 0.68491, "payload_kg": 0.77185, "wheel_mu": 0.74377}, "kind": "pit", "length": 0.18917, "mm": 35.23846, "seed": 1250109, "sharp": false, "side": "right", "speed": 1.83191, "start": 4.1021}}
+{"id": "train/0110", "spec": {"drop": 0.04978, "grade": 15.84598, "height": 820, "jitter_us": 2047, "kind": "uphill", "lag_ms": 0.58091, "latency_ms": 6.62552, "mode": "linear_density", "seed": 1250110, "speed": 1.17559, "start": 2.145}}
+{"id": "train/0111", "spec": {"challenge": {"ball_mu": 0.6367, "payload_kg": 0.24418, "wheel_mu": 1.11951}, "grade": 9.86264, "kind": "downhill", "seed": 1250111, "speed": 1.79905, "start": 3.9136}}
+{"id": "train/0112", "spec": {"challenge": {"ball_mu": 0.41769, "payload_kg": 1.68324, "wheel_mu": 0.46777}, "drop": 0.03813, "jitter_us": 2246, "kind": "rough", "lag_ms": 2.68121, "latency_ms": 7.34029, "length": 4.89337, "mm": 12.46351, "seed": 1250112, "speed": 1.59324, "start": 3.509}}
+{"id": "train/0113", "spec": {"drop": 0.01467, "grade": 5.22076, "jitter_us": 1863, "kind": "route", "lag_ms": 3.41329, "latency_ms": 9.37666, "length": 4.44142, "mm": 12.67223, "seed": 1250113, "speed": 1.62958, "start": 3.239}}
+{"id": "train/0114", "spec": {"height": 740, "kind": "wave", "length": 1.55871, "mm": 30.60023, "mode": "fixed_mass", "seed": 1250114, "speed": 1.00685, "start": 1.7833}}
+{"id": "train/0115", "spec": {"drop": 0.07694, "grade": 9.61614, "jitter_us": 707, "kind": "route", "lag_ms": 3.07639, "latency_ms": 11.36752, "length": 5.27801, "mm": 10.41417, "seed": 1250115, "speed": 1.44623, "start": 3.0584}}
+{"id": "train/0116", "spec": {"challenge": {"push_x_Ns": -2.30566}, "kind": "flat", "seed": 1250116, "speed": 2.04009}}
+{"id": "train/0117", "spec": {"challenge": {"push_y_Ns": -2.95692}, "kind": "flat", "seed": 1250117, "speed": 2.20788}}
+{"id": "train/0118", "spec": {"challenge": {"ball_mu": 0.78812, "payload_kg": 1.32915, "wheel_mu": 0.50278}, "height": 740, "kind": "flat", "maneuver": "turn", "mode": "linear_density", "seed": 1250118, "speed": 2.51368, "yaw": 0.27669}}
+{"id": "train/0119", "spec": {"challenge": {"ball_mu": 0.46349, "payload_kg": 1.59648, "wheel_mu": 0.65994}, "kind": "flat", "seed": 1250119, "speed": 1.89304}}
+{"id": "train/0120", "spec": {"kind": "flat", "seed": 1250120, "speed": 0.76598}}
+{"id": "train/0121", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250121, "speed": 0.69511, "yaw": -0.24839}}
+{"id": "train/0122", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250122, "speed": 0.66294, "yaw": 0.3871}}
+{"id": "train/0123", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250123, "speed": 1.12401}}
+{"id": "train/0124", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250124, "speed": 1.80489, "yaw": -0.38279}}
+{"id": "train/0125", "spec": {"kind": "flat", "seed": 1250125, "speed": 1.68372}}
+{"id": "train/0126", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250126, "speed": 1.54381, "yaw": 0.3211}}
+{"id": "train/0127", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250127, "speed": 0.95481, "yaw": -0.52939}}
+{"id": "train/0128", "spec": {"drop": 0.04577, "jitter_us": 905, "kind": "step", "lag_ms": 1.01176, "latency_ms": 12.54204, "length": 0.36594, "mm": 9.296, "seed": 1250128, "sharp": false, "side": "both", "speed": 1.41021, "start": 2.9884}}
+{"id": "train/0129", "spec": {"drop": 0.04098, "jitter_us": 1090, "kind": "groove", "lag_ms": 0.7353, "latency_ms": 12.08077, "length": 0.37495, "mm": 33.59637, "seed": 1250129, "sharp": false, "side": "both", "speed": 1.49474, "start": 2.8288}}
+{"id": "train/0130", "spec": {"kind": "pit", "length": 0.26278, "mm": 12.51158, "seed": 1250130, "sharp": false, "side": "both", "speed": 1.47071, "start": 2.5754}}
+{"id": "train/0131", "spec": {"kind": "step", "length": 0.17504, "mm": 20.73823, "seed": 1250131, "sharp": false, "side": "left", "speed": 1.62264, "start": 3.3205}}
+{"id": "train/0132", "spec": {"challenge": {"ball_mu": 0.82851, "payload_kg": 1.86968, "wheel_mu": 1.01792}, "height": 710, "kind": "groove", "length": 0.25578, "mm": 34.44822, "mode": "linear_density", "seed": 1250132, "sharp": false, "side": "left", "speed": 1.84599, "start": 3.8592}}
+{"id": "train/0133", "spec": {"height": 730, "kind": "pit", "length": 0.30248, "mm": 25.20956, "mode": "linear_density", "seed": 1250133, "sharp": false, "side": "left", "speed": 0.92151, "start": 1.8422}}
+{"id": "train/0134", "spec": {"grade": 13.87339, "kind": "uphill", "seed": 1250134, "speed": 1.35591, "start": 2.8688}}
+{"id": "train/0135", "spec": {"drop": 0.0586, "grade": 7.27161, "jitter_us": 2404, "kind": "downhill", "lag_ms": 1.56749, "latency_ms": 12.88413, "seed": 1250135, "speed": 1.1503, "start": 2.0236}}
+{"id": "train/0136", "spec": {"challenge": {"ball_mu": 1.02232, "payload_kg": 2.32938, "wheel_mu": 0.87955}, "drop": 0.01129, "jitter_us": 1647, "kind": "rough", "lag_ms": 1.11621, "latency_ms": 11.67398, "length": 4.69697, "mm": 13.49393, "seed": 1250136, "speed": 1.59595, "start": 2.9139}}
+{"id": "train/0137", "spec": {"challenge": {"ball_mu": 0.91368, "payload_kg": 2.32787, "wheel_mu": 0.59314}, "grade": 12.85121, "kind": "route", "length": 4.38521, "mm": 5.33431, "seed": 1250137, "speed": 1.08808, "start": 2.2692}}
+{"id": "train/0138", "spec": {"kind": "wave", "length": 1.34089, "mm": 22.96826, "seed": 1250138, "speed": 1.44793, "start": 3.0799}}
+{"id": "train/0139", "spec": {"drop": 0.07157, "grade": 12.88819, "jitter_us": 295, "kind": "route", "lag_ms": 1.0117, "latency_ms": 8.26019, "length": 4.71356, "mm": 17.17936, "seed": 1250139, "speed": 0.93724, "start": 1.6761}}
+{"id": "train/0140", "spec": {"challenge": {"push_x_Ns": -0.28386}, "kind": "flat", "seed": 1250140, "speed": 1.42181}}
+{"id": "train/0141", "spec": {"challenge": {"push_y_Ns": 3.00597}, "kind": "flat", "seed": 1250141, "speed": 1.33908}}
+{"id": "train/0142", "spec": {"drop": 0.02312, "height": 670, "jitter_us": 2479, "kind": "flat", "lag_ms": 1.02382, "latency_ms": 11.64071, "maneuver": "turn", "mode": "fixed_mass", "seed": 1250142, "speed": 1.57325, "yaw": 0.59009}}
+{"id": "train/0143", "spec": {"challenge": {"ball_mu": 0.77271, "payload_kg": 0.21971, "wheel_mu": 1.08332}, "drop": 0.07069, "jitter_us": 973, "kind": "flat", "lag_ms": 2.27305, "latency_ms": 8.60781, "seed": 1250143, "speed": 1.37327}}
+{"id": "train/0144", "spec": {"kind": "flat", "seed": 1250144, "speed": 0.88009}}
+{"id": "train/0145", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250145, "speed": 0.69475, "yaw": -0.48075}}
+{"id": "train/0146", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250146, "speed": 0.72967, "yaw": 0.32611}}
+{"id": "train/0147", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250147, "speed": 2.49939}}
+{"id": "train/0148", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250148, "speed": 1.98217, "yaw": -0.50784}}
+{"id": "train/0149", "spec": {"kind": "flat", "seed": 1250149, "speed": 2.53661}}
+{"id": "train/0150", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250150, "speed": 0.96351, "yaw": -0.45993}}
+{"id": "train/0151", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250151, "speed": 1.28394, "yaw": -0.44237}}
+{"id": "train/0152", "spec": {"challenge": {"ball_mu": 0.51239, "payload_kg": 1.84604, "wheel_mu": 0.95739}, "height": 770, "kind": "step", "length": 0.37218, "mm": 18.82332, "mode": "fixed_mass", "seed": 1250152, "sharp": true, "side": "both", "speed": 1.31505, "start": 2.7074}}
+{"id": "train/0153", "spec": {"drop": 0.07538, "jitter_us": 1374, "kind": "groove", "lag_ms": 1.93198, "latency_ms": 9.72188, "length": 0.25797, "mm": 26.58283, "seed": 1250153, "sharp": false, "side": "both", "speed": 1.5016, "start": 3.1459}}
+{"id": "train/0154", "spec": {"kind": "pit", "length": 0.25119, "mm": 13.51513, "seed": 1250154, "sharp": false, "side": "both", "speed": 1.28425, "start": 2.8943}}
+{"id": "train/0155", "spec": {"kind": "step", "length": 0.21247, "mm": 11.33465, "seed": 1250155, "sharp": false, "side": "left", "speed": 1.73812, "start": 3.1115}}
+{"id": "train/0156", "spec": {"drop": 0.07542, "jitter_us": 1746, "kind": "groove", "lag_ms": 3.29557, "latency_ms": 10.53474, "length": 0.2493, "mm": 36.27175, "seed": 1250156, "sharp": true, "side": "right", "speed": 1.33081, "start": 2.7974}}
+{"id": "train/0157", "spec": {"challenge": {"ball_mu": 0.4313, "payload_kg": 2.17573, "wheel_mu": 0.76269}, "kind": "pit", "length": 0.31345, "mm": 14.01237, "seed": 1250157, "sharp": false, "side": "left", "speed": 1.62949, "start": 3.2508}}
+{"id": "train/0158", "spec": {"grade": 13.55275, "kind": "uphill", "seed": 1250158, "speed": 1.9008, "start": 4.0796}}
+{"id": "train/0159", "spec": {"grade": 15.04181, "kind": "downhill", "seed": 1250159, "speed": 1.14589, "start": 2.1478}}
+{"id": "train/0160", "spec": {"drop": 0.07443, "height": 900, "jitter_us": 1085, "kind": "rough", "lag_ms": 0.93846, "latency_ms": 5.44613, "length": 4.38773, "mm": 12.9546, "mode": "fixed_mass", "seed": 1250160, "speed": 1.34232, "start": 2.9758}}
+{"id": "train/0161", "spec": {"grade": 12.07243, "kind": "route", "length": 5.12983, "mm": 7.70186, "seed": 1250161, "speed": 1.86684, "start": 3.4181}}
+{"id": "train/0162", "spec": {"challenge": {"ball_mu": 1.00827, "payload_kg": 0.9301, "wheel_mu": 0.88089}, "height": 1000, "kind": "wave", "length": 1.90114, "mm": 35.76688, "mode": "fixed_mass", "seed": 1250162, "speed": 0.9494, "start": 1.603}}
+{"id": "train/0163", "spec": {"drop": 0.02537, "grade": 14.91423, "jitter_us": 1550, "kind": "route", "lag_ms": 1.2342, "latency_ms": 7.26685, "length": 4.93073, "mm": 5.35358, "seed": 1250163, "speed": 1.51666, "start": 3.3209}}
+{"id": "train/0164", "spec": {"challenge": {"push_x_Ns": -3.07647}, "kind": "flat", "seed": 1250164, "speed": 1.66006}}
+{"id": "train/0165", "spec": {"challenge": {"push_y_Ns": -1.73796}, "kind": "flat", "seed": 1250165, "speed": 2.51933}}
+{"id": "train/0166", "spec": {"challenge": {"ball_mu": 0.52351, "payload_kg": 0.46968, "wheel_mu": 0.75594}, "drop": 0.0276, "height": 900, "jitter_us": 1900, "kind": "flat", "lag_ms": 2.28531, "latency_ms": 6.32889, "maneuver": "turn", "mode": "linear_density", "seed": 1250166, "speed": 2.10324, "yaw": 0.48559}}
+{"id": "train/0167", "spec": {"challenge": {"ball_mu": 0.40022, "payload_kg": 1.44263, "wheel_mu": 0.58034}, "kind": "flat", "seed": 1250167, "speed": 1.25968}}
+{"id": "train/0168", "spec": {"kind": "flat", "seed": 1250168, "speed": 1.13016}}
+{"id": "train/0169", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250169, "speed": 0.96232, "yaw": -0.26133}}
+{"id": "train/0170", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250170, "speed": 1.12558, "yaw": 0.23936}}
+{"id": "train/0171", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1250171, "speed": 1.56792}}
+{"id": "train/0172", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250172, "speed": 1.93988, "yaw": -0.49127}}
+{"id": "train/0173", "spec": {"kind": "flat", "seed": 1250173, "speed": 1.2883}}
+{"id": "train/0174", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1250174, "speed": 2.05541, "yaw": -0.24996}}
+{"id": "train/0175", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1250175, "speed": 1.99346, "yaw": 0.58248}}
+{"id": "train/0176", "spec": {"challenge": {"ball_mu": 1.06892, "payload_kg": 0.55995, "wheel_mu": 0.82162}, "kind": "step", "length": 0.24897, "mm": 19.39493, "seed": 1250176, "sharp": true, "side": "both", "speed": 1.48374, "start": 3.4024}}
+{"id": "train/0177", "spec": {"height": 740, "kind": "groove", "length": 0.29462, "mm": 36.50647, "mode": "fixed_mass", "seed": 1250177, "sharp": true, "side": "both", "speed": 1.66749, "start": 3.2896}}
+{"id": "train/0178", "spec": {"height": 750, "kind": "pit", "length": 0.28501, "mm": 22.585, "mode": "linear_density", "seed": 1250178, "sharp": false, "side": "both", "speed": 1.87873, "start": 4.1251}}
+{"id": "train/0179", "spec": {"drop": 0.01001, "jitter_us": 1291, "kind": "step", "lag_ms": 0.85595, "latency_ms": 12.89912, "length": 0.17168, "mm": 19.9198, "seed": 1250179, "sharp": true, "side": "right", "speed": 1.19076, "start": 2.2946}}
+{"id": "train/0180", "spec": {"challenge": {"ball_mu": 0.68202, "payload_kg": 0.47471, "wheel_mu": 0.46774}, "drop": 0.05187, "jitter_us": 1653, "kind": "groove", "lag_ms": 2.36702, "latency_ms": 8.66932, "length": 0.31905, "mm": 32.76047, "seed": 1250180, "sharp": false, "side": "right", "speed": 1.25196, "start": 2.1564}}
+{"id": "train/0181", "spec": {"challenge": {"ball_mu": 0.42239, "payload_kg": 1.65166, "wheel_mu": 0.69296}, "height": 820, "kind": "pit", "length": 0.17246, "mm": 11.0484, "mode": "linear_density", "seed": 1250181, "sharp": false, "side": "left", "speed": 1.43025, "start": 2.4938}}
+{"id": "train/0182", "spec": {"drop": 0.0327, "grade": 14.34533, "jitter_us": 2048, "kind": "uphill", "lag_ms": 3.08509, "latency_ms": 5.71198, "seed": 1250182, "speed": 1.6427, "start": 3.1425}}
+{"id": "train/0183", "spec": {"challenge": {"ball_mu": 0.67791, "payload_kg": 0.88224, "wheel_mu": 0.96037}, "grade": 6.5805, "kind": "downhill", "seed": 1250183, "speed": 1.79585, "start": 4.102}}
+{"id": "train/0184", "spec": {"challenge": {"ball_mu": 0.67807, "payload_kg": 1.54344, "wheel_mu": 0.8196}, "drop": 0.01155, "jitter_us": 725, "kind": "rough", "lag_ms": 2.83183, "latency_ms": 5.67651, "length": 4.38834, "mm": 13.39115, "seed": 1250184, "speed": 0.97072, "start": 1.7365}}
+{"id": "train/0185", "spec": {"grade": 10.17561, "kind": "route", "length": 4.27065, "mm": 7.61181, "seed": 1250185, "speed": 0.95647, "start": 1.6774}}
+{"id": "train/0186", "spec": {"kind": "wave", "length": 1.30897, "mm": 32.58157, "seed": 1250186, "speed": 1.04794, "start": 1.7614}}
+{"id": "train/0187", "spec": {"challenge": {"ball_mu": 0.99059, "payload_kg": 0.73331, "wheel_mu": 0.73452}, "grade": 4.70155, "kind": "route", "length": 4.25255, "mm": 7.68261, "seed": 1250187, "speed": 1.59233, "start": 3.6204}}
+{"id": "train/0188", "spec": {"challenge": {"push_x_Ns": 0.82697}, "kind": "flat", "seed": 1250188, "speed": 2.26376}}
+{"id": "train/0189", "spec": {"challenge": {"push_y_Ns": 0.78494}, "kind": "flat", "seed": 1250189, "speed": 1.70676}}
+{"id": "train/0190", "spec": {"challenge": {"ball_mu": 1.08172, "payload_kg": 2.2942, "wheel_mu": 1.021}, "drop": 0.03027, "height": 890, "jitter_us": 1578, "kind": "flat", "lag_ms": 1.06237, "latency_ms": 8.47238, "maneuver": "turn", "mode": "fixed_mass", "seed": 1250190, "speed": 1.65613, "yaw": -0.22856}}
+{"id": "train/0191", "spec": {"challenge": {"ball_mu": 0.96892, "payload_kg": 1.89043, "wheel_mu": 1.0801}, "kind": "flat", "seed": 1250191, "speed": 2.13118}}
+{"id": "valid/0000", "spec": {"kind": "flat", "seed": 1260000, "speed": 0.66366}}
+{"id": "valid/0001", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1260001, "speed": 0.5902, "yaw": -0.53081}}
+{"id": "valid/0002", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1260002, "speed": 0.87896, "yaw": 0.43308}}
+{"id": "valid/0003", "spec": {"kind": "flat", "maneuver": "brake", "seed": 1260003, "speed": 2.27699}}
+{"id": "valid/0004", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1260004, "speed": 1.17094, "yaw": 0.53959}}
+{"id": "valid/0005", "spec": {"kind": "flat", "seed": 1260005, "speed": 1.54837}}
+{"id": "valid/0006", "spec": {"kind": "flat", "maneuver": "turn", "seed": 1260006, "speed": 1.57411, "yaw": -0.50091}}
+{"id": "valid/0007", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 1260007, "speed": 0.99651, "yaw": 0.20618}}
+{"id": "valid/0008", "spec": {"drop": 0.01996, "height": 1030, "jitter_us": 853, "kind": "step", "lag_ms": 2.51024, "latency_ms": 5.86338, "length": 0.29856, "mm": 6.48897, "mode": "linear_density", "seed": 1260008, "sharp": true, "side": "both", "speed": 1.46918, "start": 2.94}}
+{"id": "valid/0009", "spec": {"kind": "groove", "length": 0.26423, "mm": 16.08592, "seed": 1260009, "sharp": true, "side": "both", "speed": 1.90354, "start": 3.3345}}
+{"id": "valid/0010", "spec": {"drop": 0.06252, "jitter_us": 381, "kind": "pit", "lag_ms": 0.41069, "latency_ms": 5.21284, "length": 0.3264, "mm": 19.33541, "seed": 1260010, "sharp": false, "side": "both", "speed": 1.68939, "start": 3.5675}}
+{"id": "valid/0011", "spec": {"challenge": {"ball_mu": 1.02506, "payload_kg": 1.25321, "wheel_mu": 0.73803}, "kind": "step", "length": 0.17267, "mm": 15.1507, "seed": 1260011, "sharp": true, "side": "right", "speed": 1.40445, "start": 3.203}}
+{"id": "valid/0012", "spec": {"kind": "groove", "length": 0.2551, "mm": 11.08577, "seed": 1260012, "sharp": true, "side": "right", "speed": 1.36167, "start": 2.2607}}
+{"id": "valid/0013", "spec": {"drop": 0.01441, "jitter_us": 357, "kind": "pit", "lag_ms": 0.91241, "latency_ms": 6.52847, "length": 0.17896, "mm": 24.22048, "seed": 1260013, "sharp": false, "side": "right", "speed": 1.11751, "start": 2.2072}}
+{"id": "valid/0014", "spec": {"grade": 6.59505, "kind": "uphill", "seed": 1260014, "speed": 0.92254, "start": 1.9711}}
+{"id": "valid/0015", "spec": {"challenge": {"ball_mu": 0.57002, "payload_kg": 1.53748, "wheel_mu": 0.65177}, "grade": 5.17569, "kind": "downhill", "seed": 1260015, "speed": 1.13857, "start": 2.5813}}
+{"id": "valid/0016", "spec": {"challenge": {"ball_mu": 0.87453, "payload_kg": 1.05233, "wheel_mu": 0.49463}, "drop": 0.07117, "jitter_us": 1717, "kind": "rough", "lag_ms": 2.17972, "latency_ms": 12.25689, "length": 4.3164, "mm": 13.66121, "seed": 1260016, "speed": 1.50208, "start": 3.1914}}
+{"id": "valid/0017", "spec": {"grade": 14.64213, "kind": "route", "length": 4.94671, "mm": 16.62613, "seed": 1260017, "speed": 1.2186, "start": 2.3926}}
+{"id": "valid/0018", "spec": {"challenge": {"ball_mu": 0.5621, "payload_kg": 2.40286, "wheel_mu": 1.06157}, "kind": "wave", "length": 1.61764, "mm": 29.34789, "seed": 1260018, "speed": 1.20744, "start": 2.6136}}
+{"id": "valid/0019", "spec": {"challenge": {"ball_mu": 0.74948, "payload_kg": 0.54742, "wheel_mu": 0.99635}, "drop": 0.06175, "grade": 8.30533, "jitter_us": 532, "kind": "route", "lag_ms": 0.98823, "latency_ms": 8.84426, "length": 4.2632, "mm": 16.8062, "seed": 1260019, "speed": 1.5477, "start": 3.0594}}
+{"id": "valid/0020", "spec": {"challenge": {"push_x_Ns": -0.49753}, "kind": "flat", "seed": 1260020, "speed": 2.38201}}
+{"id": "valid/0021", "spec": {"challenge": {"push_y_Ns": 2.3445}, "kind": "flat", "seed": 1260021, "speed": 1.97396}}
+{"id": "valid/0022", "spec": {"height": 830, "kind": "flat", "maneuver": "turn", "mode": "linear_density", "seed": 1260022, "speed": 1.66998, "yaw": -0.43611}}
+{"id": "valid/0023", "spec": {"challenge": {"ball_mu": 0.66348, "payload_kg": 1.82587, "wheel_mu": 0.47113}, "drop": 0.05445, "jitter_us": 1295, "kind": "flat", "lag_ms": 3.41008, "latency_ms": 8.77436, "seed": 1260023, "speed": 1.18896}}
