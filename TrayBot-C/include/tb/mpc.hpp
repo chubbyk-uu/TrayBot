@@ -16,13 +16,24 @@ struct MpcSettings {
     std::span<const DeadlineEvent> deadlines{};
     double margin = .025; // clearance inside the geometric ball-center bound
 };
+// Preferences for the existing QP correction variables, in m/s² and
+// plate-normal radians (longitudinal, lateral). Updated at the 100 Hz boundary.
+struct MpcBias {
+    using Values = std::array<double, 3>;
+    static constexpr Values maximum{.5, .03, .03}, slew{5., .3, .3};
+    Values target{}, applied{};
+    void advance() noexcept;
+};
 struct Predictive final : Classical {
     Predictive(const Params &, Stage, MpcSettings);
     ~Predictive() override;
     void reset(const Reset &) noexcept override;
+    void prefer(MpcBias::Values v) noexcept { bias.target = v; }
+    MpcBias::Values preference() const noexcept { return bias.applied; }
     void outer(const Observation &) noexcept override;
 
   private:
+    MpcBias bias{};
     struct State;
     std::unique_ptr<State> state;
 };

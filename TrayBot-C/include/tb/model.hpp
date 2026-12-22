@@ -14,6 +14,7 @@ struct Axis {
 };
 struct Pulse {
     static constexpr Us start = 5000000, duration = 50000;
+    Us onset = start; // Only the development phase sweep overrides this.
     Vec2 force{};
     bool enabled() const { return force[0] != 0 || force[1] != 0; }
 };

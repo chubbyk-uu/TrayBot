@@ -29,6 +29,7 @@ double elapsed(Clock::time_point start) {
 // Never a future setpoint, contact, position from the simulation, or a model pointer.
 struct Request {
     Observation obs;
+    MpcBias::Values preference{};
     MotionCommand command;
     double baseA{}, baseYawRate{}, priorA{}, heading{};
     std::array<double, 3> profile{};
@@ -127,7 +128,7 @@ class Planner {
                 Row yaw = scalar(desiredYaw) + u[1];
                 Row requestA = (speed - prevSpeed) / dt, requestYawRate = (yaw - prevYaw) / dt;
                 cost(offset, .040);
-                cost(u[0], .26);
+                cost(u[0] - scalar(r.preference[0]), .26);
                 cost(u[1], .05);
                 cost(requestA - lastA, jerk * dt, .045);
                 cost(requestYawRate, p.yawAccel, .12);
@@ -263,7 +264,7 @@ class Planner {
                 const double tail = k + 1 == QP::horizon ? 14 : 1;
                 cost(ball[axis], p.enhanced ? .0045 : .009, tail);
                 cost(vel[axis] + hBall * (bodyW + dq[axis]), .038, tail);
-                cost(u[2 + axis], .020);
+                cost(u[2 + axis] - scalar(r.preference[1 + axis]), .020);
                 cost(u[2 + axis] - lastCorr[axis], .005);
                 cost(q[axis], p.soft, .04);
                 cost(dq[axis], p.jointSpeed, .10);
@@ -440,8 +441,17 @@ Predictive::Predictive(const Params &params, Stage s, MpcSettings options)
     if (!(options.margin > 0 && options.margin < params.clear / 2 - params.radius))
         throw std::invalid_argument("invalid MPC ball safety margin");
 }
+void MpcBias::advance() noexcept {
+    if (!std::all_of(target.begin(), target.end(), [](double v) { return std::isfinite(v); }))
+        target = {};
+    for (int i = 0; i < 3; ++i) {
+        const double goal = clip(target[i], maximum[i]);
+        applied[i] += clip(goal - applied[i], slew[i] * dt);
+    }
+}
 Predictive::~Predictive() = default;
 void Predictive::reset(const Reset &metadata) noexcept {
+    bias = {};
     Classical::reset(metadata);
     state->reset();
 }
@@ -454,6 +464,8 @@ void Predictive::outer(const Observation &o) noexcept {
     double jerk = cfg.brake ? 8 : p.jerk;
     double vmax = cfg.stress ? p.vStress : p.vNom;
     Request request;
+    bias.advance();
+    request.preference = bias.applied;
     request.obs = compensate(o);
     request.bank = bank;
     request.loadActive = o.now_us < loadUntil;

@@ -2,6 +2,7 @@
 #include "trial.hpp"
 namespace py = pybind11;
 namespace traybot::rl {
+void bindHigh(py::module_ &);
 namespace {
 constexpr int samples = 16000000 / period;
 constexpr int columns = inputs + 12 + 8;
@@ -173,6 +174,7 @@ PYBIND11_MODULE(traybot_rl, module) {
     bindC(module);
     bindHold(module);
     bindStudent(module);
+    bindHigh(module);
     module.attr("inputs") = inputs;
     module.attr("width") = width;
     module.attr("odd") = odd;

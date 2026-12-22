@@ -433,7 +433,7 @@ void Environment::integrate(MotorCommand input, const ControlInfo &info,
         // A fixed, open-loop test load at the gimbal support on F. Its sign,
         // magnitude and duration never depend on the robot's response.
         mju_zero(d->qfrc_applied, m->nv);
-        if (frame.t >= Pulse::start && frame.t < Pulse::start + Pulse::duration) {
+        if (frame.t >= model.pulse.onset && frame.t < model.pulse.onset + Pulse::duration) {
             frame.truth.push = model.pulse.force;
             double force[3] = {model.pulse.force[0], model.pulse.force[1], 0};
             mj_applyFT(m.get(), d.get(), force, nullptr, d->xpos + 3 * model.pitch, model.base,
