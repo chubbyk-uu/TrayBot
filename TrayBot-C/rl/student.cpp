@@ -1,4 +1,5 @@
 #include "student.hpp"
+#include "online.hpp"
 #include "shadow.hpp"
 
 namespace traybot::rl::student {
@@ -380,6 +381,11 @@ void bindStudent(py::module_ &m) {
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
     m.def("student_turns", &turns);
+    m.def("student_online",
+          [](const std::string &root, const std::string &cases, const Array &weights, const Array &noise,
+             const std::vector<int> &ends, int jobs, bool record, bool stand) {
+              return online::rollout(root, cases, *load(weights), noise, ends, jobs, record, stand);
+          });
     m.def("student_heading", &headingSeries, py::arg("x"), py::arg("hz"), py::arg("full") = false,
           py::arg("bounded") = false);
     m.def("student_shadow", &audited, py::arg("root"), py::arg("cases"), py::arg("weights"),

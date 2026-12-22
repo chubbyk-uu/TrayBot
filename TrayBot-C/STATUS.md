@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E3 探索与 Critic 预热
+
+D250、冻结 1249002、200 Hz。按[复测命令](docs/V4-E3.md)在 run/e25g-OzomZVwl 完成 scan1、scan2、value-data、value 和 value-extra，归档 reference/rl-e3。轮端 σ=0.02、云台 σ=0.01 两次均 44/48。五组同数据预热 32 批，选 A。初验 48 场实际回报解释方差 0.897，追加 192 场 0.593，未达到 0.70 参考值，两次提前终止预测偏高。只推进小规模 E4，保留所有失败和回退基线。训练工程 129/129，接口自测通过。下一步用同一组新训练种子比较有无相对冻结策略的 KL 约束。
+
 ## 2026-12-22 · V4-DAgger 冻结
 
 [第三轮](docs/V4-E25G.md)三颗种子保持 17,940 次更新，两档均过 131/144，无退步和提前终止。D250、200 Hz、285 维、标记 2，主模型 `reference/rl-e25g/bounded-1249002.npz` 两档均过 44/48。原始 F1 留在 reference/rl-e25f。实测目录 `z=run/e25g-OzomZVwl`。分步运行 `bash tools/dagger-second.sh --recovery` 的采集与训练、`rl/bc_eval.py` 两档复测和 `python rl/recovery_eval.py --run "$z" --out "$z/g-eval" > "$z/g-eval.log" 2>&1`。归档复测到 verify，逐场结果一致。原生 118/118、Student 6/6、Python 53/53。120 个可重建输入核对哈希后清理，保留失分轨迹。下一步从冻结模型扫描探索噪声，预热 Critic。

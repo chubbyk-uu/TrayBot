@@ -168,11 +168,16 @@ struct Policy {
         auto y = Actor::linear<4>(ptr, z);
         return {y[0], y[1], y[2], y[3]};
     }
-    Action action(const Input &x, float heading) const {
+    Action mean(const Input &x, float heading) const {
         auto a = predict(x, heading), b = predict(reflect(x), -heading);
-        return {std::tanh(.5f * (a[0] + b[1])), std::tanh(.5f * (a[1] + b[0])),
-                std::tanh(.5f * (a[2] + b[2])), std::tanh(.5f * (a[3] - b[3]))};
+        return {.5f * (a[0] + b[1]), .5f * (a[1] + b[0]), .5f * (a[2] + b[2]), .5f * (a[3] - b[3])};
     }
+    static Action squash(Action y) {
+        for (auto &v : y)
+            v = std::tanh(v);
+        return y;
+    }
+    Action action(const Input &x, float heading) const { return squash(mean(x, heading)); }
 };
 
 class Driver {
@@ -187,7 +192,7 @@ class Driver {
   public:
     float heading{};
     Input input{};
-    Action action{};
+    Action action{}, mean{};
     Driver(const Policy &net, const Params &nominal, bool density, bool ema, int hz)
         : policy(net), p(nominal), linear(density), useMemory(ema), integral(hz, net.headingMode) {
         if (p.rate.motor != 1000)
@@ -201,6 +206,7 @@ class Driver {
         held = {};
         input = {};
         action = {};
+        mean = {};
     }
     float *writeDecision(float *dest) const {
         dest = std::copy(input.begin(), input.end(), dest);
@@ -215,7 +221,8 @@ class Driver {
             input = history.read(p, linear);
             if (policy.useHeading)
                 heading = integral.step(input[Heading::index]);
-            action = policy.action(input, heading);
+            mean = policy.mean(input, heading);
+            action = Policy::squash(mean);
             held = {action[0] * p.wheel.limit, action[1] * p.wheel.limit, action[2] * p.gimbal.limit,
                     action[3] * p.gimbal.limit};
         }
