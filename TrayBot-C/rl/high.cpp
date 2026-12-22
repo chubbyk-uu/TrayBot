@@ -5,8 +5,8 @@
 namespace traybot::rl::high {
 namespace on = student::online;
 // E6 telemetry 0:22, request/filtered 22:28, MPC action/status 28:35,
-// limited 35:39, encoder/IMU 39:47, joint states 47:81, lever and timing 81:87.
-constexpr int cols = 87, rowSize = inputs + on::priv + 12 + on::costs + 1;
+// limited 35:39, encoder/IMU 39:47, joint states 47:81, lever and timing 81:88.
+constexpr int cols = 88, rowSize = inputs + on::priv + 12 + on::costs + 1;
 struct Log final : Sink {
     e6::Record common;
     on::Monitor monitor;
@@ -45,6 +45,7 @@ struct Log final : Sink {
         *q++ = infer;
         *q++ = control;
         *q++ = p.solveUs;
+        *q++ = 0.; // sense + estimate + control, filled after env.step
         dst += cols;
     }
 };
@@ -170,6 +171,12 @@ py::tuple sample(const std::string &root, const std::string &cases, int hz, cons
             }
             log.monitor.base = cmd;
             env.step(cmd, int(p.rate.motor / p.rate.dt), ctrl.info);
+            if (record) {
+                const auto index = size_t(ms * (half ? 2 : 1));
+                const auto &timing = env.times[index];
+                trace[(size_t(i) * steps + index) * cols + cols - 1] =
+                    timing.sense + timing.estimate + log.control;
+            }
             ms++;
         }
         auto r = score.metrics(env);

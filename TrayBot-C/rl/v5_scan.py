@@ -1,4 +1,4 @@
-"""量化同方差下的实发差值和持续时间，保存反事实轨迹用于奖励复核。"""
+"""量化同方差下的实发差值和持续时间。"""
 
 import sys
 from pathlib import Path
@@ -43,7 +43,8 @@ def scan(out):
                     )
                 )
         a = [list(r.values())[5:] for r in rows if r["rho"] == rho]
-        print(rho, len(a), np.mean(a, axis=0), np.mean(a[0:9], axis=0))
+        hard_rows = [list(r.values())[5:] for r in rows if r["rho"] == rho and r["id"].startswith("probe/")]
+        print(rho, len(a), np.mean(a, axis=0), np.mean(hard_rows, axis=0))
     write(out / "explore.tsv", rows)
 
 

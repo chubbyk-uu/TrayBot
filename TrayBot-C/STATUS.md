@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · V5-3 完成双步长闭环对照和 128 秒漂移归因
+
+V5 开发验证结束。D250 8/4 N·m，mpc21 recovery，76000000 与 76100000 段 96 场。1 ms 时六份 V5 与 V2.1 同过 69 场，V3-D 过 68 场。0.5 ms 常驻 67/70/67，门控与原版均 69。无新增终止，也没有救回提前终止局。128 秒驻车常驻 −623/+416/+283 mm，主要来自纵向偏好。门控为 0 mm。未达到至少两颗种子双步长均净增且驻车不退步的扩训条件，未跑公开或新盲测，未切换默认控制器。V6 未开始。
+
+运行 python rl/v5_eval.py "$z/paired" "$z/review" "$z/dev/dev.jsonl"、v5_summary.py、v5_response.py 和 v5_drift.py，命令与数字见 [报告](docs/V5.md)。run/v5-DnRzsHwT 下保留 paired 和 review 的记录及失败片段，清掉已验证可再生的价值训练张量与临时构建。干净目录 bash restore.sh 通过 118 项。训练构建用环境内的 pybind11 3，130 项通过，Python 53 项和 smoke 通过，E6 原表不变。抽测归档模型 48 场逐项一致。下次复核在文档环境中执行 `python rl/v5_summary.py reference/rl-v5/scores.tsv "$(mktemp -d run/v5-XXXXXXXX)/summary.tsv"`。
+
 ## 2026-12-22 · V5-3 冻结三组常驻和门控 PPO 末批模型
 
 D250 100 Hz，三颗训练种子 75000000、75100000、75200000。python rl/v5_train.py "$z/paired" 完成 4,608 局，耗时 305 秒。六份首批权重重复训练一致，末批推理误差 < 2e-5。python rl/v5_dev.py "$z/dev" 核对预热、验证、PPO、开发共 3,024 个工况，未发现种子或镜像输入重合。保存工况、末批权重、更新表于 reference/rl-v5。下一步关闭探索核对 96 场和长驻车。

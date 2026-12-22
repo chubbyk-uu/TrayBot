@@ -24,6 +24,31 @@ class TestHigh(unittest.TestCase):
             self.assertTrue((x[:, 15:17] == base.frames(0)[:, 15:17]).all())
             self.assertTrue(np.allclose(x[5500:, 25:28], 0))
 
+    def test_reset_and_clock(self):
+        from v5 import native
+        from v5_reward import discount, rewards
+
+        a = hard()[4]
+        half = dict(a, spec=dict(a["spec"], half=True))
+        w = np.zeros(native.high_size, "f")
+        w[-3:] = (0.35, 0.2, 0.1)
+        for case in (a, half):
+            b = rollout([case], "gated", weights=w, record=True)
+            x = b.frames(0)[:: 2 if case is half else 1]
+            self.assertEqual(len(x), 16000)
+            self.assertEqual(b.rows[0]["decisions"], 1600)
+            self.assertTrue(np.allclose(x[:, 22:25].reshape(-1, 10, 3), x[::10, None, 22:25]))
+            self.assertTrue(np.all(x[:5000, 22:28] == 0))
+            self.assertTrue(np.any(x[5000:6000, 22:28] != 0))
+            self.assertTrue(np.all(x[-100:, 22:28] == 0))
+            self.assertTrue(np.all(x[:, 87] >= x[:, 85]))
+            again = rollout([case], "gated", weights=w)
+            np.testing.assert_array_equal(b.data, again.data)
+            ret = rewards(b)
+            self.assertTrue(np.isfinite(ret).all())
+            self.assertTrue((ret[..., 1] == 0).all())
+            self.assertTrue(np.allclose(ret[:, -1], discount(ret)[:, -1]))
+
     def test_likelihood(self):
         import torch
         from v5_net import Actor, log_ratio
