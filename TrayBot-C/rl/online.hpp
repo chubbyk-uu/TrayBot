@@ -1,4 +1,5 @@
 #pragma once
+#include "shadow.hpp"
 #include "student.hpp"
 #include "trial.hpp"
 
@@ -118,7 +119,7 @@ struct Monitor final : Sink {
 
 inline py::tuple rollout(const std::string &root, const std::string &cases, const Policy &net,
                          const Array &noise, const std::vector<int> &ends, int jobs, bool record,
-                         bool stand) {
+                         bool stand, bool expert = false, double bias = 0.) {
     auto specs = Json::parse(cases);
     const int n = int(specs.size());
     require(net.useHeading && net.headingMode == Heading::Mode::Bounded, "expected bounded F1");
@@ -157,7 +158,13 @@ inline py::tuple rollout(const std::string &root, const std::string &cases, cons
         score.log = &log;
         env.sink = &score;
         Driver driver(net, p, d.mode == "linear_density", true, 200);
-        env.reset(p, sc);
+        const auto &metadata = env.reset(p, sc).metadata;
+        std::unique_ptr<Shadow> teacher;
+        if (expert) {
+            Params q = p;
+            q.recovery = true;
+            teacher = std::make_unique<Shadow>(q, sc, metadata);
+        }
         int j = 0;
         while (env.end == End::None) {
             auto &o = env.observation();
@@ -179,13 +186,20 @@ inline py::tuple rollout(const std::string &root, const std::string &cases, cons
                 action[k + 4] = raw[k];
             }
             const auto u = Policy::squash(raw);
-            const MotorCommand cmd{u[0] * p.wheel.limit, u[1] * p.wheel.limit, u[2] * p.gimbal.limit,
-                                   u[3] * p.gimbal.limit};
+            MotorCommand cmd{u[0] * p.wheel.limit + bias, u[1] * p.wheel.limit + bias,
+                             u[2] * p.gimbal.limit, u[3] * p.gimbal.limit};
             log.cost = action + 8;
             for (int t = 0; t < 5 && env.end == End::None; ++t) {
                 if (t)
                     driver.update(env.observation());
+                if (teacher) {
+                    teacher->update(env.observation());
+                    if (!t)
+                        cmd = teacher->request;
+                }
                 env.step(cmd, int(p.rate.motor / p.rate.dt));
+                if (teacher && !t)
+                    cmd = env.last().limited;
             }
             log.cost[12] = float(score.rad.maximum - peak);
             ++j;

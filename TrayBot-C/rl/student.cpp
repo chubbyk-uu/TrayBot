@@ -381,6 +381,15 @@ void bindStudent(py::module_ &m) {
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
     m.def("student_turns", &turns);
+    // Diagnostic only. No action likelihood is defined for these interventions.
+    m.def("reward_probe", [](const std::string &root, const std::string &cases, const Array &weights,
+                             int n, bool expert, double bias) {
+        require(n > 0 && n <= 48 && std::isfinite(bias), "bad probe");
+        Array zeros({n, online::length, 4});
+        std::fill_n(zeros.mutable_data(), zeros.size(), 0.f);
+        return online::rollout(root, cases, *load(weights), zeros, std::vector<int>(n, online::length),
+                               24, false, false, expert, bias);
+    });
     m.def("student_online",
           [](const std::string &root, const std::string &cases, const Array &weights, const Array &noise,
              const std::vector<int> &ends, int jobs, bool record, bool stand) {
