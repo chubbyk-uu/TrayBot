@@ -1,0 +1,64 @@
+{"id": "probe/0-0", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.0}}
+{"id": "probe/1-0", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.0}}
+{"id": "probe/2-0", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.0}}
+{"id": "probe/3-0", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.0}}
+{"id": "probe/4-0", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 0, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-0", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 0, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-0", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 0, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-0", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 0, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-5", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.015}}
+{"id": "probe/1-5", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.015}}
+{"id": "probe/2-5", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.015}}
+{"id": "probe/3-5", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.015}}
+{"id": "probe/4-5", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 5, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-5", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 5, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-5", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 5, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-5", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 5, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-10", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.03}}
+{"id": "probe/1-10", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.03}}
+{"id": "probe/2-10", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.03}}
+{"id": "probe/3-10", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.03}}
+{"id": "probe/4-10", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 10, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-10", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 10, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-10", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 10, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-10", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 10, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-15", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.045}}
+{"id": "probe/1-15", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.045}}
+{"id": "probe/2-15", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.045}}
+{"id": "probe/3-15", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.045}}
+{"id": "probe/4-15", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 15, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-15", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 15, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-15", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 15, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-15", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 15, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-20", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.06}}
+{"id": "probe/1-20", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.06}}
+{"id": "probe/2-20", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.06}}
+{"id": "probe/3-20", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.06}}
+{"id": "probe/4-20", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 20, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-20", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 20, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-20", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 20, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-20", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 20, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-25", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.075}}
+{"id": "probe/1-25", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.075}}
+{"id": "probe/2-25", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.075}}
+{"id": "probe/3-25", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.075}}
+{"id": "probe/4-25", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 25, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-25", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 25, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-25", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 25, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-25", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 25, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-30", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.09}}
+{"id": "probe/1-30", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.09}}
+{"id": "probe/2-30", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.09}}
+{"id": "probe/3-30", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.09}}
+{"id": "probe/4-30", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 30, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-30", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 30, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-30", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 30, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-30", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 30, "seed": 70100007, "speed": 3.0}}
+{"id": "probe/0-35", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100000, "sharp": true, "side": "left", "speed": 3.0, "start": 6.105}}
+{"id": "probe/1-35", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100001, "sharp": true, "side": "left", "speed": 3.0, "start": 6.105}}
+{"id": "probe/2-35", "spec": {"kind": "step", "length": 0.24, "mm": 10, "seed": 70100002, "sharp": true, "side": "right", "speed": 3.0, "start": 6.105}}
+{"id": "probe/3-35", "spec": {"kind": "groove", "length": 0.22, "mm": 48, "seed": 70100003, "sharp": true, "side": "right", "speed": 3.0, "start": 6.105}}
+{"id": "probe/4-35", "spec": {"challenge": {"push_x_Ns": -4.8}, "kind": "flat", "phase_ms": 35, "seed": 70100004, "speed": 3.0}}
+{"id": "probe/5-35", "spec": {"challenge": {"push_x_Ns": 4.8}, "kind": "flat", "phase_ms": 35, "seed": 70100005, "speed": 3.0}}
+{"id": "probe/6-35", "spec": {"challenge": {"push_y_Ns": -4.8}, "kind": "flat", "phase_ms": 35, "seed": 70100006, "speed": 3.0}}
+{"id": "probe/7-35", "spec": {"challenge": {"push_y_Ns": 4.8}, "kind": "flat", "phase_ms": 35, "seed": 70100007, "speed": 3.0}}

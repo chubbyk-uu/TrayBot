@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · V5-1 扫描八个冲击相位，选用 100 Hz 高层反馈
+
+python rl/v5_phase.py "$z/phase2" 共 256 场，记录在 run/v5-DnRzsHwT/phase2 和 reference/rl-v5。初次用平地做台阶对照在起步时已分离，改用同类后移障碍定位，验证探针不抢跑。100/50/25 Hz 实发延迟中位数 19/25/39 ms，均过 48/64。下一步对照探索、奖励和价值预热。
+
 ## 2026-12-22 · V5-0 验证高层三路调节与零输出等价
 
 D250 8/4 N·m，mpc21 recovery，开发 920100 段及 70100000～008。先复现 E6 Tables 和驻车。run/v5-DnRzsHwT 下 prior、zero、authority 见 docs/V5-E0.md 命令，114 场轨迹及评分一致，342 次半幅脉冲均保留。原生 118、训练构建 130、Python 53 项和 smoke 通过。下一步 python rl/v5_phase.py "$z/phase"。
