@@ -19,8 +19,10 @@ from dagger_second import MODES
 from diagnose_dagger import modes, peak
 from e0 import ROOT, STAND, load_plan, new_run_target
 from jitter import measure, student_trace
-from student import CHANNELS, FRAMES, HIDDEN, INPUTS, SIZE, Student, native, sample
+from student import CAPS, CHANNELS, FRAMES, HIDDEN, INPUTS, SIZE, Student, native, sample
 from train_dagger import WEIGHTS
+from torque_noise import VARIANTS
+from vibration import high_band, response_tables
 
 
 def scores(folder):
@@ -37,15 +39,15 @@ def response(w, x, columns):
     return float((native.student_infer(w, a)-native.student_infer(w, b))[:, :2].mean()*400)
 
 
-def motor_stats(u):
-    result = {}
+def motor_stats(u, vibration=False):
+    result = high_band(u) if vibration else {}
     for name, series in zip(("common", "diff", "pitch", "roll"), modes(u).T, strict=True):
         result[name+"_ac"] = series.std()
         result[name+"_full_peak_hz"] = peak(series)
     return result
 
 
-def windows(case, p, ref, full_band=False):
+def windows(case, p, ref, full_band=False, vibration=False):
     rows, logs, cols = student_trace(case, p)
     r = rows[0]
     if r != dict(ref, id=case["id"]):
@@ -66,7 +68,7 @@ def windows(case, p, ref, full_band=False):
             data, _ = measure(log, cols, start)
             item.update(data)
             if full_band:
-                item.update(motor_stats(log[start:start+1000, cols["applied"]]))
+                item.update(motor_stats(log[start:start+1000, cols["applied"]], vibration))
         metrics.append(item)
     return metrics, None
 
@@ -99,7 +101,7 @@ def timing(paths):
     return rows
 
 
-def stand_sweep(paths, out, jobs):
+def stand_sweep(paths, out, jobs, vibration=False):
     # The first 24 cases were part of DAgger. Keep the new 24 separate.
     tests = [case("stand2", i) for i in range(48)]
     check_split(training_plan("pilot", 1)+training_plan("train", BLOCKS)+training_plan("valid", 1)
@@ -109,7 +111,7 @@ def stand_sweep(paths, out, jobs):
         policy = weights(path)
         for half in (False, True):
             specs = [dict(t["spec"], half=half) for t in tests]
-            rows, _, _ = sample(specs, **policy, stand=True, jobs=jobs)
+            rows, states, _ = sample(specs, **policy, stand=True, jobs=jobs)
             saved = set()
             for i, (test, row) in enumerate(zip(tests, rows, strict=True)):
                 group = "train" if i < 24 else "dev"
@@ -119,15 +121,23 @@ def stand_sweep(paths, out, jobs):
                         raise RuntimeError("高度复测失败")
                     np.savez_compressed(out/f"{mode}-{seed}-{half}-stand-{i}.npz", trace=trace)
                     saved.add(group)
+                # For the batched sweep retain the last 4 s of pre-limit 200 Hz requests.
+                hf = {}
+                if vibration:
+                    hf = high_band(states[i, 2400:, -4:]*CAPS, fs=200)
+                    if row["end"] != "time":
+                        hf = dict.fromkeys(hf, "NA")
                 entries.append(dict(mode=mode, seed=seed, half=half, group=group, id=test["id"],
                                     height=specs[i]["height"], mast=specs[i]["mode"], passed=row["pass"],
+                                    **hf,
                                     **{k: row[k] if row[k] is not None else "NA" for k in
                                        ("end", "duration_s", "ball_rms_mm", "ball_peak_mm", "yaw_mae",
                                         "speed_mae", "stop_mae", "max_tilt_deg")}))
     table(out/"stand.tsv", entries)
 
 
-def run(root, out, jobs, second=False):
+def run(root, out, jobs, second=False, vibration=False):
+    second = second or vibration
     trajectory = np.load(root/"demos/valid-200/x-0.npy", mmap_mode="r")[0]
     obs = trajectory[200:400]
     extended = np.column_stack((obs, native.student_heading(trajectory, 200, True)[200:400]))
@@ -136,8 +146,9 @@ def run(root, out, jobs, second=False):
     paths = []
     road, stats, jitter, curves = [], [], [], []
     if second:
-        control, variants = "taper", MODES
-        with (ROOT/"reference/rl-e25c/scores.tsv").open() as f:
+        control, variants = ("heading", VARIANTS) if vibration else ("taper", MODES)
+        ref = ROOT/"reference"/("rl-e25e" if vibration else "rl-e25c")
+        with (ref/"scores.tsv").open() as f:
             frozen = {(int(r["seed"]), r["half"] == "True", r["id"]): r
                       for r in csv.DictReader(f, delimiter="\t") if r["mode"] == control}
     else:
@@ -147,7 +158,10 @@ def run(root, out, jobs, second=False):
     for seed in SEEDS:
         for half in (False, True):
             step = "half" if half else "normal"
-            base = source_model(seed, "dagger2") if second else baseline(seed)
+            if vibration:
+                base = ref/f"heading-{seed}.npz"
+            else:
+                base = source_model(seed, "dagger2") if second else baseline(seed)
             ref_name = f"full-200-60-{seed}"+("-half" if half else "")
             folder = root/f"base-{step}"/f"{base.parent.name}-{base.stem}"
             original = scores(folder)
@@ -170,12 +184,15 @@ def run(root, out, jobs, second=False):
                 tag = dict(mode=mode, seed=seed, half=half)
                 extra = {}
                 if second:
-                    rows, _, trace = sample([dict(STAND["spec"], half=half)], stand=True, trace=True, **p)
+                    rows, batch, trace = sample([dict(STAND["spec"], half=half)], stand=True, trace=True, **p)
                     if rows[0] != stand:
                         raise RuntimeError("站立轨迹复测失败")
                     extra = dict(stand_end=stand["end"])
                     if len(trace) == 16000:
-                        extra.update(motor_stats(trace[12000:, 9:13]))
+                        extra.update(motor_stats(trace[12000:, 9:13], vibration))
+                        if vibration:
+                            np.savez_compressed(out/f"{name}-{step}-stand.npz", trace=trace[12000:],
+                                                decisions=batch[0, 2400:])
                     if len(trace) != 16000:
                         np.savez_compressed(out/f"{name}-{step}-stand.npz", trace=trace)
                 cases = [dict(c, spec=dict(c["spec"], half=half)) for c in plan
@@ -184,7 +201,7 @@ def run(root, out, jobs, second=False):
                             and c["spec"].get("maneuver", "straight") in ("straight", "brake"))]
                 turns = {}
                 def replay(c):
-                    return windows(c, p, current[c["id"]], second)
+                    return windows(c, p, current[c["id"]], second, vibration)
                 with ThreadPoolExecutor(jobs) as pool:
                     for c, (metrics, yaw) in zip(cases, pool.map(replay, cases), strict=True):
                         if yaw is not None:
@@ -231,7 +248,9 @@ def run(root, out, jobs, second=False):
         table(out/f"{name}.tsv", data)
     table(out/"timing.tsv", timing(paths))
     if second:
-        stand_sweep(paths, out, jobs)
+        stand_sweep(paths, out, jobs, vibration)
+    if vibration:
+        response_tables(paths, out)
     print(len(road), "cases", len(jitter), "windows", sum(r["ball_rms_mm"] != "NA" for r in jitter), "complete")
 
 
@@ -240,9 +259,11 @@ if __name__ == "__main__":
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--jobs", type=int, default=16)
-    ap.add_argument("--second", action="store_true", help="与第一轮降权模型逐场配对")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--second", action="store_true", help="与第一轮降权模型逐场配对")
+    group.add_argument("--vibration", action="store_true", help="与第二轮累计航向模型逐场配对")
     a = ap.parse_args()
     if not new_run_target(a.out) or not 1 <= a.jobs <= 48:
         ap.error("需要 run/ 下的新目录和 1～48 个线程")
     a.out.mkdir(parents=True)
-    run(a.run, a.out, a.jobs, a.second)
+    run(a.run, a.out, a.jobs, a.second, a.vibration)

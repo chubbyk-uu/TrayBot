@@ -421,6 +421,21 @@ class TestStudent(unittest.TestCase):
             model.net[0].weight[:, TORQUE] = 0
         self.assertLess(c.forward(model, x, both)[1].item(), 1e-14)
 
+    def test_vibration_diagnostics(self):
+        from vibration import band_rms, history_jacobian, sweep
+        a = np.zeros((6, 4, 4))
+        a[:, 3, 3] = [.1, .2, .3, .4, -.5, -.6]
+        response = sweep(a)
+        self.assertAlmostEqual(response[0, 3, 3].real, -.1)
+        self.assertAlmostEqual(response[100, 3, 3].real, -1.3)
+        self.assertAlmostEqual(response[100, 3, 3].imag, 0)
+        blank = history_jacobian(np.zeros(SIZE, "f"), np.zeros((2, INPUTS), "f"))
+        self.assertFalse(blank.any())
+        # A unit alternating sequence at 200 Hz has RMS 1 including the Nyquist bin.
+        n = np.arange(800)
+        signal = np.column_stack(((-1.)**n, np.cos(2*np.pi*79.5*n/200), np.ones(len(n))))
+        np.testing.assert_allclose(band_rms(signal, 200), [1., np.sqrt(.5), 0.], atol=1e-6)
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2.5-F 两档抗振复测完成
+
+D250、200 Hz、285 维输入。训练种子 1249001～1249003，开发 920100～920147，原地 920099。四组两档共 1,152 次开发路测全部完赛。1 / 0.5 ms 步长的通过数每档满分 144，F0 为 121 / 121，F1 为 123 / 124，F2 为 118 / 117，F3 为 123 / 123。后续先用 F1，只在训练时给历史力矩加噪声。停车球距 RMS 从 9.98 降到 1.32 mm，入障一秒从 21.27 增到 22.52 mm。左右单轮过槽 12/12。F1 未过的 41 次均有速度 MAE 超过 0.10 m/s，一次偏航也超标。未使用公开清单和最终留出集，未启动 PPO。
+
+[结果与复测](docs/V4-E25F.md)，归档 `reference/rl-e25f/`。在 `z=run/e25f-5emIB8rk` 分步执行 `bash tools/dagger-second.sh --vibration` 中的采集、训练与两档 `rl/bc_eval.py` 命令。汇总实跑 `python rl/eval_dagger.py --vibration --run "$z" --out "$z/evaluation" --jobs 24 > "$z/eval.log" 2>&1`。复核到 `$z/recheck`，除耗时外七张表一致。保留 new-normal、new-half 关键轨迹及 evaluation 站立轨迹。120 份输入与上轮哈希一致，清理了 6.53 GiB 可重建数组。Python 53/53 和 StudentSampler 通过，脚本通过语法检查，各段已分步执行。
+
+下一次用 `python rl/bc_eval.py --out "$z/normal" reference/rl-e25f/noise-1249001.npz > "$z/normal.log" 2>&1` 复测（用报告里的新目录和环境）。本次归档复测到 verify，原地通过、40/48、48 场完赛，逐场表与训练输出一致。接着复核累计航向和跟速失分。
+
 ## 2026-12-22 · E2.5-F 九个抗振模型已重训复核
 
 D250，285 维输入，200 Hz 出力，训练种子 1249001～1249003。沿用第二轮 C 组的权重配比、初始化和抽样顺序。各模型更新 17,940 次，训练和重训命令分别用 `python rl/dagger_second.py --vibration --run "$z" --out "$z/models" > "$z/train.log" 2>&1` 和同参数输出到 `$z/repeat`。两次所得 45 个检查点和抽样记录逐字节相同。第 60 轮权重与抽样哈希在 `reference/rl-e25f/`。原地站立球距 RMS 从 F0 的 1.43、9.33、18.76 mm 降到三组均低于 1.7 mm。1 ms 正常步长下 F1、F2、F3 分别过 123、118、123 次，144 次均完赛，详见 `run/e25f-5emIB8rk/new-normal/`。下一步按两档步长复核多频响应、停车与不同高度站立。
