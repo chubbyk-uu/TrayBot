@@ -1,10 +1,39 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · V4 E0 力矩保持
+
+**E0 已完成。E1 首选 200 Hz 四路直接力矩，短测 250 Hz，保留 500 Hz 对照。** [选频依据和复测方法](docs/V4-E0.md)已归档。默认驾驶配置未变。
+
+D250、轮端各 8 N·m、云台各 4 N·m，`mpc21 + recovery`，开发种子 920100～920147，站立另用 920099。500 Hz 原始请求保持和原生 V2.1 共 768,000 个电机拍逐拍一致，独立命令行评分也相符。积分步长 1 ms、从 0 ms 开始时，原生通过 45/48，限幅后保持 500、250、200、100 Hz 依次通过 45、42、44、43 场。全部完赛，平地均为 12/12。200 Hz 混合路平均球距 RMS 为 4.596 mm，原生为 4.675 mm。新增失分 `mixed/11` 的速度 MAE 为 0.1022 m/s，门槛为 0.10 m/s。
+
+换起始时刻，250 Hz 通过 42～45 场，200 Hz 通过 42～44 场。步长减半后原生也在 `mixed/11` 超线，200 Hz 比同期原生多丢 `disturb/02`。不能凭一场之差锁定训练频率。E0 仅计教师采样耗时，学生接口、GPU 更新、示范和 PPO 尚未开始。
+
+源码基于 `5aa259d` 加本次工作区改动。清单、轨迹摘要、逐场成绩和独立计时在 [reference/rl-e0/](reference/rl-e0/)，本机日志和失败片段在 `run/e0-ilWzRvWT/`。完整重跑与首轮的清单、轨迹摘要、逐场表、半步长表、站立结果按字节一致。原生 CTest 117/117、带采样模块 CTest 121/121、Python 工具测试 53/53 和 `reference/smoke.cpp` 均通过。
+
+下次先在 `TrayBot-C/` 激活 `traybot`、按 [E0 说明](docs/V4-E0.md#复测)构建，再用以下命令复现。核对后从 [E1](docs/V4-Plan.md) 的光幕分轴时间戳、可用观测和独立推理开始。
+
+~~~bash
+unset LD_LIBRARY_PATH
+export PYTHONPATH="$PWD/build-rl" PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p run
+z=$(mktemp -d run/e0-XXXXXXXX)
+python rl/e0.py --jobs 24 --phases --half --out "$z/recheck" > "$z/recheck.log" 2>&1
+cmp reference/rl-e0/identity.json "$z/recheck/identity.json"
+cmp reference/rl-e0/cases.tsv "$z/recheck/cases.tsv"
+cmp reference/rl-e0/half.tsv "$z/recheck/half/cases.tsv"
+~~~
+
+## 2026-12-21 · V4 方案评审
+
+已整理 [V4 实验方案](docs/V4-Plan.md)。接续顺序有一处调整，先做 E0 力矩保持对照，再采集示范。200 Hz 决策与 500 Hz 内环的采样时刻会交替错开，限幅后保持也可能改变高速轮端可用力矩，因此先分开验证这两个影响。此次只整理文档，E0～E6 均未执行，没有新训练结果或选定的频率。
+
+下次在 `TrayBot-C/` 运行 `python3 tools/course_compare.py reference/course-v1/mpc21.tsv reference/rl-v3d/gate.tsv`，核对挑战组 134 对 137。然后固定开发清单，以 D250、单轮 8 N·m、`mpc21 + recovery` 为基线，验证 500 Hz 保持原始请求逐拍等价，再比较四档频率和两种保持方式。
+
 ## 2026-12-21 收工交接
 
 训练性能优化已通过验收。V2.1 仍是驾驶和新算法的对照。保留原始 B-0250 和 V3-D 门控两种结果。公开挑战组门控比 V2.1 多过 3 场，减半步长后只有 1 场仍保留优势。另抽 120 场，两者各过 101 场。端到端示范采集、行为克隆和 PPO 微调均未启动。
 
-下次从 [Roadmap 第 4 节](Roadmap.md#imitation)的示范采集开始。先在 `TrayBot-C/` 运行 `python3 tools/course_compare.py reference/course-v1/mpc21.tsv reference/rl-v3d/gate.tsv`，核对挑战组 134 对 137。随后用新的训练种子做一小批示范，先验证观测和四路动作的时间对齐，再扩充数据。公开 352 场和已经看过结果的 120 场保留作回归对照。
+[示范采集](Roadmap.md#imitation)安排在 E0 和 E1 之后。用新的训练种子做一小批示范，先验证观测和四路动作的时间对齐，再扩充数据。公开 352 场和已经看过结果的 120 场保留作回归对照。
 
 ## 端到端 PPO 前的性能优化 · 2026-12-21
 

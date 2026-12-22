@@ -1,0 +1,12 @@
+{"hz": 500, "jobs": 24, "seconds": 4.688238822000017, "sim_s": 768.0, "decisions": 384000, "early": 0, "realtime": 163.81418036898745, "steps_s": 81907.09018449373, "seconds_per_case": 0.09767164212500035}
+{"hz": 250, "jobs": 24, "seconds": 4.625237313000014, "sim_s": 768.0, "decisions": 192000, "early": 0, "realtime": 166.04553410511625, "steps_s": 41511.38352627906, "seconds_per_case": 0.09635911068750029}
+{"hz": 200, "jobs": 24, "seconds": 4.628607408999983, "sim_s": 768.0, "decisions": 153600, "early": 0, "realtime": 165.924636102574, "steps_s": 33184.92722051479, "seconds_per_case": 0.09642932102083297}
+{"hz": 100, "jobs": 24, "seconds": 4.626614038000014, "sim_s": 768.0, "decisions": 76800, "early": 0, "realtime": 165.99612452911458, "steps_s": 16599.61245291146, "seconds_per_case": 0.09638779245833362}
+{"hz": 100, "jobs": 24, "seconds": 4.618893521000018, "sim_s": 768.0, "decisions": 76800, "early": 0, "realtime": 166.27358836228885, "steps_s": 16627.358836228887, "seconds_per_case": 0.09622694835416705}
+{"hz": 200, "jobs": 24, "seconds": 4.650326377999988, "sim_s": 768.0, "decisions": 153600, "early": 0, "realtime": 165.14969866057044, "steps_s": 33029.939732114086, "seconds_per_case": 0.09688179954166642}
+{"hz": 250, "jobs": 24, "seconds": 4.709070609999969, "sim_s": 768.0, "decisions": 192000, "early": 0, "realtime": 163.08950610532574, "steps_s": 40772.376526331434, "seconds_per_case": 0.0981056377083327}
+{"hz": 500, "jobs": 24, "seconds": 4.7138419820000195, "sim_s": 768.0, "decisions": 384000, "early": 0, "realtime": 162.92442617564112, "steps_s": 81462.21308782056, "seconds_per_case": 0.09820504129166707}
+{"hz": 200, "jobs": 24, "seconds": 4.70860006700002, "sim_s": 768.0, "decisions": 153600, "early": 0, "realtime": 163.10580407592656, "steps_s": 32621.160815185314, "seconds_per_case": 0.0980958347291671}
+{"hz": 500, "jobs": 24, "seconds": 4.648049296000011, "sim_s": 768.0, "decisions": 384000, "early": 0, "realtime": 165.2306055920966, "steps_s": 82615.3027960483, "seconds_per_case": 0.09683436033333355}
+{"hz": 100, "jobs": 24, "seconds": 4.626341507999996, "sim_s": 768.0, "decisions": 76800, "early": 0, "realtime": 166.0059030817231, "steps_s": 16600.590308172308, "seconds_per_case": 0.09638211474999991}
+{"hz": 250, "jobs": 24, "seconds": 4.620092482000018, "sim_s": 768.0, "decisions": 192000, "early": 0, "realtime": 166.2304386745817, "steps_s": 41557.609668645426, "seconds_per_case": 0.09625192670833371}

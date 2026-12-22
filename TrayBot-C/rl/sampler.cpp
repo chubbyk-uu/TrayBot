@@ -171,6 +171,7 @@ py::tuple rollout(const std::string &root, const std::string &cases, const Array
 PYBIND11_MODULE(traybot_rl, module) {
     using namespace traybot::rl;
     bindC(module);
+    bindHold(module);
     module.attr("inputs") = inputs;
     module.attr("width") = width;
     module.attr("odd") = odd;

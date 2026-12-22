@@ -91,4 +91,5 @@ std::vector<Json> parallelTrials(const std::string &root, const Json &specs, int
     return reports;
 }
 void bindC(py::module_ &);
+void bindHold(py::module_ &);
 } // namespace traybot::rl
