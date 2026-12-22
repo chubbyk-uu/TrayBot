@@ -265,6 +265,33 @@ class TestStudent(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 collect([pilot], self.weights, 1, switches=settings)
 
+    def test_dagger_training_rows(self):
+        from dagger import bands, scenarios, training_rows
+        from train_dagger import WEIGHTS
+        self.assertEqual(len(scenarios()), 192)
+        f = dict(t=np.arange(6)*5000, previous=np.zeros((6, 4)), limited=np.tile([2, -4, 1, -3], (6, 1)),
+                 status=np.array([2, 2, 2, 1, 2, 2]), submitted=np.ones(6), blend=np.ones(6),
+                 guarded=np.zeros(6), limited_mode=np.zeros(6), degraded=np.zeros(6), recovery=np.zeros((6, 5)))
+        f["recovery"][2, 0] = 1
+        f["limited_mode"][4] = 1
+        state = np.zeros((6, INPUTS+4), "f")
+        state[:, -4:] = 1  # Distinguish the student action from all four labels.
+        state[:, 0] = np.arange(6)
+        row = dict(end="rim", duration_s=.03, decisions=6, valid=True)
+        data, tail, counts = training_rows(state, f, row)
+        np.testing.assert_array_equal(data[:, 0], [0, 1, 2, 5])
+        np.testing.assert_array_equal(data[:, -4:], np.tile([.25, -.5, .25, -.75], (4, 1)))
+        self.assertEqual(counts["recovery"], 1)
+        self.assertEqual(counts["last200"], 4)
+        self.assertFalse(tail.any())
+        t = np.array([0, 5000, 505000, 805000])
+        cut = bands(t, dict(row, duration_s=1.005))
+        np.testing.assert_array_equal(np.array(WEIGHTS["taper"])[cut], [1, .75, .5, .25])
+        np.testing.assert_array_equal(bands(t, dict(row, end="time")), [3]*4)
+        for extra in (dict(handover_ms=0), dict(teacher_replay=True), dict(valid=False)):
+            with self.assertRaises(ValueError):
+                training_rows(state, f, dict(row, **extra))
+
     def test_bad_settings(self):
         with self.assertRaises(RuntimeError):
             sample([CASE], self.weights, 300)

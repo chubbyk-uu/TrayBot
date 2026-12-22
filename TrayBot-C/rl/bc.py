@@ -76,13 +76,25 @@ def drive(cases, weights, args):
                 durations=[round(r["duration_s"], 4) for r in rows])
 
 
-def fit(args):
+def fit(args, aggregate=None):
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
     start = time.monotonic()
     train_cases, train = data(args, "train")
     valid_cases, valid = data(args, "valid")
     check_split(train_cases+valid_cases)
+    # One schedule interval always contains the original number of demonstrations.
+    # Adding student states must not silently increase the optimization budget.
+    budget = len(train)
+    scales = None
+    if aggregate is not None:
+        rows, weight = aggregate
+        if (rows.shape[1:] != (INPUTS+4,) or weight.shape != (len(rows),) or not len(rows)
+                or args.heading or args.short or args.torque != "full" or args.hz != 200
+                or not args.recovery or not np.isfinite(weight).all() or (weight <= 0).any()):
+            raise ValueError("纠错样本配置不符")
+        train = torch.cat((train, torch.from_numpy(rows).to(train)))
+        scales = torch.cat((train.new_ones(budget), torch.from_numpy(weight).to(train)))
     net = Student(heading=args.heading).cuda()
     blocked = masked_columns(args.torque)
     if blocked:
@@ -96,18 +108,25 @@ def fit(args):
 
     axis = torch.tensor([1., 1., args.gimbal, args.gimbal], device="cuda")
 
-    def backward(batch):
+    def backward(batch, scale=None):
         opt.zero_grad(set_to_none=True)
         mu = net.mean(batch[:, :-4])
         loss = F.smooth_l1_loss(mu.tanh(), batch[:, -4:], beta=args.beta, reduction="none")
+        if scale is not None:
+            loss = loss*scale[:, None]
         loss = (loss*axis).mean() + 1e-4*mu.square().mean()
         loss.backward()
         return torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)
 
     batch = args.batch
-    graph = CudaBackward(backward, list(net.parameters()), (train[:batch],))
+    inputs = (train[:batch],) if scales is None else (train[:batch], scales[:batch])
+    graph = CudaBackward(backward, list(net.parameters()), inputs)
+    sampled = torch.zeros((), device="cuda", dtype=torch.long)
+    updates = 0
     params = dict(vars(args), train=len(train), valid=len(valid), gpu=torch.cuda.get_device_name(),
                   version=VERSION, torch=torch.__version__)
+    if scales is not None:
+        params.update(original=budget, extra_samples=len(train)-budget, samples_per_epoch=budget)
     (args.out/"config.json").write_text(json.dumps(params, default=str, indent=2)+"\n")
     torch.cuda.reset_peak_memory_stats()
     gpu_time = 0
@@ -116,18 +135,22 @@ def fit(args):
             lr = args.lr*(.02+.98*.5*(1+math.cos(math.pi*(epoch-1)/args.epochs)))
             opt.param_groups[0]["lr"] = lr
             tick = time.monotonic()
-            order = torch.randperm(len(train), device="cuda")
+            order = torch.randperm(len(train), device="cuda")[:budget]
+            if scales is not None:
+                sampled += (order >= budget).sum()
             if args.torque == "drop":
                 keep = torch.rand(len(train), device="cuda", generator=mask_rng) >= .5
             for i, ids in enumerate(order.split(batch)):
                 part = train.index_select(0, ids)
                 if args.torque == "drop":
                     group_mask(part, keep[i*batch:i*batch+len(ids)])
+                inputs = (part,) if scales is None else (part, scales.index_select(0, ids))
                 if len(ids) == batch:
-                    graph.replay((part,))
+                    graph.replay(inputs)
                 else:
-                    backward(part)
+                    backward(*inputs)
                 opt.step()
+                updates += 1
             torch.cuda.synchronize()
             gpu_time += time.monotonic()-tick
             if epoch != 1 and epoch % args.every and epoch != args.epochs:
@@ -145,6 +168,8 @@ def fit(args):
             row = dict(epoch=epoch, lr=lr, loss=valid_loss, mae=mae, probe=check,
                        train_s=gpu_time, total_s=time.monotonic()-start,
                        gpu_peak_mib=torch.cuda.max_memory_allocated()/2**20)
+            if scales is not None:
+                row.update(updates=updates, extra_draws=sampled.item(), total_draws=epoch*budget)
             print(json.dumps(row, allow_nan=False), file=log, flush=True)
     print(args.out, epoch, round(valid_loss, 7), np.round(mae, 4), check, round(gpu_time, 2), flush=True)
 

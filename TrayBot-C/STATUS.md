@@ -1,5 +1,21 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E2.5-C 第一轮 DAgger 已完成，暂不冻结
+
+D250，200 Hz，完整 284 维学生输入。三颗训练种子 1249001～1249003，各自在 1270000～1270191 上独立驾驶，V2.1 recovery 只标注。每个模型都用 17,940 次更新。开发种子 920100～920147，原地 920099。正常步长原版通过 43、33、32 场，等权组 42、39、42，末段降权组 41、40、41。降权组三颗种子两档步长都能站立，等权组第三颗在两档下偏航 MAE 都超出 0.10 rad/s。降权组在左右单轮过槽中仍有两次越界触地，配对停车窗口球距 RMS 从 1.28 升到 2.66 mm。尚未达到稳定替代原控制器的水平。
+
+[结果与命令](docs/V4-E25C.md)对应 `reference/rl-e25c/` 和 `run/e25c-8fiMfOCV/`。本次分步运行 `rl/shadow.py`、`rl/dagger.py`、`rl/train_dagger.py`、`rl/bc_eval.py`、`rl/eval_dagger.py`，按 [tools/dagger-first.sh](tools/dagger-first.sh) 汇总了重做命令。新脚本已做语法检查，未从头再串跑一遍。576 局纠错样本重新采集一致，9 个新模型的 45 个检查点重训逐字节一致。保留 `new-normal/`、`new-half/` 与专家对照的失败轨迹，清理 8.29 GiB 可重建数组。原生 CTest 118/118、采样版 127/127、Python 53/53。未启动第二轮、PPO、公开清单和最终留出验收。
+
+下一步先查起步前、停车、出弯时的差动轮矩与云台抖动，再安排新种子的第二轮纠错。在 traybot 环境构建 build-rl 后从下列复测开始，预期站立通过、道路 41/48，45 场完赛。
+
+~~~bash
+unset LD_LIBRARY_PATH
+export PYTHONPATH="$PWD/build-rl" PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p run
+z=$(mktemp -d run/e25c-check-XXXXXXXX)
+python rl/bc_eval.py --out "$z/normal" reference/rl-e25c/taper-1249001.npz > "$z/normal.log" 2>&1
+~~~
+
 ## 2026-12-22 · E2.5-B 已验证接管，下一步准备纠错训练
 
 D250，200 Hz E2 学生，训练种子 1249001～1249003，开发种子 920100～920147 和站立 920099。三颗原版种子在两档积分步长下共 23 次提前终止。V2.1 recovery 以 200 Hz 提前约 1 秒接管，15 次能完赛。提前约 200 ms 只完成 4 次，这 4 次球距峰值都超出 100 mm。接管全部按学生失败处理，独立驾驶成绩不变。出槽后教师能纠正航向，不能消除已经积累的横移。
