@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · E6-F 归档首次独立留出 240 场六方结果
+
+冻结提交 ddf36f2 后仅执行一次 python rl/e6_run.py blind --out "$z/blind"，再运行 python rl/e6_report.py blind --source "$z/blind" --out "$z/holdout"。核验清单、模型哈希、1440 个唯一方案与工况配对和逐拍评分。六方常规都过 103/104，挑战依次 89、88、90、91、90、89 /104，边界 20、20、21、20、18、18 /32。PPO 在边界比主学生少 3 次提前终止，未净增通过数。表见 reference/rl-e6/blind。留出集已揭晓，后续不再作为盲测。下一步按 docs/V4-E6.md 核对分层与配对结果并交接。
+
 ## 2026-12-22 · E6-E 在首次运行前冻结留出清单、输入哈希与去重检查
 
 运行 python rl/e6_blind.py --out "$z/freeze-final" 并在归档中调用 frozen() 核对清单与文件哈希。按 13 类各 8 场取常规、挑战各 104 场，边界 32 场，传感器种子 60000001～60000240。与已归档及重建的 19730 种输入比对，无重复，已包含 E4 追加 96 场。生成器与冻结摘要见 reference/rl-e6/freeze.json。未运行留出仿真。下一步仅执行一次 python rl/e6_run.py blind --out "$z/blind"。

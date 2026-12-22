@@ -1,0 +1,253 @@
+tier	family	arm	n	passed	complete	early	reasons	early_mean_s	survival_s	rescued	lost
+regular	motion	classical	8	8	8	0			16.0	0	0
+regular	motion	mpc	8	8	8	0			16.0	0	0
+regular	motion	mpc21	8	8	8	0			16.0	0	0
+regular	motion	gate	8	8	8	0			16.0	0	0
+regular	motion	dagger	8	8	8	0			16.0	0	0
+regular	motion	ppo	8	8	8	0			16.0	0	0
+regular	slope	classical	8	8	8	0			16.0	0	0
+regular	slope	mpc	8	8	8	0			16.0	0	0
+regular	slope	mpc21	8	8	8	0			16.0	0	0
+regular	slope	gate	8	8	8	0			16.0	0	0
+regular	slope	dagger	8	8	8	0			16.0	0	0
+regular	slope	ppo	8	8	8	0			16.0	0	0
+regular	downhill	classical	4	4	4	0			16.0	0	0
+regular	downhill	mpc	4	4	4	0			16.0	0	0
+regular	downhill	mpc21	4	4	4	0			16.0	0	0
+regular	downhill	gate	4	4	4	0			16.0	0	0
+regular	downhill	dagger	4	4	4	0			16.0	0	0
+regular	downhill	ppo	4	4	4	0			16.0	0	0
+regular	uphill	classical	4	4	4	0			16.0	0	0
+regular	uphill	mpc	4	4	4	0			16.0	0	0
+regular	uphill	mpc21	4	4	4	0			16.0	0	0
+regular	uphill	gate	4	4	4	0			16.0	0	0
+regular	uphill	dagger	4	4	4	0			16.0	0	0
+regular	uphill	ppo	4	4	4	0			16.0	0	0
+regular	wave	classical	8	8	8	0			16.0	0	0
+regular	wave	mpc	8	8	8	0			16.0	0	0
+regular	wave	mpc21	8	8	8	0			16.0	0	0
+regular	wave	gate	8	8	8	0			16.0	0	0
+regular	wave	dagger	8	8	8	0			16.0	0	0
+regular	wave	ppo	8	8	8	0			16.0	0	0
+regular	step	classical	8	8	8	0			16.0	0	0
+regular	step	mpc	8	8	8	0			16.0	0	0
+regular	step	mpc21	8	8	8	0			16.0	0	0
+regular	step	gate	8	8	8	0			16.0	0	0
+regular	step	dagger	8	8	8	0			16.0	0	0
+regular	step	ppo	8	8	8	0			16.0	0	0
+regular	groove	classical	8	8	8	0			16.0	0	0
+regular	groove	mpc	8	8	8	0			16.0	0	0
+regular	groove	mpc21	8	8	8	0			16.0	0	0
+regular	groove	gate	8	8	8	0			16.0	0	0
+regular	groove	dagger	8	8	8	0			16.0	0	0
+regular	groove	ppo	8	8	8	0			16.0	0	0
+regular	pit	classical	8	8	8	0			16.0	0	0
+regular	pit	mpc	8	8	8	0			16.0	0	0
+regular	pit	mpc21	8	8	8	0			16.0	0	0
+regular	pit	gate	8	8	8	0			16.0	0	0
+regular	pit	dagger	8	8	8	0			16.0	0	0
+regular	pit	ppo	8	8	8	0			16.0	0	0
+regular	rough	classical	8	8	8	0			16.0	0	0
+regular	rough	mpc	8	8	8	0			16.0	0	0
+regular	rough	mpc21	8	8	8	0			16.0	0	0
+regular	rough	gate	8	8	8	0			16.0	0	0
+regular	rough	dagger	8	8	8	0			16.0	0	0
+regular	rough	ppo	8	8	8	0			16.0	0	0
+regular	route	classical	8	8	8	0			16.0	0	0
+regular	route	mpc	8	8	8	0			16.0	0	0
+regular	route	mpc21	8	8	8	0			16.0	0	0
+regular	route	gate	8	8	8	0			16.0	0	0
+regular	route	dagger	8	8	8	0			16.0	0	0
+regular	route	ppo	8	8	8	0			16.0	0	0
+regular	push	classical	8	7	8	0			16.0	0	0
+regular	push	mpc	8	7	8	0			16.0	0	0
+regular	push	mpc21	8	7	8	0			16.0	0	0
+regular	push	gate	8	7	8	0			16.0	0	0
+regular	push	dagger	8	7	8	0			16.0	0	0
+regular	push	ppo	8	7	8	0			16.0	0	0
+regular	payload	classical	8	8	8	0			16.0	0	0
+regular	payload	mpc	8	8	8	0			16.0	0	0
+regular	payload	mpc21	8	8	8	0			16.0	0	0
+regular	payload	gate	8	8	8	0			16.0	0	0
+regular	payload	dagger	8	8	8	0			16.0	0	0
+regular	payload	ppo	8	8	8	0			16.0	0	0
+regular	grip	classical	8	8	8	0			16.0	0	0
+regular	grip	mpc	8	8	8	0			16.0	0	0
+regular	grip	mpc21	8	8	8	0			16.0	0	0
+regular	grip	gate	8	8	8	0			16.0	0	0
+regular	grip	dagger	8	8	8	0			16.0	0	0
+regular	grip	ppo	8	8	8	0			16.0	0	0
+regular	delay	classical	8	8	8	0			16.0	0	0
+regular	delay	mpc	8	8	8	0			16.0	0	0
+regular	delay	mpc21	8	8	8	0			16.0	0	0
+regular	delay	gate	8	8	8	0			16.0	0	0
+regular	delay	dagger	8	8	8	0			16.0	0	0
+regular	delay	ppo	8	8	8	0			16.0	0	0
+regular	combined	classical	8	8	8	0			16.0	0	0
+regular	combined	mpc	8	8	8	0			16.0	0	0
+regular	combined	mpc21	8	8	8	0			16.0	0	0
+regular	combined	gate	8	8	8	0			16.0	0	0
+regular	combined	dagger	8	8	8	0			16.0	0	0
+regular	combined	ppo	8	8	8	0			16.0	0	0
+challenge	motion	classical	8	8	8	0			16.0	0	0
+challenge	motion	mpc	8	8	8	0			16.0	0	0
+challenge	motion	mpc21	8	8	8	0			16.0	0	0
+challenge	motion	gate	8	8	8	0			16.0	0	0
+challenge	motion	dagger	8	8	8	0			16.0	0	0
+challenge	motion	ppo	8	8	8	0			16.0	0	0
+challenge	slope	classical	8	6	8	0			16.0	0	0
+challenge	slope	mpc	8	6	8	0			16.0	0	0
+challenge	slope	mpc21	8	6	8	0			16.0	0	0
+challenge	slope	gate	8	6	8	0			16.0	0	0
+challenge	slope	dagger	8	6	8	0			16.0	0	0
+challenge	slope	ppo	8	6	8	0			16.0	0	0
+challenge	downhill	classical	4	3	4	0			16.0	0	0
+challenge	downhill	mpc	4	3	4	0			16.0	0	0
+challenge	downhill	mpc21	4	3	4	0			16.0	0	0
+challenge	downhill	gate	4	3	4	0			16.0	0	0
+challenge	downhill	dagger	4	3	4	0			16.0	0	0
+challenge	downhill	ppo	4	3	4	0			16.0	0	0
+challenge	uphill	classical	4	3	4	0			16.0	0	0
+challenge	uphill	mpc	4	3	4	0			16.0	0	0
+challenge	uphill	mpc21	4	3	4	0			16.0	0	0
+challenge	uphill	gate	4	3	4	0			16.0	0	0
+challenge	uphill	dagger	4	3	4	0			16.0	0	0
+challenge	uphill	ppo	4	3	4	0			16.0	0	0
+challenge	wave	classical	8	7	8	0			16.0	0	0
+challenge	wave	mpc	8	7	8	0			16.0	0	0
+challenge	wave	mpc21	8	7	8	0			16.0	0	0
+challenge	wave	gate	8	7	8	0			16.0	0	0
+challenge	wave	dagger	8	7	8	0			16.0	0	0
+challenge	wave	ppo	8	6	8	0			16.0	0	1
+challenge	step	classical	8	7	8	0			16.0	0	0
+challenge	step	mpc	8	6	7	1	rim=1	6.827	14.853375	0	1
+challenge	step	mpc21	8	7	8	0			16.0	0	0
+challenge	step	gate	8	7	8	0			16.0	0	0
+challenge	step	dagger	8	6	7	1	rim=1	6.667999999999999	14.8335	0	1
+challenge	step	ppo	8	6	7	1	rim=1	6.645	14.830625	0	1
+challenge	groove	classical	8	6	8	0			16.0	0	1
+challenge	groove	mpc	8	7	8	0			16.0	0	0
+challenge	groove	mpc21	8	7	8	0			16.0	0	0
+challenge	groove	gate	8	7	8	0			16.0	0	0
+challenge	groove	dagger	8	7	8	0			16.0	0	0
+challenge	groove	ppo	8	7	8	0			16.0	0	0
+challenge	pit	classical	8	8	8	0			16.0	0	0
+challenge	pit	mpc	8	8	8	0			16.0	0	0
+challenge	pit	mpc21	8	8	8	0			16.0	0	0
+challenge	pit	gate	8	8	8	0			16.0	0	0
+challenge	pit	dagger	8	8	8	0			16.0	0	0
+challenge	pit	ppo	8	8	8	0			16.0	0	0
+challenge	rough	classical	8	7	8	0			16.0	1	0
+challenge	rough	mpc	8	7	8	0			16.0	1	0
+challenge	rough	mpc21	8	6	8	0			16.0	0	0
+challenge	rough	gate	8	7	8	0			16.0	1	0
+challenge	rough	dagger	8	7	8	0			16.0	1	0
+challenge	rough	ppo	8	7	8	0			16.0	1	0
+challenge	route	classical	8	6	8	0			16.0	0	0
+challenge	route	mpc	8	6	8	0			16.0	0	0
+challenge	route	mpc21	8	6	8	0			16.0	0	0
+challenge	route	gate	8	6	8	0			16.0	0	0
+challenge	route	dagger	8	6	8	0			16.0	0	0
+challenge	route	ppo	8	6	8	0			16.0	0	0
+challenge	push	classical	8	4	8	0			16.0	0	0
+challenge	push	mpc	8	4	7	1	rim=1	5.415	14.676874999999999	0	0
+challenge	push	mpc21	8	4	8	0			16.0	0	0
+challenge	push	gate	8	4	8	0			16.0	0	0
+challenge	push	dagger	8	4	8	0			16.0	0	0
+challenge	push	ppo	8	4	8	0			16.0	0	0
+challenge	payload	classical	8	7	7	1	rim=1	12.28	15.535	0	1
+challenge	payload	mpc	8	6	7	1	rim=1	11.628	15.4535	0	2
+challenge	payload	mpc21	8	8	8	0			16.0	0	0
+challenge	payload	gate	8	8	8	0			16.0	0	0
+challenge	payload	dagger	8	8	8	0			16.0	0	0
+challenge	payload	ppo	8	8	8	0			16.0	0	0
+challenge	grip	classical	8	8	8	0			16.0	0	0
+challenge	grip	mpc	8	8	8	0			16.0	0	0
+challenge	grip	mpc21	8	8	8	0			16.0	0	0
+challenge	grip	gate	8	8	8	0			16.0	0	0
+challenge	grip	dagger	8	8	8	0			16.0	0	0
+challenge	grip	ppo	8	8	8	0			16.0	0	0
+challenge	delay	classical	8	8	8	0			16.0	0	0
+challenge	delay	mpc	8	8	8	0			16.0	0	0
+challenge	delay	mpc21	8	8	8	0			16.0	0	0
+challenge	delay	gate	8	8	8	0			16.0	0	0
+challenge	delay	dagger	8	8	8	0			16.0	0	0
+challenge	delay	ppo	8	8	8	0			16.0	0	0
+challenge	combined	classical	8	7	8	0			16.0	0	0
+challenge	combined	mpc	8	7	8	0			16.0	0	0
+challenge	combined	mpc21	8	7	8	0			16.0	0	0
+challenge	combined	gate	8	7	8	0			16.0	0	0
+challenge	combined	dagger	8	7	8	0			16.0	0	0
+challenge	combined	ppo	8	7	8	0			16.0	0	0
+boundary	slope	classical	4	3	4	0			16.0	0	0
+boundary	slope	mpc	4	3	4	0			16.0	0	0
+boundary	slope	mpc21	4	3	4	0			16.0	0	0
+boundary	slope	gate	4	3	4	0			16.0	0	0
+boundary	slope	dagger	4	3	4	0			16.0	0	0
+boundary	slope	ppo	4	3	4	0			16.0	0	0
+boundary	downhill	classical	2	2	2	0			16.0	0	0
+boundary	downhill	mpc	2	2	2	0			16.0	0	0
+boundary	downhill	mpc21	2	2	2	0			16.0	0	0
+boundary	downhill	gate	2	2	2	0			16.0	0	0
+boundary	downhill	dagger	2	2	2	0			16.0	0	0
+boundary	downhill	ppo	2	2	2	0			16.0	0	0
+boundary	uphill	classical	2	1	2	0			16.0	0	0
+boundary	uphill	mpc	2	1	2	0			16.0	0	0
+boundary	uphill	mpc21	2	1	2	0			16.0	0	0
+boundary	uphill	gate	2	1	2	0			16.0	0	0
+boundary	uphill	dagger	2	1	2	0			16.0	0	0
+boundary	uphill	ppo	2	1	2	0			16.0	0	0
+boundary	step	classical	6	6	6	0			16.0	0	0
+boundary	step	mpc	6	5	6	0			16.0	0	1
+boundary	step	mpc21	6	6	6	0			16.0	0	0
+boundary	step	gate	6	5	6	0			16.0	0	1
+boundary	step	dagger	6	4	6	0			16.0	0	2
+boundary	step	ppo	6	4	6	0			16.0	0	2
+boundary	groove	classical	6	0	3	3	rim=1,tilt=2	5.767333333333333	10.883666666666668	0	2
+boundary	groove	mpc	6	2	4	2	tilt=2	5.731999999999999	12.577333333333334	0	0
+boundary	groove	mpc21	6	2	4	2	tilt=2	5.718999999999999	12.573	0	0
+boundary	groove	gate	6	1	4	2	tilt=2	5.702999999999999	12.567666666666668	0	1
+boundary	groove	dagger	6	2	4	2	tilt=2	5.682499999999999	12.560833333333335	0	0
+boundary	groove	ppo	6	1	4	2	tilt=2	5.6659999999999995	12.555333333333332	0	1
+boundary	pit	classical	4	4	4	0			16.0	0	0
+boundary	pit	mpc	4	4	4	0			16.0	0	0
+boundary	pit	mpc21	4	4	4	0			16.0	0	0
+boundary	pit	gate	4	4	4	0			16.0	0	0
+boundary	pit	dagger	4	4	4	0			16.0	0	0
+boundary	pit	ppo	4	4	4	0			16.0	0	0
+boundary	rough	classical	4	3	4	0			16.0	0	0
+boundary	rough	mpc	4	2	4	0			16.0	0	1
+boundary	rough	mpc21	4	3	3	1	rim=1	7.824999999999999	13.95625	0	0
+boundary	rough	gate	4	3	4	0			16.0	0	0
+boundary	rough	dagger	4	3	4	0			16.0	0	0
+boundary	rough	ppo	4	3	4	0			16.0	0	0
+boundary	push	classical	4	2	4	0			16.0	0	0
+boundary	push	mpc	4	2	2	2	rim=2	5.358499999999999	10.67925	0	0
+boundary	push	mpc21	4	2	4	0			16.0	0	0
+boundary	push	gate	4	2	4	0			16.0	0	0
+boundary	push	dagger	4	2	2	2	rim=2	5.3805	10.690249999999999	0	0
+boundary	push	ppo	4	2	3	1	rim=1	5.364	13.341	0	0
+boundary	grip	classical	4	2	2	2	tilt=2	3.5515	9.77575	1	0
+boundary	grip	mpc	4	2	2	2	tilt=2	3.556	9.778	1	0
+boundary	grip	mpc21	4	1	2	2	tilt=2	3.5324999999999998	9.76625	0	0
+boundary	grip	gate	4	2	2	2	tilt=2	3.5264999999999995	9.76325	1	0
+boundary	grip	dagger	4	0	0	4	tilt=4	4.656499999999999	4.656499999999999	0	1
+boundary	grip	ppo	4	1	2	2	tilt=2	3.618	9.809000000000001	1	1
+regular	*	classical	104	103	104	0			16.0	0	0
+regular	*	mpc	104	103	104	0			16.0	0	0
+regular	*	mpc21	104	103	104	0			16.0	0	0
+regular	*	gate	104	103	104	0			16.0	0	0
+regular	*	dagger	104	103	104	0			16.0	0	0
+regular	*	ppo	104	103	104	0			16.0	0	0
+challenge	*	classical	104	89	103	1	rim=1	12.28	15.964230769230769	1	2
+challenge	*	mpc	104	88	101	3	rim=3	7.956666666666667	15.767980769230768	1	3
+challenge	*	mpc21	104	90	104	0			16.0	0	0
+challenge	*	gate	104	91	104	0			16.0	1	0
+challenge	*	dagger	104	90	103	1	rim=1	6.667999999999999	15.910269230769233	1	1
+challenge	*	ppo	104	89	103	1	rim=1	6.645	15.910048076923077	1	2
+boundary	*	classical	32	20	27	5	rim=1,tilt=4	4.880999999999999	14.26265625	1	2
+boundary	*	mpc	32	20	26	6	rim=2,tilt=4	4.8821666666666665	13.91540625	1	2
+boundary	*	mpc21	32	21	27	5	rim=1,tilt=4	5.265599999999999	14.32275	0	0
+boundary	*	gate	32	20	28	4	tilt=4	4.61475	14.57684375	1	2
+boundary	*	dagger	32	18	24	8	rim=2,tilt=6	5.093999999999999	13.273499999999999	0	3
+boundary	*	ppo	32	18	27	5	rim=1,tilt=4	4.7863999999999995	14.247875	1	4
