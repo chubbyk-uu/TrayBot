@@ -1,4 +1,5 @@
 #include "tb/run.hpp"
+#include "dagger.hpp"
 #include "tb/mpc.hpp"
 #include "tb/pacing.hpp"
 #include <ctime>
@@ -79,6 +80,12 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         base["mast_mass_mode"] = "fixed_mass";
         p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
     }
+    const bool dagger = opts.controller == "dagger";
+    if (dagger)
+        require(sc.stage == Stage::Drive && sc.mode == Mode::ClosedLoop &&
+                    d.config.value("hardware", "") == "d250" && p.wheel.limit == 8 &&
+                    p.gimbal.limit == 4,
+                "V4-DAgger needs D250 drive with 8/4 Nm limits");
     bool useMpc = (opts.controller == "mpc" || opts.controller == "mpc21") && sc.stage != Stage::M1 &&
                   sc.mode == Mode::ClosedLoop;
     p.enhanced = useMpc && opts.controller == "mpc21";
@@ -141,7 +148,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     meta["trial"] = {{"stage", stageName(sc.stage)},
                      {"stabilization", opts.stabilization},
-                     {"controller", useMpc ? opts.controller : "classical"},
+                     {"controller", (useMpc || dagger) ? opts.controller : "classical"},
                      {"maneuver", maneuverName(sc.maneuver)},
                      {"budget_us", cfg.budget},
                      {"margin_m", cfg.margin},
@@ -162,6 +169,11 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                      {"gain", sc.reuseGain ? "830" : "recomputed"},
                      {"K", {p.lqr.K[0], p.lqr.K[1], p.lqr.K[2], p.lqr.K[3]}},
                      {"logging", record}};
+    if (dagger) {
+        meta["trial"]["actor_sha256"] = DAggerDrive::sha;
+        meta["trial"]["actor_hz"] = 200;
+        meta["trial"]["command_profile"] = "jerk_limited";
+    }
     {
         auto initial = model.data();
         model.reset(initial.get(), p, sc.tilt, eigen(sc.offset));
@@ -209,8 +221,10 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         eval.log = recorder.get();
     }
     env.sink = &eval;
-    std::unique_ptr<Classical> algorithm;
-    if (useMpc)
+    std::unique_ptr<Controller> algorithm;
+    if (dagger)
+        algorithm = std::make_unique<DAggerDrive>(p, d.mode == "linear_density");
+    else if (useMpc)
         algorithm = std::make_unique<Predictive>(p, sc.stage, cfg);
     else
         algorithm = std::make_unique<Classical>(p, sc.stage, sc.mode);
@@ -236,6 +250,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     size_t next = 0;
     bool pause = false, single = false;
     MotionCommand target{};
+    Shaper studentSpeed, studentYaw;
     auto last = Clock::now();
     if (live) {
         eval.display = live;
@@ -313,8 +328,19 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
             if (env.end != End::None)
                 break;
         }
-        if (sc.stage == Stage::Drive && p.rate.at(t).outer)
-            env.setReference(target);
+        if (sc.stage == Stage::Drive && p.rate.at(t).outer) {
+            // The student learned from smooth trajectory references. Keep raw stick
+            // commands in inputs.csv and shape only the manual velocity reference.
+            auto ref = target;
+            if (dagger) {
+                const double dt = seconds(p.rate.outer);
+                ref.forward_mps =
+                    studentSpeed.advance(target.forward_mps, p.vNom, p.aNom, p.jerk, dt, true);
+                ref.yaw_radps =
+                    studentYaw.advance(target.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, dt, true);
+            }
+            env.setReference(ref);
+        }
         auto r = env.tick(control, live != nullptr || opts.verify || scripted);
         if (!single)
             pacer.advance(r.steps * p.rate.dt);

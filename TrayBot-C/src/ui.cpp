@@ -222,6 +222,8 @@ struct View {
 std::string algorithmLabel(const std::string &controller, const std::string &mode) {
     if (mode != "closed_loop")
         return mode;
+    if (controller == "dagger")
+        return "V4   /   DAgger";
     return controller == "mpc21" ? "V2.1   /   MPC"
            : controller == "mpc" ? "V2   /   MPC"
                                  : "V1   /   LQR";
@@ -549,6 +551,18 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         score["frame_drops"] = live.drops.load();
         score["coalesced_snapshots"] = live.skipped;
         save(dir / "metrics.json", score.dump(2));
+        // In an open-ended DAgger test drive keep the failed frame visible.
+        // Metrics and the replay above already contain the original failure.
+        if (drive && opts.controller == "dagger" && !bench && !opts.duration &&
+            score.at("end") != "time" && score.at("end") != "numeric") {
+            v.badge = "END   /   A or R";
+            auto due = Clock::now();
+            while (!input.quit && !input.restart && !input.takeover) {
+                input.update(w.window, v, &live, &pad);
+                w.render(v, &live, dir);
+                cadence(due, d.config.at("rates_hz").at("display").get<int>());
+            }
+        }
         if (bench || input.quit || (!input.restart && !input.takeover))
             return score;
         if (input.takeover)

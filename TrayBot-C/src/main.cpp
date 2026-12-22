@@ -30,7 +30,7 @@ Options:
   --hardware base|d220|d250|d280  default d250; base uses the original traybot.json
   --wheel-nm 6|7|8                 D250 continuous rating per wheel, no peak boost
   --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
-  --controller classical|mpc|mpc21  --mpc-budget-us N  --margin-mm MM
+  --controller classical|mpc|mpc21|dagger (dagger: D250 drive only)  --mpc-budget-us N  --margin-mm MM
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
@@ -231,7 +231,8 @@ Options parse(int argc, char **argv, Json &c) {
             o.stage = next();
         } else if (a == "--controller") {
             o.controller = next();
-            require(o.controller == "classical" || o.controller == "mpc" || o.controller == "mpc21",
+            require(o.controller == "classical" || o.controller == "mpc" || o.controller == "mpc21" ||
+                        o.controller == "dagger",
                     "unknown controller");
         } else if (a == "--stabilization") {
             auto value = next();
@@ -295,6 +296,7 @@ Options parse(int argc, char **argv, Json &c) {
         } else
             throw std::invalid_argument("unknown argument " + a);
     }
+    require(o.controller != "dagger" || o.command == "drive", "dagger is available for drive only");
     if (!hardwareSelected && o.command != "replay")
         selectHardware(c, readJson("hardware.json"), "d250");
     if (wheelNm) {

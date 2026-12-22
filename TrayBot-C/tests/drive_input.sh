@@ -36,3 +36,23 @@ status=0
     --duration-s 30 --out "$root/outside" || status=$?
 test "$status" = 1
 grep -q '"end": "off_map"' "$root/outside/metrics.json"
+# Frozen V4 student, manual step commands, stop, and deterministic reintegration.
+cat > "$root/inputs.csv" <<'INPUT'
+t_us,wall_us,action,forward,yaw,rate
+0,0,0,0,0,0
+2000000,0,0,1.2,0,0
+6000000,0,0,1.2,0.6,0
+9000000,0,0,1.2,0,0
+11000000,0,0,0,0,0
+INPUT
+"$exe" drive --headless --inputs "$root" --controller dagger --duration-s 16 --out "$root/dagger"
+grep -q '"controller": "dagger"' "$root/dagger/manifest.json"
+grep -q '"actor_hz": 200' "$root/dagger/manifest.json"
+grep -q '"end": "time"' "$root/dagger/metrics.json"
+awk -F, 'NR>1 {
+    if ($1 % 5000) {for (i=51;i<=54;i++) if ($i!=last[i]) exit 1}
+    for (i=51;i<=54;i++) last[i]=$i
+    if ($5>1 && $6>0.4) moving=1
+} END {if (!moving) exit 1}' "$root/dagger/telemetry.csv"
+"$exe" replay --verify --run "$root/dagger" --out "$root/dagger-verify"
+cmp "$root/dagger/replay.bin" "$root/dagger-verify/rerun/replay.bin"
