@@ -77,6 +77,26 @@ python3 tools/evidence.py --verify-drives run/check-driving
 
 后两条会额外写出 44 局完整复验轨迹。只需比对结果时，前述 `verify` 模式节省磁盘。证据包中的六份 `plan.json` 记录验收当时的可执行文件路径。复原工具只检查参数，用本机 `build/traybot` 运行。
 
+## V4.1 试驾和 12 月 22 日的本地归档
+
+试驾和回归需要的权重、指令与结果表已随 Git 提交。新机器按[驻车复测](V41-Idle.md)运行即可。下面两个压缩包仅供开发机查阅原始数据，路径相对于 `TrayBot-C/`。
+
+- `run/drive-20261222.tar.zst` 保存 Xbox 和飞智两次实驾的完整目录。原目录仍有输入、事件、配置和指标。查看完整原局时先解到独立目录，原局包含退出事件。
+- `run/experiments-20261222.tar.zst` 保存实验过程中的遥测、重复回放和批量指标。两个包都经逐文件比较和 SHA-256 核对。同名 `.list` 文件列出各自内容。
+
+~~~bash
+(cd run && sha256sum -c drive-20261222.sha256 experiments-20261222.sha256)
+dest=$(mktemp -d run/inspect-XXXXXXXX)
+tar --zstd -xf run/drive-20261222.tar.zst -C "$dest"
+~~~
+
+另有 288 份模仿学习开发轨迹已重跑核对，完整状态与决策序列一致。本机 `run/close-Xn4rbz8n/reproduced.tsv` 记录模型、工况路径、半步长标记和摘要，`clips/` 保留首次漂移和越界前后片段。在训练环境里可按数据行号重建单份轨迹，例如第一行。
+
+~~~bash
+dest=$(mktemp -d run/trace-XXXXXXXX)
+PYTHONPATH=build-rl:rl:tools python run/close-Xn4rbz8n/rebuild.py 1 "$dest/trace.npz"
+~~~
+
 ## V2.1 诊断与本地归档
 
 在新机器上按[逐轮离地试验](WheelContact.md#复核命令)重跑即可。正式控制器、路测清单、两组离地诊断的统计摘要和 544 局留出工况的生成程序均随 Git 提交。V2.1 的复测不需要下载 V1、V2 报告包。

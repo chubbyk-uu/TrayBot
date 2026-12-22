@@ -1,5 +1,22 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-22 · 当日收尾与下次起点
+
+- **V4.1 试驾**用 `dagger41-quiet`，权重仍为种子 84100001。重放飞智手柄指令，停车横滚 RMS 从 0.314° 降至 0.046°，球距 RMS 从 1.40 增至 1.46 mm。24 条新指令下有一个短停车窗达 2.44 mm。运动档跟速和第三颗种子的长时漂移仍需关注。修正后未重新人工动态试驾。见[驻车报告](docs/V41-Idle.md)。
+- **V5 已结束开发对照**。主步长六份策略与 V2.1 均通过 69/96，未扩训，没有进入公开验收。默认控制器、E6 结果与历史权重不变。
+- **换机复核**从 `f7d756e` 导出已提交的工程，复用本机 MuJoCo 依赖，独立构建无窗口程序。基线、E6 和 V5 文件摘要、V4.1 三份模型及飞智实录 7675 条指令均核对通过。CTest 118/118，重新积分 127920 帧与归档 SHA-256 一致。日志在 `run/close-Xn4rbz8n/`。桌面版沿用当天 122/122 和 RTX 5080 窗口记录。
+- **存储**清理前后 `run/` 约为 6.59 和 4.95 GiB。两次手柄实录和实验大文件已压缩、逐文件对比并校验。288 份旧开发轨迹重跑后状态和决策完全匹配，保留两类异常起点的片段，抽取索引第一行重建的文件哈希相同。详见[本机存档和恢复方法](docs/Restore.md)。本节之前的历史命令指向实验当时的目录。
+- **V6 尚未启动**。下次从[公共内外环的等价验证](docs/FutureAlgorithms.md)开始。先核对 D250 和 V2.1 原基线，固定参考生效时刻、执行器和评分，再对比学习外环。连续驾驶、低频驻车摆动、反复启停和长时漂移从开发阶段就检查。
+
+在已构建的 TrayBot-C 目录下复测本轮归档。新机器先按仓库首页运行 `bash restore.sh`。
+
+~~~bash
+z=$(mktemp -d run/closing-check-XXXXXXXX)
+./build/traybot drive --controller dagger41-quiet --headless --hardware d250 --terrain arena \
+  --inputs reference/rl-v41/idle --duration-s 127.92 --dt-ms 1 --out "$z/drive" >"$z/drive.log" 2>&1
+awk -F '\t' -v file="$z/drive/replay.bin" '$1=="dagger41-quiet" && $2==1 {print $NF "  " file}' reference/rl-v41/idle/native.tsv | sha256sum -c -
+~~~
+
 ## 2026-12-22 · 开放 dagger41-quiet 手柄试驾并将驻车摆动加入原生回归
 
 D250 原手柄记录按 docs/V41-Idle.md 复放，1 ms 和 0.5 ms 停车横滚 RMS 分别为 0.046° / 0.040°，主步长球距 RMS 1.46 mm，原版 1.40 mm。动态全程球距峰值仍有 92.14 / 97.83 mm。原生回放 127920 帧逐字节一致，摘要和前后对比图见 reference/rl-v41/idle。清理了可重建的重复轨迹，保留 run/v41-gamepad-s80MbZqH/drive 用户原始记录。原生和窗口 CTest 118/122 项各自全过，训练版相关复测 9 项通过。run/quiet-p0QsLWne/window 中位手柄验证 RTX 5080 平均 60.05 FPS，最低连续一秒 59 FPS，实时倍率 0.99999。未做新动态人工试驾。复测命令 SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x37d7/0x2502 ./build-ui/traybot drive --controller dagger41-quiet --hardware d250 --terrain arena --input gamepad。

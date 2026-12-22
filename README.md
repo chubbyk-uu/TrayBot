@@ -35,6 +35,14 @@ cd TrayBot-C
 ./build-ui/traybot drive --controller mpc21 --terrain arena --input keyboard
 ~~~
 
+想体验神经网络驾驶，可以在同一场地试 [V4.1 驻车修正版](TrayBot-C/docs/V41-Idle.md)。原生程序直接读取仓库里的冻结权重，试驾无需安装训练环境。
+
+~~~bash
+./build-ui/traybot drive --controller dagger41-quiet --hardware d250 --terrain arena --input gamepad
+~~~
+
+用同一段飞智手柄实录复测，停车后云台横滚角 RMS 从 0.314° 降到 0.046°，球距 RMS 从 1.40 mm 变为 1.46 mm。把控制器换成 `dagger41` 可复测原版。两种手柄同时挂在 WSL 下时，参见[设备选择说明](TrayBot-C/README.md#v41-手柄试驾)。
+
 | 操作 | 手柄 | 键盘和鼠标 |
 |---|---|---|
 | 驾驶 | 左摇杆 | WASD |
@@ -57,6 +65,8 @@ cd TrayBot-C
 [修正版端到端 PPO](TrayBot-C/docs/V4-E4B.md)做了两组各 400 次更新的配对实验。中锚定模型在两档步长下过 43/48、44/48，冻结学生均过 44/48。两种策略各有独立的权重和复测记录。
 
 [E6 六方对照](TrayBot-C/docs/V4-E6.md)比较了经典反馈、MPC、冲击恢复、门控残差、模仿学习和 PPO。留出挑战组 V3-D 过 91/104，V2.1 和 DAgger 各过 90/104，PPO 过 89/104。详见[按路况和存活时间拆分的成绩](TrayBot-C/reference/rl-e6/Tables.md)。
+
+[V4.1 联合训练](TrayBot-C/docs/V41.md)让三份模型都跑满了 48 条新驾驶指令。运动档仍容易跟不上指令，小规模 PPO 微调也没有提高开发集通过数。[V5](TrayBot-C/docs/V5.md)让强化学习在上游调节 MPC。六份模型在 1 ms 步长下与 V2.1 通过了相同的 69/96 场，未进入公开验收。[后续计划](TrayBot-C/docs/FutureAlgorithms.md)将比较共用底层伺服时的学习外环和 MPC 外环。
 
 ## 为什么选 D250
 
