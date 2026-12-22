@@ -242,6 +242,103 @@ py::tuple profile(const std::string &root, const std::string &cases, const Array
     return py::make_tuple(Json(reports).dump(), batch, timings);
 }
 
+// Repeat the original slalom command without resetting the plant, sensor queues or student.
+// Only the command clock wraps. These diagnostics do not enter the 16 s acceptance scores.
+std::string turns(const std::string &root, const std::string &cases, const Array &weights, bool plane) {
+    const auto specs = Json::parse(cases);
+    require(specs.is_array() && !specs.empty() && specs.size() <= 4, "invalid turn batch");
+    auto net = load(weights);
+    require(net->useHeading, "turn diagnostic requires a heading model");
+    auto reports = parallelTrials(root, specs, 4, [&](const Trial &trial, int) {
+        auto sc = trial.sc;
+        require(sc.maneuver == Maneuver::Slalom && trial.design.config.at("road").at("kind") == "flat",
+                "expected flat slalom");
+        auto d = trial.design;
+        const auto road = Road::load(d.config.at("road"));
+        if (plane)
+            d.config.erase("road"); // Use the standard unbounded MuJoCo plane for the long drive.
+        auto p = d.controllerParams();
+        p.enhanced = p.adaptive = true;
+        const Us cycle = sc.duration;
+        sc.duration *= 6;
+        Model model(d, Fixture::Free);
+        Environment env(model, false, PhysicsStep::ReuseForward);
+        Driver driver(*net, p, d.mode == "linear_density", true, 200);
+        env.reset(p, sc);
+        MotorCommand held{};
+        double previousForward = 0, previousYaw = 0;
+        Json rows = Json::array();
+        Us exit = -1, firstClip = -1;
+        std::vector<std::array<double, 9>> history;
+        for (Us start = 0; start < sc.duration && env.end == End::None; start += cycle) {
+            Moments ball, heading, speed, yaw, stop;
+            int clipped = 0;
+            for (Us t = 0; t < cycle && env.end == End::None; t += p.rate.dt) {
+                const auto due = p.rate.at(start + t);
+                if (due.outer)
+                    env.setReference(trajectory(p, sc, t));
+                if (due.actuator) {
+                    held = driver.update(env.observation());
+                    if (driver.due(start + t)) {
+                        heading.add(driver.heading * Heading::scale);
+                        if (std::abs(driver.heading) >= 4) {
+                            ++clipped;
+                            if (firstClip < 0)
+                                firstClip = start + t;
+                        }
+                    }
+                }
+                if (t >= 4500000 && t < 5800000)
+                    speed.add(std::abs(previousForward - sc.speed));
+                if (t >= 7000000 && t < 8500000)
+                    yaw.add(std::abs(previousYaw - sc.yaw));
+                if (t >= cycle - 1000000)
+                    stop.add(std::abs(previousForward));
+                env.step(held, 1);
+                const auto &v = env.last().truth;
+                ball.add(eigen(v.ball).norm());
+                if (!plane && exit < 0)
+                    for (int i = 0; i < 2; ++i)
+                        if (std::abs(v.wheelY[i]) > road.halfY() || v.wheelX[i] < -2. ||
+                            v.wheelX[i] > road.lastX())
+                            exit = start + t + p.rate.dt;
+                if (due.actuator)
+                    history.push_back({seconds(start + t + p.rate.dt), v.wheelX[0], v.wheelX[1],
+                                       v.wheelY[0], v.wheelY[1], v.lean, v.ball[0], v.ball[1],
+                                       driver.heading * Heading::scale});
+                previousForward = v.forward;
+                previousYaw = v.yaw;
+            }
+            require(env.end != End::Numeric, "invalid slalom physics");
+            rows.push_back(
+                Json{{"cycle", start / cycle + 1},
+                     {"end", reason(env.end)},
+                     {"duration_s", seconds(ball.n * p.rate.dt)},
+                     {"exit_s", exit < 0 ? Json("NA") : Json(seconds(exit))},
+                     {"first_clip_s", firstClip < 0 ? Json("NA") : Json(seconds(firstClip))},
+                     {"max_angle_rad", heading.maximum},
+                     {"last_angle_rad", driver.heading * Heading::scale},
+                     {"clipped", clipped},
+                     {"ball_rms_mm", 1000 * ball.rms()},
+                     {"ball_peak_mm", 1000 * ball.maximum},
+                     {"speed_mae", speed.n * p.rate.dt == 1300000 ? Json(speed.mean()) : Json("NA")},
+                     {"yaw_mae", yaw.n * p.rate.dt == 1500000 ? Json(yaw.mean()) : Json("NA")},
+                     {"stop_mae", stop.n * p.rate.dt == 1000000 ? Json(stop.mean()) : Json("NA")}});
+        }
+        if (env.end == End::Time)
+            history.clear();
+        else if (!history.empty()) {
+            // Keep the approach to a finite edge as well as the later physical termination.
+            const auto last = history.back()[0];
+            std::erase_if(history, [&](const auto &x) {
+                return x[0] < last - 1. && (exit < 0 || x[0] < seconds(exit) - .5);
+            });
+        }
+        return Json{{"rows", rows}, {"tail", history}};
+    });
+    return Json(reports).dump();
+}
+
 Array headingSeries(const Array &x, int hz, bool full, bool bounded) {
     require(x.ndim() == 2 && x.shape(1) == count, "invalid heading input");
     Heading integral(hz, bounded ? Heading::Mode::Bounded
@@ -282,6 +379,7 @@ void bindStudent(py::module_ &m) {
         py::make_tuple(count, channels, frames, stride, Policy::hidden, Policy::size);
     m.def("student_timing_replay", &profile);
     m.def("student_infer", &infer);
+    m.def("student_turns", &turns);
     m.def("student_heading", &headingSeries, py::arg("x"), py::arg("hz"), py::arg("full") = false,
           py::arg("bounded") = false);
     m.def("student_shadow", &audited, py::arg("root"), py::arg("cases"), py::arg("weights"),

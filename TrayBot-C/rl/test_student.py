@@ -413,6 +413,32 @@ class TestStudent(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             native.student_infer(w, obs.copy())
 
+    def test_repeated_turns(self):
+        import json
+        from bc_eval import weights
+        from e0 import ROOT, load_plan
+        from check_heading import bounded_copy
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+
+        case = next(c["spec"] for c in load_plan() if c["spec"].get("maneuver") == "slalom")
+        with TemporaryDirectory() as folder:
+            dest = Path(folder)/"bounded.npz"
+            bounded_copy(ROOT/"reference/rl-e25f/noise-1249001.npz", dest)
+            p = weights(dest)
+        expected = sample([case], **p)[0][0]
+        raw = native.student_turns(str(ROOT), json.dumps([case]), p["weights"], False)
+        report = json.loads(raw)[0]
+        first = report["rows"][0]
+        self.assertEqual(first["end"], "running")
+        for key in ("ball_rms_mm", "ball_peak_mm", "speed_mae", "yaw_mae", "stop_mae"):
+            self.assertEqual(first[key], expected[key])
+        second = report["rows"][1]
+        self.assertLess(second["exit_s"], second["first_clip_s"])
+        self.assertLess(report["tail"][0][0], second["exit_s"])
+        with self.assertRaises(RuntimeError):
+            native.student_turns(str(ROOT), json.dumps([CASE]), p["weights"], True)
+
     def test_torque_perturbations(self):
         from bc import TORQUE
         from torque_noise import TorqueNoise, VARIANTS, TAPS
