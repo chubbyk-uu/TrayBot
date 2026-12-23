@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-4 分离整局参数探索与后续全网 PPO 的贡献
+
+python rl/v6_credit.py "$z" "$z/credit" 在相同主步长开发集做 288 场配对。第 16 批仅两个球反馈系数生效，六组均过 34/48。继续训练到第 32 批，一场救回一场退步，通过数没变。权重未回选，证据见 reference/rl-v6/credit。继续等待一次性留出和半步长评测。
+
 ## 2026-12-23 · V6-4 对齐公开 352 场并归档分层得失
 
 python rl/v6_eval.py "$z" public 和 python rl/v6_report.py "$z" "$z/report" public 核对 3168 条同场结果。V2.1 与旧表一致。episode50 常规 154/156、挑战 135/156、边界 28/40，挑战和边界共救回五场、丢两场，未减少提前终止，平均稳球精度下降。见 reference/rl-v6/public-groups.tsv 和 docs/V6.md。继续 half 与已封存的 blind。
