@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-3 对照补偿正则并固定正式训练预算
+
+python rl/v61_train.py "$z" screen，python rl/v61_dev.py "$z" screen。50 Hz 从 122500000 起配对 16 批，三个方案均过 33/48。加正则少完赛一场，41 场共同完赛中其球距 RMS 较大。结果见 reference/rl-v61/screen。正式训练使用 123000000、123100000、123200000，各 300 批，不加动作均值惩罚。命令为 python rl/v61_train.py "$z" 50 和 100，另运行 python rl/v61_dev.py "$z" final 复测每百批。
+
 ## 2026-12-23 · V6.1-2 对齐奖励和条件似然并预热双头价值网络
 
 D250，python rl/v61_reward.py 验证两档积分、折扣与风险缩放。python rl/v61_warm.py "$z/warm" 使用 122010000 起的 384 局，每档增加 122020000 起的 96 局验证，50 Hz 风险解释方差 0.739，100 Hz 为 0.701。见 reference/rl-v61/warm。下一步核对 122500000 的 16 批正则开关对照和三种子双频训练。
