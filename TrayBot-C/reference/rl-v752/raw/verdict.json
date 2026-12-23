@@ -1,0 +1,26 @@
+[
+  {
+    "half": false,
+    "sha256": "68103a9da2ba3380811446fc3ed6f5b8937c859895f6f29058e5b6323b6f3dc4",
+    "passed": {
+      "M3": 30,
+      "slalom": 26,
+      "brake": 13
+    },
+    "fast": true,
+    "stable": false,
+    "proceed": false
+  },
+  {
+    "half": true,
+    "sha256": "68103a9da2ba3380811446fc3ed6f5b8937c859895f6f29058e5b6323b6f3dc4",
+    "passed": {
+      "M3": 30,
+      "slalom": 26,
+      "brake": 13
+    },
+    "fast": true,
+    "stable": false,
+    "proceed": false
+  }
+]

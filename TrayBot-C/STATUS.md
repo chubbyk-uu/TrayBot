@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.5.2 两档驾驶全过，驻车未过，暂停
+
+D250，种子 450000000，从 V7.5 第一阶段末批执行 python rl/v74_train.py run/v752-hbmnlctD/s2 450000000 --source reference/rl-v75/stage1 --grid --features 35 --wide --calibrated --stabilize。4,883 批共 30,001,152 拍，670.16 秒。原始和 EMA 末批在 1 ms、0.5 ms 均通过 M3 30/30、急停 13/13、S 弯 26/26、站立 24/24、标准档 20/20。正式 EMA 净位移 12.71/12.58 mm，末段俯仰均约 0.224°，要求小于 10 mm、0.20°。第 5 秒位置已达 11.07 mm，末段有 1.04 Hz 云台慢摆。运动档 0/4，飞智驾驶场回放碰框。两份归档复测一致，Python 53/53。未改默认控制器，未进入地形、多种子、公开道路或盲测。
+
+[实验报告与命令](docs/V752.md) · [正式判定](reference/rl-v752/stage2/verdict.json) · [分段证据](reference/rl-v752/park-time.tsv)。下次先用独立输出目录执行 PYTHONPATH=build-rl:rl:tools python rl/v752_park.py reference/rl-v752 "$z/park-time.tsv"，核对冷启动位置偏移和稳态摆动。
+
 ## 2026-12-23 · V7.5.2 扩展回放核对
 
 python rl/v752_eval.py study reference/rl-v751/stage2 run/v752-hbmnlctD/baseline-study 复现原版两份权重的 260 条高速和传感器扰动记录、40 条双步长驻车记录。contrast 复测第 3,500 批，五份归档文件逐字节相同。Python 回归 53/53。新训练已启动，未使用任何评测反馈，命令和后续复测见[实验记录](docs/V752.md)。
