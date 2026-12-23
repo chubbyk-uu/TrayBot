@@ -1,0 +1,48 @@
+{"id": "flat/102000000", "spec": {"kind": "flat", "seed": 102000000, "speed": 2.54261071811773}}
+{"id": "flat/102000001", "spec": {"height_mm": 819, "kind": "flat", "maneuver": "brake", "mode": "fixed_mass", "seed": 102000001, "speed": 1.2624361401106383}}
+{"id": "flat/102000002", "spec": {"kind": "flat", "maneuver": "turn", "seed": 102000002, "speed": 2.1798934816023765, "yaw": -0.27273153291958496}}
+{"id": "step/102000003", "spec": {"kind": "step", "length": 0.2963286220053096, "mm": 17.096767645655817, "seed": 102000003, "sharp": true, "side": "left", "speed": 2.532719304840641, "start": 5.628766056583669}}
+{"id": "pit/102000004", "spec": {"kind": "pit", "length": 0.307489991404146, "mm": 13.604227513090603, "seed": 102000004, "sharp": false, "side": "right", "speed": 2.4789532014772746, "start": 6.642837409378093}}
+{"id": "groove/102000005", "spec": {"height_mm": 734, "kind": "groove", "length": 0.2690736727576302, "mm": 40.92090774385947, "mode": "fixed_mass", "seed": 102000005, "sharp": true, "side": "left", "speed": 2.593844100088887, "start": 5.897036546285394}}
+{"id": "uphill/102000006", "spec": {"grade": 15.757357007901911, "kind": "uphill", "seed": 102000006, "speed": 2.0198372503813076}}
+{"id": "rough/102000007", "spec": {"challenge": {"wheel_mu": 0.1}, "kind": "rough", "mm": 19.798011831933508, "seed": 102000007, "speed": 1.4007442547919968}}
+{"id": "wave/102000008", "spec": {"kind": "wave", "mm": 8.422849387500861, "seed": 102000008, "speed": 1.494036866999791}}
+{"id": "flat/102000009", "spec": {"challenge": {"push_x_Ns": -4.375848565334895}, "height_mm": 900, "kind": "flat", "mode": "fixed_mass", "seed": 102000009, "speed": 2.4272931698022155}}
+{"id": "flat/102000010", "spec": {"challenge": {"push_y_Ns": -6.056522872503763}, "kind": "flat", "seed": 102000010, "speed": 1.9467283144523297}}
+{"id": "route/102000011", "spec": {"challenge": {"payload_kg": 1.377535971875448}, "grade": 7.108573064001073, "kind": "route", "length": 5.0, "mm": 13.253960157652545, "seed": 102000011, "speed": 1.5873451416639544}}
+{"id": "flat/102000012", "spec": {"kind": "flat", "seed": 102000012, "speed": 1.648778282194775}}
+{"id": "flat/102000013", "spec": {"height_mm": 798, "kind": "flat", "maneuver": "brake", "mode": "fixed_mass", "seed": 102000013, "speed": 1.2594444787870394}}
+{"id": "flat/102000014", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 102000014, "speed": 1.0542037671809816, "yaw": -0.3084012585024867}}
+{"id": "step/102000015", "spec": {"kind": "step", "length": 0.2405216600121689, "mm": 20.427806290512603, "seed": 102000015, "sharp": true, "side": "left", "speed": 2.727179094729567, "start": 5.863777858340564}}
+{"id": "pit/102000016", "spec": {"kind": "pit", "length": 0.1925135746972911, "mm": 15.331181684689863, "seed": 102000016, "sharp": false, "side": "left", "speed": 2.0352857897747167, "start": 6.3169371756662445}}
+{"id": "groove/102000017", "spec": {"height_mm": 789, "kind": "groove", "length": 0.1715746835202797, "mm": 49.82497469232766, "mode": "linear_density", "seed": 102000017, "sharp": true, "side": "left", "speed": 2.8170155589008283, "start": 5.982591101773966}}
+{"id": "downhill/102000018", "spec": {"grade": 10.559967508429015, "kind": "downhill", "seed": 102000018, "speed": 1.7631880365656967}}
+{"id": "rough/102000019", "spec": {"challenge": {"wheel_mu": 0.1}, "kind": "rough", "mm": 15.192751830764069, "seed": 102000019, "speed": 2.149763123154551}}
+{"id": "wave/102000020", "spec": {"kind": "wave", "mm": 14.56145875444641, "seed": 102000020, "speed": 1.1861127616955738}}
+{"id": "flat/102000021", "spec": {"challenge": {"push_x_Ns": -4.733726754166037}, "height_mm": 1008, "kind": "flat", "mode": "fixed_mass", "seed": 102000021, "speed": 2.327995467551152}}
+{"id": "flat/102000022", "spec": {"challenge": {"push_y_Ns": 5.0073323938653}, "kind": "flat", "seed": 102000022, "speed": 2.286626035668527}}
+{"id": "route/102000023", "spec": {"challenge": {"payload_kg": 2.418469902412518}, "grade": 8.377055017471028, "kind": "route", "length": 5.0, "mm": 11.76420864422473, "seed": 102000023, "speed": 1.4592140628857462}}
+{"id": "flat/102000024", "spec": {"kind": "flat", "seed": 102000024, "speed": 2.19136702295929}}
+{"id": "flat/102000025", "spec": {"height_mm": 987, "kind": "flat", "maneuver": "brake", "mode": "fixed_mass", "seed": 102000025, "speed": 1.3691089709217998}}
+{"id": "flat/102000026", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 102000026, "speed": 1.4302124122085293, "yaw": -0.4299103657583907}}
+{"id": "step/102000027", "spec": {"kind": "step", "length": 0.21065443908173606, "mm": 21.188127012836297, "seed": 102000027, "sharp": true, "side": "left", "speed": 2.635811784333548, "start": 6.842259597174815}}
+{"id": "pit/102000028", "spec": {"kind": "pit", "length": 0.2221008953378075, "mm": 28.478843295955283, "seed": 102000028, "sharp": false, "side": "left", "speed": 2.5507238299401336, "start": 5.40068236155649}}
+{"id": "groove/102000029", "spec": {"height_mm": 849, "kind": "groove", "length": 0.26696091970364966, "mm": 29.43976481998139, "mode": "linear_density", "seed": 102000029, "sharp": true, "side": "left", "speed": 2.8223831309049183, "start": 6.737272192427708}}
+{"id": "uphill/102000030", "spec": {"grade": 16.526575433521497, "kind": "uphill", "seed": 102000030, "speed": 1.6261118542454027}}
+{"id": "rough/102000031", "spec": {"challenge": {"wheel_mu": 0.1}, "kind": "rough", "mm": 12.22704370171784, "seed": 102000031, "speed": 1.4834588823209836}}
+{"id": "wave/102000032", "spec": {"kind": "wave", "mm": 17.399789955050622, "seed": 102000032, "speed": 1.16881188801189}}
+{"id": "flat/102000033", "spec": {"challenge": {"push_x_Ns": -6.19103222887377}, "height_mm": 774, "kind": "flat", "mode": "linear_density", "seed": 102000033, "speed": 2.6747079754209517}}
+{"id": "flat/102000034", "spec": {"challenge": {"push_y_Ns": -6.419165943314403}, "kind": "flat", "seed": 102000034, "speed": 1.7795235044465798}}
+{"id": "route/102000035", "spec": {"challenge": {"payload_kg": 1.128734089435176}, "grade": 9.397752282826389, "kind": "route", "length": 5.0, "mm": 12.245429691739474, "seed": 102000035, "speed": 1.31686386664154}}
+{"id": "flat/102000036", "spec": {"kind": "flat", "seed": 102000036, "speed": 1.3773449190645728}}
+{"id": "flat/102000037", "spec": {"height_mm": 939, "kind": "flat", "maneuver": "brake", "mode": "linear_density", "seed": 102000037, "speed": 1.366852001157747}}
+{"id": "flat/102000038", "spec": {"kind": "flat", "maneuver": "slalom", "seed": 102000038, "speed": 1.6981109829145358, "yaw": -0.46540390317402636}}
+{"id": "step/102000039", "spec": {"kind": "step", "length": 0.18326925727048338, "mm": 15.140146381687195, "seed": 102000039, "sharp": true, "side": "left", "speed": 2.9686900182737292, "start": 5.884558362822142}}
+{"id": "pit/102000040", "spec": {"kind": "pit", "length": 0.31752060200288934, "mm": 17.284153209746226, "seed": 102000040, "sharp": false, "side": "left", "speed": 1.4503808785206114, "start": 5.877160153292062}}
+{"id": "groove/102000041", "spec": {"height_mm": 688, "kind": "groove", "length": 0.25368096452163325, "mm": 43.376213262488776, "mode": "linear_density", "seed": 102000041, "sharp": true, "side": "right", "speed": 2.664107754505375, "start": 5.485783239328381}}
+{"id": "downhill/102000042", "spec": {"grade": 7.2286106746345, "kind": "downhill", "seed": 102000042, "speed": 1.7137888349439552}}
+{"id": "rough/102000043", "spec": {"challenge": {"wheel_mu": 0.1}, "kind": "rough", "mm": 11.37546080307475, "seed": 102000043, "speed": 1.7299737165970883}}
+{"id": "wave/102000044", "spec": {"kind": "wave", "mm": 15.963732703437255, "seed": 102000044, "speed": 1.5910418452184563}}
+{"id": "flat/102000045", "spec": {"challenge": {"push_x_Ns": 3.6139055646409974}, "height_mm": 921, "kind": "flat", "mode": "linear_density", "seed": 102000045, "speed": 2.4062622331584365}}
+{"id": "flat/102000046", "spec": {"challenge": {"push_y_Ns": -3.8739435370863857}, "kind": "flat", "seed": 102000046, "speed": 2.6737279366300877}}
+{"id": "route/102000047", "spec": {"challenge": {"payload_kg": 0.49036566292119044}, "grade": 12.328952765569703, "kind": "route", "length": 5.0, "mm": 12.107786536732762, "seed": 102000047, "speed": 1.655011687294516}}

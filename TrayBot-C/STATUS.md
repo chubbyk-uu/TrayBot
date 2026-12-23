@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-2 核对双频标签、策略推理与奖励方向
+
+run/v6-base-08Lb5h0K 下 python rl/v6_pool.py "$z/data" 完成 101000000 起的 144 场双频示范，开发从 102000000 起另取 48 场。python rl/test_v6.py 验证标签对应 10 ms 后的交付、两档原生推理与 PyTorch、镜像、零更新概率比、失败与跟踪各项惩罚。脚本中的人工参数只测接口。清单见 reference/rl-v6。下一步依照 docs/V6.md 从零与蒸馏配对训练。
+
 ## 2026-12-23 · V6-1 量化隔拍保持损失并保留双频对照
 
 D250 双步长，python rl/v6.py "$z/hold.tsv" 的 228 条观测见 reference/rl-v6/hold.tsv。1 ms 的 48 场从 45 降到 43，球距 RMS 均值从 4.14 增至 6.32 mm，100 Hz 逐帧核对通过。构建后 build-rl CTest 134 项和 Python 53 项通过。下一步验证观测、奖励、标签与训练输入。
