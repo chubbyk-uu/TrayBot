@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.5.2 扩展回放核对
+
+python rl/v752_eval.py study reference/rl-v751/stage2 run/v752-hbmnlctD/baseline-study 复现原版两份权重的 260 条高速和传感器扰动记录、40 条双步长驻车记录。contrast 复测第 3,500 批，五份归档文件逐字节相同。Python 回归 53/53。新训练已启动，未使用任何评测反馈，命令和后续复测见[实验记录](docs/V752.md)。
+
 ## 2026-12-23 · V7.5.2 更新和导出自测通过
 
 run/v752-hbmnlctD/test.log 记录 python rl/test_v752.py、rl/test_v751.py、rl/test_v75.py、Python 回归 53/53 和两批 CUDA 小试。首批训练指标与 V7.5.1 一致，模拟调用后期更新时 KL 有限、末端学习率 0.000025，EMA 导出一致。未改奖励或原生控制。下一步在独立目录执行 python rl/v74_train.py run/v752-hbmnlctD/s2 450000000 --source reference/rl-v75/stage1 --grid --features 35 --wide --calibrated --stabilize，正式门槛尚未测。

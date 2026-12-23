@@ -14,7 +14,7 @@ def schedule(i):
         return {}
     start_lr = 0.00008 + 0.00022 * (1 - START / TOTAL)
     lr = 0.000025 + (start_lr - 0.000025) * (TOTAL - i) / (TOTAL - START)
-    return dict(actor_lr=lr, kl_stop=0.015)
+    return {"actor_lr": lr, "kl_stop": 0.015}
 
 
 class Average:
