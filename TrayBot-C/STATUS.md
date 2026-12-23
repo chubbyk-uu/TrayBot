@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-8 定位起步前推理长尾并独立复核极小输入处理
+
+未改变正式构建。D250，主版本决策拍完整控制 P99 为 56.44 / 59.85 µs，未达 15 µs。按 docs/V61.md 的独立诊断运行 rl/v61_latency.py、rl/v61_tiny.sh 和 rl/v61_tracecheck.py，开发集 192 场双步长 31 列摘要相同，独立构建 P99 降至 12.14 / 10.70 µs。归档见 reference/rl-v61/eval/latency.tsv。下一步从 Git 导出目录核对复现。
+
 ## 2026-12-23 · V6.1-7 归档七方同场结果与独立道路配对得失
 
 D250，原 8/4 N·m。python rl/v61_eval.py "$z" public、blind、special、half、timing，python rl/v6_report.py "$z/eval" "$z/report" 分组，python rl/v61_pairs.py "$z" 逐场配对。352 条公开、240 条独立、287 条专项和 29 条半步长共 6356 场，另有 518 场驾驶。rl50、rl100 在新挑战分别过 92、90 场，V2.1 过 92 场。126000001～126000240 已揭晓。python rl/v61_verify.py、python rl/v6_verify.py 及 53 项 Python 测试通过。见 docs/V61.md 第 7 节。下一步归档独立计时诊断。
