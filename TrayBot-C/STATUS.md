@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-3 配对训练两档外环并接入连续驾驶回放
+
+D250。python rl/v6_train.py "$z/data" 在三颗种子 103000000、103100000、103200000 上完成 50 和 100 Hz 的两条主线。python rl/v6_cost.py "$z" data 核对 4608 局、4681707 拍，见 reference/rl-v6/data-cost.tsv。主线从零组逐拍探索未稳定学会纠偏。追加 python rl/v6_episode.py "$z/episode"，保留 run/v6-base-08Lb5h0K/interrupted-100-103100000，投影后从原种子重跑。build-rl CTest 135 项、追加 OuterV6 与 Python 53 项通过，驾驶预检 84 局。接下来用 python rl/v6_dev.py "$z/data" "$z/freeze" 核对全部 24 份权重。
+
 ## 2026-12-23 · V6-2 核对双频标签、策略推理与奖励方向
 
 run/v6-base-08Lb5h0K 下 python rl/v6_pool.py "$z/data" 完成 101000000 起的 144 场双频示范，开发从 102000000 起另取 48 场。python rl/test_v6.py 验证标签对应 10 ms 后的交付、两档原生推理与 PyTorch、镜像、零更新概率比、失败与跟踪各项惩罚。脚本中的人工参数只测接口。清单见 reference/rl-v6。下一步依照 docs/V6.md 从零与蒸馏配对训练。

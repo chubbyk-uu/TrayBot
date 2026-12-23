@@ -176,6 +176,8 @@ py::tuple sample(const std::string &root, const std::string &cases, int hz, cons
             ms++;
         }
         auto r = score.metrics(env);
+        r["speed"] = sc.speed;
+        r["yaw"] = sc.yaw;
         r["decisions"] = decisions;
         if (record)
             std::fill(log.dst, trace + (i + 1) * steps * cols, 0.);

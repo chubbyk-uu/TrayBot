@@ -27,6 +27,18 @@ def main():
             a[:, :, j] += 1e-4
             check((rewards(b).sum((1, 2)) < initial).all(), j)
             a[:, :, j] = old
+        # Counterfactual costs, no modifications to the simulated vehicle.
+        for field, amount, start, end in [
+            (101, 0.15, 4, 5),
+            (108, 0.20, 5, 6),
+            (110, 0.01, 0, 16),
+            (111, 0.05, 15, 16),
+        ]:
+            slab = a[:, start * hz : end * hz]
+            copy = slab[:, :, field].copy()
+            slab[:, :, field] += amount * slab[:, :, 100]
+            check((rewards(b).sum((1, 2)) < initial).all(), field)
+            slab[:, :, field] = copy
         b.rows[0]["end"] = "rim"
         check(rewards(b)[0, :, 1].sum() == -50, "失败罚分")
     print("labels and rewards OK")
@@ -51,6 +63,13 @@ def inference():
             m = actor(x)
             check((m - z[:, 88:92]).abs().max() < 2e-5, "C++")
             check(torch.allclose(actor(x[:, actor.perm] * actor.sign), m * actor.flip), "镜像")
+            modified = z.clone()
+            modified[:, 48:88] = torch.randn_like(z[:, 48:88]) * 1000
+            check(torch.equal(actor(modified[:, :48]), m), "特权输入越界")
+            base = torch.distributions.Normal(z[:, 88:92], 0.01)
+            proposal = torch.distributions.Normal(m + 0.002, 0.01)
+            expected = (proposal.log_prob(z[:, 92:96]) - base.log_prob(z[:, 92:96])).sum(-1)
+            check(torch.allclose(log_ratio(z, m + 0.002, 0.01), expected, atol=8e-6), "高斯似然")
             check(not log_ratio(z, z[:, 88:92], 0.01).any(), "ratio")
             for i in range(2):
                 f = b.frames(i)
@@ -72,3 +91,8 @@ def initial_reward(b):
 if __name__ == "__main__":
     main()
     inference()
+    from v6_episode import update
+
+    for sign in (-1, 0, 1):
+        u, kl = update(np.zeros(2), np.array([[[1.0, 1.0], [-1.0, -1.0]]]), 1, [[sign, -sign]])
+        check((np.sign(u) == sign).all() and kl <= 0.081, "整局更新方向")

@@ -1,6 +1,7 @@
 #pragma once
 #include "e6.hpp"
 #include "high.hpp"
+#include "outer.hpp"
 #include "shadow.hpp"
 
 namespace traybot::rl::drive {
@@ -23,7 +24,9 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     require(studentNet || (!raw && !collect && !mask), "student option without student");
     const bool classical = arm == "classical";
     const bool residual = arm == "gate", highLevel = arm == "active" || arm == "gated";
-    require(studentNet || residual || highLevel || arm == "mpc21" || arm == "mpc" || classical,
+    const bool learnedOuter = arm == "outer50" || arm == "outer100";
+    require(studentNet || learnedOuter || residual || highLevel || arm == "mpc21" || arm == "mpc" ||
+                classical,
             "unknown manual policy");
     require(stick.ndim() == 2 && stick.shape(0) > 0 && stick.shape(0) <= 18000 &&
                 (study || stick.shape(0) == 6000) && stick.shape(1) == 2,
@@ -57,9 +60,9 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     const bool diagnose = spec.value("diagnose", false);
     if (spec.contains("blank")) {
         const auto fault = spec.at("blank").get<std::vector<int>>();
-        require(diagnose && !collect && fault.size() == 3 && fault[0] >= 0 &&
-                    fault[0] < fault[1] && Us(fault[1]) * 1000 <= sc.duration &&
-                    fault[2] >= 1 && fault[2] <= 3, "invalid blank interval");
+        require(diagnose && !collect && fault.size() == 3 && fault[0] >= 0 && fault[0] < fault[1] &&
+                    Us(fault[1]) * 1000 <= sc.duration && fault[2] >= 1 && fault[2] <= 3,
+                "invalid blank interval");
         env.scanFault = {Us(fault[0]) * 1000, Us(fault[1]) * 1000, fault[2]};
     }
     auto reset = env.reset(p, sc).metadata;
@@ -79,8 +82,18 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
                 "invalid rest feedback");
         brain->rest = {gains[0], gains[1]};
     }
+    outer::Policy outerNet;
     if (!studentNet || shadow) {
-        if (classical)
+        if (learnedOuter) {
+            require(weights.ndim() == 1 && weights.size() == outerNet.size,
+                    "incorrect outer policy size");
+            std::copy_n(weights.data(), outerNet.size, outerNet.weights.begin());
+            for (float value : outerNet.weights)
+                require(std::isfinite(value), "invalid outer weights");
+            ctrl = std::make_unique<outer::Driver>(p, sc.stage, MpcSettings{}, &outerNet,
+                                                   arm == "outer50" ? 50 : 100,
+                                                   design.mode == "linear_density");
+        } else if (classical)
             ctrl = std::make_unique<Classical>(p, sc.stage, sc.mode);
         else {
             auto teacherParams = p;
