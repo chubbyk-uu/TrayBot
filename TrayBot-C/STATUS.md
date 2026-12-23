@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-4 归档半步长临界场和单核推理时延
+
+python rl/v6_eval.py "$z" half、timing，在 322 个工况上核对 2898 行。主步长上 episode50 独有的两场边界收益均未稳定复现。16 条标准混合路两个频率与原生 V2.1 均通过。CPU 0 决策拍完整控制 P99 为 6.11、5.37 和 110.60 µs。见 reference/rl-v6/timing.tsv。下一步检查归档复测和文档。
+
 ## 2026-12-23 · V6-4 归档独立 240 场道路的一次性评测
 
 python rl/v6_eval.py "$z" blind 和 python rl/v6_report.py "$z" "$z/report" blind 核对 2160 行。V2.1 分层通过 101、86、19，episode50 为 101、85、20，未稳定胜出。107000001～107000240 已揭晓，后续不得作为未见样本。见 reference/rl-v6/blind-groups.tsv。继续半步长、单核和复现核验。
