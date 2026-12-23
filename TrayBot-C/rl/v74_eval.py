@@ -147,11 +147,11 @@ def run(source, out, base):
         version = "7.5.2" if cfg.get("stabilize") else "7.5.1"
     if cfg.get("version") == "7.5.3":
         from e6 import digest
-        from v753 import BASE, compare
+        from v753 import BASE, compare as compare_weights
         check(version == "7.5.2" and cfg["final_actor"] == "park", cfg)
         check(cfg["parent_ema"] == digest(BASE / "actor.npy") and
               cfg["actor_sha256"] == digest(source / "actor.npy"), "V7.5.3 weights")
-        compare(np.load(BASE / "actor.npy"), np.load(source / "actor.npy"))
+        compare_weights(np.load(BASE / "actor.npy"), np.load(source / "actor.npy"))
         version = "7.5.3"
     check(cfg["updates"] == BUDGET[stage] and cfg["version"] == version, cfg)
     evaluate = engine(flags)
