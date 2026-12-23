@@ -344,10 +344,8 @@ class Planner {
 struct Predictive::State {
     const MpcSettings settings;
     Planner planner;
-    MotionCommand command{};
-    double headingError{}, lastA{}, lastYawRate{}, blend{};
-    Vec2 correction{};
-    bool requested = false, drove = false;
+    double headingError{};
+    bool requested = false;
     Request job{};
     Answer answer{};
     enum Slot { Empty, Pending, Ready, Stop };
@@ -384,10 +382,8 @@ struct Predictive::State {
         slot.wait(Pending, std::memory_order_acquire);
         planner.reset();
         slot = Empty;
-        requested = drove = false;
-        headingError = lastA = lastYawRate = blend = 0;
-        command = {};
-        correction = {};
+        requested = false;
+        headingError = 0;
     }
     Answer exchange(const Request &r, bool have) noexcept {
         Answer response;
@@ -434,10 +430,13 @@ struct Predictive::State {
         return response;
     }
 };
-Predictive::Predictive(const Params &params, Stage s, MpcSettings options)
-    : Classical(params, s, Mode::ClosedLoop), state(std::make_unique<State>(params, s, options)) {
+OuterServo::OuterServo(const Params &params, Stage s, MpcSettings options)
+    : Classical(params, s, Mode::ClosedLoop), stress(options.stress), brake(options.brake) {
     if (params.rate.outer != 10000 || params.rate.inner != 2000)
         throw std::invalid_argument("linear MPC requires 10 ms outer and 2 ms inner loops");
+}
+Predictive::Predictive(const Params &params, Stage s, MpcSettings options)
+    : OuterServo(params, s, options), state(std::make_unique<State>(params, s, options)) {
     if (!(options.margin > 0 && options.margin < params.clear / 2 - params.radius))
         throw std::invalid_argument("invalid MPC ball safety margin");
 }
@@ -452,28 +451,22 @@ void MpcBias::advance() noexcept {
 Predictive::~Predictive() = default;
 void Predictive::reset(const Reset &metadata) noexcept {
     bias = {};
-    Classical::reset(metadata);
+    OuterServo::reset(metadata);
     state->reset();
 }
-void Predictive::outer(const Observation &o) noexcept {
+OuterMove Predictive::propose(const Observation &o, MotionCommand ref, double baseA) noexcept {
     auto &current = *state;
-    auto &cfg = current.settings;
-    const bool fixed = stage == Stage::M2;
-    MotionCommand ref = fixed ? MotionCommand{} : shape(o);
-    double accel = cfg.stress || cfg.brake ? p.aStress : p.aNom;
-    double jerk = cfg.brake ? 8 : p.jerk;
-    double vmax = cfg.stress ? p.vStress : p.vNom;
     Request request;
     bias.advance();
     request.preference = bias.applied;
-    request.obs = compensate(o);
+    request.obs = o;
     request.bank = bank;
     request.loadActive = o.now_us < loadUntil;
     request.load = clip(loadTorque, p.loadLimit() + 1.);
     request.residualAccel = clip(extraAccel, 1.3);
     request.command = ref;
-    request.baseA = clip((ref.forward_mps - current.command.forward_mps) / dt, accel);
-    request.baseYawRate = clip((ref.yaw_radps - current.command.yaw_radps) / dt, p.yawAccel);
+    request.baseA = baseA;
+    request.baseYawRate = clip((ref.yaw_radps - tracking.command.yaw_radps) / dt, p.yawAccel);
     current.headingError = clip(current.headingError + dt * (o.yaw_radps - ref.yaw_radps), .25);
     request.heading = current.headingError;
     request.profile = profile;
@@ -484,17 +477,36 @@ void Predictive::outer(const Observation &o) noexcept {
     request.integral = yawIntegral;
     request.lastV = info.demandV;
     request.lastYaw = info.demandYaw;
-    request.previousCorrection = current.correction;
-    request.priorA = current.lastA;
+    request.previousCorrection = tracking.correction;
+    request.priorA = tracking.lastA;
     request.sent = Clock::now();
     auto answer =
         current.exchange(request, o.ball.axis_valid[0] && o.ball.axis_valid[1] && !info.limited);
     auto &report = info.prediction;
     report = answer.trace;
-    bool ok = report.status == SolveStatus::Solved;
+    return {answer.delta, report.status == SolveStatus::Solved};
+}
+
+void OuterServo::reset(const Reset &metadata) noexcept {
+    Classical::reset(metadata);
+    tracking = {};
+    move = {};
+}
+void OuterServo::outer(const Observation &o) noexcept {
+    auto &current = tracking;
+    auto &report = info.prediction;
+    const bool fixed = stage == Stage::M2;
+    MotionCommand ref = fixed ? MotionCommand{} : shape(o);
+    const double accel = stress || brake ? p.aStress : p.aNom;
+    const double jerk = brake ? 8 : p.jerk;
+    const double vmax = stress ? p.vStress : p.vNom;
+    const double baseA = clip((ref.forward_mps - current.command.forward_mps) / dt, accel);
+    const auto estimated = compensate(o);
+    move = propose(estimated, ref, baseA);
+    const bool ok = move.valid;
     current.blend = std::clamp(current.blend + (ok ? .25 : -.25), 0., 1.);
     report.blend = current.blend;
-    auto &u = answer.delta;
+    const auto &u = move.delta;
     // At a manual stop an optical edge change can repeatedly move the base.
     // After driving, fade out the MPC motion offsets and soften the tray correction
     // near equilibrium. Balance, disturbance rejection and acceleration limits stay on.
@@ -515,9 +527,8 @@ void Predictive::outer(const Observation &o) noexcept {
             ref.forward_mps + (ok ? (.95 * delta + dt * clip(u[0], .35)) * current.blend : 0.);
         // Only allocate unused jerk to MPC corrections on the fast profile.
         // Delaying a saturated acceleration ramp also delays the braking ramp.
-        if (p.adaptive && cfg.stress) {
-            double headroom =
-                std::clamp(1. - std::abs(request.baseA - current.lastA) / (dt * jerk), 0., 1.);
+        if (p.adaptive && stress) {
+            double headroom = std::clamp(1. - std::abs(baseA - current.lastA) / (dt * jerk), 0., 1.);
             // Keep the previous offset continuous. Forcing it to zero in one
             // tick produces a speed limit cycle when the jerk bound is active.
             targetV = ref.forward_mps + delta +
@@ -545,7 +556,7 @@ void Predictive::outer(const Observation &o) noexcept {
         track(o, cmd);
     }
     current.command = ref;
-    V2 safe = feedback(request.obs);
+    V2 safe = feedback(estimated);
     V2 center = {info.accel[0] + pivotCorrection, info.accel[1]};
     for (int i = 0; i < 2; i++) {
         double fallback = (safe[i] - center[i]) / p.g;

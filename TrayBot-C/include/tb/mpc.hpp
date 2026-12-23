@@ -24,13 +24,38 @@ struct MpcBias {
     Values target{}, applied{};
     void advance() noexcept;
 };
-struct Predictive final : Classical {
+// Outer policy output at its delivery tick. Units: m/s^2, rad/s, rad, rad.
+// The last two offsets are relative to the tracked pivot acceleration.
+struct OuterMove {
+    std::array<double, 4> delta{};
+    bool valid{};
+};
+struct OuterServo : Classical {
+    OuterServo(const Params &, Stage, MpcSettings);
+    void reset(const Reset &) noexcept override;
+    void outer(const Observation &) noexcept final;
+    OuterMove delivered() const noexcept { return move; }
+
+  protected:
+    struct Tracking {
+        MotionCommand command{};
+        double lastA{}, lastYawRate{}, blend{};
+        Vec2 correction{};
+        bool drove{};
+    } tracking;
+    const bool stress, brake;
+    virtual OuterMove propose(const Observation &, MotionCommand, double baseA) noexcept = 0;
+
+  private:
+    OuterMove move{};
+};
+struct Predictive final : OuterServo {
     Predictive(const Params &, Stage, MpcSettings);
     ~Predictive() override;
     void reset(const Reset &) noexcept override;
     void prefer(MpcBias::Values v) noexcept { bias.target = v; }
     MpcBias::Values preference() const noexcept { return bias.applied; }
-    void outer(const Observation &) noexcept override;
+    OuterMove propose(const Observation &, MotionCommand, double) noexcept override;
 
   private:
     MpcBias bias{};

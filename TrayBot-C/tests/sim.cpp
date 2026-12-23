@@ -968,3 +968,49 @@ TEST(Keyboard, FreshTwistOnly) {
     kb.receive(NAN, 1, 700000);
     EXPECT_FALSE(kb.last.active(700001, 0));
 }
+
+TEST(OuterServo, DeliveredMovesReproduceTeacher) {
+    struct Replay final : OuterServo {
+        using OuterServo::OuterServo;
+        OuterMove next{};
+        OuterMove propose(const Observation &, MotionCommand, double) noexcept override {
+            return next;
+        }
+    };
+    for (bool half : {false, true}) {
+        auto cfg = readJson("traybot.json");
+        selectHardware(cfg, readJson("hardware.json"), "d250");
+        if (half) {
+            cfg["physics_dt"] = .0005;
+            cfg["rates_hz"]["physics"] = 2000;
+        }
+        auto d = assemble(cfg, readJson("boxes_mm.json"));
+        auto p = d.controllerParams();
+        p.adaptive = p.enhanced = p.recovery = true;
+        Scenario sc;
+        sc.speed = 1.2;
+        sc.yaw = .6;
+        sc.drop = .1;
+        sc.seed = 96000000;
+        Model m(d, Fixture::Free);
+        Environment a(m), b(m);
+        Predictive teacher(p, sc.stage, {});
+        Replay replay(p, sc.stage, {});
+        for (int trial = 0; trial < 2; ++trial) {
+            teacher.reset(a.reset(p, sc).metadata);
+            replay.reset(b.reset(p, sc).metadata);
+            ASSERT_FALSE(replay.delivered().valid);
+            while (a.end == End::None) {
+                a.tick(teacher, true);
+                replay.next = teacher.delivered();
+                b.tick(replay, true);
+                const auto &x = a.last(), &y = b.last();
+                ASSERT_TRUE(x.t == y.t && x.end == y.end && x.request == y.request &&
+                            x.limited == y.limited && x.applied == y.applied && x.qpos == y.qpos &&
+                            x.qvel == y.qvel && x.info.prediction.action == y.info.prediction.action)
+                    << x.t;
+            }
+            ASSERT_EQ(a.end, End::Time);
+        }
+    }
+}
