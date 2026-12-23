@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-5 冻结双频三种子 PPO 并复核开发成绩和漂移
+
+D250，run/v61-CNddcBHV。双频各 900 批，合计 43200 局。python rl/v61_spread.py "$z" 复核 768 场开发结果和 16 次驻车。1 ms 下六个模型合计没有救回同频 pd 的失分，退步 4 场。最大漂移 0.595 mm 以内，俯仰仍摆动。reference/rl-v61/train、spread 和 eval/freeze 已归档。后续 python rl/v61_eval.py "$z" public 和 manual，按冻结策略评测。
+
 ## 2026-12-23 · V6.1-4 核对七方评测与零补偿的逐拍一致性
 
 run/v61-CNddcBHV 的 act-test.log、checks.log 记录双频各 6 场等价检查、35 场评分窗口预检和 53 项 Python 测试。零补偿时 22 列轨迹与两参数控制器完全相同。独立道路尚未运行。三种子训练后用 python rl/v61_eval.py "$z" prepare 封存，再复测。
