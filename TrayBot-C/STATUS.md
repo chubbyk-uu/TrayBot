@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-4 复核连续驾驶、飞智实录与驻车漂移
+
+python rl/v6_eval.py "$z" manual 和 python rl/v6_report.py "$z" "$z/report" manual 完成 666 次回放、809 个停车窗。见 reference/rl-v6/manual。episode50 在 1 ms 下驻车漂移 51.77 mm，episode100 半步长回放峰值 153.25 mm。未新接手柄，保留原实录与运行目录关键轨迹。下一步复核 special、public。
+
 ## 2026-12-23 · V6-3 冻结三种子双频开发结果与独立道路清单
 
 D250，追加 3456 局完成。python rl/v6_cost.py "$z" episode 和 python rl/v6_dev.py "$z/data" "$z/freeze" 核对 2304 场双步长结果。整局探索组主步长六份权重均过 34/48，V2.1 为 35/48。python rl/v6_eval.py "$z" seal 冻结 8 份中位模型及 107000001～107000240 留出，核对 18750 个历史工况键。归档见 reference/rl-v6/freeze。下一步 python rl/v6_eval.py "$z" public 和 manual，另做专项、半步长、单核及一次性独立评测。
