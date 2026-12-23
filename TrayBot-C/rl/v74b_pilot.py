@@ -69,10 +69,12 @@ def probe(source):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    native = sys.argv[2:] == ["--native"]
+    check(native or len(sys.argv) == 2, "usage: v74b_pilot.py directory [--native]")
     records, table = [], []
-    for arm in ("B0", "B1", "B2", "B3"):
+    for arm in (("grid", "B2native") if native else ("B0", "B1", "B2", "B3")):
         rows, summary = probe(root / arm)
         records.extend(rows)
         table.append(summary)
-    write(root / "probes.tsv", records)
-    write(root / "summary.tsv", table)
+    write(root / ("nativeprobe.tsv" if native else "probes.tsv"), records)
+    write(root / ("nativesummary.tsv" if native else "summary.tsv"), table)
