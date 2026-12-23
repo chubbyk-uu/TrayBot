@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-4 归档独立 240 场道路的一次性评测
+
+python rl/v6_eval.py "$z" blind 和 python rl/v6_report.py "$z" "$z/report" blind 核对 2160 行。V2.1 分层通过 101、86、19，episode50 为 101、85、20，未稳定胜出。107000001～107000240 已揭晓，后续不得作为未见样本。见 reference/rl-v6/blind-groups.tsv。继续半步长、单核和复现核验。
+
 ## 2026-12-23 · V6-4 分离整局参数探索与后续全网 PPO 的贡献
 
 python rl/v6_credit.py "$z" "$z/credit" 在相同主步长开发集做 288 场配对。第 16 批仅两个球反馈系数生效，六组均过 34/48。继续训练到第 32 批，一场救回一场退步，通过数没变。权重未回选，证据见 reference/rl-v6/credit。继续等待一次性留出和半步长评测。

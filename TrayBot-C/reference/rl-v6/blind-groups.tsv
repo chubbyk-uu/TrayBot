@@ -1,0 +1,325 @@
+tier	family	arm	n	passed	early	reasons	mean_early_s	missed	speed_misses	rescued	lost
+regular	all	mpc21	104	101	0			3	3	0	0
+regular	motion	mpc21	8	8	0			0	0	0	0
+regular	all	bc100	104	100	0			4	3	0	1
+regular	motion	bc100	8	8	0			0	0	0	0
+regular	all	bc50	104	101	0			3	3	0	0
+regular	motion	bc50	8	8	0			0	0	0	0
+regular	all	episode100	104	100	0			4	3	0	1
+regular	motion	episode100	8	8	0			0	0	0	0
+regular	all	episode50	104	101	0			3	3	0	0
+regular	motion	episode50	8	8	0			0	0	0	0
+regular	all	warm100	104	101	0			3	3	0	0
+regular	motion	warm100	8	8	0			0	0	0	0
+regular	all	warm50	104	101	0			3	3	0	0
+regular	motion	warm50	8	8	0			0	0	0	0
+regular	all	zero100	104	0	41	rim=41	9.366024390243902	63	5	0	101
+regular	motion	zero100	8	0	5	rim=5	11.1088	3	0	0	8
+regular	all	zero50	104	36	5	rim=5	13.4766	63	3	0	65
+regular	motion	zero50	8	6	0			2	0	0	2
+regular	slope	mpc21	8	8	0			0	0	0	0
+regular	slope	bc100	8	8	0			0	0	0	0
+regular	slope	bc50	8	8	0			0	0	0	0
+regular	slope	episode100	8	8	0			0	0	0	0
+regular	slope	episode50	8	8	0			0	0	0	0
+regular	slope	warm100	8	8	0			0	0	0	0
+regular	slope	warm50	8	8	0			0	0	0	0
+regular	slope	zero100	8	0	2	rim=2	10.43	6	0	0	8
+regular	slope	zero50	8	2	0			6	0	0	6
+regular	wave	mpc21	8	7	0			1	1	0	0
+regular	wave	bc100	8	7	0			1	1	0	0
+regular	wave	bc50	8	7	0			1	1	0	0
+regular	wave	episode100	8	7	0			1	1	0	0
+regular	wave	episode50	8	7	0			1	1	0	0
+regular	wave	warm100	8	7	0			1	1	0	0
+regular	wave	warm50	8	7	0			1	1	0	0
+regular	wave	zero100	8	0	2	rim=2	9.4865	6	0	0	7
+regular	wave	zero50	8	6	0			2	1	0	1
+regular	step	mpc21	8	8	0			0	0	0	0
+regular	step	bc100	8	8	0			0	0	0	0
+regular	step	bc50	8	8	0			0	0	0	0
+regular	step	episode100	8	8	0			0	0	0	0
+regular	step	episode50	8	8	0			0	0	0	0
+regular	step	warm100	8	8	0			0	0	0	0
+regular	step	warm50	8	8	0			0	0	0	0
+regular	step	zero100	8	0	3	rim=3	6.0296666666666665	5	0	0	8
+regular	step	zero50	8	2	0			6	0	0	6
+regular	groove	mpc21	8	8	0			0	0	0	0
+regular	groove	bc100	8	8	0			0	0	0	0
+regular	groove	bc50	8	8	0			0	0	0	0
+regular	groove	episode100	8	8	0			0	0	0	0
+regular	groove	episode50	8	8	0			0	0	0	0
+regular	groove	warm100	8	8	0			0	0	0	0
+regular	groove	warm50	8	8	0			0	0	0	0
+regular	groove	zero100	8	0	2	rim=2	7.1045	6	0	0	8
+regular	groove	zero50	8	1	1	rim=1	13.95	6	0	0	7
+regular	pit	mpc21	8	8	0			0	0	0	0
+regular	pit	bc100	8	8	0			0	0	0	0
+regular	pit	bc50	8	8	0			0	0	0	0
+regular	pit	episode100	8	8	0			0	0	0	0
+regular	pit	episode50	8	8	0			0	0	0	0
+regular	pit	warm100	8	8	0			0	0	0	0
+regular	pit	warm50	8	8	0			0	0	0	0
+regular	pit	zero100	8	0	1	rim=1	13.704	7	0	0	8
+regular	pit	zero50	8	4	0			4	0	0	4
+regular	rough	mpc21	8	8	0			0	0	0	0
+regular	rough	bc100	8	8	0			0	0	0	0
+regular	rough	bc50	8	8	0			0	0	0	0
+regular	rough	episode100	8	8	0			0	0	0	0
+regular	rough	episode50	8	8	0			0	0	0	0
+regular	rough	warm100	8	8	0			0	0	0	0
+regular	rough	warm50	8	8	0			0	0	0	0
+regular	rough	zero100	8	0	3	rim=3	7.046666666666667	5	0	0	8
+regular	rough	zero50	8	4	0			4	0	0	4
+regular	route	mpc21	8	8	0			0	0	0	0
+regular	route	bc100	8	8	0			0	0	0	0
+regular	route	bc50	8	8	0			0	0	0	0
+regular	route	episode100	8	8	0			0	0	0	0
+regular	route	episode50	8	8	0			0	0	0	0
+regular	route	warm100	8	8	0			0	0	0	0
+regular	route	warm50	8	8	0			0	0	0	0
+regular	route	zero100	8	0	5	rim=5	11.4436	3	0	0	8
+regular	route	zero50	8	0	0			8	0	0	8
+regular	push	mpc21	8	6	0			2	2	0	0
+regular	push	bc100	8	6	0			2	2	0	0
+regular	push	bc50	8	6	0			2	2	0	0
+regular	push	episode100	8	6	0			2	2	0	0
+regular	push	episode50	8	6	0			2	2	0	0
+regular	push	warm100	8	6	0			2	2	0	0
+regular	push	warm50	8	6	0			2	2	0	0
+regular	push	zero100	8	0	1	rim=1	5.218	7	1	0	6
+regular	push	zero50	8	6	0			2	2	0	0
+regular	payload	mpc21	8	8	0			0	0	0	0
+regular	payload	bc100	8	8	0			0	0	0	0
+regular	payload	bc50	8	8	0			0	0	0	0
+regular	payload	episode100	8	8	0			0	0	0	0
+regular	payload	episode50	8	8	0			0	0	0	0
+regular	payload	warm100	8	8	0			0	0	0	0
+regular	payload	warm50	8	8	0			0	0	0	0
+regular	payload	zero100	8	0	7	rim=7	9.14942857142857	1	0	0	8
+regular	payload	zero50	8	1	0			7	0	0	7
+regular	grip	mpc21	8	8	0			0	0	0	0
+regular	grip	bc100	8	8	0			0	0	0	0
+regular	grip	bc50	8	8	0			0	0	0	0
+regular	grip	episode100	8	8	0			0	0	0	0
+regular	grip	episode50	8	8	0			0	0	0	0
+regular	grip	warm100	8	8	0			0	0	0	0
+regular	grip	warm50	8	8	0			0	0	0	0
+regular	grip	zero100	8	0	4	rim=4	9.121	4	0	0	8
+regular	grip	zero50	8	2	1	rim=1	12.341	5	0	0	6
+regular	delay	mpc21	8	8	0			0	0	0	0
+regular	delay	bc100	8	8	0			0	0	0	0
+regular	delay	bc50	8	8	0			0	0	0	0
+regular	delay	episode100	8	8	0			0	0	0	0
+regular	delay	episode50	8	8	0			0	0	0	0
+regular	delay	warm100	8	8	0			0	0	0	0
+regular	delay	warm50	8	8	0			0	0	0	0
+regular	delay	zero100	8	0	3	rim=3	9.158	5	0	0	8
+regular	delay	zero50	8	2	0			6	0	0	6
+regular	combined	mpc21	8	8	0			0	0	0	0
+regular	combined	bc100	8	7	0			1	0	0	1
+regular	combined	bc50	8	8	0			0	0	0	0
+regular	combined	episode100	8	7	0			1	0	0	1
+regular	combined	episode50	8	8	0			0	0	0	0
+regular	combined	warm100	8	8	0			0	0	0	0
+regular	combined	warm50	8	8	0			0	0	0	0
+regular	combined	zero100	8	0	3	rim=3	10.349333333333334	5	4	0	8
+regular	combined	zero50	8	0	3	rim=3	13.697333333333333	5	0	0	8
+challenge	all	mpc21	104	86	0			18	16	0	0
+challenge	motion	mpc21	8	8	0			0	0	0	0
+challenge	all	bc100	104	85	0			19	19	3	4
+challenge	motion	bc100	8	8	0			0	0	0	0
+challenge	all	bc50	104	82	0			22	19	2	6
+challenge	motion	bc50	8	8	0			0	0	0	0
+challenge	all	episode100	104	84	0			20	20	3	5
+challenge	motion	episode100	8	8	0			0	0	0	0
+challenge	all	episode50	104	85	0			19	19	4	5
+challenge	motion	episode50	8	8	0			0	0	0	0
+challenge	all	warm100	104	83	0			21	20	1	4
+challenge	motion	warm100	8	8	0			0	0	0	0
+challenge	all	warm50	104	82	0			22	20	1	5
+challenge	motion	warm50	8	8	0			0	0	0	0
+challenge	all	zero100	104	0	63	rim=63	7.415507936507937	41	5	0	86
+challenge	motion	zero100	8	0	1	rim=1	9.242	7	0	0	8
+challenge	all	zero50	104	11	25	rim=25	10.38892	68	11	0	75
+challenge	motion	zero50	8	2	2	rim=2	14.164	4	0	0	6
+challenge	slope	mpc21	8	6	0			2	2	0	0
+challenge	slope	bc100	8	6	0			2	2	0	0
+challenge	slope	bc50	8	5	0			3	2	0	1
+challenge	slope	episode100	8	6	0			2	2	0	0
+challenge	slope	episode50	8	6	0			2	2	0	0
+challenge	slope	warm100	8	6	0			2	2	0	0
+challenge	slope	warm50	8	5	0			3	2	0	1
+challenge	slope	zero100	8	0	2	rim=2	10.374	6	1	0	6
+challenge	slope	zero50	8	0	2	rim=2	11.489	6	1	0	6
+challenge	wave	mpc21	8	6	0			2	2	0	0
+challenge	wave	bc100	8	6	0			2	2	0	0
+challenge	wave	bc50	8	6	0			2	2	0	0
+challenge	wave	episode100	8	5	0			3	3	0	1
+challenge	wave	episode50	8	5	0			3	3	0	1
+challenge	wave	warm100	8	6	0			2	2	0	0
+challenge	wave	warm50	8	6	0			2	2	0	0
+challenge	wave	zero100	8	0	6	rim=6	6.449	2	0	0	6
+challenge	wave	zero50	8	2	2	rim=2	8.285	4	2	0	4
+challenge	step	mpc21	8	7	0			1	1	0	0
+challenge	step	bc100	8	7	0			1	1	0	0
+challenge	step	bc50	8	7	0			1	1	0	0
+challenge	step	episode100	8	7	0			1	1	0	0
+challenge	step	episode50	8	7	0			1	1	0	0
+challenge	step	warm100	8	7	0			1	1	0	0
+challenge	step	warm50	8	7	0			1	1	0	0
+challenge	step	zero100	8	0	7	rim=7	5.507714285714286	1	0	0	7
+challenge	step	zero50	8	1	1	rim=1	14.581	6	1	0	6
+challenge	groove	mpc21	8	7	0			1	1	0	0
+challenge	groove	bc100	8	7	0			1	1	0	0
+challenge	groove	bc50	8	6	0			2	2	0	1
+challenge	groove	episode100	8	6	0			2	2	0	1
+challenge	groove	episode50	8	6	0			2	2	0	1
+challenge	groove	warm100	8	7	0			1	1	0	0
+challenge	groove	warm50	8	6	0			2	2	0	1
+challenge	groove	zero100	8	0	8	rim=8	5.927	0	0	0	7
+challenge	groove	zero50	8	0	2	rim=2	13.4335	6	1	0	7
+challenge	pit	mpc21	8	6	0			2	2	0	0
+challenge	pit	bc100	8	5	0			3	3	0	1
+challenge	pit	bc50	8	6	0			2	2	0	0
+challenge	pit	episode100	8	5	0			3	3	0	1
+challenge	pit	episode50	8	5	0			3	3	0	1
+challenge	pit	warm100	8	5	0			3	3	0	1
+challenge	pit	warm50	8	6	0			2	2	0	0
+challenge	pit	zero100	8	0	6	rim=6	5.892333333333333	2	0	0	6
+challenge	pit	zero50	8	1	1	rim=1	14.5	6	3	0	5
+challenge	rough	mpc21	8	6	0			2	1	0	0
+challenge	rough	bc100	8	7	0			1	1	1	0
+challenge	rough	bc50	8	4	0			4	2	0	2
+challenge	rough	episode100	8	7	0			1	1	1	0
+challenge	rough	episode50	8	7	0			1	1	1	0
+challenge	rough	warm100	8	6	0			2	1	1	1
+challenge	rough	warm50	8	6	0			2	1	0	0
+challenge	rough	zero100	8	0	3	rim=3	6.344	5	1	0	6
+challenge	rough	zero50	8	0	1	rim=1	9.193	7	1	0	6
+challenge	route	mpc21	8	6	0			2	2	0	0
+challenge	route	bc100	8	3	0			5	5	0	3
+challenge	route	bc50	8	5	0			3	3	1	2
+challenge	route	episode100	8	5	0			3	3	1	2
+challenge	route	episode50	8	5	0			3	3	1	2
+challenge	route	warm100	8	4	0			4	4	0	2
+challenge	route	warm50	8	3	0			5	5	0	3
+challenge	route	zero100	8	0	6	rim=6	6.727333333333333	2	0	0	6
+challenge	route	zero50	8	0	5	rim=5	8.6906	3	2	0	6
+challenge	push	mpc21	8	4	0			4	4	0	0
+challenge	push	bc100	8	4	0			4	4	0	0
+challenge	push	bc50	8	4	0			4	4	0	0
+challenge	push	episode100	8	4	0			4	4	0	0
+challenge	push	episode50	8	4	0			4	4	0	0
+challenge	push	warm100	8	4	0			4	4	0	0
+challenge	push	warm50	8	4	0			4	4	0	0
+challenge	push	zero100	8	0	5	rim=5	7.4658	3	0	0	4
+challenge	push	zero50	8	0	4	rim=4	6.805	4	0	0	4
+challenge	payload	mpc21	8	8	0			0	0	0	0
+challenge	payload	bc100	8	8	0			0	0	0	0
+challenge	payload	bc50	8	8	0			0	0	0	0
+challenge	payload	episode100	8	8	0			0	0	0	0
+challenge	payload	episode50	8	8	0			0	0	0	0
+challenge	payload	warm100	8	8	0			0	0	0	0
+challenge	payload	warm50	8	8	0			0	0	0	0
+challenge	payload	zero100	8	0	8	rim=8	9.467125	0	0	0	8
+challenge	payload	zero50	8	0	1	rim=1	13.788	7	0	0	8
+challenge	grip	mpc21	8	8	0			0	0	0	0
+challenge	grip	bc100	8	8	0			0	0	0	0
+challenge	grip	bc50	8	8	0			0	0	0	0
+challenge	grip	episode100	8	8	0			0	0	0	0
+challenge	grip	episode50	8	8	0			0	0	0	0
+challenge	grip	warm100	8	8	0			0	0	0	0
+challenge	grip	warm50	8	8	0			0	0	0	0
+challenge	grip	zero100	8	0	2	rim=2	8.3825	6	0	0	8
+challenge	grip	zero50	8	2	1	rim=1	13.588	5	0	0	6
+challenge	delay	mpc21	8	8	0			0	0	0	0
+challenge	delay	bc100	8	8	0			0	0	0	0
+challenge	delay	bc50	8	8	0			0	0	0	0
+challenge	delay	episode100	8	8	0			0	0	0	0
+challenge	delay	episode50	8	8	0			0	0	0	0
+challenge	delay	warm100	8	8	0			0	0	0	0
+challenge	delay	warm50	8	8	0			0	0	0	0
+challenge	delay	zero100	8	0	4	rim=4	9.899750000000001	4	0	0	8
+challenge	delay	zero50	8	3	0			5	0	0	5
+challenge	combined	mpc21	8	6	0			2	1	0	0
+challenge	combined	bc100	8	8	0			0	0	2	0
+challenge	combined	bc50	8	7	0			1	1	1	0
+challenge	combined	episode100	8	7	0			1	1	1	0
+challenge	combined	episode50	8	8	0			0	0	2	0
+challenge	combined	warm100	8	6	0			2	2	0	0
+challenge	combined	warm50	8	7	0			1	1	1	0
+challenge	combined	zero100	8	0	5	rim=5	9.6686	3	3	0	6
+challenge	combined	zero50	8	0	3	rim=3	9.552333333333333	5	0	0	6
+boundary	all	mpc21	32	19	4	rim=2,tilt=2	4.66575	9	9	0	0
+boundary	slope	mpc21	4	1	0			3	3	0	0
+boundary	all	bc100	32	18	4	rim=1,tilt=3	4.633	10	10	2	3
+boundary	slope	bc100	4	1	0			3	3	0	0
+boundary	all	bc50	32	19	5	rim=2,tilt=3	4.8346	8	6	2	2
+boundary	slope	bc50	4	1	0			3	3	0	0
+boundary	all	episode100	32	20	4	rim=2,tilt=2	4.655	8	8	2	1
+boundary	slope	episode100	4	1	0			3	3	0	0
+boundary	all	episode50	32	20	4	rim=1,tilt=3	4.61375	8	8	1	0
+boundary	slope	episode50	4	1	0			3	3	0	0
+boundary	all	warm100	32	18	4	tilt=4	6.27	10	7	3	4
+boundary	slope	warm100	4	1	0			3	3	0	0
+boundary	all	warm50	32	20	5	rim=3,tilt=2	4.8420000000000005	7	7	3	2
+boundary	slope	warm50	4	1	0			3	3	0	0
+boundary	all	zero100	32	0	29	rim=27,tilt=2	6.725793103448276	3	2	0	19
+boundary	slope	zero100	4	0	2	rim=2	9.545	2	1	0	1
+boundary	all	zero50	32	1	14	rim=11,tilt=3	8.0325	17	4	0	18
+boundary	slope	zero50	4	0	1	rim=1	6.479	3	2	0	1
+boundary	step	mpc21	6	6	0			0	0	0	0
+boundary	step	bc100	6	5	0			1	1	0	1
+boundary	step	bc50	6	6	0			0	0	0	0
+boundary	step	episode100	6	6	0			0	0	0	0
+boundary	step	episode50	6	6	0			0	0	0	0
+boundary	step	warm100	6	6	0			0	0	0	0
+boundary	step	warm50	6	6	0			0	0	0	0
+boundary	step	zero100	6	0	6	rim=6	5.448	0	0	0	6
+boundary	step	zero50	6	0	2	rim=2	12.283999999999999	4	0	0	6
+boundary	groove	mpc21	6	2	2	rim=2	5.806	2	2	0	0
+boundary	groove	bc100	6	1	2	rim=1,tilt=1	5.7115	3	3	1	2
+boundary	groove	bc50	6	2	3	rim=2,tilt=1	5.719666666666667	1	1	0	0
+boundary	groove	episode100	6	1	2	rim=2	5.7645	3	3	0	1
+boundary	groove	episode50	6	2	2	rim=1,tilt=1	5.699999999999999	2	2	0	0
+boundary	groove	warm100	6	2	1	tilt=1	5.602	3	2	1	1
+boundary	groove	warm50	6	1	3	rim=3	5.747	2	2	1	2
+boundary	groove	zero100	6	0	5	rim=5	5.8348	1	1	0	2
+boundary	groove	zero50	6	0	4	rim=3,tilt=1	5.904	2	1	0	2
+boundary	pit	mpc21	4	3	0			1	1	0	0
+boundary	pit	bc100	4	3	0			1	1	0	0
+boundary	pit	bc50	4	4	0			0	0	1	0
+boundary	pit	episode100	4	4	0			0	0	1	0
+boundary	pit	episode50	4	3	0			1	1	0	0
+boundary	pit	warm100	4	4	0			0	0	1	0
+boundary	pit	warm50	4	4	0			0	0	1	0
+boundary	pit	zero100	4	0	4	rim=4	5.96325	0	0	0	3
+boundary	pit	zero50	4	1	2	rim=2	12.282	1	1	0	2
+boundary	rough	mpc21	4	4	0			0	0	0	0
+boundary	rough	bc100	4	4	0			0	0	0	0
+boundary	rough	bc50	4	3	0			1	0	0	1
+boundary	rough	episode100	4	4	0			0	0	0	0
+boundary	rough	episode50	4	4	0			0	0	0	0
+boundary	rough	warm100	4	2	0			2	0	0	2
+boundary	rough	warm50	4	4	0			0	0	0	0
+boundary	rough	zero100	4	0	4	rim=4	5.5895	0	0	0	4
+boundary	rough	zero50	4	0	1	rim=1	15.356	3	0	0	4
+boundary	push	mpc21	4	2	0			2	2	0	0
+boundary	push	bc100	4	2	0			2	2	0	0
+boundary	push	bc50	4	2	0			2	2	0	0
+boundary	push	episode100	4	2	0			2	2	0	0
+boundary	push	episode50	4	2	0			2	2	0	0
+boundary	push	warm100	4	2	0			2	2	0	0
+boundary	push	warm50	4	2	0			2	2	0	0
+boundary	push	zero100	4	0	4	rim=4	10.38775	0	0	0	2
+boundary	push	zero50	4	0	2	rim=2	5.3795	2	0	0	2
+boundary	grip	mpc21	4	1	2	tilt=2	3.5255	1	1	0	0
+boundary	grip	bc100	4	2	2	tilt=2	3.5545	0	0	1	0
+boundary	grip	bc50	4	1	2	tilt=2	3.5069999999999997	1	0	1	1
+boundary	grip	episode100	4	2	2	tilt=2	3.5454999999999997	0	0	1	0
+boundary	grip	episode50	4	2	2	tilt=2	3.5275	0	0	1	0
+boundary	grip	warm100	4	1	3	tilt=3	6.492666666666667	0	0	1	1
+boundary	grip	warm50	4	2	2	tilt=2	3.4844999999999997	0	0	1	0
+boundary	grip	zero100	4	0	4	rim=2,tilt=2	6.5835	0	0	0	1
+boundary	grip	zero50	4	0	2	tilt=2	3.5564999999999998	2	0	0	1
