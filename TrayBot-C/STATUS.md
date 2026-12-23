@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-7 归档七方同场结果与独立道路配对得失
+
+D250，原 8/4 N·m。python rl/v61_eval.py "$z" public、blind、special、half、timing，python rl/v6_report.py "$z/eval" "$z/report" 分组，python rl/v61_pairs.py "$z" 逐场配对。352 条公开、240 条独立、287 条专项和 29 条半步长共 6356 场，另有 518 场驾驶。rl50、rl100 在新挑战分别过 92、90 场，V2.1 过 92 场。126000001～126000240 已揭晓。python rl/v61_verify.py、python rl/v6_verify.py 及 53 项 Python 测试通过。见 docs/V61.md 第 7 节。下一步归档独立计时诊断。
+
 ## 2026-12-23 · V6.1-6 复核全部种子的飞智实录与出界轨迹
 
 python rl/v61_eval.py "$z" manual 和 special，python rl/v61_pad.py "$z"。D250，518 场驾驶、2009 场专项。1 ms 实录 rl50 在 72.818 秒驶出场地，三颗均失败，rl100 三颗通过。128 秒驻车和 16 秒专项不能替代长程驾驶。见 reference/rl-v61/pad。下一步核对公开、半步长、独立道路和单核耗时。

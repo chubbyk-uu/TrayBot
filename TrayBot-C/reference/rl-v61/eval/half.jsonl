@@ -1,0 +1,29 @@
+{"id": "regular/route/01", "spec": {"grade": 4, "kind": "route", "length": 6.0, "mm": 5, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/02", "spec": {"grade": 4, "kind": "route", "length": 6.0, "mm": 10, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/03", "spec": {"grade": 4, "kind": "route", "length": 6.0, "mm": 15, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/04", "spec": {"grade": 8, "kind": "route", "length": 6.0, "mm": 5, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/05", "spec": {"grade": 8, "kind": "route", "length": 6.0, "mm": 10, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/06", "spec": {"grade": 8, "kind": "route", "length": 6.0, "mm": 15, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/07", "spec": {"grade": 12, "kind": "route", "length": 6.0, "mm": 5, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/08", "spec": {"grade": 12, "kind": "route", "length": 6.0, "mm": 10, "seed": 0, "speed": 1.2}}
+{"id": "regular/route/09", "spec": {"grade": 12, "kind": "route", "length": 6.0, "mm": 15, "seed": 0, "speed": 1.2}}
+{"id": "challenge/groove/04", "spec": {"kind": "groove", "length": 0.22, "mm": 40, "seed": 0, "sharp": true, "side": "both", "speed": 1.2}}
+{"id": "challenge/groove/08", "spec": {"kind": "groove", "length": 0.22, "mm": 40, "seed": 0, "sharp": true, "side": "left", "speed": 1.2}}
+{"id": "challenge/step/12", "spec": {"kind": "step", "mm": 10, "seed": 0, "sharp": false, "side": "right", "speed": 3.0}}
+{"id": "challenge/groove/12", "spec": {"kind": "groove", "length": 0.22, "mm": 40, "seed": 0, "sharp": true, "side": "right", "speed": 1.2}}
+{"id": "challenge/rough/11", "spec": {"kind": "rough", "length": 4.0, "mm": 20, "seed": 0, "speed": 2.0}}
+{"id": "challenge/rough/12", "spec": {"kind": "rough", "length": 6.0, "mm": 20, "seed": 0, "speed": 2.0}}
+{"id": "challenge/route/01", "spec": {"grade": 4, "kind": "route", "length": 6.0, "mm": 20, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/02", "spec": {"grade": 8, "kind": "route", "length": 6.0, "mm": 20, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/03", "spec": {"grade": 12, "kind": "route", "length": 6.0, "mm": 20, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/04", "spec": {"grade": 16, "kind": "route", "length": 6.0, "mm": 5, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/05", "spec": {"grade": 16, "kind": "route", "length": 6.0, "mm": 10, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/06", "spec": {"grade": 16, "kind": "route", "length": 6.0, "mm": 15, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/07", "spec": {"grade": 16, "kind": "route", "length": 6.0, "mm": 20, "seed": 0, "speed": 1.2}}
+{"id": "challenge/route/08", "spec": {"grade": 16, "kind": "route", "length": 4.0, "mm": 15, "seed": 0, "speed": 0.8}}
+{"id": "challenge/route/09", "spec": {"grade": 12, "kind": "route", "length": 6.0, "mm": 20, "seed": 0, "speed": 1.6}}
+{"id": "boundary/slope/05", "spec": {"grade": 25, "kind": "uphill", "length": 3.6, "seed": 0, "speed": 2.0}}
+{"id": "boundary/step/02", "spec": {"kind": "step", "mm": 30, "seed": 0, "sharp": true, "side": "both", "speed": 1.2}}
+{"id": "boundary/groove/04", "spec": {"kind": "groove", "length": 0.22, "mm": 50, "seed": 0, "sharp": true, "side": "left", "speed": 1.2}}
+{"id": "boundary/groove/06", "spec": {"kind": "groove", "length": 0.22, "mm": 50, "seed": 0, "sharp": true, "side": "right", "speed": 1.2}}
+{"id": "boundary/rough/05", "spec": {"kind": "rough", "length": 4.0, "mm": 30, "seed": 0, "speed": 1.6}}
