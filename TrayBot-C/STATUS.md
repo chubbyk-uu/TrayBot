@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-3 冻结三种子双频开发结果与独立道路清单
+
+D250，追加 3456 局完成。python rl/v6_cost.py "$z" episode 和 python rl/v6_dev.py "$z/data" "$z/freeze" 核对 2304 场双步长结果。整局探索组主步长六份权重均过 34/48，V2.1 为 35/48。python rl/v6_eval.py "$z" seal 冻结 8 份中位模型及 107000001～107000240 留出，核对 18750 个历史工况键。归档见 reference/rl-v6/freeze。下一步 python rl/v6_eval.py "$z" public 和 manual，另做专项、半步长、单核及一次性独立评测。
+
 ## 2026-12-23 · V6-3 配对训练两档外环并接入连续驾驶回放
 
 D250。python rl/v6_train.py "$z/data" 在三颗种子 103000000、103100000、103200000 上完成 50 和 100 Hz 的两条主线。python rl/v6_cost.py "$z" data 核对 4608 局、4681707 拍，见 reference/rl-v6/data-cost.tsv。主线从零组逐拍探索未稳定学会纠偏。追加 python rl/v6_episode.py "$z/episode"，保留 run/v6-base-08Lb5h0K/interrupted-100-103100000，投影后从原种子重跑。build-rl CTest 135 项、追加 OuterV6 与 Python 53 项通过，驾驶预检 84 局。接下来用 python rl/v6_dev.py "$z/data" "$z/freeze" 核对全部 24 份权重。

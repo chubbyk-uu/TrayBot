@@ -1,6 +1,7 @@
 """从训练记录核对应有的决策数、配对清单与实际仿真时长。"""
 
-import sys, json
+import sys
+import json
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
