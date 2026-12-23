@@ -154,7 +154,7 @@ class Agent:
         cg = nn.utils.clip_grad_norm_(self.critic.parameters(), 1.0)
         return torch.stack([policy.detach(), value.detach(), grad, cg])
 
-    def update(self, b, progress):
+    def update(self, b, progress, *, actor_lr=None, kl_stop=None):
         a = b.reshape(-1, b.shape[-1])
 
         def tensor(x):
@@ -170,7 +170,7 @@ class Agent:
             rewards = b[..., offset-M:].copy()
             rewards[..., :D] = b[..., :D]
         r = self.reward_fn(rewards)
-        lr = 0.00008 + 0.00022 * (1 - progress)
+        lr = 0.00008 + 0.00022 * (1 - progress) if actor_lr is None else actor_lr
         self.opt.param_groups[0]["lr"] = lr
         with torch.no_grad():
             std = self.actor.log_std.exp()
@@ -192,6 +192,17 @@ class Agent:
                 )
                 mc[:, i] = nxt
             ev = 1 - (mc - v[0]).var() / max(mc.var(), 1.0e-6)
+
+        @torch.no_grad()
+        def divergence():
+            s = self.actor.log_std.exp()
+            shift = (mu - self.actor(x[:, :self.actor_dim])).square()
+            return ((s / std).log() + 0.5 * (shift + std.square()) / s.square() - 0.5).sum(-1).mean().item()
+
+        halves = 0
+        if kl_stop is not None:
+            from v752 import shorten
+            params = list(self.actor.parameters())
         logs = []
         for epoch in range(4):
             for idx in torch.randperm(len(x), device=self.device).chunk(4):
@@ -200,23 +211,21 @@ class Agent:
                     self.graph = CudaBackward(self.backward, self.params, args)
                 loss = self.graph.replay(args) if self.graph else self.backward(*args)
                 logs.append(loss.clone())
+                if kl_stop is not None:
+                    previous = [p.detach().clone() for p in params]
                 self.opt.step()
                 with torch.no_grad():
                     self.actor.log_std.clamp_(min=self.actor.floor, max=torch.zeros_like(self.actor.floor))
-            with torch.no_grad():
-                s = self.actor.log_std.exp()
-                kl = (
-                    (
-                        (s / std).log()
-                        + 0.5 * ((mu - self.actor(x[:, :self.actor_dim])).square() + std.square()) / s.square()
-                        - 0.5
-                    )
-                    .sum(-1)
-                    .mean()
-                    .item()
-                )
-            if kl > 0.025:
+                if kl_stop is not None:
+                    trial = divergence()
+                    kl, halves = shorten(params, previous, divergence, trial)
+                    if trial > kl_stop:
+                        break
+            if kl_stop is None:
+                trial = kl = divergence()
+            if trial > (0.025 if kl_stop is None else kl_stop):
                 break
+        s = self.actor.log_std.detach().exp()
         if not np.isfinite(kl):
             raise FloatingPointError("KL")
         pi, value, grad, cg = torch.stack(logs).mean(0).tolist()
@@ -224,6 +233,7 @@ class Agent:
             lr=lr,
             kl=kl,
             epochs=epoch + 1,
+            minibatches=len(logs), trial_kl=trial, halves=halves,
             policy=pi,
             value=value,
             grad=grad,

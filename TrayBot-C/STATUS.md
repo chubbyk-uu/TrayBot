@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.5.2 更新和导出自测通过
+
+run/v752-hbmnlctD/test.log 记录 python rl/test_v752.py、rl/test_v751.py、rl/test_v75.py、Python 回归 53/53 和两批 CUDA 小试。首批训练指标与 V7.5.1 一致，模拟调用后期更新时 KL 有限、末端学习率 0.000025，EMA 导出一致。未改奖励或原生控制。下一步在独立目录执行 python rl/v74_train.py run/v752-hbmnlctD/s2 450000000 --source reference/rl-v75/stage1 --grid --features 35 --wide --calibrated --stabilize，正式门槛尚未测。
+
 ## 2026-12-23 · V7.5.2 冻结对照
 
 D250 世界系云台，训练种子 450000000。run/v752-hbmnlctD 下执行 python rl/v74_eval.py reference/rl-v751/stage2 run/v752-hbmnlctD/base reference/rl-v75/stage2，逐场表与判定均一致。另用同一 gate 复测第 3,500 批，两档 M3 30/30，末批仍为 29/30 和 30/30。已记录[比较方法和放行条件](docs/V752.md)。可用 sha256sum -c reference/rl-v752/baseline3500/SHA256SUMS 复核，下一步验证后期更新和 EMA，尚未开始新训练。

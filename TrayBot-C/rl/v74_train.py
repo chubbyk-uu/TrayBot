@@ -23,6 +23,8 @@ def train(args):
         raise ValueError("V7.5 only allows --wide as a Stage 2 contrast")
     if args.calibrated and not (flags == WORLD and args.wide and args.grid and stage == 2):
         raise ValueError("--calibrated requires V7.5 Stage 1, --features 35 --wide --grid")
+    if args.stabilize and (not args.calibrated or args.banks != 1):
+        raise ValueError("--stabilize requires --calibrated and one bank")
     w = None
     if args.source:
         src = json.loads((args.source / "config.json").read_text())
@@ -39,6 +41,10 @@ def train(args):
         version="7.5.1" if args.calibrated else "7.5" if flags == WORLD else "7.4",
         previous=digest(args.source / "actor.npy") if w is not None else None,
     )
+    if args.stabilize:
+        from v752 import ALPHA, START, Average, schedule
+        average = Average(w)
+        cfg.update(version="7.5.2", ema=ALPHA, warm_batches=START, final_actor="ema")
     (out / "config.json").write_text(json.dumps(cfg, default=str, indent=2) + "\n")
     init(args.seed)
     rng = np.random.default_rng(args.seed)
@@ -61,7 +67,14 @@ def train(args):
         t = time.monotonic()
         b = sim.sample(model.actor.export(), noise, level, stage == 1 and i <= 150, grid)
         sim_s += time.monotonic() - t
-        info = model.update(b, frac)
+        opts = schedule(i) if args.stabilize else {}
+        info = model.update(b, frac, **opts)
+        if args.stabilize:
+            raw = model.actor.export()
+            average.update(raw)
+            if i in (steps - 100, steps - 50):
+                np.save(out / f"checkpoint-{i}.npy", average.weights)
+                np.save(out / f"raw-{i}.npy", raw)
         if grid:
             grid.update(b)
         m = b[..., -28:]
@@ -98,7 +111,11 @@ def train(args):
             )
         )
         if i % 500 == 0 or i == steps:
-            w = model.actor.export()
+            if args.stabilize:
+                w = average.weights
+                np.save(out / f"raw-{i}.npy", raw)
+            else:
+                w = model.actor.export()
             np.save(out / f"checkpoint-{i}.npy", w)
             summary, rows = screen(w, i, engine=engine(flags))
             if args.calibrated:
@@ -142,4 +159,5 @@ if __name__ == "__main__":
     p.add_argument("--grid", action="store_true")
     p.add_argument("--shaping", action="store_true")
     p.add_argument("--calibrated", action="store_true")
+    p.add_argument("--stabilize", action="store_true")
     train(p.parse_args())
