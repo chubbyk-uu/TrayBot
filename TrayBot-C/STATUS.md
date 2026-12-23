@@ -1,5 +1,18 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · 收工与下次续做
+
+今天停在 [V7.5.3 平地验收](docs/V753.md)。D250 单种子 450000000，离线标定版双步长均通过平地门槛，V7.5.2 未标定版仍有驻车偏移和慢摆。已核对两份模型的判定、冻结权重哈希和道路逐场表。没有启动 Stage 3、多种子训练、公开路测或新盲测。
+
+明天先在 TrayBot-C 训练环境复核开发道路，再按 [Stage 3 计划](docs/V7-Plan.md#stage3)核对采样与回放。下列命令只复测，不训练。预期未标定版通过 25/48、26/48，标定版通过 27/48、29/48。
+
+~~~bash
+set -e
+u=$(mktemp -d run/v753-replay-XXXXXXXX)
+PYTHONPATH=build-rl:rl:tools python rl/v753_roads.py "$u/roads" >"$u/roads.log" 2>&1
+cmp "$u/roads/scores.tsv" reference/rl-v753/roads/scores.tsv
+~~~
+
 ## 2026-12-23 · V7.5.3 地形训练前对照完成
 
 D250、V7.5.2 EMA 和 V7.5.3 标定版，固定初版 V7 transitions 开发清单 160000000～160000047。python rl/v753_roads.py run/v753-gLZ4eaLH/road-final 重建[开发逐场表](reference/rl-v753/roads/scores.tsv)。标定版 1 ms 和 0.5 ms 通过 27/48、29/48，完赛 36/48、37/48。相对 EMA 救回 3/3、退步 1/0，主步长凹坑 160000004 偏航 MAE 0.1387 rad/s。初次统计对照误取 phase-c 的 16/48，核对两份清单完全相同后改用 transitions 的 21/48，重跑得到相同的新模型逐场表。未训练地形，未跑公开或新盲测。复测在新目录执行 python rl/v753_roads.py "$u/roads"。见[双步长结果和命令](docs/V753.md)。
