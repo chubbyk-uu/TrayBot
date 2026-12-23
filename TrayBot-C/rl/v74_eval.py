@@ -145,6 +145,14 @@ def run(source, out, base):
     if cfg.get("calibrated"):
         check(flags == WORLD and stage == 2 and cfg["grid"] and cfg["wide"], cfg)
         version = "7.5.2" if cfg.get("stabilize") else "7.5.1"
+    if cfg.get("version") == "7.5.3":
+        from e6 import digest
+        from v753 import BASE, compare
+        check(version == "7.5.2" and cfg["final_actor"] == "park", cfg)
+        check(cfg["parent_ema"] == digest(BASE / "actor.npy") and
+              cfg["actor_sha256"] == digest(source / "actor.npy"), "V7.5.3 weights")
+        compare(np.load(BASE / "actor.npy"), np.load(source / "actor.npy"))
+        version = "7.5.3"
     check(cfg["updates"] == BUDGET[stage] and cfg["version"] == version, cfg)
     evaluate = engine(flags)
     w = np.load(source / "actor.npy")
@@ -169,6 +177,8 @@ def run(source, out, base):
         label = "v751" if cfg.get("calibrated") else "v75" if cfg.get("wide") else "v75-world"
     if cfg.get("stabilize"):
         label = "v752-" + cfg["final_actor"]
+    if version == "7.5.3":
+        label = "v753-park"
     manual(source, out, flags, label)
     compare(out, base)
 

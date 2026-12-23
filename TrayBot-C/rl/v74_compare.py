@@ -115,6 +115,9 @@ def run(src, out):
     if cfg.get("stabilize"):
         old = ROOT / "reference/rl-v751/stage2"
         versions = ("751", "752-" + cfg["final_actor"])
+    if cfg.get("version") == "7.5.3":
+        old = ROOT / "reference/rl-v752/stage2"
+        versions = ("752", "753")
     modes = (json.loads((old / "config.json").read_text())["features"] if vs74 else -1, flags)
     previous = engine(modes[0]) if vs74 else evaluate
     current = engine(flags)
