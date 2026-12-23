@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-4 对齐公开 352 场并归档分层得失
+
+python rl/v6_eval.py "$z" public 和 python rl/v6_report.py "$z" "$z/report" public 核对 3168 条同场结果。V2.1 与旧表一致。episode50 常规 154/156、挑战 135/156、边界 28/40，挑战和边界共救回五场、丢两场，未减少提前终止，平均稳球精度下降。见 reference/rl-v6/public-groups.tsv 和 docs/V6.md。继续 half 与已封存的 blind。
+
 ## 2026-12-23 · V6-4 核对五档高度、双质量模式和扰动
 
 python rl/v6_eval.py "$z" special 和 python rl/v6_report.py "$z" "$z/report" special 共核对 2583 场，含 M3、M4、急停、双向 S 弯及 E1 恢复。整局探索、蒸馏、蒸馏后 PPO 的两个频率代表均通过 M3 和 M4，原逐拍从零组未达标。复核见 reference/rl-v6/special-groups.tsv。下一步核对 352 场公开道路并运行 half。
