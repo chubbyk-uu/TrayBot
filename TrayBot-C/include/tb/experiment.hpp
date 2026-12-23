@@ -141,6 +141,8 @@ class Environment {
         Us begin{}, end{};
         int axes{};
     } scanFault;
+    // Training only. Contacts remain physical and are still logged.
+    bool trainingContinueRim = false;
     Counts counts{};
     End end = End::None;
     Sink *sink = nullptr;

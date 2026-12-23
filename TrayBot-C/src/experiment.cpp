@@ -364,7 +364,7 @@ void Environment::truth() noexcept {
         !std::isfinite(t.lean + local.norm() + t.forward + t.yaw + d->time) ||
         std::abs(d->time - seconds(obs.now_us)) > 1e-6)
         end = End::Numeric;
-    else if (t.rim)
+    else if (t.rim && !trainingContinueRim)
         end = End::Rim;
     else if (local.z() < 0 || local.head<2>().cwiseAbs().maxCoeff() > p.clear / 2 + p.radius)
         end = End::Lost;

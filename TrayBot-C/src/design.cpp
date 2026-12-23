@@ -66,7 +66,7 @@ void selectHardware(Json &config, const Json &catalog, const std::string &name) 
     }
     config["hardware"] = name;
 }
-Design assemble(Json c, const Json &geom) {
+Design assemble(Json c, const Json &geom, bool computeLqr) {
     Design d;
     d.config = c;
     d.envelopes = geom;
@@ -295,6 +295,8 @@ Design assemble(Json c, const Json &geom) {
                  P.I.z(),
                  P.I.x(),
                  d.width};
+    if (!computeLqr)
+        return d;
     p.lqr =
         solveLqr(p.mass, p.ml, p.inertia, p.r, p.wheelI, p.wheel.armature, p.g, seconds(p.rate.inner));
     if (p.sportDrive) {

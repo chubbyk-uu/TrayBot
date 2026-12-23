@@ -32,6 +32,6 @@ struct Design {
     Group group(char c) const { return groups.at(c); }
 };
 void selectHardware(Json &config, const Json &catalog, const std::string &name);
-Design assemble(Json config, const Json &boxes);
+Design assemble(Json config, const Json &boxes, bool computeLqr = true);
 enum class Fixture { Free, Locked, Base, Slope };
 } // namespace traybot

@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7-0 标定局部伺服并验证原生定步长采样与 GPU PPO
+
+run/v7-ebx1BIF3。python rl/v61_verify.py 核对旧基线。python rl/v7_calibrate.py "$z/cal2" 选定 Kv=1、32 rad/s、阻尼比 0.9。python rl/v7_bench.py "$z/bench" 测得 256×128 双前向 P99 13.25 µs，GPU 更新短测 47593 步/s。原生 120、build-rl 137、Python 53 项及接口 smoke 通过。见 docs/V7-0.md 与 reference/rl-v7/cal。下一步按预注册跑单种子 Phase A。
+
 ## 2026-12-23 · V7 先固定从零 PPO 的控制边界和阶段门控
 
 五项前置要求见 docs/V7-Plan.md。先做 V7-0，再跑一颗种子，报告 Phase A 后暂停。基线复核命令为 python rl/v61_verify.py。

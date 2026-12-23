@@ -1,0 +1,281 @@
+#include "v7.hpp"
+#include "tb/experiment.hpp"
+#include <pybind11/numpy.h>
+#include <pybind11/stl.h>
+#include <thread>
+namespace py = pybind11;
+namespace traybot::v7 {
+using Array = py::array_t<float, py::array::c_style | py::array::forcecast>;
+constexpr int state = dim + priv, cols = 2 * state + 28;
+Design plant(std::string root, bool half) {
+    auto cfg = readJson(fs::path(root) / "traybot.json");
+    selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
+    if (half) {
+        cfg["physics_dt"] = .0005;
+        cfg["rates_hz"]["physics"] = 2000;
+    }
+    auto d = assemble(cfg, readJson(fs::path(root) / "boxes_mm.json"), false);
+    auto &p = d.p;
+    p.enhanced = p.adaptive = true;
+    require(p.rate.inner == 2000 && p.rate.motor == 1000 && p.rate.imu == 2000 && p.wheel.limit == 8 &&
+                p.gimbal.limit == 4,
+            "timing or limits");
+    return d;
+}
+struct Meter final : Sink {
+    double ball{}, peak{}, speed{}, yaw{}, tilt{}, distance{}, slew{}, energy{}, rim{}, time{},
+        saturation{}, spin{}, tray{};
+    void write(const Frame &f) noexcept override {
+        const auto &t = f.truth;
+        double dt = seconds(f.dt), b = eigen(t.ball).squaredNorm();
+        time += dt;
+        ball += dt * b;
+        peak = std::max(peak, std::sqrt(b));
+        speed += dt * std::abs(t.forward - f.obs.reference.forward_mps);
+        yaw += dt * std::abs(t.yaw - f.obs.reference.yaw_radps);
+        tilt += dt * t.lean * t.lean;
+        distance += dt * (t.x * t.x + t.y * t.y);
+        spin += dt * t.bodyRate * t.bodyRate;
+        tray += dt * eigen(t.absolute).squaredNorm();
+        if (t.rim)
+            rim += dt;
+        auto u = values(f.applied), prev = values(f.obs.previous_applied);
+        for (int k = 0; k < 4; k++) {
+            energy += dt * std::abs(u[k] * f.rates[k]);
+            if (f.t % 1000 == 0)
+                slew += std::abs(u[k] - prev[k]) * .001;
+            saturation += dt * .25 * f.saturated(k);
+        }
+    }
+};
+struct Lane {
+    Model model;
+    Environment env;
+    Params p;
+    Servo servo;
+    Memory mem{};
+    Input x{};
+    Scenario sc{};
+    int age{}, limit{};
+    unsigned first, episode{};
+    bool train;
+    Lane(const Design &d, Servo s, unsigned seed, bool training, bool reuse)
+        : model(d, Fixture::Free),
+          env(model, false, reuse ? PhysicsStep::ReuseForward : PhysicsStep::Full), p(d.p), servo(s),
+          first(seed), train(training) {}
+    void reset(int length, const float *sample, float difficulty, bool soft) {
+        age = 0;
+        limit = length;
+        mem = {};
+        sc.stage = Stage::Drive;
+        // Sample the end observation normally before the rollout's own time limit.
+        sc.duration = Us(length + 1) * 20000;
+        sc.seed = first + episode++ * 24;
+        if (train) {
+            std::mt19937 rng(sc.seed);
+            auto draw = [&]() { return std::uniform_real_distribution<>(-1, 1)(rng); };
+            sc.tilt = draw() * deg * (.5 + 1.5 * difficulty);
+            sc.offset = {draw() * (.002 + .01 * difficulty), draw() * (.002 + .01 * difficulty)};
+            model.pulse.onset = Us(1000 + int(600 * (draw() + 1))) * 1000;
+            model.pulse.force = {draw() * 9 * difficulty, draw() * 5 * difficulty};
+        } else {
+            sc.seed = unsigned(sample[0]) + 150000000;
+            sc.tilt = sample[1] * deg;
+            sc.offset = {sample[2], sample[3]};
+            model.pulse.force = {sample[4], sample[5]};
+            model.pulse.onset = Us(std::llround(sample[6] * 1000)) * 1000;
+        }
+        env.trainingContinueRim = train && soft;
+        env.reset(p, sc);
+        x = mem.sense(p, env.observation());
+    }
+    void write(float *dest) const {
+        dest = std::copy(x.begin(), x.end(), dest);
+        auto &t = env.last().truth;
+        std::array<double, priv> a{age ? t.pitch / .08 : sc.tilt / .08,
+                                   t.forward / .6,
+                                   t.yaw,
+                                   t.x / .2,
+                                   t.y / .2,
+                                   (age ? t.ball[0] : sc.offset[0]) / .035,
+                                   (age ? t.ball[1] : sc.offset[1]) / .035,
+                                   t.velocity[0] / .35,
+                                   t.velocity[1] / .35,
+                                   t.normal[0] / 100,
+                                   t.normal[1] / 100,
+                                   t.roll / .1};
+        for (double v : a)
+            *dest++ = float(clip(v, 6.));
+    }
+    void step(Four goal, Meter &m) {
+        env.sink = &m;
+        for (int i = 0; i < 10 && env.end == End::None; ++i) {
+            const auto &obs = env.observation();
+            const auto &s = obs.sensors;
+            const auto u = servo.apply(p, s.wheels, s.gimbal, goal);
+            env.step(u, int(p.rate.inner / p.rate.dt));
+        }
+        env.sink = nullptr;
+        require(env.end != End::Numeric, "numerical failure");
+        age++;
+    }
+    bool advance(const Net &net, const float *noise, float *row) {
+        write(row);
+        auto start = Clock::now();
+        auto mu = net.mean(x);
+        double us = micros(start, Clock::now());
+        float *q = row + 2 * state;
+        Four delta{};
+        for (int j = 0; j < 4; ++j) {
+            q[j] = mu[j];
+            q[j + 4] = mu[j] + noise[j];
+            mem.last[j] = std::tanh(q[j + 4] * (j < 2 ? .22 : .14));
+            delta[j] = mem.last[j] * (j < 2 ? 8. / servo.kv : .22);
+        }
+        Meter m;
+        step(servo.target(p, env.observation().reference, delta), m);
+        auto &t = env.last().truth;
+        bool fail = env.end != End::None;
+        if (!fail) {
+            x = mem.sense(p, env.observation());
+            write(row + state);
+        }
+        double dt = m.time;
+        std::array<double, 20> result{
+            dt,          double(fail ? int(env.end) : age >= limit ? int(End::Time) : 0),
+            m.ball / dt, m.peak,
+            m.tilt / dt, m.speed / dt,
+            m.yaw / dt,  m.distance / dt,
+            m.slew / dt, m.energy / dt,
+            m.rim / dt,  m.saturation / dt,
+            m.spin / dt, m.tray / dt,
+            t.x,         t.y,
+            t.pitch,     t.angle[0],
+            t.angle[1],  us};
+        std::copy(result.begin(), result.end(), q + 8);
+        return fail || age >= limit;
+    }
+};
+struct Pool {
+    std::vector<std::unique_ptr<Lane>> lanes;
+    bool train;
+    Pool(std::string root, int n, unsigned seed, bool half, bool training, bool reuse,
+         std::array<double, 3> gains)
+        : train(training) {
+        require(n > 0 && n <= 24 && gains[0] > 0 && gains[1] > 0 && gains[2] > 0, "pool config");
+        auto d = plant(root, half);
+        for (int j = 0; j < n; j++)
+            lanes.emplace_back(
+                std::make_unique<Lane>(d, Servo{gains[0], gains[1], gains[2]}, seed + j, train, reuse));
+    }
+    Array rollout(Array weight, bool deep, Array noise, Array cases, int length, float difficulty,
+                  bool soft) {
+        Net net{weight.data(), deep};
+        require(noise.ndim() == 3, "noise dims");
+        int n = int(lanes.size()), steps = int(noise.shape(1));
+        require(noise.ndim() == 3 && noise.shape(0) == n && noise.shape(2) == 4 && steps > 0 &&
+                    length > 0 && cases.size() == n * 7 && weight.size() == net.size() &&
+                    difficulty >= 0 && difficulty <= 1 && (!soft || train),
+                "rollout shape");
+        Array data({n, steps, cols});
+        auto *out = data.mutable_data();
+        std::fill_n(out, data.size(), 0.f);
+        auto *rnd = noise.data();
+        auto *cfg = cases.data();
+        std::vector<std::exception_ptr> errors(n);
+        {
+            py::gil_scoped_release release;
+            std::vector<std::jthread> workers;
+            for (int j = 0; j < n; ++j)
+                workers.emplace_back([&, j] {
+                    try {
+                        auto &l = *lanes[j];
+                        if (!train || !l.limit)
+                            l.reset(length, cfg + j * 7, difficulty, soft);
+                        if (!soft)
+                            l.env.trainingContinueRim = false;
+                        for (int k = 0; k < steps; ++k) {
+                            auto i = j * steps + k;
+                            if (l.advance(net, rnd + i * 4, out + i * cols)) {
+                                if (!train)
+                                    break;
+                                l.reset(length, nullptr, difficulty, soft);
+                            }
+                        }
+                    } catch (...) {
+                        errors[j] = std::current_exception();
+                    }
+                });
+        }
+        for (auto e : errors)
+            if (e)
+                std::rethrow_exception(e);
+        return data;
+    }
+    py::tuple probe(std::array<float, 7> spec, Four goal, int ms, MotionCommand ref) {
+        auto &l = *lanes[0];
+        require(!train && ms > 0 && ms <= 2000, "probe mode");
+        l.reset(ms, spec.data(), 0, false);
+        auto &p = l.p;
+        auto &e = l.env;
+        goal = l.servo.target(p, ref, goal);
+        py::array_t<double> out({ms, 28});
+        auto q = out.mutable_data();
+        std::fill_n(q, out.size(), 0.);
+        MotorCommand cmd{};
+        int n = 0;
+        for (; n < ms && e.end == End::None; ++n) {
+            auto &s = e.observation().sensors;
+            if (n % 2 == 0)
+                cmd = l.servo.apply(p, s.wheels, s.gimbal, goal);
+            e.step(cmd, 1000 / p.rate.dt);
+            auto &f = e.last();
+            auto add = [&](auto a) { q = std::copy(a.begin(), a.end(), q); };
+            add(goal);
+            add(values(cmd));
+            add(values(f.limited));
+            add(values(f.applied));
+            for (auto axis : l.model.axes)
+                *q++ = f.qvel[axis.v];
+            add(f.truth.angle);
+            add(f.truth.ball);
+            add(f.truth.absolute);
+            *q++ = f.truth.pitch;
+            *q++ = f.truth.forward;
+        }
+        return py::make_tuple(out, n, reason(e.end), p.jointI, p.gimbal.armature, p.wheel.noLoad * rpm,
+                              p.gimbal.noLoad * rpm, p.track, p.r);
+    }
+};
+} // namespace traybot::v7
+PYBIND11_MODULE(v7_native, m) {
+    using namespace traybot::v7;
+    m.def("memory_test", []() {
+        using namespace traybot;
+        Params p{};
+        p.r = .125;
+        Observation o{};
+        Memory m{};
+        o.reference.forward_mps = 1;
+        m.sense(p, o);
+        o.reference = {};
+        o.sensors.wheels.angle = {3, 3};
+        for (int i = 0; i < 10; ++i)
+            m.sense(p, o);
+        o.sensors.wheels.angle = {3.2, 3.2};
+        o.yaw_radps = 2;
+        for (int i = 0; i < 30; ++i)
+            m.sense(p, o);
+        auto x = m.sense(p, o);
+        require(std::abs(x[132] - .025 / .15) < 1e-6 && x[133] == 1, "origin or heading");
+        require(mirror(mirror(x)) == x, "mirror");
+    });
+    m.attr("dim") = dim;
+    m.attr("priv") = priv;
+    py::class_<Pool>(m, "Pool")
+        .def(py::init<std::string, int, unsigned, bool, bool, bool, std::array<double, 3>>())
+        .def("rollout", &Pool::rollout)
+        .def("probe", [](Pool &p, std::array<float, 7> s, Four g, int n, double v, double yaw) {
+            return p.probe(s, g, n, {v, yaw});
+        });
+}
