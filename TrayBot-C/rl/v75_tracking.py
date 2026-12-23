@@ -1,5 +1,6 @@
 """Replay the frozen fast M3 trials. Timing is measured offline and never used by the policy."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -46,8 +47,8 @@ def sections(x, hz, arm):
             joint_p99_deg=np.percentile(err, 99),
             joint_max_deg=err.max(),
             joint_lag_ms=lag_ms(target, actual, hz),
-            world_mae_deg=np.degrees(abs(t[:, 32 + axis] - world)).mean() if arm == 75 else None,
-            world_lag_ms=lag_ms(t[:, 32 + axis], world, hz) if arm == 75 else None,
+            world_mae_deg=np.degrees(abs(t[:, 32 + axis] - world)).mean() if arm in (75, 751) else None,
+            world_lag_ms=lag_ms(t[:, 32 + axis], world, hz) if arm in (75, 751) else None,
             angle_clip=np.mean(abs(target) >= np.float32(0.48)),
             saturation=t[:, 46 + axis].mean(),
             torque_peak=abs(t[:, 42 + axis]).max(),
@@ -64,7 +65,10 @@ def run(src, out):
     rows = []
     cases = [c for c in fixtures() if c["id"].startswith("M3/") and c["spec"]["speed"] == 3]
     check(len(cases) == 10, "fast M3")
-    for arm, flags, root in [(74, 3, ROOT / "reference/rl-v74/stage2"), (75, WORLD, src)]:
+    pair = [(74, 3, ROOT / "reference/rl-v74/stage2"), (75, WORLD, src)]
+    if json.loads((src / "config.json").read_text()).get("calibrated"):
+        pair = [(75, WORLD, ROOT / "reference/rl-v75/stage2"), (751, WORLD, src)]
+    for arm, flags, root in pair:
         w = np.load(root / "actor.npy")
         scores = {(r["id"], r["half"]): r for r in read(root / "scores.tsv")}
         for half in [False, True]:

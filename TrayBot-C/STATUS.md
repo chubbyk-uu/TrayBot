@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.5.1 主步长 29/30，按双步长门槛暂停
+
+D250，V7.5 第一阶段冻结权重，种子 450000000，执行 `python rl/v74_train.py "$z/s2" 450000000 --source reference/rl-v75/stage1 --grid --features 35 --wide --calibrated`，z=run/v751-kP9SfF5E。4,883 批共 30,001,152 拍，910.88 秒。原 630 mm 两车恢复，1030 mm 定线密度车在 4.5 秒时已达到 3.458 m/s，主步长速度 MAE 0.101341，超过 0.10。0.5 ms 下 0.086578，M3 30/30。急停 13/13、S 弯 26/26、站立 24/24、标准档 20/20，两档均过。128 秒驻车净位移 7.48/7.47 mm、俯仰 0.104°/0.104°。低速稳球与驻车横滚退步，标准档右轮过台阶时力矩波动明显，运动档 0/4，飞智原场地倾角越界。未替换末批，未改默认配置或门槛。未进入地形、多种子、公开道路和新盲测。
+
+[报告与命令](docs/V751.md) · [冻结结果](reference/rl-v751/stage2/verdict.json) · [对照曲线](reference/rl-v751/progress.png)。末批归档复测逐场和判定一致。下次先用新路径执行 `PYTHONPATH=build-rl:rl:tools python rl/v74_eval.py reference/rl-v751/stage2 "$z/new-gate" reference/rl-v75/stage2`。重点检查高杆加速末段减矩时机、低速稳球和 2.21 Hz 横滚慢摆。
+
 ## 2026-12-23 · V7.5 历史检查点补测完成
 
 已按 V7.5.1 的监控规则回放 V7.5 的十份关探索权重，种子与工况不变。高速十种构型曾有四次全过，都同时存在长驻车俯仰或净位移超标。用 `python rl/v751.py reference/rl-v751/baseline "$z/recheck-baseline"` 重建 120 条监控记录，逐字节一致。z=run/v751-kP9SfF5E。[证据和命令](docs/V751.md)。V7.5.1 正式训练仍按固定预算执行，待核对末批和两档步长。

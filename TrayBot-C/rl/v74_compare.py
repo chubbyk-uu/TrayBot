@@ -109,6 +109,9 @@ def run(src, out):
     vs74 = cfg.get("wide") or flags & EXTENDED or flags == WORLD
     old = ROOT / ("reference/rl-v74/stage2" if vs74 else "reference/rl-v73/stage2")
     versions = ("74", "75" if flags == WORLD else "74b") if vs74 else ("73", "74")
+    if cfg.get("calibrated"):
+        old = ROOT / "reference/rl-v75/stage2"
+        versions = ("75", "751")
     modes = (json.loads((old / "config.json").read_text())["features"] if vs74 else -1, flags)
     previous = engine(modes[0]) if vs74 else evaluate
     current = engine(flags)

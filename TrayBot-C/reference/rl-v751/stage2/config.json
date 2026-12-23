@@ -1,0 +1,17 @@
+{
+  "out": "run/v751-kP9SfF5E/s2",
+  "seed": 450000000,
+  "source": "reference/rl-v75/stage1",
+  "banks": 1,
+  "batches": 0,
+  "features": 35,
+  "wide": true,
+  "grid": true,
+  "shaping": false,
+  "calibrated": true,
+  "stage": 2,
+  "updates": 4883,
+  "steps": 30001152,
+  "version": "7.5.1",
+  "previous": "53f0a4323187d6a3fdf40e1a4fa11605609fe06e80b186c83514456f2ffe6ce2"
+}
