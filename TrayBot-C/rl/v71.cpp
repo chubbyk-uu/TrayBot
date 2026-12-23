@@ -74,7 +74,7 @@ struct Lane {
     Params standard{}, sport{};
     Four prevGoal{};
     bool density;
-    int size() const { return split ? v72::dim + extraState : state; }
+    int size() const { return split ? v74::width(features) + extraState : state; }
     double mu, payload;
     Memory mem{};
     Input obs{};
@@ -221,9 +221,11 @@ struct Lane {
     }
     void stateTo(float *dest) const {
         auto out = dest;
-        if (features >= 0)
+        if (features >= 0) {
             out = std::copy(reference.input.begin(), reference.input.end(), dest);
-        else if (split) {
+            if (features & v74::extended)
+                out = std::copy(reference.tray.begin(), reference.tray.end(), out);
+        } else if (split) {
             const auto x = v72::encode(mem, obs, env.observation());
             out = std::copy(x.begin(), x.end(), dest);
         } else
@@ -287,6 +289,7 @@ struct Lane {
         for (int i = 0; i < 10 && env.end == End::None; ++i) {
             auto &s = env.observation().sensors;
             env.step(servo.apply(p, s.wheels, s.gimbal, goal), int(p.rate.inner / p.rate.dt));
+            reference.accumulate(env.observation(), features);
             if (i % 5 == 4 && env.end == End::None)
                 command();
         }
@@ -357,6 +360,7 @@ struct Pool {
                     auto &l = *lanes[j];
                     l.incremental = true;
                     l.features = s.value("features", -1);
+                    require(v74::valid(l.features), "V7 feature flags");
                     l.seedStride = s.value("seed_stride", 24);
                     require(l.features == specs.at(0).value("features", -1), "mixed V7 features");
                     l.rotate = s.value("rotate", false);
@@ -383,7 +387,7 @@ struct Pool {
                   bool soft) {
         Net net{weights.data(), false};
         require(weights.ndim() == 1 &&
-                    weights.size() == net.size() + (lanes[0]->split ? (v72::dim - dim) * 256 : 0) &&
+                    weights.size() == net.size() + (lanes[0]->split ? (v74::width(lanes[0]->features) - dim) * 256 : 0) &&
                     noise.ndim() == 3 && noise.shape(0) == 24 && noise.shape(2) == 4 &&
                     noise.shape(1) > 0 && length > 0 && level > 0 && level <= 1 && stage >= 1 &&
                     stage <= 3 && (!soft || stage == 1),

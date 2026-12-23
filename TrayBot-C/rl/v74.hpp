@@ -5,12 +5,39 @@ namespace traybot::v74 {
 // Fixed 164-column layout. Reuse redundant history slots for command dynamics.
 // The critic retains absolute speeds. A centered actor uses relative speeds only.
 constexpr int relative = 1, lateral = 2, integral = 4;
+// Keep both masked controls and live observations on the same 166-input kernel.
+constexpr int extended = 8, force = 16;
+inline int width(int flags) {
+    return flags >= 0 && (flags & extended) ? v72::dim + 2 : v72::dim;
+}
+inline bool valid(int flags) {
+    return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27;
+}
 struct Reference {
+    Vec2 sum{};
+    int count{};
+    Us lastStamp{};
+    std::array<float, 2> tray{};
+    void accumulate(const Observation &o, int flags) {
+        if (flags < 0 || !(flags & force))
+            return;
+        const auto &s = o.sensors.tray;
+        if (!s.time.usable(o.now_us) || s.time.sample_us <= lastStamp)
+            return;
+        lastStamp = s.time.sample_us;
+        for (int i = 0; i < 2; ++i)
+            sum[i] += s.specific_force[i];
+        ++count;
+    }
     MotionCommand previous{};
     double error{};
     v72::Input input{};
     void sample(const v7::Memory &mem, const v7::Input &obs, const Observation &o, MotionCommand ref,
                 int flags) {
+        for (int i = 0; i < 2; ++i)
+            tray[i] = count ? float(clip(sum[i] / (count * 4.), 3.)) : 0.f;
+        sum = {};
+        count = 0;
         input = v72::encode(mem, obs, o);
         const double v = ref.forward_mps, w = ref.yaw_radps;
         const double dw = (w - previous.yaw_radps) / .02;
@@ -50,7 +77,19 @@ struct Reference {
             x[152] -= x[27];
             x[27] = 0;
         }
-        return v72::mean(net, x, true);
+        if (!(flags & extended))
+            return v72::mean(net, x, true);
+        auto predict = [&](const v72::Input &state, float sign) {
+            std::array<float, v72::dim + 2> full;
+            std::copy(state.begin(), state.end(), full.begin());
+            full[v72::dim] = tray[0];
+            full[v72::dim + 1] = sign * tray[1];
+            return net.predict<v72::dim + 2>(full);
+        };
+        auto a = predict(x, 1), b = predict(v72::mirror(x, true), -1);
+        b[1] *= -1;
+        b[3] *= -1;
+        return .5f * (a + b);
     }
 };
 } // namespace traybot::v74

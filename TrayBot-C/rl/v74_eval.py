@@ -15,7 +15,7 @@ from v72_diagnose import parked_spectrum, trace_windows
 from v72_gate import gate
 from v72_train import BUDGET, stationary
 from v73_trim import COMMANDS, cruise
-from v74 import RELATIVE, Actor, engine
+from v74 import EXTENDED, RELATIVE, Actor, engine
 
 
 def replay(c, w, flags, half, cmd):
@@ -114,6 +114,8 @@ def equilibrium(w, flags):
                         if k not in (25, 50) and not (k == 75 and flags & 4):
                             x[:, k + 2] -= np.float32(c)
                         x[:, k + 4 : k + 6] -= np.float32(c * 0.8)
+                if flags & EXTENDED:
+                    x = np.pad(x, ((0, 0), (0, 2)))
                 a = (actor(torch.from_numpy(x)) * 0.5).tanh().numpy()
                 torque = np.clip(8 * v + 12 * a[:, 0], -42, 42) - 8 * v
                 idx = np.flatnonzero(torque[:-1] * torque[1:] < 0)

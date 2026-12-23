@@ -1,20 +1,39 @@
 """V7.4. Fixed reference timing and relative observations for an incremental servo."""
 
 import numpy as np
+import torch
 from v72 import Agent as PPO
-from v72 import M
+from v72 import D, M
 from v73 import Actor as Base
 from v73 import evaluate as frozen
 from v73 import lanes, pool
 from v73 import reward as base_reward
 
-RELATIVE, LATERAL, INTEGRAL = 1, 2, 4
+RELATIVE, LATERAL, INTEGRAL, EXTENDED, FORCE = 1, 2, 4, 8, 16
+
+
+def expand(w):
+    head = w[: 256 * D].reshape(256, D)
+    return np.r_[np.pad(head, ((0, 0), (0, 2))).ravel(), w[256 * D :]]
+
+
+def wide_reward(b):
+    # Leave the inner 35 mm untouched. Smooth, bounded loss at larger radii.
+    m = b[..., M:]
+    d = np.maximum(0.0, np.sqrt(m[..., 2]) - 0.035) / 0.060
+    return base_reward(b) - 0.14 * (d * d / (1 + d * d)) * (m[..., 0] / 0.02)
 
 
 class Actor(Base):
     def __init__(self, features):
         super().__init__()
         self.relative = features & RELATIVE
+        if features & EXTENDED:
+            layer = self.net[0]
+            layer.weight = torch.nn.Parameter(torch.nn.functional.pad(layer.weight, (0, 2)))
+            layer.in_features += 2
+            self.perm = torch.cat((self.perm, torch.tensor([D, D + 1])))
+            self.sign = torch.cat((self.sign, torch.tensor([1.0, -1.0])))
 
     def forward(self, x):
         if self.relative:
@@ -33,9 +52,14 @@ def reward(b):
     return base_reward(b) + (future + margin) * (m[..., 10] == 0) * m[..., 0] / 0.02
 
 
-def agent(flags, w=None, shaping=False, device="cuda"):
+def agent(flags, w=None, shaping=False, device="cuda", wide=False):
+    if shaping and wide:
+        raise ValueError("choose one reward")
     return PPO(
-        w, device, actor_cls=lambda: Actor(flags), reward_fn=reward if shaping else base_reward
+        w,
+        device,
+        actor_cls=lambda: Actor(flags),
+        reward_fn=wide_reward if wide else reward if shaping else base_reward,
     )
 
 
@@ -65,7 +89,7 @@ class Grid:
         return c / c[-1]
 
     def update(self, b):
-        m = b[..., M:]
+        m = b[..., -28:]
         use = (m[..., 24] >= 0) & (((m[..., 26] >= 225) & (m[..., 26] < 550)) | (m[..., 1] > 1))
         good = (m[..., 5] < 0.1) & (m[..., 6] < 0.1) & (m[..., 3] < 0.03) & (m[..., 1] <= 1)
         k = m[..., 24][use].astype(int)

@@ -2,8 +2,54 @@ import numpy as np
 import torch
 from v7 import init
 from v72 import D, S
-from v74 import Grid, M, Sampler, agent, reward
+from v74 import Grid, M, Sampler, agent, reward, base_reward, expand, wide_reward
 from v74_eval import replay
+
+
+def check_extended():
+    init(432000000)
+    w = agent(3, device="cpu").actor.export()
+    wa = expand(w)
+    engine = agent(27, wa, device="cpu", wide=True)
+    actor = engine.actor
+    states = torch.randn(100, D)
+    with torch.no_grad():
+        old = agent(3, w, device="cpu").actor
+        torch.testing.assert_close(actor(torch.cat((states, torch.randn(100, 2)), 1)), old(states))
+        actor.net[0].weight[:, D:].normal_(0, 0.03)
+    dim = S + 2
+    noise = np.random.default_rng(432000000).normal(0, 0.12, (24, 256, 4)).astype("f")
+    masked, live = [
+        Sampler(2, 432000000, f, 1).sample(wa, noise, 1.0, False, Grid()) for f in (11, 27)
+    ]
+    np.testing.assert_array_equal(masked[..., :D], live[..., :D])
+    np.testing.assert_array_equal(masked[..., 2 * dim :], live[..., 2 * dim :])
+    assert not masked[..., D : D + 2].any() and live[..., D : D + 2].std() > 0
+    b = Sampler(2, 432000000, 27, 1).sample(actor.export(), noise, 1.0, False, Grid())
+    start = b[..., -2] == 1
+    assert start.sum() > 24 and not b[..., D : D + 2][start].any()
+    kept = b[:, :-1, -27] == 0
+    np.testing.assert_array_equal(b[:, :-1, dim : 2 * dim][kept], b[:, 1:, :dim][kept])
+    x = torch.from_numpy(b[..., :dim].reshape(-1, dim).copy())
+    with torch.no_grad():
+        obs = x[:, : D + 2]
+        y = actor(obs)
+        torch.testing.assert_close(actor(obs[:, actor.perm] * actor.sign), y * actor.flip)
+        np.testing.assert_allclose(
+            y.numpy().reshape(24, 256, 4), b[..., 2 * dim : 2 * dim + 4], atol=2e-5
+        )
+        v = engine.value(x)
+        x[:, D : D + 2] += 7
+        torch.testing.assert_close(engine.value(x), v, rtol=0, atol=0)
+        x[:, D + 2 :] += 3
+        x[:, D : D + 2] = torch.from_numpy(b[..., D : D + 2].reshape(-1, 2))
+        torch.testing.assert_close(actor(obs), y)
+    a = np.zeros((1, 9, M + 28), "f")
+    a[..., M] = 0.02
+    a[..., M + 2] = np.square([0, 0.015, 0.035, 0.05, 0.07, 0.09, 0.10, 0.11, 0.11])
+    a[0, -1, M + 1] = 4
+    np.testing.assert_allclose(wide_reward(a)[0, :3], base_reward(a)[0, :3])
+    assert (np.diff(wide_reward(a)) < 0).all() and wide_reward(a)[0, -1] < -8
 
 
 def check():
@@ -54,6 +100,7 @@ def check():
         a[0, 3:, M + 3] = 0.12
         a[0, 4, M + 1] = 4
         assert (np.diff(reward(a)) < 0).all()
+    check_extended()
     print("V7.4 actor, reference, mirror, resets, grid, bootstrap and rewards OK")
 
 

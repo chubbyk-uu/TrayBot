@@ -72,7 +72,7 @@ class Actor(nn.Module):
         self.register_buffer("flip", torch.tensor([1.0, -1.0, 1.0, -1.0]))
 
     def forward(self, x):
-        assert x.shape[-1] == D
+        assert x.shape[-1] == len(self.perm)
         return 0.5 * (self.net(x) + self.net(x[:, self.perm] * self.sign) * self.flip)
 
     def export(self):
@@ -124,6 +124,7 @@ class Agent:
         self.reward_fn = reward_fn
         if w is not None:
             nn.utils.vector_to_parameters(torch.tensor(w, device=device), self.actor.net.parameters())
+        self.actor_dim = self.actor.net[0].in_features
         self.critic = mlp([S, 512, 256, 128, 1]).to(device)
         self.params = list(self.actor.parameters()) + list(self.critic.parameters())
         self.opt = torch.optim.Adam(
@@ -136,12 +137,18 @@ class Agent:
         )
         self.graph = None
 
+    def value(self, x):
+        # V7.4-B tests extra Actor inputs without changing the Critic.
+        if self.actor_dim != D:
+            x = torch.cat((x[:, :D], x[:, self.actor_dim:]), dim=1)
+        return self.critic(x)
+
     def backward(self, x, raw, old, adv, target):
         self.opt.zero_grad(set_to_none=True)
         std = self.actor.log_std.exp()
-        ratio = (logprob(self.actor(x[:, :D]), raw, std) - old).exp()
+        ratio = (logprob(self.actor(x[:, :self.actor_dim]), raw, std) - old).exp()
         policy = -torch.minimum(adv * ratio, adv * ratio.clamp(0.8, 1.2)).mean()
-        value = (self.critic(x).flatten() - target).square().mean()
+        value = (self.value(x).flatten() - target).square().mean()
         (policy - 0.0005 * self.actor.log_std.sum() + value).backward()
         grad = nn.utils.clip_grad_norm_(self.actor.parameters(), 1.0)
         cg = nn.utils.clip_grad_norm_(self.critic.parameters(), 1.0)
@@ -153,19 +160,26 @@ class Agent:
         def tensor(x):
             return torch.as_tensor(x, device=self.device)
 
-        x = tensor(a[:, :S])
-        mu, raw = tensor(a[:, 2 * S : M]).chunk(2, dim=1)
-        r = self.reward_fn(b)
+        size = S + self.actor_dim - D
+        offset = 2 * size + 8
+        x = tensor(a[:, :size])
+        mu, raw = tensor(a[:, 2 * size : offset]).chunk(2, dim=1)
+        # Rewards use only the original observation and the trailing metrics.
+        rewards = b
+        if size != S:
+            rewards = b[..., offset-M:].copy()
+            rewards[..., :D] = b[..., :D]
+        r = self.reward_fn(rewards)
         lr = 0.00008 + 0.00022 * (1 - progress)
         self.opt.param_groups[0]["lr"] = lr
         with torch.no_grad():
             std = self.actor.log_std.exp()
             old = logprob(mu, raw, std)
             v = (
-                self.critic(torch.cat((x, tensor(a[:, S : 2 * S])))).reshape(2, *r.shape).cpu().numpy()
+                self.value(torch.cat((x, tensor(a[:, size : 2 * size])))).reshape(2, *r.shape).cpu().numpy()
                 * 100
             )
-            end = b[..., M + 1]
+            end = b[..., offset + 1]
             adv, ret = gae(r, end, *v, lam=0.97)
             advantage = tensor(((adv - adv.mean()) / (adv.std() + 1e-6)).flatten())
             target = tensor(ret.flatten() / 100)
@@ -194,7 +208,7 @@ class Agent:
                 kl = (
                     (
                         (s / std).log()
-                        + 0.5 * ((mu - self.actor(x[:, :D])).square() + std.square()) / s.square()
+                        + 0.5 * ((mu - self.actor(x[:, :self.actor_dim])).square() + std.square()) / s.square()
                         - 0.5
                     )
                     .sum(-1)

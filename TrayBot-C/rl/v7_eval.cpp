@@ -14,6 +14,7 @@ struct Driver {
     double inference{};
     MotorCommand update(const Params &p, const Observation &o, bool density, MotionCommand shaped) {
         inference = 0;
+        ref.accumulate(o, features);
         if (o.now_us % 20000 == 0) {
             auto x = memory.sense(p, o, density, false, features >= -1);
             auto start = Clock::now();
@@ -44,8 +45,8 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
     if (features == -2)
         net.configure(weights.size());
     bool valid = features == -2 ? (net.cruise || weights.size() == net.size())
-                                : (features >= -1 && features <= 7 && stick.size() &&
-                                   weights.size() == net.size() + 256 * (v72::dim - dim));
+                                : (v74::valid(features) && stick.size() &&
+                                   weights.size() == net.size() + 256 * (v74::width(features) - dim));
     require(valid && n > 0 && n <= 24 && jobs > 0 && jobs <= 24, "V7 batch");
     bool manual = stick.size() > 0;
     require(!manual || (stick.ndim() == 2 && stick.shape(1) == 2 && stick.shape(0) <= 18000 && n == 1),

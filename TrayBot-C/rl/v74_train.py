@@ -10,7 +10,7 @@ from e6 import digest, write
 from v7 import init
 from v72_train import BUDGET
 from v73_train import TASKS, screen
-from v74 import Grid, M, Sampler, agent, engine
+from v74 import EXTENDED, Grid, Sampler, agent, engine, expand
 
 
 def train(args):
@@ -22,8 +22,10 @@ def train(args):
     w = None
     if args.source:
         src = json.loads((args.source / "config.json").read_text())
-        assert src["features"] == flags and src["stage"] == 1
+        assert src["features"] == (flags & 7) and src["stage"] == 1
         w = np.load(args.source / "actor.npy")
+        if flags & EXTENDED:
+            w = expand(w)
     cfg = dict(
         vars(args),
         stage=stage,
@@ -35,7 +37,7 @@ def train(args):
     (out / "config.json").write_text(json.dumps(cfg, default=str, indent=2) + "\n")
     init(args.seed)
     rng = np.random.default_rng(args.seed)
-    model = agent(flags, w, args.shaping)
+    model = agent(flags, w, args.shaping, wide=args.wide)
     sim = Sampler(stage, args.seed, flags, args.banks)
     grid = Grid() if args.grid and stage == 2 else None
     logs, dev, checks, cover = [], [], [], []
@@ -54,7 +56,7 @@ def train(args):
         info = model.update(b, frac)
         if grid:
             grid.update(b)
-        m = b[..., M:]
+        m = b[..., -28:]
         end = m[..., 1]
         if first and (end > 1).any():
             j, k = np.argwhere(end > 1)[0]
@@ -125,7 +127,8 @@ if __name__ == "__main__":
     p.add_argument("--source", type=Path)
     p.add_argument("--banks", type=int, default=1, choices=[1, 8])
     p.add_argument("--batches", type=int, default=0)
-    p.add_argument("--features", type=int, default=3, choices=range(8))
+    p.add_argument("--features", type=int, default=3, choices=[*range(8), 11, 27])
+    p.add_argument("--wide", action="store_true")
     p.add_argument("--grid", action="store_true")
     p.add_argument("--shaping", action="store_true")
     train(p.parse_args())

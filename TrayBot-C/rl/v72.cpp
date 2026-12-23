@@ -51,7 +51,9 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
     auto specs = Json::parse(json);
     int n = int(specs.size());
     v7::Net net{weights.data(), false};
-    require(weights.ndim() == 1 && weights.size() == net.size() + (probe ? 0 : 256 * (dim - v7::dim)) &&
+    const int features = specs.at(0).value("features", -1);
+    require(v74::valid(features) && weights.ndim() == 1 &&
+                weights.size() == net.size() + (probe ? 0 : 256 * (v74::width(features) - v7::dim)) &&
                 n > 0 && n <= 24,
             "V72 evaluation");
     int ms = specs[0].value("ms", 16000);
@@ -99,12 +101,13 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
             v7::Memory mem{};
             v74::Reference reference{};
             int flags = s.value("features", -1);
-            require(flags < 0 || (incremental && !probe), "features require V7.4");
+            require(flags == features && (flags < 0 || (incremental && !probe)), "features require V7.4");
             auto mode = design.mode == "linear_density";
             int start = s.value("probe_ms", 0);
             double center = 0;
             for (int tick = 0; env.end == End::None; tick += 2) {
                 auto &o = env.observation();
+                reference.accumulate(o, flags);
                 if (tick % 20 == 0) {
                     auto x = mem.sense(p, o, mode, false, incremental && !probe);
                     rec.park = mem.parked;
