@@ -1,0 +1,145 @@
+tier	family	arm	n	passed	early	reasons	mean_early_s	missed	speed_misses	rescued	lost
+regular	all	mpc21	104	103	0			1	1	0	0
+regular	motion	mpc21	8	8	0			0	0	0	0
+regular	all	ppo1	104	103	0			1	1	0	0
+regular	motion	ppo1	8	8	0			0	0	0	0
+regular	all	ppo2	104	102	0			2	1	0	1
+regular	motion	ppo2	8	8	0			0	0	0	0
+regular	all	ppo3	104	103	0			1	1	0	0
+regular	motion	ppo3	8	8	0			0	0	0	0
+regular	slope	mpc21	8	8	0			0	0	0	0
+regular	slope	ppo1	8	8	0			0	0	0	0
+regular	slope	ppo2	8	7	0			1	0	0	1
+regular	slope	ppo3	8	8	0			0	0	0	0
+regular	wave	mpc21	8	8	0			0	0	0	0
+regular	wave	ppo1	8	8	0			0	0	0	0
+regular	wave	ppo2	8	8	0			0	0	0	0
+regular	wave	ppo3	8	8	0			0	0	0	0
+regular	step	mpc21	8	8	0			0	0	0	0
+regular	step	ppo1	8	8	0			0	0	0	0
+regular	step	ppo2	8	8	0			0	0	0	0
+regular	step	ppo3	8	8	0			0	0	0	0
+regular	groove	mpc21	8	8	0			0	0	0	0
+regular	groove	ppo1	8	8	0			0	0	0	0
+regular	groove	ppo2	8	8	0			0	0	0	0
+regular	groove	ppo3	8	8	0			0	0	0	0
+regular	pit	mpc21	8	8	0			0	0	0	0
+regular	pit	ppo1	8	8	0			0	0	0	0
+regular	pit	ppo2	8	8	0			0	0	0	0
+regular	pit	ppo3	8	8	0			0	0	0	0
+regular	rough	mpc21	8	8	0			0	0	0	0
+regular	rough	ppo1	8	8	0			0	0	0	0
+regular	rough	ppo2	8	8	0			0	0	0	0
+regular	rough	ppo3	8	8	0			0	0	0	0
+regular	route	mpc21	8	8	0			0	0	0	0
+regular	route	ppo1	8	8	0			0	0	0	0
+regular	route	ppo2	8	8	0			0	0	0	0
+regular	route	ppo3	8	8	0			0	0	0	0
+regular	push	mpc21	8	7	0			1	1	0	0
+regular	push	ppo1	8	7	0			1	1	0	0
+regular	push	ppo2	8	7	0			1	1	0	0
+regular	push	ppo3	8	7	0			1	1	0	0
+regular	payload	mpc21	8	8	0			0	0	0	0
+regular	payload	ppo1	8	8	0			0	0	0	0
+regular	payload	ppo2	8	8	0			0	0	0	0
+regular	payload	ppo3	8	8	0			0	0	0	0
+regular	grip	mpc21	8	8	0			0	0	0	0
+regular	grip	ppo1	8	8	0			0	0	0	0
+regular	grip	ppo2	8	8	0			0	0	0	0
+regular	grip	ppo3	8	8	0			0	0	0	0
+regular	delay	mpc21	8	8	0			0	0	0	0
+regular	delay	ppo1	8	8	0			0	0	0	0
+regular	delay	ppo2	8	8	0			0	0	0	0
+regular	delay	ppo3	8	8	0			0	0	0	0
+regular	combined	mpc21	8	8	0			0	0	0	0
+regular	combined	ppo1	8	8	0			0	0	0	0
+regular	combined	ppo2	8	8	0			0	0	0	0
+regular	combined	ppo3	8	8	0			0	0	0	0
+challenge	all	mpc21	104	87	0			17	17	0	0
+challenge	motion	mpc21	8	8	0			0	0	0	0
+challenge	all	ppo1	104	67	12	rim=11,tilt=1	9.188416666666667	25	15	6	26
+challenge	motion	ppo1	8	0	0			8	8	0	8
+challenge	all	ppo2	104	61	14	rim=14	9.055428571428571	29	15	5	31
+challenge	motion	ppo2	8	0	0			8	8	0	8
+challenge	all	ppo3	104	67	14	rim=14	9.22257142857143	23	15	6	26
+challenge	motion	ppo3	8	0	0			8	8	0	8
+challenge	slope	mpc21	8	5	0			3	3	0	0
+challenge	slope	ppo1	8	7	0			1	0	2	0
+challenge	slope	ppo2	8	6	0			2	0	1	0
+challenge	slope	ppo3	8	7	0			1	0	2	0
+challenge	wave	mpc21	8	6	0			2	2	0	0
+challenge	wave	ppo1	8	8	0			0	0	2	0
+challenge	wave	ppo2	8	8	0			0	0	2	0
+challenge	wave	ppo3	8	8	0			0	0	2	0
+challenge	step	mpc21	8	6	0			2	2	0	0
+challenge	step	ppo1	8	2	4	rim=4	8.19675	2	1	0	4
+challenge	step	ppo2	8	1	4	rim=4	6.39375	3	1	0	5
+challenge	step	ppo3	8	2	4	rim=4	6.939	2	1	0	4
+challenge	groove	mpc21	8	4	0			4	4	0	0
+challenge	groove	ppo1	8	2	4	rim=4	9.417	2	1	1	3
+challenge	groove	ppo2	8	1	5	rim=5	9.4876	2	1	1	4
+challenge	groove	ppo3	8	1	5	rim=5	9.6986	2	1	1	4
+challenge	pit	mpc21	8	7	0			1	1	0	0
+challenge	pit	ppo1	8	5	1	rim=1	10.612	2	0	1	3
+challenge	pit	ppo2	8	5	1	rim=1	10.811	2	0	1	3
+challenge	pit	ppo3	8	5	1	rim=1	10.294	2	0	1	3
+challenge	rough	mpc21	8	7	0			1	1	0	0
+challenge	rough	ppo1	8	5	1	tilt=1	7.781	2	0	0	2
+challenge	rough	ppo2	8	5	1	rim=1	10.403	2	0	0	2
+challenge	rough	ppo3	8	6	1	rim=1	9.717	1	0	0	1
+challenge	route	mpc21	8	8	0			0	0	0	0
+challenge	route	ppo1	8	6	0			2	1	0	2
+challenge	route	ppo2	8	5	0			3	1	0	3
+challenge	route	ppo3	8	6	0			2	1	0	2
+challenge	push	mpc21	8	4	0			4	4	0	0
+challenge	push	ppo1	8	4	0			4	4	0	0
+challenge	push	ppo2	8	4	0			4	4	0	0
+challenge	push	ppo3	8	4	0			4	4	0	0
+challenge	payload	mpc21	8	8	0			0	0	0	0
+challenge	payload	ppo1	8	8	0			0	0	0	0
+challenge	payload	ppo2	8	8	0			0	0	0	0
+challenge	payload	ppo3	8	8	0			0	0	0	0
+challenge	grip	mpc21	8	8	0			0	0	0	0
+challenge	grip	ppo1	8	8	0			0	0	0	0
+challenge	grip	ppo2	8	8	0			0	0	0	0
+challenge	grip	ppo3	8	8	0			0	0	0	0
+challenge	delay	mpc21	8	8	0			0	0	0	0
+challenge	delay	ppo1	8	8	0			0	0	0	0
+challenge	delay	ppo2	8	8	0			0	0	0	0
+challenge	delay	ppo3	8	8	0			0	0	0	0
+challenge	combined	mpc21	8	8	0			0	0	0	0
+challenge	combined	ppo1	8	4	2	rim=2	10.7065	2	0	0	4
+challenge	combined	ppo2	8	2	3	rim=3	10.849666666666668	3	0	0	6
+challenge	combined	ppo3	8	4	3	rim=3	10.952	1	0	0	4
+boundary	all	mpc21	32	20	5	rim=2,tilt=3	5.1861999999999995	7	6	0	0
+boundary	slope	mpc21	4	3	0			1	1	0	0
+boundary	all	ppo1	32	11	10	rim=5,tilt=5	7.5206	11	4	0	9
+boundary	slope	ppo1	4	1	0			3	1	0	2
+boundary	all	ppo2	32	9	14	fallen=1,rim=8,tilt=5	7.286785714285714	9	3	0	11
+boundary	slope	ppo2	4	1	0			3	1	0	2
+boundary	all	ppo3	32	12	13	rim=8,tilt=5	8.647538461538462	7	3	0	8
+boundary	slope	ppo3	4	2	0			2	0	0	1
+boundary	step	mpc21	6	6	0			0	0	0	0
+boundary	step	ppo1	6	2	0			4	0	0	4
+boundary	step	ppo2	6	2	3	rim=3	6.091666666666667	1	0	0	4
+boundary	step	ppo3	6	2	3	rim=3	10.824	1	0	0	4
+boundary	groove	mpc21	6	1	2	rim=2	5.974	3	3	0	0
+boundary	groove	ppo1	6	0	5	rim=4,tilt=1	8.1534	1	1	0	1
+boundary	groove	ppo2	6	0	5	rim=4,tilt=1	8.3404	1	1	0	1
+boundary	groove	ppo3	6	0	5	rim=4,tilt=1	8.9296	1	1	0	1
+boundary	pit	mpc21	4	4	0			0	0	0	0
+boundary	pit	ppo1	4	4	0			0	0	0	0
+boundary	pit	ppo2	4	4	0			0	0	0	0
+boundary	pit	ppo3	4	4	0			0	0	0	0
+boundary	rough	mpc21	4	3	0			1	0	0	0
+boundary	rough	ppo1	4	2	0			2	1	0	1
+boundary	rough	ppo2	4	0	1	fallen=1	12.884	3	0	0	3
+boundary	rough	ppo3	4	2	1	rim=1	12.298	1	0	0	1
+boundary	push	mpc21	4	2	0			2	2	0	0
+boundary	push	ppo1	4	2	1	rim=1	5.193	1	1	0	0
+boundary	push	ppo2	4	2	1	rim=1	5.224	1	1	0	0
+boundary	push	ppo3	4	2	0			2	2	0	0
+boundary	grip	mpc21	4	1	3	tilt=3	4.661	0	0	0	0
+boundary	grip	ppo1	4	0	4	tilt=4	7.3115000000000006	0	0	0	1
+boundary	grip	ppo2	4	0	4	tilt=4	5.9825	0	0	0	1
+boundary	grip	ppo3	4	0	4	tilt=4	5.75	0	0	0	1

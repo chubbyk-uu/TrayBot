@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7-7 完成三种子同场验收并归档独立盲测
+
+D250，1 ms，三条训练链共享站立起点，末段种子 203000000、243000000、253000000。公开常规 152～153/156、挑战 97～103/156、边界 13～15/40。独立留出 270000001～270000240 只运行一次，分别过 102～103/104、61～67/104、9～12/32。M4 各 200/200，M3 各 20/30。3 m/s 全部完赛但速度 MAE 超过 0.10 m/s，未通过整车验收。驾驶场飞智回放三份均碰框。半步长复测 86 场，保留原判。后续先查高速跟速与稳球的取舍，另查坡道侧缘碰框及静止微抖。默认控制器未改，未测实体手柄。
+
+输出 z=run/v7bc-3mFTXs5d。冻结后按批运行 python rl/v7_eval.py "$z" timing、public special half、manual、blind，再运行 python rl/v7_final.py "$z" recover 与 python rl/v7_final.py "$z" report "$z/final"。两套 CTest 120/120、137/137，Python 53/53，接口和站立复现通过。归档 reference/rl-v7/final/，25 个非盲测报表可逐字节重建。下一条复核命令 PYTHONPATH=build-rl:rl:tools python rl/v7_verify.py。见 [V7-7](docs/V7-7.md)，这批留出已揭晓。
+
 ## 2026-12-23 · V7-7 冻结三条驾驶和地形训练链及独立道路清单
 
 D250，三条 B/C 训练链共用 Phase A 起点，末批 203000000、243000000、253000000。各开发道路 21/48、驾驶 9/25。参考 reference/rl-v7/training/。运行 python rl/v7_final.py "$z" pack 和 python rl/v7_eval.py "$z" prepare，已与 37516 组参数核对独立盲测 270000001～270000240，确认归档权重和代码摘要。见 reference/rl-v7/final/freeze/。下一步 python rl/v7_eval.py "$z" timing public special half manual blind。

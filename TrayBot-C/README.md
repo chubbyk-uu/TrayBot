@@ -402,3 +402,5 @@ bash tools/ros2-drive.sh keys
 
 
 [V6.1 复测](docs/V61.md)给每个模型训练了 7,200 局。50 Hz 在新挑战组与 V2.1 同过 92/104，平均球距 RMS 为 6.67 和 4.53 mm。驻车漂移改善，但连续驾驶仍会出界。复核冻结结果可在原生训练模块构建后运行 `PYTHONPATH=build-rl:rl:tools python rl/v61_verify.py`。
+
+[V7 从零训练与验收](docs/V7-7.md)使用 50 Hz 策略和 500 Hz 单电机伺服。三份策略各过 M4 的 200 场，但 M3 的 3 m/s 转弯全部跟速失分。独立挑战组通过 61～67/104，V2.1 通过 87/104。在训练环境运行 `PYTHONPATH=build-rl:rl:tools python rl/v7_verify.py` 可核对归档，无需重跑留出。
