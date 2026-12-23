@@ -1,15 +1,16 @@
 """单种子分阶段训练。各阶段固定步数，重建 Critic，末批关探索独立复测。"""
 
 import json
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
+
 import numpy as np
 from e6 import digest, write
 from v7 import init
 from v7_a import plan
 from v7_dev import flat
-from v72 import N, T, M, Agent, evaluate, pool, lanes
+from v72 import Agent, M, N, T, evaluate, lanes, pool
 
 BUDGET = {1: 1628, 2: 4883}
 
@@ -19,20 +20,20 @@ def stationary(w, half=False, park=False, out=None):
     for row in np.zeros((1, 7)) if park else plan().astype(float):
         i, tilt, dx, dy, fx, fy, onset = row
         cases.append(
-            dict(
-                kind="flat",
-                test="stand",
-                speed=1.2,
-                seed=150000000 + int(i),
-                ms=128000 if park else 10000,
-                half=half,
-                tilt=tilt,
-                dx=dx,
-                dy=dy,
-                fx=fx,
-                fy=fy,
-                onset_ms=round(onset * 1000),
-            )
+            {
+                "kind": "flat",
+                "test": "stand",
+                "speed": 1.2,
+                "seed": 150000000 + int(i),
+                "ms": 128000 if park else 10000,
+                "half": half,
+                "tilt": tilt,
+                "dx": dx,
+                "dy": dy,
+                "fx": fx,
+                "fy": fy,
+                "onset_ms": round(onset * 1000),
+            }
         )
     rows, data = evaluate(cases, w)
     result = []
@@ -45,23 +46,23 @@ def stationary(w, half=False, park=False, out=None):
             f = x[-1:]
         lock = np.flatnonzero(x[:, 16])
         result.append(
-            dict(
-                half=half,
-                case=i,
-                end=r["end"],
-                duration=r["duration_s"],
-                rms=r["ball_rms_mm"],
-                peak=r["ball_peak_mm"],
-                tilt=r["max_tilt_deg"],
-                net_mm=1000 * np.linalg.norm(x[-1, 3:5]),
-                max_mm=1000 * np.linalg.norm(x[:, 3:5], axis=1).max(),
-                pitch_deg=np.rad2deg(f[-1200:, 6].std()),
-                roll_deg=np.rad2deg(f[-1200:, 7].std()),
-                first_left=x[0, 18],
-                first_right=x[0, 19],
-                lock_s=lock[0] * 0.001 / (1 + half) if len(lock) else -1,
-                local_mm=x[-1, 17] * 1000,
-            )
+            {
+                "half": half,
+                "case": i,
+                "end": r["end"],
+                "duration": r["duration_s"],
+                "rms": r["ball_rms_mm"],
+                "peak": r["ball_peak_mm"],
+                "tilt": r["max_tilt_deg"],
+                "net_mm": 1000 * np.linalg.norm(x[-1, 3:5]),
+                "max_mm": 1000 * np.linalg.norm(x[:, 3:5], axis=1).max(),
+                "pitch_deg": np.rad2deg(f[-1200:, 6].std()),
+                "roll_deg": np.rad2deg(f[-1200:, 7].std()),
+                "first_left": x[0, 18],
+                "first_right": x[0, 19],
+                "lock_s": lock[0] * 0.001 / (1 + half) if len(lock) else -1,
+                "local_mm": x[-1, 17] * 1000,
+            }
         )
         if out and (park or r["end"] != "time"):
             name = "park" if park else f"stand-{i}"
@@ -73,17 +74,17 @@ def screen(w, stage, batch):
     st = stationary(w)
     fixtures = flat()[:6] if stage == 1 else flat()
     rows, _ = evaluate([c["spec"] for c in fixtures], w)
-    return dict(
-        batch=batch,
-        stand=sum(q["end"] == "time" and q["rms"] < 10 for q in st),
-        worst=max(q["rms"] for q in st),
-        finished=sum(r["end"] == "time" for r in rows),
-        passed=sum(r["pass"] for r in rows),
-        n=len(rows),
-        speed=rows[-3]["speed_mae"],
-        yaw=rows[-2]["yaw_mae"],
-        peak=rows[-3]["ball_peak_mm"],
-    )
+    return {
+        "batch": batch,
+        "stand": sum(q["end"] == "time" and q["rms"] < 10 for q in st),
+        "worst": max(q["rms"] for q in st),
+        "finished": sum(r["end"] == "time" for r in rows),
+        "passed": sum(r["pass"] for r in rows),
+        "n": len(rows),
+        "speed": rows[-3]["speed_mae"],
+        "yaw": rows[-2]["yaw_mae"],
+        "peak": rows[-3]["ball_peak_mm"],
+    }
 
 
 def train(out, stage, seed, source=None):
@@ -99,16 +100,16 @@ def train(out, stage, seed, source=None):
     specs = lanes(stage, seed)
     group = pool(specs)
     count = BUDGET[stage]
-    cfg = dict(
-        stage=stage,
-        seed=seed,
-        previous=digest(source / "actor.npy") if source else None,
-        updates=count,
-        steps=count * N * T,
-        workers=N,
-        rollout=T,
-        lanes=specs,
-    )
+    cfg = {
+        "stage": stage,
+        "seed": seed,
+        "previous": digest(source / "actor.npy") if source else None,
+        "updates": count,
+        "steps": count * N * T,
+        "workers": N,
+        "rollout": T,
+        "lanes": specs,
+    }
     (out / "config.json").write_text(json.dumps(cfg, indent=2) + "\n")
     logs, checks = [], []
     first = True
@@ -144,6 +145,11 @@ def train(out, stage, seed, source=None):
                 yaw_fraction=(b[..., 153] != 0).mean(),
                 forward=(b[..., 152] > 0).mean(),
                 reverse=(b[..., 152] < 0).mean(),
+                **(
+                    {"park_locked": (b[:5, :, 159] > 0).mean(), "drive_locked": (b[5:, :, 159] > 0).mean()}
+                    if stage == 2
+                    else {}
+                ),
                 **info,
             )
         )
@@ -156,7 +162,7 @@ def train(out, stage, seed, source=None):
     write(out / "screen.tsv", checks)
     np.save(out / "actor.npy", w)
     for park in (False, True):
-        scores = sum((stationary(w, h, park, out) for h in (False, True)), [])
+        scores = [row for h in (False, True) for row in stationary(w, h, park, out)]
         write(out / ("park.tsv" if park else "stand.tsv"), scores)
         if park:
             print("park", [(r["duration"], r["net_mm"], r["pitch_deg"]) for r in scores])

@@ -1,12 +1,13 @@
 """V7.2 全网 PPO。噪声、概率比和 KL 都使用共模、差模、俯仰、横滚坐标。"""
 
 import json
+
 import numpy as np
 import torch
-from torch import nn
-from cuda_batch import CudaBackward
 import v71_native as native
-from v7 import ROOT, N, mlp, gae, logprob
+from cuda_batch import CudaBackward
+from torch import nn
+from v7 import ROOT, N, gae, logprob, mlp
 from v71 import tracking
 
 D = native.dim72
@@ -25,15 +26,15 @@ def lanes(stage, seed):
         j = (0, 3, 4, 7, 8)[i] if i < 5 else (i - 4) % 10
         task = 0 if i < 5 else 1 if i < 14 else 2
         ret.append(
-            dict(
-                kind="flat",
-                speed=1.2,
-                seed=seed + i,
-                task=task,
-                height=630 + 100 * ((j // 2 + stage - 1) % 5),
-                mode=MODE[j % 2],
-                sport=stage > 1 and i >= 19,
-            )
+            {
+                "kind": "flat",
+                "speed": 1.2,
+                "seed": seed + i,
+                "task": task,
+                "height": 630 + 100 * ((j // 2 + stage - 1) % 5),
+                "mode": MODE[j % 2],
+                "sport": stage > 1 and i >= 19,
+            }
         )
     return ret
 
@@ -84,7 +85,7 @@ def drift_score(d):
 
 def reward(b):
     m = b[..., M:]
-    dt, end, ball, peak, lean, v, yaw, pos, slew, change, rim, sat, spin = m[..., :13].transpose(2, 0, 1)
+    dt, end, ball, _peak, lean, v, yaw, pos, slew, change, rim, sat, spin = m[..., :13].transpose(2, 0, 1)
     still = (b[..., 152] == 0) & (b[..., 153] == 0)
     locked = b[..., 159] > 0
     # Until capture, reward settling, without treating a moving origin as zero parking error.
@@ -126,8 +127,8 @@ class Agent:
         self.params = list(self.actor.parameters()) + list(self.critic.parameters())
         self.opt = torch.optim.Adam(
             [
-                dict(params=self.actor.parameters(), lr=0.0003),
-                dict(params=self.critic.parameters(), lr=0.001),
+                {"params": self.actor.parameters(), "lr": 0.0003},
+                {"params": self.critic.parameters(), "lr": 0.001},
             ],
             eps=1.0e-5,
             fused=device == "cuda",

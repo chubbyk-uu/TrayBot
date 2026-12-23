@@ -154,6 +154,10 @@ struct Lane {
         env.trainingContinueRim = soft;
         env.reset(p, sc);
         command();
+        // Training only. Alternate cold starts and parking with an established
+        // encoder origin. sense() captures the initial wheel angles in both.
+        if (split && stage == 2 && task == Task::Park && episode % 2 == 0)
+            mem.parked = true;
         obs = mem.sense(p, env.observation(), density);
     }
     void stateTo(float *dest) const {

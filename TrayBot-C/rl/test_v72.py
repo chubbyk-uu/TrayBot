@@ -2,8 +2,8 @@
 
 import numpy as np
 import torch
-from v7 import init, logprob, gae
-from v72 import Agent, D, S, M, pool, lanes, evaluate, reward, drift_score
+from v7 import gae, init, logprob
+from v72 import Agent, D, M, S, drift_score, evaluate, lanes, pool, reward
 
 
 def check():
@@ -20,8 +20,8 @@ def check():
     assert torch.equal(y, net(x)) and not torch.equal(value, agent.critic(a))
     specs = lanes(1, 321000000)
     assert len({(c["height"], c["mode"]) for c in specs}) == 10
-    specs[0] = dict(kind="flat", task=3, seed=0, speed=1.2)
-    specs[1] = dict(specs[0], challenge=dict(payload_kg=1.0, wheel_mu=0.22))
+    specs[0] = {"kind": "flat", "task": 3, "seed": 0, "speed": 1.2}
+    specs[1] = dict(specs[0], challenge={"payload_kg": 1.0, "wheel_mu": 0.22})
     specs[2] = dict(specs[0], drop=1.0)
     noise = np.zeros((24, 32, 4), "f")
     noise[3:, 0] = [0.06, 0.12, -0.01, 0.02]
@@ -32,6 +32,10 @@ def check():
 
     b = draw(True)
     np.testing.assert_array_equal(b, draw(False))
+    starts = pool(lanes(2, 321000000)).rollout(w, np.zeros_like(noise), 2, 0.4, 16, False)
+    assert np.all(starts[:, 0, 159] == 0) and np.all(starts[5:, 16, 159] == 0)
+    assert np.all(starts[:5, 16, 159] > 0) and np.all(starts[:5, 16, 150] == 0)
+    assert np.all(b[:, 16, 159] == 0)
     assert np.all(b[:, 0, 24:150:25] == 0) and np.all(b[:, 0, 163] > 0)
     assert b[0, 1, 163] == 0 and b[2, 1, 163] > 0
     assert abs(b[0, 1, 24]) > 1e-5 and b[0, 1, 49] == 0

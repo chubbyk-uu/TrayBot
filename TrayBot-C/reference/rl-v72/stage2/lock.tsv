@@ -1,0 +1,5 @@
+policy	locked_episodes	locked_fraction	mean_speed	n_gt_5cm	ends
+mean	24	0.9446354166666666	0.008048154	90	0
+floor	10	0.29151041666666666	0.0119693475	0	0
+last	1	0.03375	0.014883202	0	0
+start	0	0.0	0.038726836	0	0
