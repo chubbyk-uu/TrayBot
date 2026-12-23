@@ -400,3 +400,5 @@ bash tools/ros2-drive.sh keys
 | [geometry.py](geometry.py) · [check_design.py](check_design.py) · [test_design.py](test_design.py) | 离线校核和 8 项回归测试 |
 | [results/summary.csv](results/summary.csv) · [results/detail.json](results/detail.json) | 十组基线、惯量、K、构件位置和预算。逐对间隙与测试记录也在 results 下 |
 
+
+[V6.1 复测](docs/V61.md)给每个模型训练了 7,200 局。50 Hz 在新挑战组与 V2.1 同过 92/104，平均球距 RMS 为 6.67 和 4.53 mm。驻车漂移改善，但连续驾驶仍会出界。复核冻结结果可在原生训练模块构建后运行 `PYTHONPATH=build-rl:rl:tools python rl/v61_verify.py`。

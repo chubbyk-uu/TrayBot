@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · 收口 V6.1 外环对照、复测说明和路线图
+
+D250，结论见 [V6.1](docs/V61.md)。双频全网 PPO 比同频两参数对照在公开和独立挑战各多过两场，未稳定超过旧 V6。独立挑战 rl50 与 V2.1 同过 92/104，球距 RMS 为 6.67 和 4.53 mm。原地漂移降到 0.6 mm 以内，连续遥控仍会出界，未改默认和驾驶入口。仅回放已有手柄实录，未新做实物驾驶。V7 尚未开始。
+
+run/v61-CNddcBHV/export.log 记录从 dbf6eb9 通过 git archive 导出后在本机重新构建 build-rl，使用原 MuJoCo 依赖，CTest 136/136。python rl/v61_verify.py 和 python rl/v6_verify.py 分别复现 48 和 192 场开发记录。validate.log 记录 53 项 Python 测试通过。19 张压缩表和六份权重逐字节核对完成。清理临时构建与已验证可再生回放，压缩训练日志，工作目录从 565 MiB 降到 90 MiB。保留日志和失败片段。下次复核先运行 PYTHONPATH=build-rl:rl:tools python rl/v61_verify.py，不能继续把 126000001～126000240 当成盲测。
+
 ## 2026-12-23 · V6.1-8 定位起步前推理长尾并独立复核极小输入处理
 
 未改变正式构建。D250，主版本决策拍完整控制 P99 为 56.44 / 59.85 µs，未达 15 µs。按 docs/V61.md 的独立诊断运行 rl/v61_latency.py、rl/v61_tiny.sh 和 rl/v61_tracecheck.py，开发集 192 场双步长 31 列摘要相同，独立构建 P99 降至 12.14 / 10.70 µs。归档见 reference/rl-v61/eval/latency.tsv。下一步从 Git 导出目录核对复现。
