@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7 Phase A 归档单种子站立稳球、双步长曲线与驻车复核
+
+D250。python rl/v7_a.py "$z/phase" 在 run/v7-ebx1BIF3 用种子 140000000 完成 921.6 万步。第一次第 100 批 JSON 序列化失败，修复后相同种子重跑，100 批权重相同。python rl/v7_report.py "$z/phase" reference/rl-v7/phase-a 归档。末批关探索双步长均 24/24，最差 RMS 3.40 mm，原地 128 秒位移 6.63 / 8.82 mm，满足门控。追加长测两档各有 4/6 超过 10 mm，末 24 秒仍有约 0.26° 俯仰抖动。见 docs/V7-A.md。python rl/v7_report.py 从冻结权重复现 62 次仿真，Python 53 项及 ServoV7 通过。按用户要求在此暂停，未启动 B/C、多种子或盲测。下次先运行 PYTHONPATH=build-rl:rl:tools python rl/v7_report.py。
+
 ## 2026-12-23 · V7-0 标定局部伺服并验证原生定步长采样与 GPU PPO
 
 run/v7-ebx1BIF3。python rl/v61_verify.py 核对旧基线。python rl/v7_calibrate.py "$z/cal2" 选定 Kv=1、32 rad/s、阻尼比 0.9。python rl/v7_bench.py "$z/bench" 测得 256×128 双前向 P99 13.25 µs，GPU 更新短测 47593 步/s。原生 120、build-rl 137、Python 53 项及接口 smoke 通过。见 docs/V7-0.md 与 reference/rl-v7/cal。下一步按预注册跑单种子 Phase A。
