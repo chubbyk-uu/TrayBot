@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.3 Stage 1 归档单种子低速训练、八项回归与零矩扫描
+
+D250，`python rl/v73_train.py "$z/s1" 1 400000000`，z 为 run/v73-OijXHd7H。10,002,432 步用时 203.3 秒。双步长抗扰 24/24，128 秒净位移 2.05/4.14 mm，俯仰 0.136/0.136°，驾驶开发组 0/20。每路四任务均覆盖，完成 62 条 96 秒驻车。末批与检查点、扫描复算、归档哈希一致，Python 53/53。见 docs/V73.md 和 reference/rl-v73/stage1。下一步 `python rl/v73_train.py "$z/s2" 2 410000000 reference/rl-v73/stage1`，Stage 2 门槛待测。
+
 ## 2026-12-23 · V7.3-0 标定逐轮增量动作、扩展姿态范围并交叉采样
 
 D250，50 Hz 全网策略使用实测轮速增量。830 mm 两种质量模式 78 条标定，静止、约 1 和 3 m/s 首拍均可给单轮 ±8 N·m。固定质量小差模 0.18 持续 200 ms，偏航为 0.494、0.494、0.500 rad/s。选探索标准差 0.19/0.28/0.04/0.04。命令 `python rl/test_v73.py`、`python rl/v73_probe.py "$z/cal"`，z 为 run/v73-OijXHd7H。三批 CUDA Graph 自检独立丢弃。CTest 120/120 和 140/140，Python 53/53，接口自测与 V7.2 双步长 138 场及驻车复测通过。见 [V7.3](docs/V73.md) 和 reference/rl-v73/calibration。待单种子 Stage 1，暂未决定闭环是否达标。
