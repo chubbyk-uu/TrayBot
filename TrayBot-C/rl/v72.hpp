@@ -33,16 +33,22 @@ inline Input encode(const v7::Memory &mem, const v7::Input &base, const Observat
     x[163] = o.ball.last_measurement.valid ? 0.f : .1f;
     return x;
 }
-inline Input mirror(Input x) {
+inline Input mirror(Input x, bool incremental = false) {
     v7::Input head{};
     std::copy_n(x.begin(), v7::dim, head.begin());
     head = v7::mirror(head);
     std::copy(head.begin(), head.end(), x.begin());
+    if (incremental) {
+        for (int k = 0; k < 150; k += v7::width) {
+            std::swap(x[k + 18], x[k + 19]);
+            x[k + 19] *= -1;
+        }
+    }
     x[161] *= -1;
     return x;
 }
-inline Eigen::Vector4f mean(const v7::Net &net, const Input &x) {
-    auto a = net.predict<dim>(x), b = net.predict<dim>(mirror(x));
+inline Eigen::Vector4f mean(const v7::Net &net, const Input &x, bool incremental = false) {
+    auto a = net.predict<dim>(x), b = net.predict<dim>(mirror(x, incremental));
     b[1] *= -1;
     b[3] *= -1;
     return .5f * (a + b);

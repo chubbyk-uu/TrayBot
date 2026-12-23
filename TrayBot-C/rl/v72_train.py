@@ -15,7 +15,7 @@ from v72 import Agent, M, N, T, evaluate, lanes, pool
 BUDGET = {1: 1628, 2: 4883}
 
 
-def stationary(w, half=False, park=False, out=None):
+def stationary(w, half=False, park=False, out=None, *, evaluate=evaluate):
     cases = []
     for row in np.zeros((1, 7)) if park else plan().astype(float):
         i, tilt, dx, dy, fx, fy, onset = row

@@ -43,7 +43,7 @@ def occupancy(source, out):
     write(out / "lock.tsv", rows)
 
 
-def parked_spectrum(source, gate, out):
+def parked_spectrum(source, gate, out, *, evaluate=evaluate):
     rows = []
     for r in read(gate / "park.tsv"):
         half = r["half"] == "True"

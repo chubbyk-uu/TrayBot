@@ -45,7 +45,8 @@ struct Memory {
     int n{}, quiet{};
     double origin{}, heading{};
     bool parked{};
-    Input sense(const Params &p, const Observation &o, bool density = false, bool legacy = false) {
+    Input sense(const Params &p, const Observation &o, bool density = false, bool legacy = false,
+                bool incremental = false) {
         const auto &s = o.sensors;
         const auto &b = o.ball;
         const auto &g = s.gimbal;
@@ -72,12 +73,12 @@ struct Memory {
         auto &f = frames[n % 11];
         int i = 0;
         auto put = [&](double v) { f[i++] = float(std::abs(v) < 1.e-30 ? 0 : clip(v, 5.)); };
-        put(o.pitch_rad / .08);
-        put(o.pitch_rate / .6);
+        put(o.pitch_rad / (incremental ? .15 : .08));
+        put(o.pitch_rate / (incremental ? 1. : .6));
         put(legacy ? o.forward_mps / .6 : o.forward_mps);
         put(o.yaw_radps / 1.);
         for (auto v : w.rate)
-            put(v / 8);
+            put(v / (incremental ? 10. : 8.));
         for (auto v : g.angle)
             put(v / .15);
         for (auto v : g.rate)

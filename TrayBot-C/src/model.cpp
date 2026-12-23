@@ -291,7 +291,7 @@ DataPtr Model::data() const {
     require(bool(d), "mj_makeData");
     return d;
 }
-void Model::reset(mjData *d, const Params &p, double tilt, V2 offset) const {
+void Model::reset(mjData *d, const Params &p, double tilt, V2 offset, double trayRoll) const {
     mj_resetData(m.get(), d);
     if (fixture == Fixture::Free || fixture == Fixture::Locked) {
         int q = m->jnt_qposadr[index(m.get(), mjOBJ_JOINT, "chassis")];
@@ -299,6 +299,10 @@ void Model::reset(mjData *d, const Params &p, double tilt, V2 offset) const {
         d->qpos[q + 5] = std::sin(tilt / 2);
     }
     if (fixture != Fixture::Locked) {
+        if (trayRoll != 0) {
+            require(fixture == Fixture::Free && std::abs(trayRoll) < p.soft, "initial tray roll");
+            d->qpos[axes[3].q] = trayRoll;
+        }
         mj_kinematics(m.get(), d);
         int q = m->jnt_qposadr[index(m.get(), mjOBJ_JOINT, "sphere")];
         Eigen::Map<V3> ballCenter(d->qpos + q);

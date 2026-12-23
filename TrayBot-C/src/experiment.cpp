@@ -34,7 +34,7 @@ Environment::Environment(const Model &sim, bool observe, PhysicsStep step)
                   ? -1
                   : model.m->jnt_dofadr[index(model.m.get(), mjOBJ_JOINT, "sphere")];
 }
-ResetResult Environment::reset(const Params &params, const Scenario &sc) {
+ResetResult Environment::reset(const Params &params, const Scenario &sc, double initialTrayRoll) {
     p = params;
     scenario = sc;
     require(sc.duration > 0 && sc.duration % p.rate.dt == 0, "invalid duration");
@@ -44,7 +44,7 @@ ResetResult Environment::reset(const Params &params, const Scenario &sc) {
                 ((sc.stage == Stage::M3 || sc.stage == Stage::M4 || sc.stage == Stage::Drive) &&
                  model.fixture == Fixture::Free),
             "wrong fixture");
-    model.reset(d.get(), p, sc.tilt, eigen(sc.offset));
+    model.reset(d.get(), p, sc.tilt, eigen(sc.offset), initialTrayRoll);
     times.clear();
     times.reserve(sc.duration / p.rate.dt);
     obs = {};

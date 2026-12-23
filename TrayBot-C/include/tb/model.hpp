@@ -39,7 +39,7 @@ struct Model {
     bool finiteRoad() const noexcept { return m->nhfield || m->body_geomnum[0] > 1; }
     Model(const Design &, Fixture);
     DataPtr data() const;
-    void reset(mjData *, const Params &, double tilt = 0, V2 offset = V2::Zero()) const;
+    void reset(mjData *, const Params &, double tilt = 0, V2 offset = V2::Zero(), double trayRoll = 0) const;
     Json verify(const Design &) const;
 };
 inline Eigen::Map<const V3> xyz(const mjtNum *x, int i = 0) {

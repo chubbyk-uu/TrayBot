@@ -1,5 +1,5 @@
-#include "v72.hpp"
 #include "e6.hpp"
+#include "v73.hpp"
 namespace traybot::v72 {
 using namespace rl;
 using Matrix = py::array_t<float, py::array::c_style>;
@@ -46,6 +46,7 @@ struct Record final : Sink {
         out = std::copy(x.begin(), x.end(), out);
     }
 };
+template <bool incremental>
 py::tuple evaluate(const std::string &root, const std::string &json, const Array &weights, bool probe) {
     auto specs = Json::parse(json);
     int n = int(specs.size());
@@ -102,16 +103,23 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
             for (int tick = 0; env.end == End::None; tick += 2) {
                 auto &o = env.observation();
                 if (tick % 20 == 0) {
-                    auto x = mem.sense(p, o, mode);
+                    auto x = mem.sense(p, o, mode, false, incremental && !probe);
                     rec.park = mem.parked;
                     rec.local = x[150] * .15;
                     if (!probe) {
-                        auto u = mean(net, encode(mem, x, o));
-                        rec.goal = target({u[0], u[1], u[2], u[3]}, mem.last);
+                        auto u = mean(net, encode(mem, x, o), incremental);
+                        Four raw{u[0], u[1], u[2], u[3]};
+                        rec.goal = incremental ? v73::target(raw, o.sensors.wheels.rate, mem.last)
+                                               : target(raw, mem.last);
                     } else if (tick < start) {
                         // Diagnostic only. Establish rolling conditions with the frozen V7.1 baseline.
                         auto u = net.mean(x);
                         rec.goal = v7::Servo::target({u[0], u[1], u[2], u[3]}, mem.last);
+                    } else if constexpr (incremental) {
+                        const bool pulse = tick - start < s.value("pulse_ms", 200);
+                        rec.goal = v73::target({pulse ? s.value("common", 0.) : 0.,
+                                                pulse ? s.value("diff", 0.) : 0., 0., 0.},
+                                               o.sensors.wheels.rate, mem.last);
                     } else {
                         if (tick == start) {
                             auto &w = o.sensors.wheels;
@@ -131,6 +139,20 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
 }
 } // namespace traybot::v72
 void bindV72(pybind11::module_ &m) {
-    m.def("evaluate72", &traybot::v72::evaluate);
+    m.def("evaluate72", &traybot::v72::evaluate<false>);
+    m.def("evaluate73", &traybot::v72::evaluate<true>);
+    m.def("target73", [](const traybot::v7::Four &raw, const traybot::Vec2 &rates) {
+        traybot::v7::Four last{};
+        return traybot::v73::target(raw, rates, last);
+    });
+    m.def("pose73", [](double pitch, double roll, double rate) {
+        traybot::v7::Memory mem{};
+        traybot::Observation o{};
+        o.pitch_rad = pitch;
+        o.pitch_rate = rate;
+        o.world_from_body = {std::cos(roll * .5), std::sin(roll * .5), 0., 0.};
+        return mem.sense({}, o, false, false, true);
+    });
+    m.def("risk73", &traybot::v73::risk);
     m.attr("dim72") = traybot::v72::dim;
 }

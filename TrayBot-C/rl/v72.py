@@ -118,9 +118,10 @@ def reward(b):
 
 
 class Agent:
-    def __init__(self, w=None, device="cuda"):
+    def __init__(self, w=None, device="cuda", *, actor_cls=Actor, reward_fn=reward):
         self.device = device
-        self.actor = Actor().to(device)
+        self.actor = actor_cls().to(device)
+        self.reward_fn = reward_fn
         if w is not None:
             nn.utils.vector_to_parameters(torch.tensor(w, device=device), self.actor.net.parameters())
         self.critic = mlp([S, 512, 256, 128, 1]).to(device)
@@ -154,7 +155,7 @@ class Agent:
 
         x = tensor(a[:, :S])
         mu, raw = tensor(a[:, 2 * S : M]).chunk(2, dim=1)
-        r = reward(b)
+        r = self.reward_fn(b)
         lr = 0.00008 + 0.00022 * (1 - progress)
         self.opt.param_groups[0]["lr"] = lr
         with torch.no_grad():

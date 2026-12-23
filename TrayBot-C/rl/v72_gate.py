@@ -13,7 +13,7 @@ from v72 import evaluate
 from v72_train import stationary
 
 
-def gate(model, out):
+def gate(model, out, *, evaluate=evaluate):
     out.mkdir()
     w = np.load(model)
     sizes = {"M3": 30, "slalom": 26, "brake": 13}
@@ -82,7 +82,7 @@ def gate(model, out):
             for k, lim in [("speed", 0.1), ("yaw", 0.1), ("stop", 0.05), ("rms", 30), ("peak", 100)]:
                 counts[k] = sum(r[k] is not None and r[k] > lim for r in part)
             misses.append(counts)
-        park = stationary(w, half, True, out)[0]
+        park = stationary(w, half, True, out, evaluate=evaluate)[0]
         rests.append(park)
         stable = (
             park["end"] == "time"

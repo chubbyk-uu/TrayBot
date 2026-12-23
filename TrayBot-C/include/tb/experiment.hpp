@@ -153,7 +153,7 @@ class Environment {
     int warning = -1;
     explicit Environment(const Model &, bool observeTilt = false,
                          PhysicsStep = PhysicsStep::Full);
-    ResetResult reset(const Params &, const Scenario &);
+    ResetResult reset(const Params &, const Scenario &, double initialTrayRoll = 0);
     const Observation &observation() const { return obs; }
     const Frame &last() const { return frame; }
     StepResult step(MotorCommand, int K, const ControlInfo &info = {},

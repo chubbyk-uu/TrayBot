@@ -1,5 +1,5 @@
 #include "trial.hpp"
-#include "v72.hpp"
+#include "v73.hpp"
 #include <thread>
 namespace traybot::v71 {
 namespace py = pybind11;
@@ -14,7 +14,8 @@ enum class Task { Park, Track, Stick, Terrain };
 struct Meter final : Sink {
     double x{}, y{}, heading{};
     MotionCommand shaped{};
-    bool stick{}, split{};
+    bool stick{}, split{}, incremental{};
+    double risk{};
     std::array<double, 20> m{};
     void write(const Frame &f) noexcept override {
         auto &t = f.truth;
@@ -42,6 +43,10 @@ struct Meter final : Sink {
             m[12] += dt * v72::tiltRate2(f);
         else
             m[12] += dt * t.bodyRate * t.bodyRate;
+        if (incremental) {
+            double rate = f.qvel[4] * std::cos(t.roll) - f.qvel[5] * std::sin(t.roll);
+            risk += dt * v73::risk(t.pitch, rate, t.lean);
+        }
         m[13] += dt * eigen(t.absolute).squaredNorm();
         m[18] += dt * (f.rates[2] * f.rates[2] + f.rates[3] * f.rates[3]);
     }
@@ -54,7 +59,10 @@ struct Lane {
     Scenario sc;
     Road road;
     Task task;
-    bool split{};
+    bool split{}, incremental{}, rotate{}, longPark{};
+    unsigned parks{};
+    Params standard{}, sport{};
+    Four prevGoal{};
     bool density;
     int size() const { return split ? v72::dim + extraState : state; }
     double mu, payload;
@@ -96,15 +104,40 @@ struct Lane {
         std::mt19937 rng(sc.seed);
         auto u = [&]() { return std::uniform_real_distribution<>(0, 1)(rng); };
         auto sign = [&]() { return u() < .5 ? -1. : 1.; };
+        double roll = 0;
+        if (incremental && rotate) {
+            // Independently choose a task on this worker's fixed physical model.
+            const double choice = u();
+            task = choice < .22 ? Task::Park : choice < .66 ? Task::Track : Task::Stick;
+            p = task == Task::Stick && u() < .5 ? sport : standard;
+            sc.offset = {};
+            sc.tilt = sc.yaw = 0;
+            sc.stress = false;
+            model.pulse = {};
+            longPark = task == Task::Park && length == 800 && u() < .025;
+            if (longPark) {
+                limit = 4800;
+                sc.duration = Us(limit + 1) * 20000;
+            }
+        }
+        meter.incremental = incremental;
+        prevGoal = {};
         sc.stage = task == Task::Track || task == Task::Terrain ? Stage::M3 : Stage::Drive;
         if (task == Task::Park) {
             sc.tilt = (2 * u() - 1) * deg * (.5 + 1.5 * level);
             sc.offset = {(2 * u() - 1) * (.002 + .01 * level), (2 * u() - 1) * (.002 + .01 * level)};
+            if (incremental) {
+                ++parks;
+                if (longPark || u() < .5) {
+                    sc.offset = {sign() * (.0005 + .0025 * u()), sign() * (.0005 + .0025 * u())};
+                    roll = sign() * deg * (.025 + .125 * u());
+                }
+            }
             model.pulse.onset = 1000 * Us(1000 + 3000 * u());
             model.pulse.force =
                 u() < .25 ? Vec2{} : Vec2{(2 * u() - 1) * 9 * level, (2 * u() - 1) * 5 * level};
         }
-        if (task == Task::Track) {
+        if (!incremental && task == Task::Track) {
             double vmax = stage == 1 ? 1.2 * level : 1.2 + 1.8 * level;
             sc.speed = .1 + (vmax - .1) * u();
             if (stage > 1 && u() < .3)
@@ -120,11 +153,13 @@ struct Lane {
         }
         if (task == Task::Stick) {
             meter.stick = true;
-            for (int i = 1; i <= 5; i++)
-                if (u() > .14)
-                    commands[i] = {(2 * u() - 1) * p.vNom * level, (2 * u() - 1) * p.yawNom * level};
-            if (stage == 1)
-                commands[0] = {u() * 1.2 * level, (2 * u() - 1) * .6 * level};
+            if (!incremental) {
+                for (int i = 1; i <= 5; i++)
+                    if (u() > .14)
+                        commands[i] = {(2 * u() - 1) * p.vNom * level, (2 * u() - 1) * p.yawNom * level};
+                if (stage == 1)
+                    commands[0] = {u() * 1.2 * level, (2 * u() - 1) * .6 * level};
+            }
         }
         if (split) {
             meter.split = true;
@@ -140,25 +175,27 @@ struct Lane {
                                         : Maneuver::Straight;
                 sc.yaw = r < .8 ? sign() * .6 * (u() < .55 ? 1. : u()) * (stage == 1 ? level : 1.) : 0.;
             } else if (task == Task::Stick) {
+                const double vmax = incremental && stage == 1 ? 1.2 : p.vNom;
+                const double wmax = incremental && stage == 1 ? .6 : p.yawNom;
                 const bool pivot = u() < .16;
                 const bool cruise = u() < .45;
-                const double fwd = sign() * u() * p.vNom * level;
+                const double fwd = sign() * u() * vmax * level;
                 for (int i = 0; i < 8; ++i) {
                     const bool stop = i == 7 || (i == 0 && episode % 2 == 0);
-                    const double v = pivot ? 0. : cruise ? fwd : sign() * u() * p.vNom * level;
-                    const double w = sign() * p.yawNom * level * (.2 + .8 * u());
+                    const double v = pivot ? 0. : cruise ? fwd : sign() * u() * vmax * level;
+                    const double w = sign() * wmax * level * (.2 + .8 * u());
                     commands[i] = stop ? MotionCommand{} : MotionCommand{v, w};
                 }
             }
         }
         env.trainingContinueRim = soft;
-        env.reset(p, sc);
+        env.reset(p, sc, roll);
         command();
         // Training only. Alternate cold starts and parking with an established
         // encoder origin. sense() captures the initial wheel angles in both.
-        if (split && stage == 2 && task == Task::Park && episode % 2 == 0)
+        if (split && stage == 2 && task == Task::Park && (incremental ? parks : episode) % 2 == 0)
             mem.parked = true;
-        obs = mem.sense(p, env.observation(), density);
+        obs = mem.sense(p, env.observation(), density, false, incremental);
     }
     void stateTo(float *dest) const {
         auto out = dest;
@@ -207,17 +244,20 @@ struct Lane {
     void advance(const Net &net, const float *noise, float *row) {
         stateTo(row);
         float *a = row + 2 * size();
-        const auto mu0 =
-            split ? v72::mean(net, v72::encode(mem, obs, env.observation())) : net.mean(obs);
+        const auto mu0 = split ? v72::mean(net, v72::encode(mem, obs, env.observation()), incremental)
+                               : net.mean(obs);
         Four raw{}, old = mem.last;
         for (int j = 0; j < 4; ++j) {
             a[j] = split ? mu0[j] : float(mu0[j] / scale[j]);
             a[4 + j] = a[j] + noise[j];
             raw[j] = split ? a[4 + j] : mu0[j] + scale[j] * noise[j];
         }
-        auto goal = split ? v72::target(raw, mem.last) : Servo::target(raw, mem.last);
+        auto goal = incremental ? v73::target(raw, env.observation().sensors.wheels.rate, mem.last)
+                    : split     ? v72::target(raw, mem.last)
+                                : Servo::target(raw, mem.last);
         auto &m = meter.m;
         m = {};
+        meter.risk = 0;
         env.sink = &meter;
         for (int i = 0; i < 10 && env.end == End::None; ++i) {
             auto &s = env.observation().sensors;
@@ -239,18 +279,28 @@ struct Lane {
         m[17] = t.angle[0];
         m[19] = t.forward;
         if (env.end == End::None) {
-            obs = mem.sense(p, env.observation(), density);
+            obs = mem.sense(p, env.observation(), density, false, incremental);
             stateTo(row + size());
         }
         m[1] = env.end != End::None ? int(env.end) : age >= limit ? 1 : 0;
-        std::copy(m.begin(), m.end(), a + 8);
+        auto *extra = std::copy(m.begin(), m.end(), a + 8);
+        if (incremental) {
+            // Offline diagnostics and cost only. The Actor and Critic slices end before these columns.
+            extra[0] = meter.risk / m[0];
+            extra[1] = task == Task::Stick && p.sportDrive ? 3 : int(task);
+            extra[2] = longPark;
+            extra[3] = .5 * (std::abs(goal[0] - prevGoal[0]) + std::abs(goal[1] - prevGoal[1]));
+            prevGoal = goal;
+        }
         if (m[1])
             limit = 0;
     }
 };
 struct Pool {
     std::vector<std::unique_ptr<Lane>> lanes;
-    Pool(const std::string &root, const std::string &json, bool reuse, bool split = false) {
+    Pool(const std::string &root, const std::string &json, bool reuse, bool split = false,
+         bool incremental = false) {
+        require(!incremental || split, "incremental requires common/differential actions");
         auto specs = Json::parse(json);
         require(specs.size() == 24, "worker count");
         lanes.resize(24);
@@ -272,6 +322,18 @@ struct Pool {
                 auto nominal = assemble(cfg, d.envelopes, false);
                 lanes[j] = std::make_unique<Lane>(d, nominal.p, trial.sc, r, Task(mode), reuse);
                 lanes[j]->split = split;
+                if (incremental) {
+                    auto &l = *lanes[j];
+                    l.incremental = true;
+                    l.rotate = s.value("rotate", false);
+                    if (l.rotate) {
+                        require(mode != 3 && !l.p.sportDrive, "rotate only standard flat training");
+                        l.standard = l.p;
+                        cfg["drive_profile"] = "sport";
+                        l.sport = assemble(cfg, d.envelopes, false).p;
+                        l.sport.enhanced = l.sport.adaptive = true;
+                    }
+                }
                 return Json();
             },
             false);
@@ -286,7 +348,7 @@ struct Pool {
                     stage <= 3 && (!soft || stage == 1),
                 "rollout");
         int n = int(noise.shape(1));
-        const int stride = 2 * lanes[0]->size() + 28;
+        const int stride = 2 * lanes[0]->size() + 28 + (lanes[0]->incremental ? 4 : 0);
         Array data({24, n, stride});
         auto dst = data.mutable_data();
         auto z = noise.data();
@@ -326,5 +388,6 @@ PYBIND11_MODULE(v71_native, m) {
     py::class_<Pool>(m, "Pool")
         .def(py::init<const std::string &, const std::string &, bool>())
         .def(py::init<const std::string &, const std::string &, bool, bool>())
+        .def(py::init<const std::string &, const std::string &, bool, bool, bool>())
         .def("rollout", &Pool::rollout);
 }
