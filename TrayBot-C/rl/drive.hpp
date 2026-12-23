@@ -1,7 +1,7 @@
 #pragma once
 #include "e6.hpp"
 #include "high.hpp"
-#include "outer.hpp"
+#include "outer61.hpp"
 #include "shadow.hpp"
 
 namespace traybot::rl::drive {
@@ -24,9 +24,10 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
     require(studentNet || (!raw && !collect && !mask), "student option without student");
     const bool classical = arm == "classical";
     const bool residual = arm == "gate", highLevel = arm == "active" || arm == "gated";
+    const bool v61arm = arm == "v61-50" || arm == "v61-100";
     const bool learnedOuter = arm == "outer50" || arm == "outer100";
-    require(studentNet || learnedOuter || residual || highLevel || arm == "mpc21" || arm == "mpc" ||
-                classical,
+    require(studentNet || v61arm || learnedOuter || residual || highLevel || arm == "mpc21" ||
+                arm == "mpc" || classical,
             "unknown manual policy");
     require(stick.ndim() == 2 && stick.shape(0) > 0 && stick.shape(0) <= 18000 &&
                 (study || stick.shape(0) == 6000) && stick.shape(1) == 2,
@@ -82,9 +83,19 @@ inline py::tuple replay(const std::string &root, const std::string &arm,
                 "invalid rest feedback");
         brain->rest = {gains[0], gains[1]};
     }
+    std::optional<v61::Policy> policy61;
     outer::Policy outerNet;
     if (!studentNet || shadow) {
-        if (learnedOuter) {
+        if (v61arm) {
+            auto &model61 = policy61.emplace();
+            require(weights.ndim() == 1 && weights.size() == model61.size, "incorrect V6.1 policy size");
+            std::copy_n(weights.data(), model61.size, model61.weights.begin());
+            for (float v : model61.weights)
+                require(std::isfinite(v), "invalid weights");
+            ctrl = std::make_unique<v61::Driver>(p, sc.stage, MpcSettings{}, model61,
+                                                 arm == "v61-50" ? 50 : 100,
+                                                 design.mode == "linear_density");
+        } else if (learnedOuter) {
             require(weights.ndim() == 1 && weights.size() == outerNet.size,
                     "incorrect outer policy size");
             std::copy_n(weights.data(), outerNet.size, outerNet.weights.begin());

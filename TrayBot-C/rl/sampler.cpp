@@ -3,6 +3,7 @@
 namespace py = pybind11;
 namespace traybot::rl {
 void bindHigh(py::module_ &);
+void bindV61(py::module_ &);
 void bindOuter(py::module_ &);
 namespace {
 constexpr int samples = 16000000 / period;
@@ -177,6 +178,7 @@ PYBIND11_MODULE(traybot_rl, module) {
     bindStudent(module);
     bindHigh(module);
     bindOuter(module);
+    bindV61(module);
     module.attr("inputs") = inputs;
     module.attr("width") = width;
     module.attr("odd") = odd;

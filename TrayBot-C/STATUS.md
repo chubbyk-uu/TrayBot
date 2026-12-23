@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-1 加入因果历史、静止约束和同源驾驶采样
+
+D250。run/v61-CNddcBHV 内 native.log、core.log、all.log 记录接口自测、构建与测试。原生 120 项、build-rl 136 项、Python 53 项通过。零补偿与第 16 批逐拍一致。半步长最初用每毫秒末拍核对两拍积分有误，已按 0.5 ms 物理记录恢复速度。下一步 python rl/v61_reward.py，python rl/v61_warm.py "$z/warm"。
+
 ## 2026-12-23 · V6.1-0 分离纵向零偏、驻车摆动与混合路稳球
 
 run/v61-CNddcBHV，D250，python rl/v6_verify.py 核对 192 场。python rl/v61_probe.py "$z/probe" 双步长 224 场标准混合路和 56 场回放。103100000 的 episode50 关闭纵向修正后原地漂移 51.77→0.33 mm，俯仰摆动仍有 0.293°。Python 53 项通过。见 docs/V61.md 和 reference/rl-v61。下一步加入因果状态、历史和静止约束，复核与第 16 批的等价性。
