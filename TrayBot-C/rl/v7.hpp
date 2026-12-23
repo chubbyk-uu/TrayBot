@@ -143,9 +143,13 @@ struct Net {
     bool warm{};
     const float *motion{};
     static constexpr int dynamic = 8;
+    static constexpr int skipSize = 16;
+    const float *skip{};
     void configure(int n) {
         cruise = n == size() + 1 || n == size() + 1 + extra;
-        if (n == size() + 1 + extra + dynamic) {
+        if (n == size() + 1 + extra + dynamic + skipSize)
+            skip = weights + n - skipSize;
+        if (skip || n == size() + 1 + extra + dynamic) {
             cruise = true;
             motion = weights + size() + 1 + extra;
         }
@@ -235,6 +239,17 @@ struct Net {
             mean[1] += latent[4] * speed + d;
             mean[2] += latent[5] * speed;
             mean[3] += latent[10] * lateral + latent[11] * turn + latent[12] * lateral / .0308f;
+        }
+        if (skip) {
+            // Sparse, reflection-equivariant linear projections trained from zero.
+            const float common = skip[0] * x[0] + skip[1] * x[1] + skip[2] * x[10] + skip[3] * x[12] +
+                                 skip[4] * speed + skip[5] * fast;
+            const float diff = skip[6] * turn + skip[7] * x[13];
+            mean[0] += common - diff;
+            mean[1] += common + diff;
+            mean[2] += skip[8] * x[10] + skip[9] * x[12] + skip[10] * x[1];
+            mean[3] += skip[11] * x[11] + skip[12] * x[13] + skip[13] * x[7] + skip[14] * x[9] +
+                       skip[15] * rate;
         }
         if (cruise)
             for (int i = 0; i < 2; i++) {

@@ -102,7 +102,8 @@ def test_driving():
     from v7_migrate import migrate
 
     init(180000000)
-    actor = Policy(cruise=True, dynamic=True)
+    actor = Policy(cruise=True, dynamic=True, skip=True)
+    actor.skip.data.normal_(0, 0.1)
     actor.branch.data.normal_(0, 0.05)
     p = native.Pool(str(ROOT), 24, 180000000, False, True, True, GAINS)
     p.driving(str(ROOT))
@@ -113,6 +114,19 @@ def test_driving():
     mu = actor(t[:, :D])
     assert (mu - t[:, 2 * S : 2 * S + 4]).abs().max() < 2e-5
     assert torch.allclose(actor(t[:, actor.perm] * actor.sign), mu[:, [1, 0, 2, 3]] * actor.flip, atol=2e-6)
+    p2 = native.Pool(str(ROOT), 24, 180000000, False, True, True, GAINS)
+    p2.driving(str(ROOT))
+    p2.changing()
+    z = p2.rollout(
+        np.tile(actor.flat(), (24, 1)),
+        False,
+        np.zeros((24, 150, 4), "f"),
+        np.zeros((24, 7), "f"),
+        800,
+        1.0,
+        False,
+    )
+    assert np.array_equal(z[::2, :, :-1], z[1::2, :, :-1])
     a = np.zeros_like(b)
     a[:, :, 2 * S + 8] = 0.02
     for idx in [1, 2, 5, 6, 7, 8, 18]:

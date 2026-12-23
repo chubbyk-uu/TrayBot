@@ -81,7 +81,7 @@ struct Lane {
     bool train;
     bool density{}, legacy{};
     int task{};
-    bool trainDrive{}, vary{};
+    bool trainDrive{}, vary{}, transient{};
     double frequency{};
     Route path{};
     Shaper forward{}, turn{};
@@ -93,6 +93,8 @@ struct Lane {
             return;
         int tick = int(env.observation().now_us / 10000);
         auto cmd = stick[std::min(tick / 200, 7)];
+        if (transient && tick >= 150 && tick < 1200)
+            cmd = stick[tick / 150];
         if (vary && tick >= 200 && tick < 1200) {
             const int i = tick / 200;
             cmd.forward_mps = stick[1].forward_mps;
@@ -132,6 +134,14 @@ struct Lane {
             } else if (manual()) {
                 for (int j = 1; j <= 5; j++)
                     stick[j] = {draw() * p.vNom * difficulty, draw() * p.yawNom * difficulty};
+                if (transient) {
+                    for (int j = 1; j < 8; j++) {
+                        const double v = draw(), w = draw();
+                        stick[j] = {std::copysign((.6 + .4 * std::abs(v)) * p.vNom, v), w * p.yawNom};
+                        if (j % 3 == 0)
+                            stick[j] = {};
+                    }
+                }
                 if (vary) {
                     frequency = .015 + .045 * (1 + draw());
                     stick[1].forward_mps = std::copysign((.65 + .175 * (draw() + 1)) * p.vNom, draw());
@@ -292,16 +302,39 @@ struct Pool {
             },
             false);
     }
+    void transitions(const std::string &root, const std::string &json) {
+        auto roads = Json::parse(json);
+        require(roads.size() == 3, "paired roads");
+        Json specs = Json::array();
+        for (int i = 0; i < 14; i++)
+            specs.push_back(roads.at(std::min(i / 2, 2)));
+        terrain(root, specs.dump());
+        for (int i = 10; i < 22; i++) {
+            auto &l = lanes[i];
+            auto &source = *lanes[i < 18 ? 18 : 22];
+            auto d = plant(root, false);
+            l = std::make_unique<Lane>(d, l->servo, l->first, true, true);
+            l->p = source.p;
+            l->task = source.task;
+            l->trainDrive = true;
+            l->transient = i < 14 || i >= 18;
+            l->vary = !l->transient;
+        }
+        for (int i = 22; i < 24; i++)
+            lanes[i]->vary = true;
+    }
     Array rollout(Array weight, bool deep, Array noise, Array cases, int length, float difficulty,
                   bool soft) {
         Net net{weight.data(), deep, !deep && !train && weight.size() == 69508};
         bool paired = weight.ndim() == 2;
         if (paired)
-            require(train && weight.shape(0) == 24 && lanes.size() == 24 &&
-                        (weight.shape(1) == net.size() + 1 + Net::extra ||
-                         weight.shape(1) == net.size() + 1 + Net::extra + Net::dynamic) &&
-                        !soft,
-                    "paired lanes");
+            require(
+                train && weight.shape(0) == 24 && lanes.size() == 24 &&
+                    (weight.shape(1) == net.size() + 1 + Net::extra ||
+                     weight.shape(1) == net.size() + 1 + Net::extra + Net::dynamic ||
+                     weight.shape(1) == net.size() + 1 + Net::extra + Net::dynamic + Net::skipSize) &&
+                    !soft,
+                "paired lanes");
         net.configure(paired ? weight.shape(1) : weight.size());
         net.warm = warm;
         int width = paired ? int(weight.shape(1)) : 0;
@@ -442,6 +475,7 @@ PYBIND11_MODULE(v7_native, m) {
         .def("driving", &Pool::driving)
         .def("terrain", &Pool::terrain)
         .def("changing", &Pool::changing)
+        .def("transitions", &Pool::transitions)
         .def_readwrite("warm", &Pool::warm)
         .def("probe", [](Pool &p, std::array<float, 7> s, Four g, int n, double v, double yaw) {
             return p.probe(s, g, n, {v, yaw});

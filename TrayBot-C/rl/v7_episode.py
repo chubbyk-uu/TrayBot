@@ -15,7 +15,7 @@ SCALE = torch.tensor(
 )
 
 
-def train(z, source, seed, count):
+def train(z, source, seed, count, transitions=False):
     z.mkdir()
     init(seed)
     start = time.monotonic()
@@ -25,7 +25,32 @@ def train(z, source, seed, count):
     scale = SCALE
     change = w.size == 74645
     refine = w.size == 74653
-    if refine:
+    if transitions:
+        import json
+        from v7_terrain import terrain
+        from e6 import normalize
+        from v5 import manifest
+
+        assert refine
+        change = refine = False
+        banks = [p]
+        plans = []
+        for i in range(6):
+            current = seed + 100000 * i
+            if i:
+                b = native.Pool(str(ROOT), N, current, False, True, True, GAINS)
+                b.driving(str(ROOT))
+                banks.append(b)
+            roads = terrain(current + 4, 0.8)
+            selected = [roads[j] for j in (i, 8 + i, 3 if i % 2 else 12)]
+            plans.extend(selected)
+            banks[-1].transitions(str(ROOT), json.dumps(list(map(normalize, selected))))
+        manifest(z / "terrain.jsonl", plans)
+        scale = torch.tensor(
+            [0.27, 0.27, 0.18, 0.18, 0.26, 0.35, 0.3, 0.22, 0.5, 0.45, 0.25, 0.5, 0.55, 0.65, 0.55, 0.45]
+        )
+        baseline = np.zeros(16, "f")
+    elif refine:
         p.changing()
         scale = torch.tensor(
             [
@@ -89,6 +114,8 @@ def train(z, source, seed, count):
         if p.warm:
             wbatch = np.pad(wbatch, ((0, 0), (0, 4)))
         level = min(1.0, 0.5 + 0.5 * i / 80) if p.warm else 1.0
+        if transitions:
+            p = banks[(i - 1) % len(banks)]
         b = p.rollout(wbatch, False, noise, cfg, 800, level, False)
         m = b[:, :, 2 * S + 8 :]
         pay = reward_drive(b)
@@ -159,4 +186,10 @@ def train(z, source, seed, count):
 
 
 if __name__ == "__main__":
-    train(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
+    train(
+        Path(sys.argv[1]),
+        Path(sys.argv[2]),
+        int(sys.argv[3]),
+        int(sys.argv[4]),
+        len(sys.argv) > 5 and sys.argv[5] == "transitions",
+    )

@@ -37,9 +37,10 @@ def mlp(size):
 
 
 class Policy(nn.Module):
-    def __init__(self, deep=False, cruise=False, dynamic=False):
+    def __init__(self, deep=False, cruise=False, dynamic=False, skip=False):
         super().__init__()
         self.deep = deep
+        self.skip = nn.Parameter(torch.zeros(16)) if skip else None
         self.branch = nn.Parameter(torch.zeros(24 if dynamic else 16)) if cruise else None
         self.speed_weight = nn.Parameter(torch.tensor([36 / 1.76])) if cruise else None
         self.net = mlp([D, 256] + ([256] if deep else []) + [128, 4])
@@ -61,6 +62,7 @@ class Policy(nn.Module):
 
     def forward(self, x):
         assert x.shape[-1] == D
+        original = x
         if self.speed_weight is not None:
             v = x[:, 2:150:25].mean(1, keepdim=True)
             z = self.branch
@@ -118,6 +120,14 @@ class Policy(nn.Module):
                 ],
                 1,
             )
+            if self.skip is not None:
+                s = self.skip
+                z = original
+                common = (z[:, [0, 1, 10, 12]] * s[:4]).sum(1, keepdim=True) + s[4] * speed + s[5] * fast
+                diff = s[6] * turn + s[7] * z[:, 13:14]
+                pitch = (z[:, [10, 12, 1]] * s[8:11]).sum(1, keepdim=True)
+                roll = (z[:, [11, 13, 7, 9]] * s[11:15]).sum(1, keepdim=True) + s[15] * rate
+                mu = mu + torch.cat([common - diff, common + diff, pitch, roll], 1)
             mu = torch.cat(
                 [
                     mu[:, :2] / (1 - (wheels / 4.5).square())
@@ -135,6 +145,8 @@ class Policy(nn.Module):
         params = list(self.net.parameters())
         if self.speed_weight is not None:
             params.extend([self.speed_weight, self.branch])
+        if self.skip is not None:
+            params.append(self.skip)
         return nn.utils.parameters_to_vector(params).detach().cpu().numpy()
 
 
