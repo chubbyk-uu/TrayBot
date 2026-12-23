@@ -43,7 +43,6 @@ def monitor(w, batch):
                 batch=batch,
                 case=case["id"],
                 end=m["end"],
-                passed=m["pass"],
                 speed=m["speed_mae"],
                 yaw=m["yaw_mae"],
                 rms=m["ball_rms_mm"],
@@ -52,6 +51,7 @@ def monitor(w, batch):
                 first295=(reached[0] + 1) / 1000 if reached.size else None,
                 turn_peak=turn.max() if len(turn) else None,
                 turn_s=len(turn) / 1000,
+                passed=m["pass"],
             )
         )
 
@@ -75,3 +75,30 @@ def monitor(w, batch):
     with ThreadPoolExecutor(2) as workers:
         rows.extend(workers.map(long_run, trials))
     return rows
+
+
+def history(source, out):
+    """Rebuild missing monitor rows from a V7.5 training directory."""
+    from e6 import REF, read, write
+
+    out.mkdir()
+    base = (
+        REF / "rl-v75/stage2"
+        if source.resolve() == (REF / "rl-v751/baseline").resolve()
+        else source
+    )
+    for row in read(base / "screen.tsv"):
+        batch = int(row["batch"])
+        ckpt = source / f"checkpoint-{batch}.npy"
+        if batch == 4883:
+            ckpt = base / "actor.npy"
+        elif not ckpt.exists():
+            ckpt = base / ckpt.name
+        write(out / f"monitor-{batch}.tsv", monitor(np.load(ckpt), batch))
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    history(*map(Path, sys.argv[1:]))
