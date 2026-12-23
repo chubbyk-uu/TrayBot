@@ -1,23 +1,34 @@
 #include "e6.hpp"
-#include "v7.hpp"
+#include "v74.hpp"
 
 namespace traybot::v7 {
 using namespace rl;
 using Matrix = py::array_t<double, py::array::c_style>;
 struct Driver {
     Net net;
+    int features;
+    v74::Reference ref{};
     Memory memory{};
     Four target{};
     MotorCommand held{};
     double inference{};
-    MotorCommand update(const Params &p, const Observation &o, bool density) {
+    MotorCommand update(const Params &p, const Observation &o, bool density, MotionCommand shaped) {
         inference = 0;
         if (o.now_us % 20000 == 0) {
-            auto x = memory.sense(p, o, density);
+            auto x = memory.sense(p, o, density, false, features >= -1);
             auto start = Clock::now();
-            auto a = net.mean(x);
+            Eigen::Vector4f a;
+            if (features >= 0) {
+                ref.sample(memory, x, o, shaped, features);
+                a = ref.mean(net, features);
+            } else if (features == -1)
+                a = v72::mean(net, v72::encode(memory, x, o), true);
+            else
+                a = net.mean(x);
             inference = micros(start, Clock::now());
-            target = Servo::target({a[0], a[1], a[2], a[3]}, memory.last);
+            Four raw{a[0], a[1], a[2], a[3]};
+            target = features >= -1 ? v73::target(raw, o.sensors.wheels.rate, memory.last)
+                                    : Servo::target(raw, memory.last);
         }
         if (o.now_us % 2000 == 0)
             held = Servo{1., 32., .9}.apply(p, o.sensors.wheels, o.sensors.gimbal, target);
@@ -29,9 +40,13 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
     auto specs = Json::parse(cases);
     int n = int(specs.size());
     Net net{weights.data(), false};
-    net.configure(weights.size());
-    require((net.cruise || weights.size() == net.size()) && n > 0 && n <= 24 && jobs > 0 && jobs <= 24,
-            "V7 batch");
+    int features = n == 1 ? specs.at(0).value("drive_features", -2) : -2;
+    if (features == -2)
+        net.configure(weights.size());
+    bool valid = features == -2 ? (net.cruise || weights.size() == net.size())
+                                : (features >= -1 && features <= 7 && stick.size() &&
+                                   weights.size() == net.size() + 256 * (v72::dim - dim));
+    require(valid && n > 0 && n <= 24 && jobs > 0 && jobs <= 24, "V7 batch");
     bool manual = stick.size() > 0;
     require(!manual || (stick.ndim() == 2 && stick.shape(1) == 2 && stick.shape(0) <= 18000 && n == 1),
             "V7 manual");
@@ -95,7 +110,7 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
                 score.log = &log;
             }
             env.sink = &score;
-            Driver ctrl{net};
+            Driver ctrl{net, features};
             env.reset(p, sc);
             Shaper forward, turn;
             MotionCommand shaped{};
@@ -108,7 +123,7 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
                               turn.advance(q[1], p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
                 }
                 auto start = Clock::now();
-                auto u = ctrl.update(p, env.observation(), d.mode == "linear_density");
+                auto u = ctrl.update(p, env.observation(), d.mode == "linear_density", shaped);
                 auto elapsed = micros(start, Clock::now());
                 env.step(u, int(1000 / p.rate.dt));
                 if (manual) {

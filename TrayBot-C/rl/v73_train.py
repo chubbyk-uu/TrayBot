@@ -17,8 +17,9 @@ from v73_trim import scan
 TASKS = ("park", "track", "standard", "sport")
 
 
-def screen(w, batch, legacy=False):
-    engine = legacy_evaluate if legacy else evaluate
+def screen(w, batch, legacy=False, *, engine=None):
+    if engine is None:
+        engine = legacy_evaluate if legacy else evaluate
     st = stationary(w, evaluate=engine)
     park = stationary(w, park=True, evaluate=engine)[0]
     plan = [

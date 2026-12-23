@@ -1,5 +1,5 @@
 #include "e6.hpp"
-#include "v73.hpp"
+#include "v74.hpp"
 namespace traybot::v72 {
 using namespace rl;
 using Matrix = py::array_t<float, py::array::c_style>;
@@ -97,6 +97,9 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
             env.sink = &score;
             env.reset(p, sc);
             v7::Memory mem{};
+            v74::Reference reference{};
+            int flags = s.value("features", -1);
+            require(flags < 0 || (incremental && !probe), "features require V7.4");
             auto mode = design.mode == "linear_density";
             int start = s.value("probe_ms", 0);
             double center = 0;
@@ -107,7 +110,10 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
                     rec.park = mem.parked;
                     rec.local = x[150] * .15;
                     if (!probe) {
-                        auto u = mean(net, encode(mem, x, o), incremental);
+                        if (flags >= 0)
+                            reference.sample(mem, x, o, o.reference, flags);
+                        auto u = flags >= 0 ? reference.mean(net, flags)
+                                            : mean(net, encode(mem, x, o), incremental);
                         Four raw{u[0], u[1], u[2], u[3]};
                         rec.goal = incremental ? v73::target(raw, o.sensors.wheels.rate, mem.last)
                                                : target(raw, mem.last);

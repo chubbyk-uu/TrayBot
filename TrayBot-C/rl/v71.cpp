@@ -1,5 +1,5 @@
 #include "trial.hpp"
-#include "v73.hpp"
+#include "v74.hpp"
 #include <thread>
 namespace traybot::v71 {
 namespace py = pybind11;
@@ -61,6 +61,16 @@ struct Lane {
     Task task;
     bool split{}, incremental{}, rotate{}, longPark{};
     unsigned parks{};
+    int features{-1}, seedStride{24};
+    v74::Reference reference{};
+    std::array<double, 20> cdf{};
+    int cell{-1};
+    void observe() {
+        auto &o = env.observation();
+        obs = mem.sense(p, o, density, false, incremental);
+        if (features >= 0)
+            reference.sample(mem, obs, o, meter.stick ? meter.shaped : o.reference, features);
+    }
     Params standard{}, sport{};
     Four prevGoal{};
     bool density;
@@ -95,7 +105,9 @@ struct Lane {
         age = 0;
         limit = length;
         sc.duration = Us(length + 1) * 20000;
-        sc.seed = seed + 24 * episode++;
+        sc.seed = seed + seedStride * episode++;
+        reference = {};
+        cell = -1;
         mem = {};
         meter = {};
         speed = {};
@@ -174,6 +186,16 @@ struct Lane {
                               : r < .94 ? Maneuver::Brake
                                         : Maneuver::Straight;
                 sc.yaw = r < .8 ? sign() * .6 * (u() < .55 ? 1. : u()) * (stage == 1 ? level : 1.) : 0.;
+                if (stage == 2 && cdf.back() > 0) {
+                    constexpr double edge[]{.12, .5, 1.2, 2., 2.6, 3.3};
+                    cell = int(std::lower_bound(cdf.begin(), cdf.end(), u()) - cdf.begin());
+                    int i = cell / 4, j = cell % 4;
+                    sc.speed = sign() * (u() < .25 ? edge[i + 1] : std::lerp(edge[i], edge[i + 1], u()));
+                    sc.stress = std::abs(sc.speed) > p.vNom;
+                    sc.yaw = j ? sign() * (j == 3 && u() < .6 ? .6 : .2 * (j - 1 + u())) : 0;
+                    sc.maneuver = j ? (u() < .5 ? Maneuver::Turn : Maneuver::Slalom)
+                                    : (u() < .5 ? Maneuver::Straight : Maneuver::Brake);
+                }
             } else if (task == Task::Stick) {
                 const double vmax = incremental && stage == 1 ? 1.2 : p.vNom;
                 const double wmax = incremental && stage == 1 ? .6 : p.yawNom;
@@ -195,11 +217,13 @@ struct Lane {
         // encoder origin. sense() captures the initial wheel angles in both.
         if (split && stage == 2 && task == Task::Park && (incremental ? parks : episode) % 2 == 0)
             mem.parked = true;
-        obs = mem.sense(p, env.observation(), density, false, incremental);
+        observe();
     }
     void stateTo(float *dest) const {
         auto out = dest;
-        if (split) {
+        if (features >= 0)
+            out = std::copy(reference.input.begin(), reference.input.end(), dest);
+        else if (split) {
             const auto x = v72::encode(mem, obs, env.observation());
             out = std::copy(x.begin(), x.end(), dest);
         } else
@@ -244,8 +268,9 @@ struct Lane {
     void advance(const Net &net, const float *noise, float *row) {
         stateTo(row);
         float *a = row + 2 * size();
-        const auto mu0 = split ? v72::mean(net, v72::encode(mem, obs, env.observation()), incremental)
-                               : net.mean(obs);
+        const auto mu0 = features >= 0 ? reference.mean(net, features)
+                         : split ? v72::mean(net, v72::encode(mem, obs, env.observation()), incremental)
+                                 : net.mean(obs);
         Four raw{}, old = mem.last;
         for (int j = 0; j < 4; ++j) {
             a[j] = split ? mu0[j] : float(mu0[j] / scale[j]);
@@ -279,7 +304,7 @@ struct Lane {
         m[17] = t.angle[0];
         m[19] = t.forward;
         if (env.end == End::None) {
-            obs = mem.sense(p, env.observation(), density, false, incremental);
+            observe();
             stateTo(row + size());
         }
         m[1] = env.end != End::None ? int(env.end) : age >= limit ? 1 : 0;
@@ -290,6 +315,12 @@ struct Lane {
             extra[1] = task == Task::Stick && p.sportDrive ? 3 : int(task);
             extra[2] = longPark;
             extra[3] = .5 * (std::abs(goal[0] - prevGoal[0]) + std::abs(goal[1] - prevGoal[1]));
+            if (features >= 0) {
+                extra[4] = cell;
+                extra[5] = (eigen(t.ball) + .22 * eigen(t.velocity)).norm();
+                extra[6] = age;
+                extra[7] = t.yaw;
+            }
             prevGoal = goal;
         }
         if (m[1])
@@ -325,6 +356,9 @@ struct Pool {
                 if (incremental) {
                     auto &l = *lanes[j];
                     l.incremental = true;
+                    l.features = s.value("features", -1);
+                    l.seedStride = s.value("seed_stride", 24);
+                    require(l.features == specs.at(0).value("features", -1), "mixed V7 features");
                     l.rotate = s.value("rotate", false);
                     if (l.rotate) {
                         require(mode != 3 && !l.p.sportDrive, "rotate only standard flat training");
@@ -338,6 +372,13 @@ struct Pool {
             },
             false);
     }
+    void curriculum(const std::array<double, 20> &cdf) {
+        require(lanes[0]->features >= 0 && cdf[0] >= 0 && cdf.back() == 1. &&
+                    std::is_sorted(cdf.begin(), cdf.end()),
+                "bad curriculum");
+        for (auto &l : lanes)
+            l->cdf = cdf;
+    }
     Array rollout(const Array &weights, const Array &noise, int stage, double level, int length,
                   bool soft) {
         Net net{weights.data(), false};
@@ -348,7 +389,10 @@ struct Pool {
                     stage <= 3 && (!soft || stage == 1),
                 "rollout");
         int n = int(noise.shape(1));
-        const int stride = 2 * lanes[0]->size() + 28 + (lanes[0]->incremental ? 4 : 0);
+        const int stride = 2 * lanes[0]->size() + 28 +
+                           (lanes[0]->features >= 0 ? 8
+                            : lanes[0]->incremental ? 4
+                                                    : 0);
         Array data({24, n, stride});
         auto dst = data.mutable_data();
         auto z = noise.data();
@@ -389,5 +433,6 @@ PYBIND11_MODULE(v71_native, m) {
         .def(py::init<const std::string &, const std::string &, bool>())
         .def(py::init<const std::string &, const std::string &, bool, bool>())
         .def(py::init<const std::string &, const std::string &, bool, bool, bool>())
+        .def("curriculum", &Pool::curriculum)
         .def("rollout", &Pool::rollout);
 }
