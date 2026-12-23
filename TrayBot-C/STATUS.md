@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7 改用绝对轮速和扩展因果观测，双步长复核站立与驻车
+
+D250 固定 8/4 N·m。140000000 末批迁移后双步长各 24/24，最差球距 RMS 3.37 mm，128 s 净漂移 8.52/8.24 mm。CPU 0 P99 11.48 µs。两套 CTest、53 项 Python、smoke、test_v7 和原始站立归档复现通过。证据 reference/rl-v7/interface/、run/v7bc-3mFTXs5d/，命令见 docs/V7-BC.md。下一步 python rl/v7_migrate.py "$z/reg" 后用新接口单种子驾驶。
+
 ## 2026-12-23 · V7 Phase A 归档单种子站立稳球、双步长曲线与驻车复核
 
 D250。python rl/v7_a.py "$z/phase" 在 run/v7-ebx1BIF3 用种子 140000000 完成 921.6 万步。第一次第 100 批 JSON 序列化失败，修复后相同种子重跑，100 批权重相同。python rl/v7_report.py "$z/phase" reference/rl-v7/phase-a 归档。末批关探索双步长均 24/24，最差 RMS 3.40 mm，原地 128 秒位移 6.63 / 8.82 mm，满足门控。追加长测两档各有 4/6 超过 10 mm，末 24 秒仍有约 0.26° 俯仰抖动。见 docs/V7-A.md。python rl/v7_report.py 从冻结权重复现 62 次仿真，Python 53 项及 ServoV7 通过。按用户要求在此暂停，未启动 B/C、多种子或盲测。下次先运行 PYTHONPATH=build-rl:rl:tools python rl/v7_report.py。

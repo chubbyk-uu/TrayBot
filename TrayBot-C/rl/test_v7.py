@@ -58,7 +58,8 @@ def test_rollout():
         assert not np.array_equal(a[:, 16, S : S + D], a[:, 17, :D])
         assert np.array_equal(a[:, 0, S : 2 * S], a[:, 1, :S])
         assert np.allclose(
-            a[:, 1, 18:22], np.tanh(a[:, 0, 2 * S + 4 : 2 * S + 8] * [0.22, 0.22, 0.14, 0.14])
+            a[:, 1, 18:22],
+            np.tanh(a[:, 0, 2 * S + 4 : 2 * S + 8] * ([1.76 / 36] * 2 + [0.0308 / 0.48] * 2)),
         )
         assert np.all(a[:, 17, 18:22] == 0)
         t = torch.tensor(a.reshape(-1, a.shape[-1]))
@@ -87,6 +88,9 @@ def test_rollout():
     strict = pool(2).rollout(zero, False, tilt, cases, 110, 0, False)
     assert np.any((loose[:, :, 2 * S + 18] > 0) & (loose[:, :, 2 * S + 9] == 0))
     assert np.any(strict[:, :, 2 * S + 9] == 4)
+    for sign in [-1, 1]:
+        x, _, _ = trial((1, 32, 0.9), goal=[sign * 35, sign * 35, 0, 0], n=2, v=3)
+        assert np.allclose(x[0, 8:10], sign * 8) and np.allclose(x[0, 12:14], sign * 8)
     trial((1, 32, 0.9), goal=[1, -2, 0.05, -0.04], n=100)
     print("V7 servo, memory, symmetry, auto-reset, sampling and reward passed")
 

@@ -46,11 +46,11 @@ class Policy(nn.Module):
         self.log_std = nn.Parameter(torch.full((3,), np.log(0.6), dtype=torch.float32))
         perm = torch.arange(D)
         sign = torch.ones(D)
-        for i in range(0, 132, 22):
+        for i in range(0, 150, 25):
             for k in (4, 18):
                 perm[i + k : i + k + 2] = torch.tensor([i + k + 1, i + k])
-            sign[[i + j for j in (3, 7, 9, 11, 13, 15, 17, 21)]] = -1
-        sign[[133, 135]] = -1
+            sign[[i + j for j in (3, 7, 9, 11, 13, 15, 17, 21, 22, 23)]] = -1
+        sign[[151, 153]] = -1
         self.register_buffer("perm", perm)
         self.register_buffer("swap", torch.tensor([1, 0, 2, 3]))
         self.register_buffer("axes", torch.tensor([0, 0, 1, 2]))

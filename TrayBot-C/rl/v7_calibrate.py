@@ -11,7 +11,7 @@ def trial(gains, spec=(0,) * 7, goal=(0,) * 4, n=400, v=0.0, yaw=0.0, half=False
     pool = native.Pool(str(ROOT), 1, 0, half, False, True, gains)
     x, m, end, I, J, w, g, W, r = pool.probe(spec, goal, n, v, yaw)
     assert w == 420 and g == 60
-    assert np.allclose(x[0, :4], np.array(goal) + [(v - W * yaw / 2) / r, (v + W * yaw / 2) / r, 0, 0])
+    assert np.allclose(x[0, :4], np.array(goal))
     x = x[:m]
     assert np.all(abs(x[:, 8:16]) <= [8, 8, 4, 4] * 2)
     assert np.array_equal(x[: m // 2 * 2 : 2, 4:8], x[1::2, 4:8])
@@ -104,7 +104,7 @@ def main(z):
     write(z / "coupling.tsv", rows)
     u = trial((1.0, 32, 0.9), goal=[1, -1, 0, 0], v=1.25, yaw=0.5)[0]
     assert np.array_equal(u, trial((1.0, 32, 0.9), goal=u[0, :4])[0])
-    print("轴序、逐次编码器、绝对和增量目标、双步长检查通过")
+    print("轴序、逐次编码器、绝对目标与指令独立、双步长检查通过")
 
 
 if __name__ == "__main__":

@@ -59,10 +59,11 @@ struct Lane {
     int age{}, limit{};
     unsigned first, episode{};
     bool train;
+    bool density{}, legacy{};
     Lane(const Design &d, Servo s, unsigned seed, bool training, bool reuse)
         : model(d, Fixture::Free),
           env(model, false, reuse ? PhysicsStep::ReuseForward : PhysicsStep::Full), p(d.p), servo(s),
-          first(seed), train(training) {}
+          first(seed), train(training), density(d.mode == "linear_density") {}
     void reset(int length, const float *sample, float difficulty, bool soft) {
         age = 0;
         limit = length;
@@ -87,7 +88,7 @@ struct Lane {
         }
         env.trainingContinueRim = train && soft;
         env.reset(p, sc);
-        x = mem.sense(p, env.observation());
+        x = mem.sense(p, env.observation(), density, legacy);
     }
     void write(float *dest) const {
         dest = std::copy(x.begin(), x.end(), dest);
@@ -125,19 +126,24 @@ struct Lane {
         auto mu = net.mean(x);
         double us = micros(start, Clock::now());
         float *q = row + 2 * state;
-        Four delta{};
+        Four raw{};
         for (int j = 0; j < 4; ++j) {
             q[j] = mu[j];
             q[j + 4] = mu[j] + noise[j];
-            mem.last[j] = std::tanh(q[j + 4] * (j < 2 ? .22 : .14));
-            delta[j] = mem.last[j] * (j < 2 ? 8. / servo.kv : .22);
+            raw[j] = q[j + 4];
         }
         Meter m;
-        step(servo.target(p, env.observation().reference, delta), m);
+        Four goal = Servo::target(raw, mem.last);
+        if (legacy)
+            for (int j = 0; j < 4; ++j) {
+                mem.last[j] = std::tanh(raw[j] * (j < 2 ? .22 : .14));
+                goal[j] = mem.last[j] * (j < 2 ? 8. / servo.kv : .22);
+            }
+        step(goal, m);
         auto &t = env.last().truth;
         bool fail = env.end != End::None;
         if (!fail) {
-            x = mem.sense(p, env.observation());
+            x = mem.sense(p, env.observation(), density, legacy);
             write(row + state);
         }
         double dt = m.time;
@@ -170,11 +176,11 @@ struct Pool {
     }
     Array rollout(Array weight, bool deep, Array noise, Array cases, int length, float difficulty,
                   bool soft) {
-        Net net{weight.data(), deep};
+        Net net{weight.data(), deep, !deep && !train && weight.size() == 69508};
         require(noise.ndim() == 3, "noise dims");
         int n = int(lanes.size()), steps = int(noise.shape(1));
         require(noise.ndim() == 3 && noise.shape(0) == n && noise.shape(2) == 4 && steps > 0 &&
-                    length > 0 && cases.size() == n * 7 && weight.size() == net.size() &&
+                    length > 0 && cases.size() == n * 7 && (net.legacy || weight.size() == net.size()) &&
                     difficulty >= 0 && difficulty <= 1 && (!soft || train),
                 "rollout shape");
         Array data({n, steps, cols});
@@ -190,6 +196,7 @@ struct Pool {
                 workers.emplace_back([&, j] {
                     try {
                         auto &l = *lanes[j];
+                        l.legacy = net.legacy;
                         if (!train || !l.limit)
                             l.reset(length, cfg + j * 7, difficulty, soft);
                         if (!soft)
@@ -218,7 +225,7 @@ struct Pool {
         l.reset(ms, spec.data(), 0, false);
         auto &p = l.p;
         auto &e = l.env;
-        goal = l.servo.target(p, ref, goal);
+        e.setReference(ref);
         py::array_t<double> out({ms, 28});
         auto q = out.mutable_data();
         std::fill_n(q, out.size(), 0.);
@@ -258,6 +265,8 @@ PYBIND11_MODULE(v7_native, m) {
         Memory m{};
         o.reference.forward_mps = 1;
         m.sense(p, o);
+        o.sensors.wheels.angle = {2, 2};
+        require(m.sense(p, o)[150] == 0, "moving origin");
         o.reference = {};
         o.sensors.wheels.angle = {3, 3};
         for (int i = 0; i < 10; ++i)
@@ -267,8 +276,24 @@ PYBIND11_MODULE(v7_native, m) {
         for (int i = 0; i < 30; ++i)
             m.sense(p, o);
         auto x = m.sense(p, o);
-        require(std::abs(x[132] - .025 / .15) < 1e-6 && x[133] == 1, "origin or heading");
-        require(mirror(mirror(x)) == x, "mirror");
+        require(std::abs(x[150] - .025 / .15) < 1e-6 && x[151] == 1, "origin or heading");
+        require(x[159] == 1 && mirror(mirror(x)) == x, "parked mirror");
+        o.reference.forward_mps = 3.;
+        o.forward_mps = 3.3;
+        o.world_from_body = {std::cos(.05), std::sin(.05), 0, 0};
+        o.sensors.body.gyro[0] = .2;
+        o.sensors.body.specific_force[2] = p.g + 3;
+        x = m.sense(p, o, true);
+        require(x[150] == 0 && x[159] == 0 && x[158] == 1 && x[2] == 3.3f &&
+                    std::abs(x[22] - .1 / .15) < 1.e-6 && x[23] == .2f && x[24] == .3f,
+                "causal features");
+        for (double speed : {-20., 0., 25.6})
+            for (double sign : {-1., 1.}) {
+                Four raw{sign * 60, sign * 60, sign * 60, sign * 60}, last;
+                auto goal = Servo::target(raw, last);
+                require(sign * (goal[0] - speed) > 8 && sign * goal[2] > .45 && std::abs(goal[2]) <= .48,
+                        "bidirectional headroom");
+            }
     });
     m.attr("dim") = dim;
     m.attr("priv") = priv;
