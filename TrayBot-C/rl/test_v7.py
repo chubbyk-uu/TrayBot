@@ -95,6 +95,36 @@ def test_rollout():
     print("V7 servo, memory, symmetry, auto-reset, sampling and reward passed")
 
 
+def test_driving():
+    from v7 import ROOT, GAINS
+    from v7_train import reward_drive
+    from v7_dev import sample, flat
+    from v7_migrate import migrate
+
+    init(180000000)
+    actor = Policy(cruise=True, dynamic=True)
+    actor.branch.data.normal_(0, 0.05)
+    p = native.Pool(str(ROOT), 24, 180000000, False, True, True, GAINS)
+    p.driving(str(ROOT))
+    b = p.rollout(actor.flat(), False, np.zeros((24, 125, 4), "f"), np.zeros((24, 7), "f"), 800, 1.0, False)
+    assert np.all(b[:6, :, 152:154] == 0)
+    assert np.any(b[6:18, :, 152]) and np.any(b[18:, :, 153])
+    t = torch.tensor(b.reshape(-1, b.shape[-1]))
+    mu = actor(t[:, :D])
+    assert (mu - t[:, 2 * S : 2 * S + 4]).abs().max() < 2e-5
+    assert torch.allclose(actor(t[:, actor.perm] * actor.sign), mu[:, [1, 0, 2, 3]] * actor.flip, atol=2e-6)
+    a = np.zeros_like(b)
+    a[:, :, 2 * S + 8] = 0.02
+    for idx in [1, 2, 5, 6, 7, 8, 18]:
+        q = a.copy()
+        q[:, :, 2 * S + 8 + idx] = 2
+        assert (reward_drive(q) < reward_drive(a)).all()
+    r, x, _ = sample(flat()[:1], ("v7", 50, migrate()))
+    assert x.shape == (1, 16000, 22) and r[0]["valid"]
+    print("V7 drive observations, mirroring, absolute action, native scoring and reward passed")
+
+
 if __name__ == "__main__":
     test_reward()
     test_rollout()
+    test_driving()

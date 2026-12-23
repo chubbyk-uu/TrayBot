@@ -12,7 +12,7 @@ using Array = py::array_t<float, py::array::c_style>;
 struct Trial {
     Scenario sc;
     Design design;
-    explicit Trial(Json cfg, const Json &boxes, const Json &s, double track) {
+    explicit Trial(Json cfg, const Json &boxes, const Json &s, double track, bool computeLqr = true) {
         Road r;
         r.kind = s.at("kind");
         r.speed = s.at("speed");
@@ -50,14 +50,15 @@ struct Trial {
         sc.jitter = s.value("jitter_us", Us{0});
         require(sc.drop >= 0 && sc.drop <= 1 && sc.jitter >= 0 && sc.jitter <= 100000,
                 "invalid sensor settings");
-        design = assemble(std::move(cfg), boxes);
+        design = assemble(std::move(cfg), boxes, computeLqr);
         sc.stress = sc.speed > design.p.vNom;
         require(std::abs(sc.yaw) <= design.p.yawNom, "turn exceeds nominal limit");
     }
 };
 
 template <class F>
-std::vector<Json> parallelTrials(const std::string &root, const Json &specs, int jobs, F run) {
+std::vector<Json> parallelTrials(const std::string &root, const Json &specs, int jobs, F run,
+                                 bool computeLqr = true) {
     const int n = int(specs.size());
     std::vector<Json> reports(n);
     std::vector<std::exception_ptr> errors(n);
@@ -73,7 +74,7 @@ std::vector<Json> parallelTrials(const std::string &root, const Json &specs, int
             workers.emplace_back([&] {
                 for (int k; (k = next++) < n;) {
                     try {
-                        Trial trial(config, boxes, specs.at(k), track);
+                        Trial trial(config, boxes, specs.at(k), track, computeLqr);
                         reports[k] = run(trial, k);
                     } catch (...) {
                         errors[k] = std::current_exception();

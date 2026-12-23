@@ -137,6 +137,21 @@ struct Net {
     const float *weights;
     bool deep;
     bool legacy = false;
+    bool cruise = false;
+    static constexpr int extra = 16;
+    const float *latent{};
+    bool warm{};
+    const float *motion{};
+    static constexpr int dynamic = 8;
+    void configure(int n) {
+        cruise = n == size() + 1 || n == size() + 1 + extra;
+        if (n == size() + 1 + extra + dynamic) {
+            cruise = true;
+            motion = weights + size() + 1 + extra;
+        }
+        if (motion || n == size() + 1 + extra)
+            latent = weights + size() + 1;
+    }
     int size() const { return (dim + 1) * 256 + (deep ? 257 * 256 : 0) + 257 * 128 + 129 * 4; }
     template <int d> Eigen::Vector4f predict(const std::array<float, d> &x) const {
         auto ptr = weights;
@@ -157,10 +172,76 @@ struct Net {
         return predict<140>(old);
     }
     Eigen::Vector4f mean(const Input &x) const {
-        auto a = run(x), b = run(mirror(x));
+        auto y = x;
+        float v = 0;
+        float omega = x[153] * 2;
+        Eigen::Array2f wheels;
+        float speed{}, turn{}, lateral{}, fast{}, rate{};
+        if (cruise) {
+            for (int i = 0; i < 150; i += 25)
+                v += x[i + 2];
+            v /= 6.f;
+            if (motion) {
+                const float e = x[152] * 3.f - v;
+                fast = std::tanh(e * e * e * 4.f);
+                rate = v * (omega - x[3]);
+            }
+            speed = std::tanh((x[152] * 3.f - v) / .22f);
+            turn = std::tanh((omega - x[3]) / .6f);
+            lateral = warm ? std::tanh(v * omega * .6f) : v * omega;
+            v = std::clamp(v + (.22f + (latent ? latent[0] : 0.f)) * speed, -3.8f, 3.8f);
+            wheels << v - .21f * omega, v + .21f * omega;
+            const float arc = (latent ? latent[12] * lateral : 0) + (motion ? motion[3] * rate : 0);
+            for (int i = 0; i < 150; i += 25) {
+                if (latent) {
+                    if (motion) {
+                        y[i] += motion[0] * fast;
+                        y[i + 6] += motion[1] * fast;
+                        y[i + 11] += motion[4] * rate;
+                        y[i + 13] += motion[5] * lateral;
+                    }
+                    y[i] += latent[1] * speed;
+                    y[i + 6] += latent[2] * speed;
+                    y[i + 10] += latent[3] * speed;
+                    y[i + 7] += latent[6] * lateral - arc / .15f;
+                    y[i + 21] -= arc / .48f;
+                    y[i + 15] += latent[13] * lateral;
+                    y[i + 14] += latent[14] * speed;
+                    y[i + 12] += latent[15] * speed;
+                    y[i + 11] += latent[7] * lateral;
+                }
+                y[i + 2] -= v;
+                y[i + 3] -= omega;
+                for (int j = 0; j < 2; j++) {
+                    y[i + 4 + j] -= wheels[j];
+                    y[i + 18 + j] -= wheels[j] / 4.5f;
+                }
+            }
+            y[152] = (x[152] * 3.f - v) * 2.f;
+            y[153] *= 4.f;
+        }
+        auto a = run(y), b = run(mirror(y));
         std::swap(b[0], b[1]);
         b[3] *= -1;
-        return (a + b) * .5f;
+        Eigen::Vector4f mean = (a + b) * .5f;
+        if (latent) {
+            float d = latent[8] * omega + latent[9] * turn;
+            if (motion) {
+                d += motion[6] * x[151];
+                mean[2] += motion[2] * fast;
+                mean[3] += (motion[3] / .0308f + motion[7]) * rate;
+            }
+            mean[0] += latent[4] * speed - d;
+            mean[1] += latent[4] * speed + d;
+            mean[2] += latent[5] * speed;
+            mean[3] += latent[10] * lateral + latent[11] * turn + latent[12] * lateral / .0308f;
+        }
+        if (cruise)
+            for (int i = 0; i < 2; i++) {
+                float c = wheels[i] / 4.5f;
+                mean[i] = weights[size()] * std::atanh(c) + mean[i] / (1 - c * c);
+            }
+        return mean;
     }
 };
 } // namespace traybot::v7

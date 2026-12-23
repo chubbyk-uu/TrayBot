@@ -22,19 +22,38 @@ Design plant(std::string root, bool half) {
             "timing or limits");
     return d;
 }
+struct Route {
+    double x{}, y{}, yaw{};
+    void integrate(MotionCommand ref, double dt) {
+        yaw += dt * ref.yaw_radps;
+        x += std::cos(yaw) * dt * ref.forward_mps;
+        y += std::sin(yaw) * dt * ref.forward_mps;
+    }
+};
 struct Meter final : Sink {
     double ball{}, peak{}, speed{}, yaw{}, tilt{}, distance{}, slew{}, energy{}, rim{}, time{},
         saturation{}, spin{}, tray{};
+    Route *path{};
+    MotionCommand manual{};
+    bool drive{};
+    double vibration{};
     void write(const Frame &f) noexcept override {
         const auto &t = f.truth;
         double dt = seconds(f.dt), b = eigen(t.ball).squaredNorm();
         time += dt;
         ball += dt * b;
         peak = std::max(peak, std::sqrt(b));
-        speed += dt * std::abs(t.forward - f.obs.reference.forward_mps);
-        yaw += dt * std::abs(t.yaw - f.obs.reference.yaw_radps);
+        auto ref = drive ? manual : f.obs.reference;
+        speed += dt * std::abs(t.forward - ref.forward_mps);
+        yaw += dt * std::abs(t.yaw - ref.yaw_radps);
         tilt += dt * t.lean * t.lean;
-        distance += dt * (t.x * t.x + t.y * t.y);
+        if (path) {
+            path->integrate(ref, dt);
+            double dx = t.x - path->x, dy = t.y - path->y;
+            distance += dt * (dx * dx + dy * dy);
+            vibration += dt * (f.rates[2] * f.rates[2] + f.rates[3] * f.rates[3]);
+        } else
+            distance += dt * (t.x * t.x + t.y * t.y);
         spin += dt * t.bodyRate * t.bodyRate;
         tray += dt * eigen(t.absolute).squaredNorm();
         if (t.rim)
@@ -60,6 +79,28 @@ struct Lane {
     unsigned first, episode{};
     bool train;
     bool density{}, legacy{};
+    int task{};
+    bool trainDrive{}, vary{};
+    double frequency{};
+    Route path{};
+    Shaper forward{}, turn{};
+    std::array<MotionCommand, 8> stick{};
+    MotionCommand shaped{};
+    bool manual() const { return task == 2 || task == 3; }
+    void input() {
+        if (!manual())
+            return;
+        int tick = int(env.observation().now_us / 10000);
+        auto cmd = stick[std::min(tick / 200, 7)];
+        if (vary && tick >= 200 && tick < 1200) {
+            const int i = tick / 200;
+            cmd.forward_mps = stick[1].forward_mps;
+            cmd.yaw_radps = stick[i].yaw_radps * std::sin(frequency * (tick - 200));
+        }
+        env.setReference(cmd);
+        shaped = {forward.advance(cmd.forward_mps, p.vNom, p.aNom, p.jerk, .01, true),
+                  turn.advance(cmd.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+    }
     Lane(const Design &d, Servo s, unsigned seed, bool training, bool reuse)
         : model(d, Fixture::Free),
           env(model, false, reuse ? PhysicsStep::ReuseForward : PhysicsStep::Full), p(d.p), servo(s),
@@ -68,17 +109,38 @@ struct Lane {
         age = 0;
         limit = length;
         mem = {};
-        sc.stage = Stage::Drive;
+        sc.stage = task == 1 || task == 4 ? Stage::M3 : Stage::Drive;
+        path = {};
+        forward = {};
+        turn = {};
         // Sample the end observation normally before the rollout's own time limit.
         sc.duration = Us(length + 1) * 20000;
         sc.seed = first + episode++ * 24;
         if (train) {
             std::mt19937 rng(sc.seed);
             auto draw = [&]() { return std::uniform_real_distribution<>(-1, 1)(rng); };
-            sc.tilt = draw() * deg * (.5 + 1.5 * difficulty);
-            sc.offset = {draw() * (.002 + .01 * difficulty), draw() * (.002 + .01 * difficulty)};
-            model.pulse.onset = Us(1000 + int(600 * (draw() + 1))) * 1000;
-            model.pulse.force = {draw() * 9 * difficulty, draw() * 5 * difficulty};
+            if (task == 1) {
+                sc.speed = (.15 + 1.45 * (1 + draw())) * difficulty;
+                if (episode % 6 == 0)
+                    sc.speed = -.81 * sc.speed;
+                sc.stress = std::abs(sc.speed) > p.vNom;
+                sc.maneuver = episode % 3 == 0   ? Maneuver::Brake
+                              : episode % 3 == 1 ? Maneuver::Slalom
+                                                 : Maneuver::Turn;
+                sc.yaw = sc.maneuver == Maneuver::Brake ? 0 : draw() * p.yawNom * difficulty;
+            } else if (manual()) {
+                for (int j = 1; j <= 5; j++)
+                    stick[j] = {draw() * p.vNom * difficulty, draw() * p.yawNom * difficulty};
+                if (vary) {
+                    frequency = .015 + .045 * (1 + draw());
+                    stick[1].forward_mps = std::copysign((.65 + .175 * (draw() + 1)) * p.vNom, draw());
+                }
+            } else if (!task) {
+                sc.tilt = draw() * deg * (.5 + 1.5 * difficulty);
+                sc.offset = {draw() * (.002 + .01 * difficulty), draw() * (.002 + .01 * difficulty)};
+                model.pulse.onset = Us(1000 + int(600 * (draw() + 1))) * 1000;
+                model.pulse.force = {draw() * 9 * difficulty, draw() * 5 * difficulty};
+            }
         } else {
             sc.seed = unsigned(sample[0]) + 150000000;
             sc.tilt = sample[1] * deg;
@@ -88,6 +150,7 @@ struct Lane {
         }
         env.trainingContinueRim = train && soft;
         env.reset(p, sc);
+        input();
         x = mem.sense(p, env.observation(), density, legacy);
     }
     void write(float *dest) const {
@@ -96,8 +159,8 @@ struct Lane {
         std::array<double, priv> a{age ? t.pitch / .08 : sc.tilt / .08,
                                    t.forward / .6,
                                    t.yaw,
-                                   t.x / .2,
-                                   t.y / .2,
+                                   (t.x - path.x) / .2,
+                                   (t.y - path.y) / .2,
                                    (age ? t.ball[0] : sc.offset[0]) / .035,
                                    (age ? t.ball[1] : sc.offset[1]) / .035,
                                    t.velocity[0] / .35,
@@ -110,11 +173,17 @@ struct Lane {
     }
     void step(Four goal, Meter &m) {
         env.sink = &m;
+        if (task || trainDrive)
+            m.path = &path;
+        m.drive = manual();
         for (int i = 0; i < 10 && env.end == End::None; ++i) {
             const auto &obs = env.observation();
             const auto &s = obs.sensors;
             const auto u = servo.apply(p, s.wheels, s.gimbal, goal);
+            m.manual = shaped;
             env.step(u, int(p.rate.inner / p.rate.dt));
+            if (i % 5 == 4 && env.end == End::None)
+                input();
         }
         env.sink = nullptr;
         require(env.end != End::Numeric, "numerical failure");
@@ -158,6 +227,8 @@ struct Lane {
             t.x,         t.y,
             t.pitch,     t.angle[0],
             t.angle[1],  us};
+        if (trainDrive)
+            result[18] = m.vibration / dt;
         std::copy(result.begin(), result.end(), q + 8);
         return fail || age >= limit;
     }
@@ -165,6 +236,7 @@ struct Lane {
 struct Pool {
     std::vector<std::unique_ptr<Lane>> lanes;
     bool train;
+    bool warm{};
     Pool(std::string root, int n, unsigned seed, bool half, bool training, bool reuse,
          std::array<double, 3> gains)
         : train(training) {
@@ -174,14 +246,46 @@ struct Pool {
             lanes.emplace_back(
                 std::make_unique<Lane>(d, Servo{gains[0], gains[1], gains[2]}, seed + j, train, reuse));
     }
+    void driving(const std::string &root) {
+        require(train && lanes.size() == 24, "training pool required");
+        auto cfg = readJson(fs::path(root) / "traybot.json");
+        selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
+        cfg["drive_profile"] = "sport";
+        auto p = assemble(cfg, readJson(fs::path(root) / "boxes_mm.json"), false).p;
+        p.enhanced = p.adaptive = true;
+        for (auto &l : lanes)
+            l->trainDrive = true;
+        for (int i = 6; i < 24; i++) {
+            auto &l = *lanes[i];
+            l.task = i < 18 ? 1 : i < 22 ? 2 : 3;
+            if (l.task == 3)
+                l.p = p;
+        }
+    }
+    void changing() {
+        require(train && lanes.size() == 24 && lanes[18]->manual(), "driving pool");
+        for (int i = 18; i < 24; ++i)
+            lanes[i]->vary = true;
+    }
     Array rollout(Array weight, bool deep, Array noise, Array cases, int length, float difficulty,
                   bool soft) {
         Net net{weight.data(), deep, !deep && !train && weight.size() == 69508};
+        bool paired = weight.ndim() == 2;
+        if (paired)
+            require(train && weight.shape(0) == 24 && lanes.size() == 24 &&
+                        (weight.shape(1) == net.size() + 1 + Net::extra ||
+                         weight.shape(1) == net.size() + 1 + Net::extra + Net::dynamic) &&
+                        !soft,
+                    "paired lanes");
+        net.configure(paired ? weight.shape(1) : weight.size());
+        net.warm = warm;
+        int width = paired ? int(weight.shape(1)) : 0;
         require(noise.ndim() == 3, "noise dims");
         int n = int(lanes.size()), steps = int(noise.shape(1));
         require(noise.ndim() == 3 && noise.shape(0) == n && noise.shape(2) == 4 && steps > 0 &&
-                    length > 0 && cases.size() == n * 7 && (net.legacy || weight.size() == net.size()) &&
-                    difficulty >= 0 && difficulty <= 1 && (!soft || train),
+                    length > 0 && cases.size() == n * 7 &&
+                    (net.legacy || net.cruise || weight.size() == net.size()) && difficulty >= 0 &&
+                    difficulty <= 1 && (!soft || train),
                 "rollout shape");
         Array data({n, steps, cols});
         auto *out = data.mutable_data();
@@ -195,7 +299,15 @@ struct Pool {
             for (int j = 0; j < n; ++j)
                 workers.emplace_back([&, j] {
                     try {
+                        auto local = net;
                         auto &l = *lanes[j];
+                        if (paired) {
+                            local.weights += j * width;
+                            local.configure(width);
+                            l.limit = 0;
+                            if (j % 2)
+                                l.first = lanes[j - 1]->first;
+                        }
                         l.legacy = net.legacy;
                         if (!train || !l.limit)
                             l.reset(length, cfg + j * 7, difficulty, soft);
@@ -203,8 +315,8 @@ struct Pool {
                             l.env.trainingContinueRim = false;
                         for (int k = 0; k < steps; ++k) {
                             auto i = j * steps + k;
-                            if (l.advance(net, rnd + i * 4, out + i * cols)) {
-                                if (!train)
+                            if (l.advance(local, rnd + i * 4, out + i * cols)) {
+                                if (!train || paired)
                                     break;
                                 l.reset(length, nullptr, difficulty, soft);
                             }
@@ -255,7 +367,9 @@ struct Pool {
     }
 };
 } // namespace traybot::v7
+void bindV7Eval(py::module_ &);
 PYBIND11_MODULE(v7_native, m) {
+    bindV7Eval(m);
     using namespace traybot::v7;
     m.def("memory_test", []() {
         using namespace traybot;
@@ -300,6 +414,9 @@ PYBIND11_MODULE(v7_native, m) {
     py::class_<Pool>(m, "Pool")
         .def(py::init<std::string, int, unsigned, bool, bool, bool, std::array<double, 3>>())
         .def("rollout", &Pool::rollout)
+        .def("driving", &Pool::driving)
+        .def("changing", &Pool::changing)
+        .def_readwrite("warm", &Pool::warm)
         .def("probe", [](Pool &p, std::array<float, 7> s, Four g, int n, double v, double yaw) {
             return p.probe(s, g, n, {v, yaw});
         });

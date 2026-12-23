@@ -1,0 +1,146 @@
+#include "e6.hpp"
+#include "v7.hpp"
+
+namespace traybot::v7 {
+using namespace rl;
+using Matrix = py::array_t<double, py::array::c_style>;
+struct Driver {
+    Net net;
+    Memory memory{};
+    Four target{};
+    MotorCommand held{};
+    double inference{};
+    MotorCommand update(const Params &p, const Observation &o, bool density) {
+        inference = 0;
+        if (o.now_us % 20000 == 0) {
+            auto x = memory.sense(p, o, density);
+            auto start = Clock::now();
+            auto a = net.mean(x);
+            inference = micros(start, Clock::now());
+            target = Servo::target({a[0], a[1], a[2], a[3]}, memory.last);
+        }
+        if (o.now_us % 2000 == 0)
+            held = Servo{1., 32., .9}.apply(p, o.sensors.wheels, o.sensors.gimbal, target);
+        return held;
+    }
+};
+py::tuple evaluate(const std::string &root, const std::string &cases, const Array &weights, int jobs,
+                   const Matrix &stick) {
+    auto specs = Json::parse(cases);
+    int n = int(specs.size());
+    Net net{weights.data(), false};
+    net.configure(weights.size());
+    require((net.cruise || weights.size() == net.size()) && n > 0 && n <= 24 && jobs > 0 && jobs <= 24,
+            "V7 batch");
+    bool manual = stick.size() > 0;
+    require(!manual || (stick.ndim() == 2 && stick.shape(1) == 2 && stick.shape(0) <= 18000 && n == 1),
+            "V7 manual");
+    auto commands = stick.data();
+    bool half = specs[0].value("half", false);
+    int ticks = manual ? int(stick.shape(0)) * 10 : 16000;
+    int steps = manual ? ticks : ticks * (half ? 2 : 1);
+    Matrix data({n, steps, manual ? 28 : 22}), timing({n, manual ? 0 : ticks, 3});
+    auto dst = data.mutable_data(), times = timing.mutable_data();
+    std::fill_n(dst, data.size(), 0.);
+    std::fill_n(times, timing.size(), 0.);
+    auto rows = parallelTrials(
+        root, specs, jobs,
+        [&](const Trial &trial, int i) {
+            auto d = trial.design;
+            auto sc = trial.sc;
+            auto &s = specs.at(i);
+            auto road = Road::load(d.config.at("road"));
+            auto fixture = s.value("test", std::string("road"));
+            if (manual || fixture != "road") {
+                require(road.kind == "flat", "flat fixture expected");
+                d.config.erase("road");
+                if (manual) {
+                    d.config["drive_profile"] = s.value("sport", false) ? "sport" : "standard";
+                    if (s.value("arena", false)) {
+                        Road r;
+                        r.kind = "arena";
+                        r.configure(d.config.at("track"));
+                        d.config["road"] = r.config();
+                    }
+                    d = assemble(d.config, d.envelopes, false);
+                    sc.stage = Stage::Drive;
+                    sc.maneuver = Maneuver::Straight;
+                } else if (fixture == "M4") {
+                    sc.stage = Stage::M4;
+                    perturb(sc, d);
+                } else
+                    require(fixture == "M3" || fixture == "stand", "fixture");
+                if (manual || fixture == "stand") {
+                    sc.speed = 0;
+                    sc.stress = false;
+                }
+            }
+            sc.duration = Us(ticks) * 1000;
+            auto cfg = d.config;
+            cfg.erase("challenge");
+            auto p = assemble(cfg, d.envelopes, false).p;
+            p.enhanced = p.adaptive = true;
+            require(p.rate.dt == (half ? 500 : 1000) && p.wheel.limit == 8 && p.gimbal.limit == 4,
+                    "D250");
+            Model model(d, Fixture::Free);
+            Environment env(model, false, PhysicsStep::ReuseForward);
+            Evaluation score(p, sc);
+            e6::Record log;
+            auto row = dst + i * steps * (manual ? 28 : 22);
+            if (!manual) {
+                if (fixture == "road")
+                    score.road.emplace().road = road;
+                log.at = row;
+                log.road = road;
+                score.log = &log;
+            }
+            env.sink = &score;
+            Driver ctrl{net};
+            env.reset(p, sc);
+            Shaper forward, turn;
+            MotionCommand shaped{};
+            for (int ms = 0; env.end == End::None; ms++) {
+                if (manual && ms % 10 == 0) {
+                    auto q = commands + 2 * (ms / 10);
+                    require(std::abs(q[0]) <= p.vNom && std::abs(q[1]) <= p.yawNom, "stick");
+                    env.setReference({q[0], q[1]});
+                    shaped = {forward.advance(q[0], p.vNom, p.aNom, p.jerk, .01, true),
+                              turn.advance(q[1], p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+                }
+                auto start = Clock::now();
+                auto u = ctrl.update(p, env.observation(), d.mode == "linear_density");
+                auto elapsed = micros(start, Clock::now());
+                env.step(u, int(1000 / p.rate.dt));
+                if (manual) {
+                    const auto &f = env.last();
+                    const auto &v = f.truth;
+                    for (auto a : {v.angle, v.ball, v.absolute})
+                        row = std::copy(a.begin(), a.end(), row);
+                    for (double a : {v.forward, v.yaw, shaped.forward_mps, shaped.yaw_radps, v.x, v.y,
+                                     v.lean, v.pitch})
+                        *row++ = a;
+                    for (auto cmd : {f.applied, f.request, MotorCommand{}})
+                        for (double a : values(cmd))
+                            *row++ = a;
+                    for (double a : f.obs.ball.xy)
+                        *row++ = a;
+                } else {
+                    auto &t = env.times[ms * (half ? 2 : 1)];
+                    auto q = times + (i * ticks + ms) * 3;
+                    q[0] = ctrl.inference;
+                    q[1] = elapsed;
+                    q[2] = t.sense + t.estimate + elapsed;
+                }
+            }
+            auto r = score.metrics(env);
+            r["speed"] = sc.speed;
+            r["yaw"] = sc.yaw;
+            return r;
+        },
+        false);
+    return py::make_tuple(Json(rows).dump(), data, timing);
+}
+} // namespace traybot::v7
+void bindV7Eval(pybind11::module_ &m) {
+    m.def("evaluate", &traybot::v7::evaluate);
+}

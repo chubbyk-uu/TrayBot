@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7 Phase B 完成单种子绝对轮速驾驶训练和开发复测
+
+D250，种子及主线 28355526 步见 reference/rl-v7/phase-b/cost.tsv。bash rl/v7_course.sh "$z"。15 场平地 9 过、全部完赛，48 场道路 15 过，25 条驾驶 9 过。双步长驻车 3.28/2.49 mm。2.5、3 m/s 欠速，飞智第 16.513 秒碰框。120/137 项 CTest 分别全过，Python 53 项、smoke、镜像与推理单测通过。下一步以归档 actor.npy 训练地形，再复核驾驶。
+
 ## 2026-12-23 · V7 改用绝对轮速和扩展因果观测，双步长复核站立与驻车
 
 D250 固定 8/4 N·m。140000000 末批迁移后双步长各 24/24，最差球距 RMS 3.37 mm，128 s 净漂移 8.52/8.24 mm。CPU 0 P99 11.48 µs。两套 CTest、53 项 Python、smoke、test_v7 和原始站立归档复现通过。证据 reference/rl-v7/interface/、run/v7bc-3mFTXs5d/，命令见 docs/V7-BC.md。下一步 python rl/v7_migrate.py "$z/reg" 后用新接口单种子驾驶。

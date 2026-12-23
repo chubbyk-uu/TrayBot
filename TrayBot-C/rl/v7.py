@@ -37,9 +37,11 @@ def mlp(size):
 
 
 class Policy(nn.Module):
-    def __init__(self, deep=False):
+    def __init__(self, deep=False, cruise=False, dynamic=False):
         super().__init__()
         self.deep = deep
+        self.branch = nn.Parameter(torch.zeros(24 if dynamic else 16)) if cruise else None
+        self.speed_weight = nn.Parameter(torch.tensor([36 / 1.76])) if cruise else None
         self.net = mlp([D, 256] + ([256] if deep else []) + [128, 4])
         nn.init.orthogonal_(self.net[-1].weight, 0.01)
         nn.init.zeros_(self.net[-1].bias)
@@ -59,14 +61,81 @@ class Policy(nn.Module):
 
     def forward(self, x):
         assert x.shape[-1] == D
+        if self.speed_weight is not None:
+            v = x[:, 2:150:25].mean(1, keepdim=True)
+            z = self.branch
+            omega = x[:, 153:154] * 2
+            speed = torch.tanh((x[:, 152:153] * 3 - v) / 0.22)
+            turn = torch.tanh((omega - x[:, 3:4]) / 0.6)
+            lateral = v * omega
+            q = z[16:] if len(z) > 16 else x.new_zeros(8)
+            rate = v * (omega - x[:, 3:4])
+            fast = torch.tanh((x[:, 152:153] * 3 - v).pow(3) * 4)
+            arc = z[12] * lateral + q[3] * rate
+            v = (v + (0.22 + z[0]) * speed).clamp(-3.8, 3.8)
+            wheels = torch.cat([v - 0.21 * omega, v + 0.21 * omega], 1)
+            pair = wheels.unsqueeze(1)
+            f = x[:, :150].reshape(-1, 6, 25)
+            u = v.unsqueeze(-1)
+            f = torch.cat(
+                [
+                    f[:, :, :1] + (z[1] * speed + q[0] * fast).unsqueeze(-1),
+                    f[:, :, 1:2],
+                    f[:, :, 2:3] - u,
+                    f[:, :, 3:4] - omega.unsqueeze(1),
+                    f[:, :, 4:6] - pair,
+                    f[:, :, 6:7] + (z[2] * speed + q[1] * fast).unsqueeze(-1),
+                    f[:, :, 7:8] + (z[6] * lateral - arc / 0.15).unsqueeze(-1),
+                    f[:, :, 8:10],
+                    f[:, :, 10:11] + z[3] * speed.unsqueeze(-1),
+                    f[:, :, 11:12] + (z[7] * lateral + q[4] * rate).unsqueeze(-1),
+                    f[:, :, 12:13] + z[15] * speed.unsqueeze(-1),
+                    f[:, :, 13:14] + q[5] * lateral.unsqueeze(-1),
+                    f[:, :, 14:15] + z[14] * speed.unsqueeze(-1),
+                    f[:, :, 15:16] + z[13] * lateral.unsqueeze(-1),
+                    f[:, :, 16:18],
+                    f[:, :, 18:20] - pair / 4.5,
+                    f[:, :, 20:21],
+                    f[:, :, 21:22] - arc.unsqueeze(-1) / 0.48,
+                    f[:, :, 22:],
+                ],
+                dim=2,
+            )
+            x = torch.cat(
+                [f.flatten(1), x[:, 150:152], (x[:, 152:153] * 3 - v) * 2, x[:, 153:154] * 4, x[:, 154:]],
+                dim=1,
+            )
         a, b = self.net(torch.cat([x, x[:, self.perm] * self.sign])).chunk(2)
-        return (a + b[:, self.swap] * self.flip) * 0.5
+        mu = (a + b[:, self.swap] * self.flip) * 0.5
+        if self.speed_weight is not None:
+            d = z[8] * omega + z[9] * turn + q[6] * x[:, 151:152]
+            mu = mu + torch.cat(
+                [
+                    z[4] * speed - d,
+                    z[4] * speed + d,
+                    z[5] * speed + q[2] * fast,
+                    z[10] * lateral + z[11] * turn + arc / 0.0308 + q[7] * rate,
+                ],
+                1,
+            )
+            mu = torch.cat(
+                [
+                    mu[:, :2] / (1 - (wheels / 4.5).square())
+                    + self.speed_weight * torch.atanh(wheels / 4.5),
+                    mu[:, 2:],
+                ],
+                1,
+            )
+        return mu
 
     def std(self):
         return self.log_std.exp().clamp(0.05, 1.0)[self.axes]
 
     def flat(self):
-        return nn.utils.parameters_to_vector(self.net.parameters()).detach().cpu().numpy()
+        params = list(self.net.parameters())
+        if self.speed_weight is not None:
+            params.extend([self.speed_weight, self.branch])
+        return nn.utils.parameters_to_vector(params).detach().cpu().numpy()
 
 
 def reward(m, path_error=None):
@@ -111,15 +180,16 @@ def logprob(mu, raw, std):
 
 
 class PPO:
-    def __init__(self, device="cuda", graph=True):
+    def __init__(self, device="cuda", graph=True, cruise=False, dynamic=False):
         self.d = device
-        self.actor = Policy().to(device)
+        self.actor = Policy(cruise=cruise, dynamic=dynamic).to(device)
         self.value = mlp([S, 512, 256, 128, 1]).to(device)
         self.opt = torch.optim.Adam(
             [dict(params=self.actor.parameters(), lr=3e-4), dict(params=self.value.parameters(), lr=0.001)],
             eps=1e-5,
             fused=device == "cuda",
         )
+        self.anchor = None
         self.params = list(self.actor.parameters()) + list(self.value.parameters())
         self.graph = None
         self.capture = graph and device == "cuda"
@@ -130,6 +200,12 @@ class PPO:
         std = self.actor.std()
         ratio = (logprob(mu, raw, std) - old).exp()
         policy = -torch.minimum(adv * ratio, adv * ratio.clamp(0.8, 1.2)).mean()
+        if self.anchor is not None:
+            with torch.no_grad():
+                ref = self.anchor(x[:, :D])
+            diff = (mu - ref).square().mean(1)
+            quiet = (x[:, 152:154].abs().sum(1) == 0).float()
+            policy = policy + ((0.18 + 20 * quiet) * diff).mean()
         error = self.value(x).flatten() - ret
         value = error.square().mean()
         (policy - 0.002 * std.log().sum() + value).backward()
@@ -137,7 +213,7 @@ class PPO:
         nn.utils.clip_grad_norm_(self.value.parameters(), 1.0)
         return torch.stack([policy.detach(), value.detach(), grad])
 
-    def update(self, b):
+    def update(self, b, payoff=None):
         def tensor(x):
             return torch.as_tensor(np.ascontiguousarray(x), device=self.d)
 
@@ -145,7 +221,7 @@ class PPO:
         cur = tensor(a[:, :S])
         mu, raw = tensor(a[:, 2 * S : 2 * S + 8]).chunk(2, dim=1)
         m = b[:, :, 2 * S + 8 :]
-        r = reward(m)
+        r = reward(m) if payoff is None else payoff
         with torch.no_grad():
             std = self.actor.std()
             old = logprob(mu, raw, std)
