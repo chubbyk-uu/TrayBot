@@ -21,6 +21,8 @@ def train(args):
     flags = args.features
     if flags == WORLD and (args.shaping or (args.wide and not args.source)):
         raise ValueError("V7.5 only allows --wide as a Stage 2 contrast")
+    if args.calibrated and not (flags == WORLD and args.wide and args.grid and stage == 2):
+        raise ValueError("--calibrated requires V7.5 Stage 1, --features 35 --wide --grid")
     w = None
     if args.source:
         src = json.loads((args.source / "config.json").read_text())
@@ -34,13 +36,16 @@ def train(args):
         stage=stage,
         updates=steps,
         steps=steps * 6144,
-        version="7.5" if flags == WORLD else "7.4",
+        version="7.5.1" if args.calibrated else "7.5" if flags == WORLD else "7.4",
         previous=digest(args.source / "actor.npy") if w is not None else None,
     )
     (out / "config.json").write_text(json.dumps(cfg, default=str, indent=2) + "\n")
     init(args.seed)
     rng = np.random.default_rng(args.seed)
     model = agent(flags, w, args.shaping, wide=args.wide)
+    if args.calibrated:
+        from v751 import monitor, reward
+        model.reward_fn = reward
     sim = Sampler(stage, args.seed, flags, args.banks)
     grid = Grid() if args.grid and stage == 2 else None
     logs, dev, checks, cover = [], [], [], []
@@ -96,6 +101,8 @@ def train(args):
             w = model.actor.export()
             np.save(out / f"checkpoint-{i}.npy", w)
             summary, rows = screen(w, i, engine=engine(flags))
+            if args.calibrated:
+                write(out / f"monitor-{i}.tsv", monitor(w, i))
             checks.append(summary)
             dev.extend(rows)
             print(summary, flush=True)
@@ -134,4 +141,5 @@ if __name__ == "__main__":
     p.add_argument("--wide", action="store_true")
     p.add_argument("--grid", action="store_true")
     p.add_argument("--shaping", action="store_true")
+    p.add_argument("--calibrated", action="store_true")
     train(p.parse_args())

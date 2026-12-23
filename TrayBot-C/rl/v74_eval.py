@@ -142,6 +142,9 @@ def run(source, out, base):
     flags = cfg["features"]
     stage = cfg["stage"]
     version = "7.5" if flags == WORLD else "7.4"
+    if cfg.get("calibrated"):
+        check(flags == WORLD and stage == 2 and cfg["grid"] and cfg["wide"], cfg)
+        version = "7.5.1"
     check(cfg["updates"] == BUDGET[stage] and cfg["version"] == version, cfg)
     evaluate = engine(flags)
     w = np.load(source / "actor.npy")
@@ -163,7 +166,7 @@ def run(source, out, base):
     parked_spectrum(source, out, out, evaluate=evaluate)
     label = "v74b" if cfg.get("wide") or flags & EXTENDED else "v74"
     if flags == WORLD:
-        label = "v75" if cfg.get("wide") else "v75-world"
+        label = "v751" if cfg.get("calibrated") else "v75" if cfg.get("wide") else "v75-world"
     manual(source, out, flags, label)
     compare(out, base)
 
