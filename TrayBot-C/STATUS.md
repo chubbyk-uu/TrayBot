@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-4 核对五档高度、双质量模式和扰动
+
+python rl/v6_eval.py "$z" special 和 python rl/v6_report.py "$z" "$z/report" special 共核对 2583 场，含 M3、M4、急停、双向 S 弯及 E1 恢复。整局探索、蒸馏、蒸馏后 PPO 的两个频率代表均通过 M3 和 M4，原逐拍从零组未达标。复核见 reference/rl-v6/special-groups.tsv。下一步核对 352 场公开道路并运行 half。
+
 ## 2026-12-23 · V6-4 复核连续驾驶、飞智实录与驻车漂移
 
 python rl/v6_eval.py "$z" manual 和 python rl/v6_report.py "$z" "$z/report" manual 完成 666 次回放、809 个停车窗。见 reference/rl-v6/manual。episode50 在 1 ms 下驻车漂移 51.77 mm，episode100 半步长回放峰值 153.25 mm。未新接手柄，保留原实录与运行目录关键轨迹。下一步复核 special、public。
