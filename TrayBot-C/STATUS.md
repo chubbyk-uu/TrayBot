@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.2-0 校验复位历史、独立共差模探索和多速度偏航响应
+
+D250，旧 V7.1 复现 138 条一致，首拍比力与法向力近零，5 ms 首帧光幕。固定质量 830 mm，差模 0.12 从静止到 3.06 m/s，200 ms 末偏航由 0.647 降至 0.274 rad/s。种子 320000000，选择 std 0.07/0.12/0.04/0.04，平均饱和率 0.036%。见 [V7.2](docs/V72.md)、reference/rl-v72/calibration。z=run/v72-KJ7vg4Fg，python rl/test_v72.py、python rl/v72_probe.py "$z/check"、smoke、CUDA Graph 短测、CTest 120/120 与 139/139、Python 53/53 均通过。下一步 python rl/v72_train.py "$z/s1" 1 330000000。
+
 ## 2026-12-23 · V7.1 Stage 2 完成四千万步单种子门控，记录转向、超速与驻车失分
 
 D250，阶段采样种子 310000000，z=run/v71-jimpd7BZ。执行 python rl/v71_train.py "$z/s2" 2 310000000 --source "$z/s1"、python rl/v71_gate.py "$z/s2/actor.npy" "$z/gate"、python rl/v71_diagnose.py "$z/s2/actor.npy" "$z/gate" "$z/diagnosis"。训练两段累计 40,000,512 步，约 907 秒。双步长站立 24/24，M3 0/30，急停 2/13，双向 S 弯 0/26。3 m/s 速度 MAE 0.155～0.272 m/s，高于 0.10。全部转向偏航超标，3 m/s 线密度五场均提前终止。128 秒净位移 133.95/206.00 mm，超过 10 mm，俯仰 0.157/0.153° 达标。按门控停止，未训 Stage 3、未扩种子、未跑公开和留出，未改默认配置。见 [V7.1 报告](docs/V71.md) 和 reference/rl-v71/stage2。Python 53/53，归档复核 138 条得分及诊断表一致。复测 python rl/v71_gate.py reference/rl-v71/stage2/actor.npy "$(mktemp -d run/v71check-XXXXXXXX)/gate"。

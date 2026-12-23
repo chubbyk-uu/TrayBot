@@ -1,5 +1,5 @@
 #include "trial.hpp"
-#include "v7.hpp"
+#include "v72.hpp"
 #include <thread>
 namespace traybot::v71 {
 namespace py = pybind11;
@@ -14,7 +14,7 @@ enum class Task { Park, Track, Stick, Terrain };
 struct Meter final : Sink {
     double x{}, y{}, heading{};
     MotionCommand shaped{};
-    bool stick{};
+    bool stick{}, split{};
     std::array<double, 20> m{};
     void write(const Frame &f) noexcept override {
         auto &t = f.truth;
@@ -38,7 +38,10 @@ struct Meter final : Sink {
             m[11] += .25 * dt * f.saturated(j);
         }
         m[10] += dt * t.rim;
-        m[12] += dt * t.bodyRate * t.bodyRate;
+        if (split)
+            m[12] += dt * v72::tiltRate2(f);
+        else
+            m[12] += dt * t.bodyRate * t.bodyRate;
         m[13] += dt * eigen(t.absolute).squaredNorm();
         m[18] += dt * (f.rates[2] * f.rates[2] + f.rates[3] * f.rates[3]);
     }
@@ -51,7 +54,9 @@ struct Lane {
     Scenario sc;
     Road road;
     Task task;
+    bool split{};
     bool density;
+    int size() const { return split ? v72::dim + extraState : state; }
     double mu, payload;
     Memory mem{};
     Input obs{};
@@ -121,13 +126,43 @@ struct Lane {
             if (stage == 1)
                 commands[0] = {u() * 1.2 * level, (2 * u() - 1) * .6 * level};
         }
+        if (split) {
+            meter.split = true;
+            if (task == Task::Track) {
+                const double cap = stage == 1 ? 1.2 * level : 1.2 + 2.1 * level;
+                const double v = u() < .25 ? cap : .12 + u() * (cap - .12);
+                sc.speed = sign() * v;
+                sc.stress = std::abs(sc.speed) > p.vNom;
+                const double r = u();
+                sc.maneuver = r < .4    ? Maneuver::Slalom
+                              : r < .8  ? Maneuver::Turn
+                              : r < .94 ? Maneuver::Brake
+                                        : Maneuver::Straight;
+                sc.yaw = r < .8 ? sign() * .6 * (u() < .55 ? 1. : u()) * (stage == 1 ? level : 1.) : 0.;
+            } else if (task == Task::Stick) {
+                const bool pivot = u() < .16;
+                const bool cruise = u() < .45;
+                const double fwd = sign() * u() * p.vNom * level;
+                for (int i = 0; i < 8; ++i) {
+                    const bool stop = i == 7 || (i == 0 && episode % 2 == 0);
+                    const double v = pivot ? 0. : cruise ? fwd : sign() * u() * p.vNom * level;
+                    const double w = sign() * p.yawNom * level * (.2 + .8 * u());
+                    commands[i] = stop ? MotionCommand{} : MotionCommand{v, w};
+                }
+            }
+        }
         env.trainingContinueRim = soft;
         env.reset(p, sc);
         command();
         obs = mem.sense(p, env.observation(), density);
     }
     void stateTo(float *dest) const {
-        auto out = std::copy(obs.begin(), obs.end(), dest);
+        auto out = dest;
+        if (split) {
+            const auto x = v72::encode(mem, obs, env.observation());
+            out = std::copy(x.begin(), x.end(), dest);
+        } else
+            out = std::copy(obs.begin(), obs.end(), dest);
         auto &t = env.last().truth;
         auto put = [&](double v) { *out++ = float(clip(v, 8)); };
         put((age ? t.pitch : sc.tilt) / .08);
@@ -163,19 +198,20 @@ struct Lane {
                 put((height(d + .025) - height(d - .025)) / .05);
             }
         }
-        require(out == dest + state, "critic layout");
+        require(out == dest + size(), "critic layout");
     }
     void advance(const Net &net, const float *noise, float *row) {
         stateTo(row);
-        float *a = row + 2 * state;
-        const auto mu0 = net.mean(obs);
+        float *a = row + 2 * size();
+        const auto mu0 =
+            split ? v72::mean(net, v72::encode(mem, obs, env.observation())) : net.mean(obs);
         Four raw{}, old = mem.last;
         for (int j = 0; j < 4; ++j) {
-            a[j] = float(mu0[j] / scale[j]);
+            a[j] = split ? mu0[j] : float(mu0[j] / scale[j]);
             a[4 + j] = a[j] + noise[j];
-            raw[j] = mu0[j] + scale[j] * noise[j];
+            raw[j] = split ? a[4 + j] : mu0[j] + scale[j] * noise[j];
         }
-        auto goal = Servo::target(raw, mem.last);
+        auto goal = split ? v72::target(raw, mem.last) : Servo::target(raw, mem.last);
         auto &m = meter.m;
         m = {};
         env.sink = &meter;
@@ -200,7 +236,7 @@ struct Lane {
         m[19] = t.forward;
         if (env.end == End::None) {
             obs = mem.sense(p, env.observation(), density);
-            stateTo(row + state);
+            stateTo(row + size());
         }
         m[1] = env.end != End::None ? int(env.end) : age >= limit ? 1 : 0;
         std::copy(m.begin(), m.end(), a + 8);
@@ -210,7 +246,7 @@ struct Lane {
 };
 struct Pool {
     std::vector<std::unique_ptr<Lane>> lanes;
-    Pool(const std::string &root, const std::string &json, bool reuse) {
+    Pool(const std::string &root, const std::string &json, bool reuse, bool split = false) {
         auto specs = Json::parse(json);
         require(specs.size() == 24, "worker count");
         lanes.resize(24);
@@ -231,6 +267,7 @@ struct Pool {
                 cfg.erase("challenge");
                 auto nominal = assemble(cfg, d.envelopes, false);
                 lanes[j] = std::make_unique<Lane>(d, nominal.p, trial.sc, r, Task(mode), reuse);
+                lanes[j]->split = split;
                 return Json();
             },
             false);
@@ -238,12 +275,15 @@ struct Pool {
     Array rollout(const Array &weights, const Array &noise, int stage, double level, int length,
                   bool soft) {
         Net net{weights.data(), false};
-        require(weights.ndim() == 1 && weights.size() == net.size() && noise.ndim() == 3 &&
-                    noise.shape(0) == 24 && noise.shape(2) == 4 && noise.shape(1) > 0 && length > 0 &&
-                    level > 0 && level <= 1 && stage >= 1 && stage <= 3 && (!soft || stage == 1),
+        require(weights.ndim() == 1 &&
+                    weights.size() == net.size() + (lanes[0]->split ? (v72::dim - dim) * 256 : 0) &&
+                    noise.ndim() == 3 && noise.shape(0) == 24 && noise.shape(2) == 4 &&
+                    noise.shape(1) > 0 && length > 0 && level > 0 && level <= 1 && stage >= 1 &&
+                    stage <= 3 && (!soft || stage == 1),
                 "rollout");
         int n = int(noise.shape(1));
-        Array data({24, n, columns});
+        const int stride = 2 * lanes[0]->size() + 28;
+        Array data({24, n, stride});
         auto dst = data.mutable_data();
         auto z = noise.data();
         std::fill_n(dst, data.size(), 0.f);
@@ -259,7 +299,7 @@ struct Pool {
                             if (!l.limit)
                                 l.reset(stage, level, length, soft);
                             auto k = j * n + i;
-                            l.advance(net, z + 4 * k, dst + columns * k);
+                            l.advance(net, z + 4 * k, dst + stride * k);
                         }
                     } catch (...) {
                         errors[j] = std::current_exception();
@@ -273,11 +313,14 @@ struct Pool {
     }
 };
 } // namespace traybot::v71
+void bindV72(pybind11::module_ &);
 PYBIND11_MODULE(v71_native, m) {
+    bindV72(m);
     using namespace traybot::v71;
     m.attr("state") = state;
     m.attr("scale") = scale;
     py::class_<Pool>(m, "Pool")
         .def(py::init<const std::string &, const std::string &, bool>())
+        .def(py::init<const std::string &, const std::string &, bool, bool>())
         .def("rollout", &Pool::rollout);
 }
