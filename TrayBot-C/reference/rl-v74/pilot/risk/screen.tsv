@@ -1,0 +1,2 @@
+batch	stand	stand_worst	low_ok	low	mid_ok	mid	high	fast_end	fast_mae	slalom	brake	park_s	net_mm	max_mm	pitch	roll	mid_rms	peak	finished	passed
+500	24	5.009846093490906	True	0.010642616057030608	True	0.03152583060722903	3	time	0.07282188406529506	4	5	128.0	6.03038	34.623173	0.15033925	0.17878555	13.733793544762081	82.6725192034644	20	14
