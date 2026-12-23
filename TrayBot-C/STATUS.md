@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.1 Stage 2 完成四千万步单种子门控，记录转向、超速与驻车失分
+
+D250，阶段采样种子 310000000，z=run/v71-jimpd7BZ。执行 python rl/v71_train.py "$z/s2" 2 310000000 --source "$z/s1"、python rl/v71_gate.py "$z/s2/actor.npy" "$z/gate"、python rl/v71_diagnose.py "$z/s2/actor.npy" "$z/gate" "$z/diagnosis"。训练两段累计 40,000,512 步，约 907 秒。双步长站立 24/24，M3 0/30，急停 2/13，双向 S 弯 0/26。3 m/s 速度 MAE 0.155～0.272 m/s，高于 0.10。全部转向偏航超标，3 m/s 线密度五场均提前终止。128 秒净位移 133.95/206.00 mm，超过 10 mm，俯仰 0.157/0.153° 达标。按门控停止，未训 Stage 3、未扩种子、未跑公开和留出，未改默认配置。见 [V7.1 报告](docs/V71.md) 和 reference/rl-v71/stage2。Python 53/53，归档复核 138 条得分及诊断表一致。复测 python rl/v71_gate.py reference/rl-v71/stage2/actor.npy "$(mktemp -d run/v71check-XXXXXXXX)/gate"。
+
 ## 2026-12-23 · V7.1 Stage 1 完成单种子全网 PPO 与双步长站立回归
 
 D250，300000000，python rl/v71_train.py "$z/s1" 1 300000000。10,002,432 步，224.8 秒。双步长站立 24/24，驾驶 6/6 完赛但跟速失分，驻车净位移 20.49 / 36.94 mm。导出和驻车复现通过，Python 53/53。见 docs/V71.md、reference/rl-v71/stage1。下一步 python rl/v71_train.py "$z/s2" 2 310000000 --source "$z/s1"，末批评测全部 Stage 2 门槛。
