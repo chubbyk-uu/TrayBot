@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-4 核对七方评测与零补偿的逐拍一致性
+
+run/v61-CNddcBHV 的 act-test.log、checks.log 记录双频各 6 场等价检查、35 场评分窗口预检和 53 项 Python 测试。零补偿时 22 列轨迹与两参数控制器完全相同。独立道路尚未运行。三种子训练后用 python rl/v61_eval.py "$z" prepare 封存，再复测。
+
 ## 2026-12-23 · V6.1-3 对照补偿正则并固定正式训练预算
 
 python rl/v61_train.py "$z" screen，python rl/v61_dev.py "$z" screen。50 Hz 从 122500000 起配对 16 批，三个方案均过 33/48。加正则少完赛一场，41 场共同完赛中其球距 RMS 较大。结果见 reference/rl-v61/screen。正式训练使用 123000000、123100000、123200000，各 300 批，不加动作均值惩罚。命令为 python rl/v61_train.py "$z" 50 和 100，另运行 python rl/v61_dev.py "$z" final 复测每百批。
