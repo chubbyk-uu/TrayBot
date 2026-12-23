@@ -54,7 +54,7 @@ def check_extended():
 
 def check():
     init(432000000)
-    for flags in (0, 3, 7):
+    for flags in (0, 3, 7, 35):
         actor = agent(flags, device="cpu").actor
         w = actor.export()
         g = Grid()

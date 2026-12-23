@@ -1,5 +1,5 @@
 #pragma once
-#include "v73.hpp"
+#include "v75.hpp"
 
 namespace traybot::v74 {
 // Fixed 164-column layout. Reuse redundant history slots for command dynamics.
@@ -11,7 +11,7 @@ inline int width(int flags) {
     return flags >= 0 && (flags & extended) ? v72::dim + 2 : v72::dim;
 }
 inline bool valid(int flags) {
-    return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27;
+    return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27 || flags == v75::world;
 }
 struct Reference {
     Vec2 sum{};

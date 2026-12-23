@@ -10,6 +10,7 @@ from v73 import lanes, pool
 from v73 import reward as base_reward
 
 RELATIVE, LATERAL, INTEGRAL, EXTENDED, FORCE = 1, 2, 4, 8, 16
+WORLD = 32 | RELATIVE | LATERAL
 
 
 def expand(w):

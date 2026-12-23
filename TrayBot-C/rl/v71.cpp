@@ -287,8 +287,7 @@ struct Lane {
         meter.risk = 0;
         env.sink = &meter;
         for (int i = 0; i < 10 && env.end == End::None; ++i) {
-            auto &s = env.observation().sensors;
-            env.step(servo.apply(p, s.wheels, s.gimbal, goal), int(p.rate.inner / p.rate.dt));
+            env.step(v75::apply(servo, p, env.observation(), goal, features), int(p.rate.inner / p.rate.dt));
             reference.accumulate(env.observation(), features);
             if (i % 5 == 4 && env.end == End::None)
                 command();

@@ -8,6 +8,8 @@ constexpr v7::Servo servo{1., 32., .9};
 struct Record final : Sink {
     float *out{};
     Four goal{};
+    bool detail{};
+    v75::Tracking joint{};
     double park{}, local{};
     void write(const Frame &f) noexcept override {
         auto &t = f.truth;
@@ -31,8 +33,8 @@ struct Record final : Sink {
                                     local,
                                     goal[0],
                                     goal[1],
-                                    goal[2],
-                                    goal[3],
+                                    joint.goal[2],
+                                    joint.goal[3],
                                     f.applied.left,
                                     f.applied.right,
                                     double(f.saturated(0) || f.saturated(1)),
@@ -44,6 +46,14 @@ struct Record final : Sink {
                                     f.rates[1],
                                     t.bodyRate};
         out = std::copy(x.begin(), x.end(), out);
+        if (detail) {
+            // Analysis only, post-step data cannot flow back into the policy.
+            for (double v : {goal[2], goal[3], joint.rate[0], joint.rate[1], t.absolute[0], t.absolute[1],
+                             t.ball[0], t.ball[1], t.velocity[0], t.velocity[1], f.applied.pitch, f.applied.roll,
+                             f.obs.sensors.tray.specific_force[0], f.obs.sensors.tray.specific_force[1],
+                             double(f.saturated(2)), double(f.saturated(3))})
+                *out++ = v;
+        }
     }
 };
 template <bool incremental>
@@ -59,7 +69,9 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
     int ms = specs[0].value("ms", 16000);
     bool half = specs[0].value("half", false);
     require(ms > 0 && ms <= 128000, "duration");
-    Matrix data({n, ms * (1 + int(half)), width});
+    const bool detail = specs[0].value("servo_trace", false);
+    const int stride = width + (detail ? 16 : 0);
+    Matrix data({n, ms * (1 + int(half)), stride});
     auto ptr = data.mutable_data();
     std::fill_n(ptr, data.size(), 0.f);
     auto rows = parallelTrials(
@@ -94,7 +106,8 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
             if (test == "road")
                 score.road.emplace().road = r;
             Record rec;
-            rec.out = ptr + i * ms * (1 + int(half)) * width;
+            rec.out = ptr + i * ms * (1 + int(half)) * stride;
+            rec.detail = detail;
             score.log = &rec;
             env.sink = &score;
             env.reset(p, sc);
@@ -138,8 +151,8 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
                                           mem.last);
                     }
                 }
-                auto &t = o.sensors;
-                env.step(servo.apply(p, t.wheels, t.gimbal, rec.goal), int(p.rate.inner / p.rate.dt));
+                env.step(v75::apply(servo, p, o, rec.goal, flags, &rec.joint),
+                         int(p.rate.inner / p.rate.dt));
             }
             return score.metrics(env);
         },
@@ -163,5 +176,14 @@ void bindV72(pybind11::module_ &m) {
         return mem.sense({}, o, false, false, true);
     });
     m.def("risk73", &traybot::v73::risk);
+    m.def("resolve75", [](const traybot::v7::Four &goal, double pitch, const traybot::Quat &q,
+                          const traybot::Vec3 &gyro) {
+        traybot::Observation o{};
+        o.pitch_rad = pitch;
+        o.world_from_body = q;
+        o.sensors.body.gyro = gyro;
+        auto t = traybot::v75::resolve(o, goal);
+        return pybind11::make_tuple(t.goal, t.rate);
+    });
     m.attr("dim72") = traybot::v72::dim;
 }

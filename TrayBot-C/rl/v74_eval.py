@@ -15,7 +15,7 @@ from v72_diagnose import parked_spectrum, trace_windows
 from v72_gate import gate
 from v72_train import BUDGET, stationary
 from v73_trim import COMMANDS, cruise
-from v74 import EXTENDED, RELATIVE, Actor, engine
+from v74 import EXTENDED, RELATIVE, WORLD, Actor, engine
 
 
 def replay(c, w, flags, half, cmd):
@@ -141,7 +141,8 @@ def run(source, out, base):
     cfg = json.loads((source / "config.json").read_text())
     flags = cfg["features"]
     stage = cfg["stage"]
-    check(cfg["updates"] == BUDGET[stage] and cfg["version"] == "7.4", cfg)
+    version = "7.5" if flags == WORLD else "7.4"
+    check(cfg["updates"] == BUDGET[stage] and cfg["version"] == version, cfg)
     evaluate = engine(flags)
     w = np.load(source / "actor.npy")
     if stage == 1:
@@ -160,7 +161,10 @@ def run(source, out, base):
         return
     trace_windows(source, out, out)
     parked_spectrum(source, out, out, evaluate=evaluate)
-    manual(source, out, flags, "v74b" if cfg.get("wide") or flags & EXTENDED else "v74")
+    label = "v74b" if cfg.get("wide") or flags & EXTENDED else "v74"
+    if flags == WORLD:
+        label = "v75" if cfg.get("wide") else "v75-world"
+    manual(source, out, flags, label)
     compare(out, base)
 
 

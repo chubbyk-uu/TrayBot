@@ -10,7 +10,7 @@ from e6 import digest, write
 from v7 import init
 from v72_train import BUDGET
 from v73_train import TASKS, screen
-from v74 import EXTENDED, Grid, Sampler, agent, engine, expand
+from v74 import EXTENDED, WORLD, Grid, Sampler, agent, engine, expand
 
 
 def train(args):
@@ -19,10 +19,13 @@ def train(args):
     stage = 2 if args.source else 1
     steps = args.batches or BUDGET[stage]
     flags = args.features
+    if flags == WORLD and (args.shaping or (args.wide and not args.source)):
+        raise ValueError("V7.5 only allows --wide as a Stage 2 contrast")
     w = None
     if args.source:
         src = json.loads((args.source / "config.json").read_text())
-        assert src["features"] == (flags & 7) and src["stage"] == 1
+        if src["features"] != (WORLD if flags == WORLD else flags & 7) or src["stage"] != 1:
+            raise ValueError("incompatible Stage 1 observations or servo")
         w = np.load(args.source / "actor.npy")
         if flags & EXTENDED:
             w = expand(w)
@@ -31,7 +34,7 @@ def train(args):
         stage=stage,
         updates=steps,
         steps=steps * 6144,
-        version="7.4",
+        version="7.5" if flags == WORLD else "7.4",
         previous=digest(args.source / "actor.npy") if w is not None else None,
     )
     (out / "config.json").write_text(json.dumps(cfg, default=str, indent=2) + "\n")
@@ -127,7 +130,7 @@ if __name__ == "__main__":
     p.add_argument("--source", type=Path)
     p.add_argument("--banks", type=int, default=1, choices=[1, 8])
     p.add_argument("--batches", type=int, default=0)
-    p.add_argument("--features", type=int, default=3, choices=[*range(8), 11, 27])
+    p.add_argument("--features", type=int, default=3, choices=[*range(8), 11, 27, WORLD])
     p.add_argument("--wide", action="store_true")
     p.add_argument("--grid", action="store_true")
     p.add_argument("--shaping", action="store_true")

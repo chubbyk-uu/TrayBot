@@ -32,7 +32,7 @@ struct Driver {
                                     : Servo::target(raw, memory.last);
         }
         if (o.now_us % 2000 == 0)
-            held = Servo{1., 32., .9}.apply(p, o.sensors.wheels, o.sensors.gimbal, target);
+            held = v75::apply(Servo{1., 32., .9}, p, o, target, features);
         return held;
     }
 };
