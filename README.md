@@ -66,7 +66,7 @@ cd TrayBot-C
 
 [E6 六方对照](TrayBot-C/docs/V4-E6.md)比较了经典反馈、MPC、冲击恢复、门控残差、模仿学习和 PPO。留出挑战组 V3-D 过 91/104，V2.1 和 DAgger 各过 90/104，PPO 过 89/104。详见[按路况和存活时间拆分的成绩](TrayBot-C/reference/rl-e6/Tables.md)。
 
-[V4.1 联合训练](TrayBot-C/docs/V41.md)让三份模型都跑满了 48 条新驾驶指令。运动档仍容易跟不上指令，小规模 PPO 微调也没有提高开发集通过数。[V5](TrayBot-C/docs/V5.md)让强化学习在上游调节 MPC。六份模型在 1 ms 步长下与 V2.1 通过了相同的 69/96 场，未进入公开验收。[后续计划](TrayBot-C/docs/FutureAlgorithms.md)将比较共用底层伺服时的学习外环和 MPC 外环。
+[V4.1 联合训练](TrayBot-C/docs/V41.md)让三份模型都跑满了 48 条新驾驶指令。运动档仍容易跟不上指令，小规模 PPO 微调也没有提高开发集通过数。[V5](TrayBot-C/docs/V5.md)让强化学习在上游调节 MPC。六份模型在 1 ms 步长下与 V2.1 通过了相同的 69/96 场，未进入公开验收。[V6](TrayBot-C/docs/V6.md)用学习外环替换 MPC，在独立道路上接近 V2.1 的通过数，稳球精度仍有差距。下一阶段的设想见[后续计划](TrayBot-C/docs/FutureAlgorithms.md)。
 
 ## 为什么选 D250
 
