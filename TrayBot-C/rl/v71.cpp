@@ -1,0 +1,283 @@
+#include "trial.hpp"
+#include "v7.hpp"
+#include <thread>
+namespace traybot::v71 {
+namespace py = pybind11;
+using namespace v7;
+using rl::Array;
+constexpr int extraState = 36, state = dim + extraState, columns = 2 * state + 28;
+constexpr Servo servo{1., 32., .9};
+// The deployment evaluator expects the last linear layer in V7 units.
+// Both paths run the same folded weights. PPO samples in pre-tanh units.
+constexpr Four scale{18 / 1.76, 18 / 1.76, .24 / .0308, .24 / .0308};
+enum class Task { Park, Track, Stick, Terrain };
+struct Meter final : Sink {
+    double x{}, y{}, heading{};
+    MotionCommand shaped{};
+    bool stick{};
+    std::array<double, 20> m{};
+    void write(const Frame &f) noexcept override {
+        auto &t = f.truth;
+        const double dt = seconds(f.dt);
+        auto ref = stick ? shaped : f.obs.reference;
+        heading += dt * ref.yaw_radps;
+        x += dt * ref.forward_mps * std::cos(heading);
+        y += dt * ref.forward_mps * std::sin(heading);
+        auto b = eigen(t.ball).squaredNorm();
+        m[0] += dt;
+        m[2] += dt * b;
+        m[3] = std::max(m[3], std::sqrt(b));
+        m[4] += dt * t.lean * t.lean;
+        m[5] += dt * std::abs(t.forward - ref.forward_mps);
+        m[6] += dt * std::abs(t.yaw - ref.yaw_radps);
+        m[7] += dt * ((t.x - x) * (t.x - x) + (t.y - y) * (t.y - y));
+        auto a = values(f.applied), prev = values(f.obs.previous_applied);
+        for (int j = 0; j < 4; ++j) {
+            if (f.t % 1000 == 0)
+                m[8] += .001 * std::abs(a[j] - prev[j]);
+            m[11] += .25 * dt * f.saturated(j);
+        }
+        m[10] += dt * t.rim;
+        m[12] += dt * t.bodyRate * t.bodyRate;
+        m[13] += dt * eigen(t.absolute).squaredNorm();
+        m[18] += dt * (f.rates[2] * f.rates[2] + f.rates[3] * f.rates[3]);
+    }
+};
+
+struct Lane {
+    Model model;
+    Environment env;
+    Params p;
+    Scenario sc;
+    Road road;
+    Task task;
+    bool density;
+    double mu, payload;
+    Memory mem{};
+    Input obs{};
+    Meter meter{};
+    Shaper speed{}, turn{};
+    std::array<MotionCommand, 8> commands{};
+    unsigned seed, episode{};
+    int age{}, limit{};
+    Lane(const Design &d, const Params &nominal, const Scenario &trial, Road r, Task mode, bool reuse)
+        : model(d, Fixture::Free),
+          env(model, false, reuse ? PhysicsStep::ReuseForward : PhysicsStep::Full), p(nominal),
+          sc(trial), road(std::move(r)), task(mode), density(d.mode == "linear_density"), mu(d.muWheel),
+          payload(d.config.value("challenge", Json::object()).value("payload_kg", 0.)), seed(sc.seed) {
+        p.enhanced = p.adaptive = true;
+        require(p.rate.inner == 2000 && p.rate.motor == 1000 && p.wheel.limit == 8 &&
+                    p.gimbal.limit == 4,
+                "clock");
+    }
+    void command() {
+        if (task != Task::Stick)
+            return;
+        auto a = commands[std::min<int>(7, env.observation().now_us / 2000000)];
+        env.setReference(a);
+        meter.shaped = {speed.advance(a.forward_mps, p.vNom, p.aNom, p.jerk, .01, true),
+                        turn.advance(a.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+    }
+    void reset(int stage, double level, int length, bool soft) {
+        age = 0;
+        limit = length;
+        sc.duration = Us(length + 1) * 20000;
+        sc.seed = seed + 24 * episode++;
+        mem = {};
+        meter = {};
+        speed = {};
+        turn = {};
+        commands = {};
+        std::mt19937 rng(sc.seed);
+        auto u = [&]() { return std::uniform_real_distribution<>(0, 1)(rng); };
+        auto sign = [&]() { return u() < .5 ? -1. : 1.; };
+        sc.stage = task == Task::Track || task == Task::Terrain ? Stage::M3 : Stage::Drive;
+        if (task == Task::Park) {
+            sc.tilt = (2 * u() - 1) * deg * (.5 + 1.5 * level);
+            sc.offset = {(2 * u() - 1) * (.002 + .01 * level), (2 * u() - 1) * (.002 + .01 * level)};
+            model.pulse.onset = 1000 * Us(1000 + 3000 * u());
+            model.pulse.force =
+                u() < .25 ? Vec2{} : Vec2{(2 * u() - 1) * 9 * level, (2 * u() - 1) * 5 * level};
+        }
+        if (task == Task::Track) {
+            double vmax = stage == 1 ? 1.2 * level : 1.2 + 1.8 * level;
+            sc.speed = .1 + (vmax - .1) * u();
+            if (stage > 1 && u() < .3)
+                sc.speed = vmax;
+            if (stage > 1 && u() < .17)
+                sc.speed = -std::min(1.9, sc.speed);
+            sc.stress = std::abs(sc.speed) > p.vNom;
+            sc.maneuver = std::array{Maneuver::Straight, Maneuver::Slalom, Maneuver::Turn,
+                                     Maneuver::Brake}[rng() % 4];
+            sc.yaw = sc.maneuver == Maneuver::Slalom || sc.maneuver == Maneuver::Turn
+                         ? sign() * .6 * (u() < .5 ? 1. : u()) * (stage == 1 ? level : 1.)
+                         : 0.;
+        }
+        if (task == Task::Stick) {
+            meter.stick = true;
+            for (int i = 1; i <= 5; i++)
+                if (u() > .14)
+                    commands[i] = {(2 * u() - 1) * p.vNom * level, (2 * u() - 1) * p.yawNom * level};
+            if (stage == 1)
+                commands[0] = {u() * 1.2 * level, (2 * u() - 1) * .6 * level};
+        }
+        env.trainingContinueRim = soft;
+        env.reset(p, sc);
+        command();
+        obs = mem.sense(p, env.observation(), density);
+    }
+    void stateTo(float *dest) const {
+        auto out = std::copy(obs.begin(), obs.end(), dest);
+        auto &t = env.last().truth;
+        auto put = [&](double v) { *out++ = float(clip(v, 8)); };
+        put((age ? t.pitch : sc.tilt) / .08);
+        put(t.forward);
+        put(t.yaw);
+        put((t.x - meter.x) / .5);
+        put((t.y - meter.y) / .5);
+        for (int j = 0; j < 2; j++)
+            put((age ? t.ball[j] : sc.offset[j]) / .035);
+        for (double v : t.velocity)
+            put(v / .35);
+        for (double n : t.normal)
+            put(n / 100.);
+        put(t.roll / .1);
+        put(mu);
+        put(payload / 4.);
+        for (double a : model.pulse.force)
+            put(a * seconds(Pulse::duration) / 5.);
+        put(model.pulse.enabled() ? seconds(model.pulse.onset - env.observation().now_us) : 0.);
+        for (double a : t.push)
+            put(a / 100.);
+        put(meter.m[11]);
+        // Sample along each wheel track, in the true travel frame. Critic only.
+        double dx = age ? t.wheelY[0] - t.wheelY[1] : p.track, dy = age ? t.wheelX[1] - t.wheelX[0] : 0.;
+        double norm = std::max(1.e-6, std::hypot(dx, dy));
+        for (int j = 0; j < 2; j++) {
+            auto height = [&](double d) {
+                return road.height(t.wheelX[j] + dx * d / norm,
+                                   (age ? t.wheelY[j] : (.5 - j) * p.track) + dy * d / norm);
+            };
+            for (double d : {0., .25, .6, 1.}) {
+                put(height(d) / .25);
+                put((height(d + .025) - height(d - .025)) / .05);
+            }
+        }
+        require(out == dest + state, "critic layout");
+    }
+    void advance(const Net &net, const float *noise, float *row) {
+        stateTo(row);
+        float *a = row + 2 * state;
+        const auto mu0 = net.mean(obs);
+        Four raw{}, old = mem.last;
+        for (int j = 0; j < 4; ++j) {
+            a[j] = float(mu0[j] / scale[j]);
+            a[4 + j] = a[j] + noise[j];
+            raw[j] = mu0[j] + scale[j] * noise[j];
+        }
+        auto goal = Servo::target(raw, mem.last);
+        auto &m = meter.m;
+        m = {};
+        env.sink = &meter;
+        for (int i = 0; i < 10 && env.end == End::None; ++i) {
+            auto &s = env.observation().sensors;
+            env.step(servo.apply(p, s.wheels, s.gimbal, goal), int(p.rate.inner / p.rate.dt));
+            if (i % 5 == 4 && env.end == End::None)
+                command();
+        }
+        env.sink = nullptr;
+        require(env.end != End::Numeric, "physics");
+        ++age;
+        for (int j : {2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 18})
+            m[j] /= m[0];
+        for (int j = 0; j < 4; ++j)
+            m[9] += .25 * std::pow(mem.last[j] - old[j], 2);
+        auto &t = env.last().truth;
+        m[14] = t.x;
+        m[15] = t.y;
+        m[16] = t.pitch;
+        m[17] = t.angle[0];
+        m[19] = t.forward;
+        if (env.end == End::None) {
+            obs = mem.sense(p, env.observation(), density);
+            stateTo(row + state);
+        }
+        m[1] = env.end != End::None ? int(env.end) : age >= limit ? 1 : 0;
+        std::copy(m.begin(), m.end(), a + 8);
+        if (m[1])
+            limit = 0;
+    }
+};
+struct Pool {
+    std::vector<std::unique_ptr<Lane>> lanes;
+    Pool(const std::string &root, const std::string &json, bool reuse) {
+        auto specs = Json::parse(json);
+        require(specs.size() == 24, "worker count");
+        lanes.resize(24);
+        rl::parallelTrials(
+            root, specs, 24,
+            [&](const rl::Trial &trial, int j) {
+                auto &s = specs.at(j);
+                int mode = s.at("task");
+                require(mode >= 0 && mode <= 3, "task");
+                auto d = trial.design;
+                auto cfg = d.config;
+                auto r = Road::load(cfg.at("road"));
+                if (mode != 3)
+                    cfg.erase("road");
+                if (s.value("sport", false))
+                    cfg["drive_profile"] = "sport";
+                d = assemble(cfg, d.envelopes, false);
+                cfg.erase("challenge");
+                auto nominal = assemble(cfg, d.envelopes, false);
+                lanes[j] = std::make_unique<Lane>(d, nominal.p, trial.sc, r, Task(mode), reuse);
+                return Json();
+            },
+            false);
+    }
+    Array rollout(const Array &weights, const Array &noise, int stage, double level, int length,
+                  bool soft) {
+        Net net{weights.data(), false};
+        require(weights.ndim() == 1 && weights.size() == net.size() && noise.ndim() == 3 &&
+                    noise.shape(0) == 24 && noise.shape(2) == 4 && noise.shape(1) > 0 && length > 0 &&
+                    level > 0 && level <= 1 && stage >= 1 && stage <= 3 && (!soft || stage == 1),
+                "rollout");
+        int n = int(noise.shape(1));
+        Array data({24, n, columns});
+        auto dst = data.mutable_data();
+        auto z = noise.data();
+        std::fill_n(dst, data.size(), 0.f);
+        std::array<std::exception_ptr, 24> errors{};
+        {
+            py::gil_scoped_release release;
+            std::vector<std::jthread> threads;
+            for (int j = 0; j < 24; ++j)
+                threads.emplace_back([&, j] {
+                    try {
+                        auto &l = *lanes[j];
+                        for (int i = 0; i < n; ++i) {
+                            if (!l.limit)
+                                l.reset(stage, level, length, soft);
+                            auto k = j * n + i;
+                            l.advance(net, z + 4 * k, dst + columns * k);
+                        }
+                    } catch (...) {
+                        errors[j] = std::current_exception();
+                    }
+                });
+        }
+        for (auto e : errors)
+            if (e)
+                std::rethrow_exception(e);
+        return data;
+    }
+};
+} // namespace traybot::v71
+PYBIND11_MODULE(v71_native, m) {
+    using namespace traybot::v71;
+    m.attr("state") = state;
+    m.attr("scale") = scale;
+    py::class_<Pool>(m, "Pool")
+        .def(py::init<const std::string &, const std::string &, bool>())
+        .def("rollout", &Pool::rollout);
+}
