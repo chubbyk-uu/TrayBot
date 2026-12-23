@@ -1,0 +1,16 @@
+{
+  "out": "run/v75-MZ9PiLJa/s1",
+  "seed": 440000000,
+  "source": null,
+  "banks": 1,
+  "batches": 0,
+  "features": 35,
+  "wide": false,
+  "grid": false,
+  "shaping": false,
+  "stage": 1,
+  "updates": 1628,
+  "steps": 10002432,
+  "version": "7.5",
+  "previous": null
+}
