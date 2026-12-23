@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.4-B 第二阶段未通过，保留 V7.4 平地基线
+
+D250，从 V7.4 种子 440000000 的第一阶段继续，第二阶段种子 450000000。原 164 维输入、联合课程，只改大球距代价。末批双步长 M3 均 20/30，急停 5/13、8/13，左右 S 弯均 22/26。128 秒净位移 7.53/9.95 mm，俯仰 0.175°/0.176°。3 m/s 十场峰值都回到 100 mm 内，但转向不足，偏航 MAE 全部超过 0.10 rad/s。急停在 11.58～11.59 秒球距超标。标准档 18/20，运动档 0/4，飞智原场地仍碰框。未改默认配置，未进地形、多种子、公开道路和盲测。
+
+[报告与命令](docs/V74B.md) · [归档](reference/rl-v74b/stage2/)。z=run/v74b-6BXl6gZj。执行 `python rl/v74_train.py "$z/s2" 450000000 --source reference/rl-v74/stage1 --grid --features 3 --wide`，第 500 批与原尺寸小试相同。归档重新评测逐场一致。下次先用新路径执行 `PYTHONPATH=build-rl:rl:tools python rl/v74_eval.py reference/rl-v74b/stage2 "$z/verify-gate" reference/rl-v74/stage2 >"$z/verify-gate.log" 2>&1`。保留第 4000、4500 和末批诊断，原开发组全过时已出现高速偏航退步，不能凭中间成绩放行。
+
 ## 2026-12-23 · V7.4-B 四组小试及原尺寸复核
 
 D250，450000000，联合课程每组 500 批。B0～B3 在固定 20 场依次过 12、15、16、18 场，新增高速开发组过 10、12、14、10 场。屏蔽比力的 166 维组也和原 164 维差别很大。另测 164 维只加大球距代价，20/20、24/30，峰值上限从 144.3 降至 96.8 mm，平均球距 RMS 仍有退步。按 [V7.4-B](docs/V74B.md) 命令运行，[归档](reference/rl-v74b/pilot/)重测四张表一致。下一步用 `python rl/v74_train.py "$z/s2" 450000000 --source reference/rl-v74/stage1 --grid --features 3 --wide` 验证完整训练，z=run/v74b-6BXl6gZj。

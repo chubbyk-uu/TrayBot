@@ -1,4 +1,4 @@
-"""Frozen V7.3/V7.4 paired diagnostics. No checkpoint selection or scoring changes."""
+"""Frozen V7.3/V7.4 or V7.4/V7.4-B paired diagnostics. No checkpoint selection or scoring changes."""
 
 import json
 import sys
@@ -13,11 +13,11 @@ from v5 import batches
 from v41_idle import stick
 from v73 import evaluate
 from v73_turn import compare as turn
-from v74 import engine
+from v74 import EXTENDED, engine
 from v74_eval import replay
 
 
-def paired(a, b, traces, manual, hz):
+def paired(a, b, traces, manual, hz, versions):
     # Keep the official windows intact. Additional full-prefix diagnostics end
     # at the first termination of either policy, never padding a missing tail.
     key = "case" if manual else "id"
@@ -30,7 +30,7 @@ def paired(a, b, traces, manual, hz):
         "finished": a["end"] == b["end"] == "time",
         "passed": a["passed"] == b["passed"] == "True",
     }
-    for tag, x, ref in zip(("73", "74"), traces, (a, b), strict=True):
+    for tag, x, ref in zip(versions, traces, (a, b), strict=True):
         x = x[:n].astype(float)
         if manual:
             ball = 1000 * np.linalg.norm(x[:, 2:4], axis=1)
@@ -78,14 +78,14 @@ def sections(ref, trace, hz):
         }
 
 
-def pad_check(weights, flags, out):
+def pad_check(versions, weights, modes, out):
     # The original replay crosses the arena's hill lane. Keep its official result.
     cmd = stick()
     rows = []
     for half in (False, True):
         for arena in (True, False):
             case = {"id": "arena" if arena else "flat", "sport": False, "arena": arena, "seed": 0}
-            for version, w, mode in zip(("73", "74"), weights, (-1, flags)):
+            for version, w, mode in zip(versions, weights, modes, strict=True):
                 m, x = replay(case, w, mode, half, cmd)
                 r = measure(case, version, half, m, x, cmd)
                 crossing = np.flatnonzero(np.linalg.norm(x[:, 2:4], axis=1) > 0.1)
@@ -104,8 +104,13 @@ def pad_check(weights, flags, out):
 
 
 def run(src, out):
-    old = ROOT / "reference/rl-v73/stage2"
-    flags = json.loads((src / "config.json").read_text())["features"]
+    cfg = json.loads((src / "config.json").read_text())
+    flags = cfg["features"]
+    is_b = cfg.get("wide") or flags & EXTENDED
+    old = ROOT / ("reference/rl-v74/stage2" if is_b else "reference/rl-v73/stage2")
+    versions = ("74", "74b") if is_b else ("73", "74")
+    modes = (json.loads((old / "config.json").read_text())["features"] if is_b else -1, flags)
+    previous = engine(modes[0]) if is_b else evaluate
     current = engine(flags)
     weights = [np.load(path / "actor.npy") for path in (old, src)]
     refs = {c["id"]: c["spec"] for c in fixtures()}
@@ -114,7 +119,7 @@ def run(src, out):
     for half in (False, True):
         for part in batches([p for p in plan if p[0]["half"] == str(half)]):
             specs = [dict(refs[a["id"]], half=half) for a, _ in part]
-            runs = [fn(specs, w) for fn, w in zip((evaluate, current), weights)]
+            runs = [fn(specs, w) for fn, w in zip((previous, current), weights)]
             for i, pair in enumerate(part):
                 traces = []
                 for (scores, data), ref in zip(runs, pair):
@@ -122,7 +127,7 @@ def run(src, out):
                     check((r["end"], r["ball_peak_mm"]) == (ref["end"], float(ref["peak"])), ref)
                     traces.append(data[i, : r["counts"]["physics"]])
                 hz = 2000 if half else 1000
-                rows.append(paired(*pair, traces, False, hz))
+                rows.append(paired(*pair, traces, False, hz, versions))
                 if pair[1]["group"] == "M3" and float(pair[1]["target"]) == 3:
                     segments.extend(sections(pair[1], traces[1], hz))
     paths = {c["id"]: (c, commands(c)) for c in frozen()}
@@ -132,14 +137,14 @@ def run(src, out):
         a, b = pair
         c, cmd = paths[a["case"]]
         traces = []
-        for w, features, ref in zip(weights, (-1, flags), pair):
+        for w, features, ref in zip(weights, modes, pair, strict=True):
             m, x = replay(c, w, features, ref["half"] == "True", cmd)
             check((m["end"], m["ball_peak_mm"]) == (ref["end"], float(ref["peak"])), ref)
             traces.append(x)
-        return paired(a, b, traces, True, 1000)
+        return paired(a, b, traces, True, 1000, versions)
 
     with ThreadPoolExecutor(12) as ex:
-        baseline = read(ROOT / "reference/rl-v74/base/manual.tsv")
+        baseline = read((old if is_b else ROOT / "reference/rl-v74/base") / "manual.tsv")
         rows.extend(ex.map(one, zip(baseline, read(src / "manual.tsv"), strict=True)))
     plan = read(src / "pairs.tsv")
     for r, p in zip(rows, plan, strict=True):
@@ -148,7 +153,7 @@ def run(src, out):
     write(out / "shared.tsv", rows)
     write(out / "sections.tsv", segments)
     turn(src, out / "turn.tsv", evaluate=current)
-    pad_check(weights, flags, out)
+    pad_check(versions, weights, modes, out)
 
 
 if __name__ == "__main__":

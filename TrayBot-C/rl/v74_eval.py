@@ -35,7 +35,7 @@ def replay(c, w, flags, half, cmd):
     return m, x[0, :n]
 
 
-def manual(source, out, flags):
+def manual(source, out, flags, label="v74"):
     w = np.load(source / "actor.npy")
     paths = [(c, commands(c)) for c in frozen()]
     paths.append(({"id": "pad", "arena": True, "sport": False, "seed": 0}, stick()))
@@ -43,7 +43,7 @@ def manual(source, out, flags):
     def one(job):
         c, cmd, h = job
         m, x = replay(c, w, flags, h, cmd)
-        r = measure(c, "v73" if flags == -1 else "v74", h, m, x, cmd)
+        r = measure(c, "v73" if flags == -1 else label, h, m, x, cmd)
         if m["end"] != "time":
             np.savez_compressed(out / f"{c['id']}-{int(h)}.npz", trace=x[-2000:].astype("f"))
         return r
@@ -160,7 +160,7 @@ def run(source, out, base):
         return
     trace_windows(source, out, out)
     parked_spectrum(source, out, out, evaluate=evaluate)
-    manual(source, out, flags)
+    manual(source, out, flags, "v74b" if cfg.get("wide") or flags & EXTENDED else "v74")
     compare(out, base)
 
 
