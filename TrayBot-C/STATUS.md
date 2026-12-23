@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.3 Stage 2 归档全速回归、零矩扫描与转弯失分对照
+
+**停止于 Stage 2。** D250，24 路，种子 410000000，按 [V7.3](docs/V73.md) 执行 `python rl/v73_train.py "$z/s2" 2 410000000 reference/rl-v73/stage1`，z 为 run/v73-OijXHd7H。两阶段合计 40,003,584 步，约 13 分 51 秒。双步长均为 M3 10/30、急停 2/13、双向 S 弯 4/26，均要求全过。3 m/s 直行速度 MAE 超 0.10，正式转弯十场球距超标，八场碰框。128 秒净位移 3.95/2.52 mm、俯仰 0.136/0.140°，满足 10 mm 和 0.20° 门槛，横滚仍有摆动。开发组 3,000 批至末批 8/20 降至 4/20。未启动地形、多种子、公开或盲测。
+
+归档 reference/rl-v73/stage2 和 plots。复测命令 `check=$(mktemp -d run/v73check-XXXXXXXX) && python rl/v73_gate.py reference/rl-v73/stage2 "$check/gate"`。138 场、60 条转向对照、两份权重的开发表和末批零矩扫描复现一致，Python 53/53。下一步先分析高速转向和训练后期退步。
+
 ## 2026-12-23 · V7.3 Stage 1 归档单种子低速训练、八项回归与零矩扫描
 
 D250，`python rl/v73_train.py "$z/s1" 1 400000000`，z 为 run/v73-OijXHd7H。10,002,432 步用时 203.3 秒。双步长抗扰 24/24，128 秒净位移 2.05/4.14 mm，俯仰 0.136/0.136°，驾驶开发组 0/20。每路四任务均覆盖，完成 62 条 96 秒驻车。末批与检查点、扫描复算、归档哈希一致，Python 53/53。见 docs/V73.md 和 reference/rl-v73/stage1。下一步 `python rl/v73_train.py "$z/s2" 2 410000000 reference/rl-v73/stage1`，Stage 2 门槛待测。

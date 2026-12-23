@@ -1,0 +1,252 @@
+{
+  "version": "7.3",
+  "stage": 2,
+  "seed": 410000000,
+  "previous": "874b506d9d60d273ff06ae597bceda6486506537298aa8e2f0eaf013470eb4a4",
+  "updates": 4883,
+  "steps": 30001152,
+  "workers": 24,
+  "rollout": 256,
+  "lanes": [
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000000,
+      "task": 0,
+      "height": 730,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000001,
+      "task": 0,
+      "height": 830,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000002,
+      "task": 0,
+      "height": 930,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000003,
+      "task": 0,
+      "height": 1030,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000004,
+      "task": 0,
+      "height": 630,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000005,
+      "task": 0,
+      "height": 730,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000006,
+      "task": 0,
+      "height": 830,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000007,
+      "task": 0,
+      "height": 830,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000008,
+      "task": 0,
+      "height": 930,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000009,
+      "task": 0,
+      "height": 930,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000010,
+      "task": 0,
+      "height": 1030,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000011,
+      "task": 0,
+      "height": 1030,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000012,
+      "task": 0,
+      "height": 630,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000013,
+      "task": 0,
+      "height": 630,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000014,
+      "task": 0,
+      "height": 730,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000015,
+      "task": 0,
+      "height": 730,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000016,
+      "task": 0,
+      "height": 830,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000017,
+      "task": 0,
+      "height": 830,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000018,
+      "task": 0,
+      "height": 930,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000019,
+      "task": 0,
+      "height": 930,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000020,
+      "task": 0,
+      "height": 1030,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000021,
+      "task": 0,
+      "height": 1030,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000022,
+      "task": 0,
+      "height": 630,
+      "mode": "fixed_mass",
+      "sport": false,
+      "rotate": true
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 410000023,
+      "task": 0,
+      "height": 630,
+      "mode": "linear_density",
+      "sport": false,
+      "rotate": true
+    }
+  ]
+}
