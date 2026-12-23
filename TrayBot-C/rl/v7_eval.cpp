@@ -119,9 +119,12 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
                     for (double a : {v.forward, v.yaw, shaped.forward_mps, shaped.yaw_radps, v.x, v.y,
                                      v.lean, v.pitch})
                         *row++ = a;
-                    for (auto cmd : {f.applied, f.request, MotorCommand{}})
+                    for (auto cmd : {f.applied, f.request})
                         for (double a : values(cmd))
                             *row++ = a;
+                    for (double a : {f.obs.forward_mps, f.obs.pitch_rad, ctrl.memory.heading,
+                                     double(ctrl.memory.parked)})
+                        *row++ = a;
                     for (double a : f.obs.ball.xy)
                         *row++ = a;
                 } else {

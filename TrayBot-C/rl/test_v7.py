@@ -124,7 +124,37 @@ def test_driving():
     print("V7 drive observations, mirroring, absolute action, native scoring and reward passed")
 
 
+def test_terrain():
+    from e6_report import window, match
+    from v7_dev import sample
+    from v7_terrain import configure
+    from v7 import GAINS, ROOT, N
+
+    p = native.Pool(str(ROOT), N, 236000000, False, True, True, GAINS)
+    p.driving(str(ROOT))
+    roads = configure(p, 236000004, 1)
+    w = np.load(ROOT / "reference/rl-v7/phase-b/actor.npy")
+    data = p.rollout(w, False, np.zeros((N, 400, 4), "f"), np.zeros((N, 7), "f"), 800, 1, False)
+    stats, x, _ = sample(roads, ("v7", 50, w))
+    for i, c in enumerate(roads):
+        s = c["spec"]
+        assert np.allclose(
+            data[i + 4, 0, 157:159], [(s["height_mm"] - 830) / 200, s["mode"] == "linear_density"]
+        )
+        r = stats[i]
+        r["arm"] = "v7"
+        n = r["counts"]["physics"]
+        match(r, window(r, x[i, :n], 1))
+        k = min(n // 20, 400)
+        # Same trajectory through entry and impact, before each lane's auto-reset.
+        m = data[i + 4, :k, 2 * S + 8 :]
+        assert np.allclose(x[i, 19 : k * 20 : 20, 11:13], m[:, 14:16], atol=1e-6)
+        assert np.allclose(x[i, : k * 20, 0].reshape(k, 20).max(1), m[:, 3] * 1000, atol=1e-5)
+    print("V7 training and deployment agree across terrain, loads, delays and heights")
+
+
 if __name__ == "__main__":
     test_reward()
     test_rollout()
     test_driving()
+    test_terrain()

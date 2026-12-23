@@ -39,7 +39,7 @@ def reward_drive(b):
     return ((base - cost) * dt / 0.02 - 35 * (end > 1)).astype("f")
 
 
-def train(z, source, seed, count):
+def train(z, source, seed, count, terrain=False):
     z.mkdir()
     init(seed)
     rng = np.random.default_rng(seed)
@@ -65,8 +65,26 @@ def train(z, source, seed, count):
     logs = []
     screen = []
     start = time.monotonic()
+    if terrain:
+        from v7_terrain import configure
+        from v5 import manifest
+
+        banks = [p]
+        roads = []
+        for k in range(16):
+            if k:
+                b = native.Pool(str(ROOT), N, seed + k * 100000, False, True, True, GAINS)
+                b.driving(str(ROOT))
+                if k % 2:
+                    b.changing()
+                banks.append(b)
+            roads.extend(configure(banks[k], seed + k * 100000 + 4, 0.25 + 0.75 * k / 15))
+        manifest(z / "terrain.jsonl", roads)
     for i in range(1, count + 1):
         diff = 1.0
+        if terrain:
+            diff = 1.0
+            p = banks[((i - 1) // 8) % min(16, 4 + i // 40)]
         noise = rng.standard_normal((N, T, 4), dtype="f") * agent.actor.std().detach().cpu().numpy()
         b = p.rollout(agent.actor.flat(), False, noise, cases, 800, diff, False)
         m = b[:, :, 2 * S + 8 :]
@@ -81,8 +99,8 @@ def train(z, source, seed, count):
                 rim=(end == 4).sum(),
                 tilt=(end == 2).sum(),
                 other=((end > 1) & (end != 2) & (end != 4)).sum(),
-                speed=m[6:, :, 5].mean(),
-                yaw=m[6:, :, 6].mean(),
+                speed=m[4 if terrain else 6 :, :, 5].mean(),
+                yaw=m[4 if terrain else 6 :, :, 6].mean(),
                 ball_mm=1000 * np.sqrt(m[:, :, 2].mean()),
                 seconds=time.monotonic() - start,
                 **metrics,
@@ -112,4 +130,10 @@ def train(z, source, seed, count):
 
 
 if __name__ == "__main__":
-    train(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
+    train(
+        Path(sys.argv[1]),
+        Path(sys.argv[2]),
+        int(sys.argv[3]),
+        int(sys.argv[4]),
+        len(sys.argv) > 5 and sys.argv[5] == "terrain",
+    )

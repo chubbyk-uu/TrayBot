@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7 Phase C 训练地形课程并复核道路与连续驾驶
+
+D250 单种子 200000000，1200 批 3686400 步。开发 16/48，驾驶 9/25，驻车 3.14/2.20 mm。训练与评测轨迹、双步长评分和 ServoV7 通过。mixed-1 回零后加速，9.314 s 倾角越界，飞智 16.195 s 碰框。见 docs/V7-BC.md 和 reference/rl-v7/phase-c/。复测 python rl/v7_dev.py "$z/check-c" reference/rl-v7/phase-c/actor.npy。下一步先解决持续驾驶失稳。
+
 ## 2026-12-23 · V7 Phase B 完成单种子绝对轮速驾驶训练和开发复测
 
 D250，种子及主线 28355526 步见 reference/rl-v7/phase-b/cost.tsv。bash rl/v7_course.sh "$z"。15 场平地 9 过、全部完赛，48 场道路 15 过，25 条驾驶 9 过。双步长驻车 3.28/2.49 mm。2.5、3 m/s 欠速，飞智第 16.513 秒碰框。120/137 项 CTest 分别全过，Python 53 项、smoke、镜像与推理单测通过。下一步以归档 actor.npy 训练地形，再复核驾驶。

@@ -1,5 +1,6 @@
 #include "v7.hpp"
 #include "tb/experiment.hpp"
+#include "trial.hpp"
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
 #include <thread>
@@ -267,6 +268,30 @@ struct Pool {
         for (int i = 18; i < 24; ++i)
             lanes[i]->vary = true;
     }
+    // Replace scripted flat lanes before the first rollout only. Lanes 0..3 stand,
+    // 18..23 retain raw manual profiles. Nominal geometry never includes a hidden load.
+    void terrain(const std::string &root, const std::string &json) {
+        const auto specs = Json::parse(json);
+        require(specs.size() == 14 && lanes.size() == 24 && train && lanes[18]->manual(),
+                "terrain pool");
+        rl::parallelTrials(
+            root, specs, 14,
+            [&](const rl::Trial &trial, int j) {
+                auto &l = lanes[j + 4];
+                require(l->limit == 0, "live road change");
+                auto cfg = trial.design.config;
+                cfg.erase("challenge");
+                auto nominal = assemble(cfg, trial.design.envelopes, false);
+                l = std::make_unique<Lane>(trial.design, l->servo, l->first, true, true);
+                l->task = 4;
+                l->trainDrive = true;
+                l->sc = trial.sc;
+                l->p = nominal.p;
+                l->p.enhanced = l->p.adaptive = true;
+                return Json();
+            },
+            false);
+    }
     Array rollout(Array weight, bool deep, Array noise, Array cases, int length, float difficulty,
                   bool soft) {
         Net net{weight.data(), deep, !deep && !train && weight.size() == 69508};
@@ -415,6 +440,7 @@ PYBIND11_MODULE(v7_native, m) {
         .def(py::init<std::string, int, unsigned, bool, bool, bool, std::array<double, 3>>())
         .def("rollout", &Pool::rollout)
         .def("driving", &Pool::driving)
+        .def("terrain", &Pool::terrain)
         .def("changing", &Pool::changing)
         .def_readwrite("warm", &Pool::warm)
         .def("probe", [](Pool &p, std::array<float, 7> s, Four g, int n, double v, double yaw) {
