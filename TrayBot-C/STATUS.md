@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6.1-2 对齐奖励和条件似然并预热双头价值网络
+
+D250，python rl/v61_reward.py 验证两档积分、折扣与风险缩放。python rl/v61_warm.py "$z/warm" 使用 122010000 起的 384 局，每档增加 122020000 起的 96 局验证，50 Hz 风险解释方差 0.739，100 Hz 为 0.701。见 reference/rl-v61/warm。下一步核对 122500000 的 16 批正则开关对照和三种子双频训练。
+
 ## 2026-12-23 · V6.1-1 加入因果历史、静止约束和同源驾驶采样
 
 D250。run/v61-CNddcBHV 内 native.log、core.log、all.log 记录接口自测、构建与测试。原生 120 项、build-rl 136 项、Python 53 项通过。零补偿与第 16 批逐拍一致。半步长最初用每毫秒末拍核对两拍积分有误，已按 0.5 ms 物理记录恢复速度。下一步 python rl/v61_reward.py，python rl/v61_warm.py "$z/warm"。
