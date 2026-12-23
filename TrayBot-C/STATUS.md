@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V6-1 量化隔拍保持损失并保留双频对照
+
+D250 双步长，python rl/v6.py "$z/hold.tsv" 的 228 条观测见 reference/rl-v6/hold.tsv。1 ms 的 48 场从 45 降到 43，球距 RMS 均值从 4.14 增至 6.32 mm，100 Hz 逐帧核对通过。构建后 build-rl CTest 134 项和 Python 53 项通过。下一步验证观测、奖励、标签与训练输入。
+
 ## 2026-12-23 · V6-0 拆出公共伺服并核对 V2.1 逐拍回放
 
 D250、mpc21 recovery。run/v6-base-08Lb5h0K 中 python rl/v6_reference.py 分别生成 before.tsv、after.tsv，cmp 一致。9 条探针和 12 条平地双步长共 42 条摘要见 reference/rl-v6/equivalence.tsv。smoke、原生构建和 CTest 120 项通过。python rl/v41_dual.py "$z" dev 生成的 1248 行 full.tsv 与上轮压缩归档解压后一致。下一步按 docs/V6.md 对比 50 与 100 Hz 保持。
