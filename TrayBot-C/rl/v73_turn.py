@@ -9,7 +9,7 @@ from e6_special import fixtures
 from v73 import evaluate
 
 
-def compare(source, out):
+def compare(source, out, *, evaluate=evaluate):
     w = np.load(source / "actor.npy")
     plan = [c for c in fixtures() if c["id"].startswith("M3/") and c["spec"]["speed"] == 3]
     scores = {(r["id"], r["half"]): r for r in read(source / "scores.tsv")}

@@ -1,0 +1,15 @@
+{
+  "out": "run/v74-kwiY2Jfo/s2",
+  "seed": 450000000,
+  "source": "reference/rl-v74/stage1",
+  "banks": 1,
+  "batches": 0,
+  "features": 3,
+  "grid": true,
+  "shaping": false,
+  "stage": 2,
+  "updates": 4883,
+  "steps": 30001152,
+  "version": "7.4",
+  "previous": "667d635d62c35acaa0e2d9d64b69f28854276d26b47e9961202432e43622671d"
+}

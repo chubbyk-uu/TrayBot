@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.4 第二阶段未放行
+
+D250 从零 PPO，440000000 → 450000000，联合课程，累计 40,003,584 拍。末批两档步长均为 M3 25/30、急停 13/13、双向 S 弯 26/26、站立抗扰 24/24。128 秒净位移 1.88/3.17 mm，俯仰均约 0.145°。3 m/s 的五场失分都超过 30 mm 球距 RMS，其中三场峰值也超过 100 mm。主要发生在起步和制动。标准档 20/20，运动档 0/4，飞智原场地回放约 18.23 秒碰框，较上版提前 2.46 秒。按约定暂停，未做第三阶段、多种子、公开道路和独立盲测，未更换默认控制器。
+
+[报告和命令](docs/V74.md) · [冻结权重、曲线和逐场结果](reference/rl-v74/stage2/)。本轮 z=run/v74-kwiY2Jfo，执行 `python rl/v74_train.py "$z/s2" 450000000 --source reference/rl-v74/stage1 --grid`、`python rl/v74_eval.py "$z/s2" "$z/gate" "$z/base"`。归档重跑的判定和各表逐字节一致。下一次先在 traybot 环境执行 `PYTHONPATH=build-rl:rl:tools python rl/v74_eval.py reference/rl-v74/stage2 "$z/verify-gate" "$z/base" >"$z/verify-gate.log" 2>&1`，使用新的输出路径。优先复查五场加减速段的盘面目标、实际响应和球位，保留运动档与原驾驶场回归。
+
 ## 2026-12-23 · V7.4 第二阶段五组小试
 
 D250，同一份第一阶段末批、种子 450000000、每组 500 批。执行 docs/V74.md 中的五条 pilot 命令。原采样、联合课程、预测奖励、192 环境、联合课程加预测奖励分别过 13、20、14、14、16 / 20。组合组丢了高速 S 弯偏航，驻车净位移也超过 10 mm。见 reference/rl-v74/pilot。build-rl 的 CTest 141/141 及 Python 53/53 已完成。选择单独使用联合课程，执行 `python rl/v74_train.py "$z/s2" 450000000 --source reference/rl-v74/stage1 --grid`，z 为 run/v74-kwiY2Jfo。双步长门槛尚未判定。
