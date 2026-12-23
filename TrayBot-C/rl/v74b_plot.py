@@ -1,5 +1,6 @@
 """Rebuild paired 3 m/s results and the guardrails from the two frozen tables."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -17,12 +18,16 @@ def fast(root):
 
 def plot(old, new, out):
     setup()
+    cfg = json.loads((new / "config.json").read_text())
+    label = "V7.4-B"
+    if cfg["version"] == "7.5":
+        label = "V7.5" if cfg["wide"] else "V7.5 原奖励"
     old_rows, new_rows = fast(old), fast(new)
     names = [x["id"] for x in old_rows]
     assert len(names) == 10 and names == [x["id"] for x in new_rows]
     fig, axes = plt.subplots(2, 2, figsize=(12, 8.6), gridspec_kw={"height_ratios": [1.42, 1]})
     fig.subplots_adjust(left=0.117, right=0.967, top=0.823, bottom=0.136, hspace=0.45, wspace=0.28)
-    fig.text(0.055, 0.941, "V7.4-B   /   3 m/s 高速稳球与驻车", size=20, weight="bold")
+    fig.text(0.055, 0.941, f"{label}   /   3 m/s 高速稳球与驻车", size=20, weight="bold")
     fig.text(
         0.055,
         0.885,
@@ -50,7 +55,7 @@ def plot(old, new, out):
         ax.grid(axis="x", color="#e4eaeb")
         ax.hlines(y, a, b, color="#a9bcc5", lw=2)
         ax.scatter(a, y, marker="s", s=33, c=AMBER, label="V7.4", zorder=3)
-        ax.scatter(b, y, s=43, c=SEA, label="V7.4-B", zorder=4)
+        ax.scatter(b, y, s=43, c=SEA, label=label, zorder=4)
         for i, v in enumerate(b):
             ax.text(
                 max(v, a[i]) + ax.get_xlim()[1] * 0.025,
@@ -92,7 +97,7 @@ def plot(old, new, out):
     fig.text(
         0.055,
         0.035,
-        "构型按高度（mm）和立柱质量模式排列，数字为 V7.4-B 实测值。点线标出各项要求，原评分窗口不变。",
+        f"构型按高度（mm）和立柱质量模式排列，数字为 {label} 实测值。点线标出各项要求，原评分窗口不变。",
         color=GREY,
     )
     fig.savefig(out, dpi=130)

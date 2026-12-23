@@ -1,4 +1,4 @@
-"""Frozen V7.3/V7.4 or V7.4/V7.4-B paired diagnostics. No checkpoint selection or scoring changes."""
+"""Frozen V7 paired diagnostics. No checkpoint selection or scoring changes."""
 
 import json
 import sys
@@ -13,7 +13,7 @@ from v5 import batches
 from v41_idle import stick
 from v73 import evaluate
 from v73_turn import compare as turn
-from v74 import EXTENDED, engine
+from v74 import EXTENDED, WORLD, engine
 from v74_eval import replay
 
 
@@ -106,11 +106,11 @@ def pad_check(versions, weights, modes, out):
 def run(src, out):
     cfg = json.loads((src / "config.json").read_text())
     flags = cfg["features"]
-    is_b = cfg.get("wide") or flags & EXTENDED
-    old = ROOT / ("reference/rl-v74/stage2" if is_b else "reference/rl-v73/stage2")
-    versions = ("74", "74b") if is_b else ("73", "74")
-    modes = (json.loads((old / "config.json").read_text())["features"] if is_b else -1, flags)
-    previous = engine(modes[0]) if is_b else evaluate
+    vs74 = cfg.get("wide") or flags & EXTENDED or flags == WORLD
+    old = ROOT / ("reference/rl-v74/stage2" if vs74 else "reference/rl-v73/stage2")
+    versions = ("74", "75" if flags == WORLD else "74b") if vs74 else ("73", "74")
+    modes = (json.loads((old / "config.json").read_text())["features"] if vs74 else -1, flags)
+    previous = engine(modes[0]) if vs74 else evaluate
     current = engine(flags)
     weights = [np.load(path / "actor.npy") for path in (old, src)]
     refs = {c["id"]: c["spec"] for c in fixtures()}
@@ -144,7 +144,7 @@ def run(src, out):
         return paired(a, b, traces, True, 1000, versions)
 
     with ThreadPoolExecutor(12) as ex:
-        baseline = read((old if is_b else ROOT / "reference/rl-v74/base") / "manual.tsv")
+        baseline = read((old if vs74 else ROOT / "reference/rl-v74/base") / "manual.tsv")
         rows.extend(ex.map(one, zip(baseline, read(src / "manual.tsv"), strict=True)))
     plan = read(src / "pairs.tsv")
     for r, p in zip(rows, plan, strict=True):

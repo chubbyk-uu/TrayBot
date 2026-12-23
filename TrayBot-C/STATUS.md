@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.5 主组球距全过，平地仍差两场跟速和驻车俯仰
+
+D250，世界系云台，沿用 35 mm 外额外罚分。z=run/v75-MZ9PiLJa，执行 `python rl/v74_train.py "$z/s2" 450000000 --source reference/rl-v75/stage1 --grid --features 35 --wide`。第二阶段 30,001,152 拍耗时 642.01 秒。双步长 M3 28/30，急停 13/13、双向 S 弯 26/26，站立抗扰 24/24。630 mm 两车加速慢，速度 MAE 0.1130、0.1445 m/s。128 秒驻车净位移 5.09/4.72 mm，俯仰 0.2087°/0.2083°，未低于 0.20°。标准档退到 18/20，运动档 0/4，飞智原场地提前碰框。未进地形。
+
+[主组报告与命令](docs/V75.md) · [逐场归档](reference/rl-v75/stage2/)。复测用 `python rl/v74_eval.py reference/rl-v75/stage2 "$z/new-gate" reference/rl-v74/stage2`，已验证末批 TSV 和判定逐字节一致。下一步完成已启动的同种子原奖励对照，不回选中间权重。
+
 ## 2026-12-23 · V7.5 第一阶段双步长站立抗扰均过 24/24
 
 D250，种子 440000000，执行 `python rl/v74_train.py "$z/s1" 440000000 --features 35`，z=run/v75-MZ9PiLJa。10,002,432 拍用时 238.81 秒，最差球距 RMS 4.09/4.07 mm，128 秒净位移 5.76/5.64 mm。驾驶开发组 12/20，高速仍有碰框。归档末批的复测表逐字节相同，见[第一阶段](docs/V75.md#第一阶段)。复测用 `python rl/v74_eval.py reference/rl-v75/stage1 "$z/check1-new" reference/rl-v74/stage2`。第二阶段从此处分别用原奖励和 35 mm 外额外罚分训练，均用种子 450000000，平地未过不进地形。

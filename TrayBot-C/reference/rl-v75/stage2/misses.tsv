@@ -1,0 +1,7 @@
+group	half	n	complete	passed	speed	yaw	stop	rms	peak
+M3	False	30	30	28	2	0	0	0	0
+slalom	False	26	26	26	0	0	0	0	0
+brake	False	13	13	13	0	0	0	0	0
+M3	True	30	30	28	2	0	0	0	0
+slalom	True	26	26	26	0	0	0	0	0
+brake	True	13	13	13	0	0	0	0	0
