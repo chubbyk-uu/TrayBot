@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7-7 冻结三条驾驶和地形训练链及独立道路清单
+
+D250，三条 B/C 训练链共用 Phase A 起点，末批 203000000、243000000、253000000。各开发道路 21/48、驾驶 9/25。参考 reference/rl-v7/training/。运行 python rl/v7_final.py "$z" pack 和 python rl/v7_eval.py "$z" prepare，已与 37516 组参数核对独立盲测 270000001～270000240，确认归档权重和代码摘要。见 reference/rl-v7/final/freeze/。下一步 python rl/v7_eval.py "$z" timing public special half manual blind。
+
 ## 2026-12-23 · V7 补训换向和急停，复核回中失稳与坡道碰框
 
 D250，203000000，整局参数 PPO 360 批。32 条额外换向双步长完赛并停稳由 25/64 升到 64/64。开发道路通过 21/48，驾驶完赛 24/25、通过 9/25。128 秒净漂移 1.10/0.20 mm，但俯仰标准差升至约 0.45°。飞智在平地完赛，驾驶场 17.22 秒碰框。两套 CTest、Python、smoke 与旧站立复现通过。命令见 docs/V7-BC.md，证据 reference/rl-v7/transitions/。另两条训练链使用 bash rl/v7_repeat.sh "$z/seed4" 40000000 和 seed5、50000000，等末批后冻结评测。

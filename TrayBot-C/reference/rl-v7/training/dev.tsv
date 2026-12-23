@@ -1,0 +1,10 @@
+arm	seed	group	n	complete	passed
+ppo1	203000000	flat	15	15	9
+ppo1	203000000	roads	48	34	21
+ppo1	203000000	drive	25	24	9
+ppo2	243000000	flat	15	15	9
+ppo2	243000000	roads	48	33	21
+ppo2	243000000	drive	25	24	9
+ppo3	253000000	flat	15	15	9
+ppo3	253000000	roads	48	33	21
+ppo3	253000000	drive	25	24	9
