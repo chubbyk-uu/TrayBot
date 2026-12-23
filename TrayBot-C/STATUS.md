@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.1 Stage 1 完成单种子全网 PPO 与双步长站立回归
+
+D250，300000000，python rl/v71_train.py "$z/s1" 1 300000000。10,002,432 步，224.8 秒。双步长站立 24/24，驾驶 6/6 完赛但跟速失分，驻车净位移 20.49 / 36.94 mm。导出和驻车复现通过，Python 53/53。见 docs/V71.md、reference/rl-v71/stage1。下一步 python rl/v71_train.py "$z/s2" 2 310000000 --source "$z/s1"，末批评测全部 Stage 2 门槛。
+
 ## 2026-12-23 · V7.1-0 标定直接动作 PPO，验证特权隔离和高速跟踪奖励
 
 D250，纯 160 维 Actor，196 维特权 Critic。固定 281000000 做 python rl/test_v71.py "$z/scan"，z=run/v71-jimpd7BZ。起始标准差轮端 0.10、云台 0.04，下界 0.005、0.002。3.0 降至 2.9 m/s 欠速每拍增益 0.02709。接口、双构建 CTest 120/120、138/138、Python 53/53 和原 V7 归档核验通过。见 [V7.1](docs/V71.md) 和 reference/rl-v71/calibration。下一步 python rl/v71_train.py "$z/s1" 1 300000000，单种子前两阶段后严格检查门控。

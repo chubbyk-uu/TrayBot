@@ -1,0 +1,155 @@
+{
+  "stage": 1,
+  "seed": 300000000,
+  "updates": 3256,
+  "steps": 10002432,
+  "previous": null,
+  "banks": [
+    [
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000000,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000001,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000002,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000003,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000004,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000005,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000006,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000007,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000008,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000009,
+        "task": 0
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000010,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000011,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000012,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000013,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000014,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000015,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000016,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000017,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000018,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000019,
+        "task": 1
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000020,
+        "task": 2
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000021,
+        "task": 2
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000022,
+        "task": 2
+      },
+      {
+        "kind": "flat",
+        "speed": 1.2,
+        "seed": 300000023,
+        "task": 2
+      }
+    ]
+  ]
+}
