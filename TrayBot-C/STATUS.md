@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-23 · V7.2 Stage 1 单种子低速训练与驻车采样核查
+
+D250，随机初始化全网 PPO。按 docs/V72.md 执行 `python rl/v72_train.py "$z/s1" 1 330000000`，1,628 批共 10,002,432 步。两档步长十秒站立 24/24，低速开发场 0/6，1.2 m/s 直行速度 MAE 0.781 m/s，128 秒漂移 8.67/8.71 m。末批噪声下 24 场只有 3 场锁存驻车。归档 reference/rl-v72/stage1，末批权重核对一致，Python 53/53。下一步 `python rl/v72_train.py "$z/s2" 2 340000000 "$z/s1"`，按两档步长核查 Stage 2，未测地形。
+
 ## 2026-12-23 · V7.2-0 校验复位历史、独立共差模探索和多速度偏航响应
 
 D250，旧 V7.1 复现 138 条一致，首拍比力与法向力近零，5 ms 首帧光幕。固定质量 830 mm，差模 0.12 从静止到 3.06 m/s，200 ms 末偏航由 0.647 降至 0.274 rad/s。种子 320000000，选择 std 0.07/0.12/0.04/0.04，平均饱和率 0.036%。见 [V7.2](docs/V72.md)、reference/rl-v72/calibration。z=run/v72-KJ7vg4Fg，python rl/test_v72.py、python rl/v72_probe.py "$z/check"、smoke、CUDA Graph 短测、CTest 120/120 与 139/139、Python 53/53 均通过。下一步 python rl/v72_train.py "$z/s1" 1 330000000。

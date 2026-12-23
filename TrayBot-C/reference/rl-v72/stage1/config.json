@@ -1,0 +1,227 @@
+{
+  "stage": 1,
+  "seed": 330000000,
+  "previous": null,
+  "updates": 1628,
+  "steps": 10002432,
+  "workers": 24,
+  "rollout": 256,
+  "lanes": [
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000000,
+      "task": 0,
+      "height": 630,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000001,
+      "task": 0,
+      "height": 730,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000002,
+      "task": 0,
+      "height": 830,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000003,
+      "task": 0,
+      "height": 930,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000004,
+      "task": 0,
+      "height": 1030,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000005,
+      "task": 1,
+      "height": 630,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000006,
+      "task": 1,
+      "height": 730,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000007,
+      "task": 1,
+      "height": 730,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000008,
+      "task": 1,
+      "height": 830,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000009,
+      "task": 1,
+      "height": 830,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000010,
+      "task": 1,
+      "height": 930,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000011,
+      "task": 1,
+      "height": 930,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000012,
+      "task": 1,
+      "height": 1030,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000013,
+      "task": 1,
+      "height": 1030,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000014,
+      "task": 2,
+      "height": 630,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000015,
+      "task": 2,
+      "height": 630,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000016,
+      "task": 2,
+      "height": 730,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000017,
+      "task": 2,
+      "height": 730,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000018,
+      "task": 2,
+      "height": 830,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000019,
+      "task": 2,
+      "height": 830,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000020,
+      "task": 2,
+      "height": 930,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000021,
+      "task": 2,
+      "height": 930,
+      "mode": "linear_density",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000022,
+      "task": 2,
+      "height": 1030,
+      "mode": "fixed_mass",
+      "sport": false
+    },
+    {
+      "kind": "flat",
+      "speed": 1.2,
+      "seed": 330000023,
+      "task": 2,
+      "height": 1030,
+      "mode": "linear_density",
+      "sport": false
+    }
+  ]
+}
