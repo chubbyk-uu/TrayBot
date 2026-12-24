@@ -37,7 +37,7 @@ def trace(job):
     return row
 
 
-def run(path, out):
+def run(path, out, candidate="1c"):
     group = [
         (n, s)
         for n, s, _ in make_plan()
@@ -46,7 +46,7 @@ def run(path, out):
     check(len(group) == 10, "fast M3")
     jobs = [
         (arm, w, h, n, s)
-        for arm, w in [("1b", np.load(BASE)), ("1c", np.load(path))]
+        for arm, w in [("1b", np.load(BASE)), (candidate, np.load(path))]
         for h in (False, True)
         for n, s in group
     ]

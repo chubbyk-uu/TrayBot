@@ -1,4 +1,4 @@
-// Stage 1a/1b/1c. A lane owns a fixed mechanical design for the entire run.
+// Fixed-ball training. A lane owns a fixed mechanical design for the entire run.
 #include "trial.hpp"
 #include "v76.hpp"
 #include <thread>
@@ -52,6 +52,7 @@ struct Lane {
     Params standard, sport, p;
     Scenario sc{};
     bool density;
+    int dedicated{-1};
     unsigned seed, episode{}, parks{};
     int age{}, limit{}, task{};
     History<false> history{};
@@ -102,6 +103,12 @@ struct Lane {
         const double vmax = warm * 1.2 + 2.1 * level;
         auto choice = u();
         task = choice < .24 ? 0 : choice < .70 ? 1 : choice < .87 || !level ? 2 : 3;
+        if (dedicated >= 0) {
+            if (dedicated == 0)
+                task = 0;
+            else if (task == 0)
+                task = 1;
+        }
         p = task == 3 ? sport : standard;
         model.pulse = {};
         history = {};
@@ -316,6 +323,13 @@ struct Pool {
             envs[j] = std::make_unique<Lane>(assemble(cfg, boxes, false), seed + j);
         }
     }
+    void separateParking() {
+        for (int j = 0; j < lanes; ++j) {
+            auto &l = *envs[j];
+            require(!l.episode && !l.course, "assign flat tasks before the first rollout");
+            l.dedicated = j < 10 ? 0 : 1;
+        }
+    }
     Array rollout(int batch, const Array &w, const Array &noise) {
         require(w.ndim() == 1 && w.size() == Actor<false>::size && noise.ndim() == 3 &&
                     noise.shape(0) == lanes && noise.shape(2) == 2 && noise.shape(1) > 0 &&
@@ -362,7 +376,10 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     auto c = commands.unchecked<2>();
     const bool manual = c.shape(0) > 0;
     require(c.shape(1) == 2 && c.shape(0) <= 12800, "stick dimensions");
-    require(weights.ndim() == 1 && weights.size() == Actor<false>::size, "chassis weights");
+    const bool centered = weights.ndim() == 1 && weights.size() == Actor<false>::size + 1 &&
+                          weights.data()[Actor<false>::size] == 1.f;
+    require(weights.ndim() == 1 && (weights.size() == Actor<false>::size || centered),
+            "chassis weights");
     auto s = Json::parse(spec);
     auto profile = s.value("profile", "level");
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
@@ -375,7 +392,7 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     const int samplesPerMs = audit && s.value("half", false) ? 2 : 1;
     py::array_t<double> data({ms * samplesPerMs, audit ? 44 : 26});
     double *row = data.mutable_data();
-    Actor<false> net{weights.data()};
+    Actor<false> net{weights.data(), centered};
     Json report;
     int n = 0;
     {
@@ -511,5 +528,6 @@ void bindChassis(pybind11::module_ &m) {
     py::class_<Pool>(m, "ChassisPool")
         .def(py::init<const std::string &, unsigned>())
         .def(py::init<const std::string &, unsigned, const std::string &>())
+        .def("separate_parking", &Pool::separateParking)
         .def("rollout", &Pool::rollout);
 }

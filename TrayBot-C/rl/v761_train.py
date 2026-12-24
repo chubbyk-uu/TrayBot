@@ -59,10 +59,13 @@ class PPO:
     def penalty(self, x, mu):
         return 0.0
 
+    def noise_scale(self, x):
+        return 1.0
+
     def backward(self, x, raw, old, adv, target):
         self.opt.zero_grad(set_to_none=True)
         mu = self.actor(x[:, :D])
-        logp = logprob(mu, raw, self.actor.log_std.exp())
+        logp = logprob(mu, raw, self.actor.log_std.exp() * self.noise_scale(x))
         ratio = (logp - old).exp()
         cost = -torch.minimum(adv * ratio, adv * ratio.clamp(0.8, 1.2)).mean()
         value = (self.critic(x).flatten() - target).square().mean()
@@ -85,7 +88,8 @@ class PPO:
         r, x, nxt, mu, raw, lr = self.inputs(b, i)
         self.opt.param_groups[0]["lr"] = float(lr)
         with torch.no_grad():
-            std = self.actor.log_std.exp()
+            scale = self.noise_scale(x)
+            std = self.actor.log_std.exp() * scale
             old = logprob(mu, raw, std)
             v, nv = (
                 self.critic(torch.cat((x, nxt))).reshape(2, *r.shape).cpu().numpy()
@@ -117,10 +121,10 @@ class PPO:
                 self.opt.step()
                 with torch.no_grad():
                     self.actor.log_std.clamp_(
-                        min=self.actor.floor, max=torch.zeros_like(std)
+                        min=self.actor.floor, max=torch.zeros_like(self.actor.log_std)
                     )
             with torch.no_grad():
-                s = self.actor.log_std.exp()
+                s = self.actor.log_std.exp() * scale
                 shift = (mu - self.actor(x[:, :D])).square()
                 kl = (
                     ((s / std).log() + 0.5 * (shift + std.square()) / s.square() - 0.5)
@@ -143,8 +147,8 @@ class PPO:
             "critic_grad": cg,
             "ev": ev,
             "reward": r.mean(),
-            "common": s[0].item(),
-            "diff": s[1].item(),
+            "common": self.actor.log_std[0].exp().item(),
+            "diff": self.actor.log_std[1].exp().item(),
         }
 
 

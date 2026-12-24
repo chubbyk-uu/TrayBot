@@ -4,8 +4,10 @@ namespace traybot::v76 {
 using namespace rl;
 
 template <bool tray> Actor<tray> load(const Array &a) {
-    require(a.ndim() == 1 && a.size() == Actor<tray>::size, "wrong V7.6 weight layout");
-    return {a.data()};
+    const bool centered = !tray && a.ndim() == 1 && a.size() == Actor<tray>::size + 1 &&
+                          a.data()[Actor<tray>::size] == 1.f;
+    require(a.ndim() == 1 && (a.size() == Actor<tray>::size || centered), "wrong V7.6 weight layout");
+    return {a.data(), centered};
 }
 
 template <bool tray> auto reflection() {

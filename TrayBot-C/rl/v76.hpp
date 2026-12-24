@@ -160,6 +160,7 @@ template <bool tray> struct History {
 template <bool tray> struct Actor {
     static constexpr int size = (dim<tray> + 1) * 256 + 257 * 128 + 129 * 2;
     const float *weights;
+    bool centerPark{};
     Eigen::Vector2f forward(const Input<tray> &x) const {
         auto w = weights;
         Eigen::Vector<float, dim<tray>> a = Eigen::Map<const Eigen::Vector<float, dim<tray>>>(x.data());
@@ -168,9 +169,23 @@ template <bool tray> struct Actor {
         return Eigen::Map<const Eigen::Matrix<float, 2, 128, Eigen::RowMajor>>(w) * z +
                Eigen::Map<const Eigen::Vector2f>(w + 256);
     }
-    Pair mean(const Input<tray> &x) const {
+    Pair rawMean(const Input<tray> &x) const {
         auto a = forward(x), b = forward(mirror<tray>(x));
         return {.5 * (a[0] + b[0]), .5 * (a[1] - b[1])};
+    }
+    Pair mean(const Input<tray> &x) const {
+        Pair y = rawMean(x);
+        if constexpr (!tray) {
+            // Only design constants and the latch survive in the equilibrium input.
+            if (centerPark && x[127] == 1.f) {
+                Input<false> rest{};
+                rest[125] = x[125];
+                rest[126] = x[126];
+                rest[127] = 1;
+                y[0] -= rawMean(rest)[0];
+            }
+        }
+        return y;
     }
 };
 

@@ -52,7 +52,7 @@ def recovery_course(bank, seed=SEED):
     return plan
 
 
-def recovery_score(b):
+def recovery_score(b, *, outward_threshold=0.26):
     m = b[..., M:]
     e = m[..., 2]
     road = m[..., 11] == 4
@@ -78,7 +78,7 @@ def recovery_score(b):
     # on a steady command. Do not reward acceleration by growing the error.
     pitch = b[..., S + D + 2] * 0.15
     future = pitch + 0.12 * b[..., S + 1]
-    outward = np.maximum(abs(future) - np.maximum(abs(pitch), 0.26), 0)
+    outward = np.maximum(abs(future) - np.maximum(abs(pitch), outward_threshold), 0)
     growing = np.maximum(np.sign(future) * (m[..., 12] - m[..., 14]), 0)
     steady = 1 / (1 + (b[..., S + 116] / 0.35) ** 2)
     risk = 0.12 * loss(outward, 0.12) + 0.16 * steady * loss(growing, 0.30) * loss(

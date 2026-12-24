@@ -229,10 +229,10 @@ def evaluate(job):
     return r
 
 
-def main(source, out):
+def main(source, out, calibration=calibrate):
     out.mkdir()
     w = np.load(source)
-    v, stat = calibrate(w)
+    v, stat = calibration(w)
     np.save(out / "actor.npy", v)
     write(out / "static.tsv", stat)
     print(digest(source), digest(out / "actor.npy"))
