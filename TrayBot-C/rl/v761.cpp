@@ -1,4 +1,4 @@
-// Stage 1a. A lane owns a fixed mechanical design for the entire run.
+// Stage 1a/1b. A lane owns a fixed mechanical design for the entire run.
 #include "trial.hpp"
 #include "v76.hpp"
 #include <thread>
@@ -19,7 +19,34 @@ struct Wave {
     }
 };
 
+constexpr int extra = 20;
+
+struct Course {
+    Scenario scenario;
+    Road road;
+    Pulse impulse;
+    double friction, kg;
+    int length;
+    bool vary, swing;
+    void privileged(const Truth &t, float *out) const {
+        for (auto name :
+             {"flat", "step", "groove", "pit", "uphill", "downhill", "wave", "rough", "route"})
+            *out++ = road.kind == name;
+        for (double a : {friction, kg / 4., clip(road.start - t.x, 6.), clip(road.end() - t.x, 6.),
+                         (road.kind == "uphill"     ? 1.
+                          : road.kind == "downhill" ? -1.
+                                                    : 0.) *
+                             road.grade / 15.})
+            *out++ = float(a);
+        for (int j = 0; j < 2; ++j) {
+            const double x = t.wheelX[j], y = t.wheelY[j], h = road.height(x, y);
+            for (double dx : {.08, .3, .8})
+                *out++ = float(clip((road.height(x + dx, y) - h) * 10., 5.));
+        }
+    }
+};
 struct Lane {
+    std::optional<Course> course;
     Model model;
     Environment env;
     Params standard, sport, p;
@@ -40,11 +67,16 @@ struct Lane {
           density(d.mode == "linear_density"), seed(first) {
         auto cfg = d.config;
         cfg["drive_profile"] = "sport";
+        cfg.erase("challenge");
         sport = assemble(cfg, d.envelopes, false).p;
+        if (d.config.contains("challenge")) {
+            cfg.erase("drive_profile");
+            standard = assemble(cfg, d.envelopes, false).p;
+        }
         standard.enhanced = standard.adaptive = sport.enhanced = sport.adaptive = true;
     }
     void command() {
-        if (task < 2) {
+        if (task < 2 || course) {
             ref = env.observation().reference;
             return;
         }
@@ -79,7 +111,25 @@ struct Lane {
         wave = {};
         desiredX = desiredY = heading = 0;
         limit = 800;
-        if (!task) {
+        if (course) {
+            task = 4;
+            p = standard;
+            auto key = sc.seed;
+            sc = course->scenario;
+            sc.seed = key;
+            sc.stage = Stage::ChassisTraining;
+            model.pulse = course->impulse;
+            limit = course->length;
+            if (course->vary) {
+                if (model.pulse.enabled()) {
+                    model.pulse.onset = 1000 * Us(4300 + u() * 1100);
+                    for (auto &q : model.pulse.force)
+                        q *= .8 + .4 * u();
+                }
+                sc.speed = std::clamp(sc.speed * (.93 + .14 * u()), .3, 3.);
+                sc.stress = sc.speed > p.vNom;
+            }
+        } else if (!task) {
             ++parks;
             sc.tilt = (2 * u() - 1) * deg * (.5 + 1.5 * warm);
             history.parked = parks % 2 == 0;
@@ -113,7 +163,7 @@ struct Lane {
             if (batch < 500)
                 limit = 300;
         }
-        if (task && u() < .65) {
+        if (task && (!course || course->swing) && u() < .65) {
             double a = std::lerp(.4, 2. + 4 * level, u()) * deg;
             wave = {.25 + u() * (limit * .02 - .8), .36, sign() * a, sign() * a * .65, 0.};
             if (u() < .45)
@@ -142,6 +192,8 @@ struct Lane {
             *out++ = float(clip(a, 8));
     }
     void advance(Actor<false> net, const float *noise, float *row) {
+        if (course)
+            course->privileged(env.last().truth, row + stride);
         save(row);
         auto a = row + 2 * state;
         auto mu = net.mean(obs);
@@ -189,6 +241,8 @@ struct Lane {
         if (env.end == End::None) {
             observe();
             save(row + state);
+            if (course)
+                course->privileged(t, row + stride + extra);
         }
         if (end)
             limit = 0;
@@ -197,6 +251,54 @@ struct Lane {
 
 struct Pool {
     std::array<std::unique_ptr<Lane>, lanes> envs;
+    int width = stride;
+    Pool(const std::string &root, unsigned seed, const std::string &specs) {
+        auto config = readJson(fs::path(root) / "traybot.json");
+        selectHardware(config, readJson(fs::path(root) / "hardware.json"), "d250");
+        auto boxes = readJson(fs::path(root) / "boxes_mm.json");
+        auto plan = Json::parse(specs);
+        require(plan.is_array() && plan.size() == lanes, "road lanes");
+        width += 2 * extra;
+        py::gil_scoped_release release;
+        std::array<std::exception_ptr, lanes> errors{};
+        std::atomic<int> next{};
+        std::vector<std::jthread> workers;
+        for (int i = 0; i < 12; ++i)
+            workers.emplace_back([&] {
+                for (int j; (j = next++) < lanes;) {
+                    try {
+                        const auto &s = std::as_const(plan).at(j);
+                        require(!s.value("half", false), "1 ms training only");
+                        if (s.value("rotate", false)) {
+                            auto cfg = config;
+                            cfg["tray_height_mm"] = s.at("height");
+                            cfg["mast_mass_mode"] = s.at("mode");
+                            envs[j] = std::make_unique<Lane>(assemble(cfg, boxes, false), seed + j);
+                        } else {
+                            Trial tr(config, boxes, s, config.at("track"), false);
+                            auto &d = tr.design;
+                            auto &l = envs[j] = std::make_unique<Lane>(d, seed + j);
+                            l->course =
+                                Course{tr.sc,
+                                       Road::load(d.config.at("road")),
+                                       l->model.pulse,
+                                       d.muWheel,
+                                       s.value("challenge", Json::object()).value("payload_kg", 0.),
+                                       s.value("steps", 800),
+                                       s.value("vary", true),
+                                       s.value("swing", true)};
+                            require(l->course->length >= 100 && l->course->length <= 800, "road length");
+                        }
+                    } catch (...) {
+                        errors[j] = std::current_exception();
+                    }
+                }
+            });
+        workers.clear();
+        for (auto &e : errors)
+            if (e)
+                std::rethrow_exception(e);
+    }
     Pool(const std::string &root, unsigned seed) {
         auto cfg = readJson(fs::path(root) / "traybot.json");
         selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
@@ -213,7 +315,7 @@ struct Pool {
                     noise.shape(1) <= 1024 && batch >= 0,
                 "V7.6 shapes");
         int n = noise.shape(1);
-        Array data({lanes, n, stride});
+        Array data({lanes, n, width});
         auto dst = data.mutable_data();
         auto z = noise.data();
         Actor<false> net{w.data()};
@@ -232,7 +334,7 @@ struct Pool {
                                 if (!l.limit)
                                     l.reset(batch);
                                 int r = j * n + k;
-                                l.advance(net, z + 2 * r, dst + stride * r);
+                                l.advance(net, z + 2 * r, dst + width * r);
                             }
                         } catch (...) {
                             errors[j] = std::current_exception();
@@ -259,8 +361,11 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
             "deck profile");
     int ms = manual ? 10 * c.shape(0) : s.value("ms", 16000);
-    require(ms >= 10 && ms <= 128000 && s.at("kind") == "flat", "flat duration");
-    py::array_t<double> data({ms, 26});
+    require(ms >= 10 && ms <= 128000 &&
+                ((!manual && s.value("test", "road") == "road") || s.at("kind") == "flat"),
+            "fixed duration");
+    const bool audit = s.value("audit", false);
+    py::array_t<double> data({ms, audit ? 39 : 26});
     double *row = data.mutable_data();
     Actor<false> net{weights.data()};
     Json report;
@@ -293,7 +398,9 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
                 d = assemble(d.config, d.envelopes, false);
             }
         }
-        auto p = d.p;
+        auto cfgNominal = d.config;
+        cfgNominal.erase("challenge");
+        auto p = assemble(cfgNominal, d.envelopes, false).p;
         p.enhanced = p.adaptive = true;
         sc.stage = Stage::ChassisTraining;
         sc.duration = Us(ms) * 1000;
@@ -351,6 +458,17 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
             for (double q :
                  {a.goal[2], a.goal[3], policy.chassis.heading, double(policy.chassis.parked)})
                 *row++ = q;
+            if (audit) {
+                for (double q :
+                     {v.roll, v.pivotAccel, v.bodyRate, v.normal[0], v.normal[1],
+                      double(f.saturated(0) || f.saturated(1)), double(f.saturated(2) || f.saturated(3)),
+                      p.gimbal.capacity(f.rates[2], values(f.request)[2]) -
+                          std::abs(values(f.applied)[2]),
+                      p.gimbal.capacity(f.rates[3], values(f.request)[3]) -
+                          std::abs(values(f.applied)[3]),
+                      f.obs.sensors.body.gyro[0], f.obs.sensors.body.gyro[1], v.push[0], v.push[1]})
+                    *row++ = q;
+            }
             ++n;
         }
         require(env.end != End::Numeric, "invalid fixed-ball dynamics");
@@ -362,8 +480,10 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
 void bindChassis(pybind11::module_ &m) {
     using namespace traybot::v761;
     m.def("fixed_eval", evaluate);
+    m.attr("road_extra") = extra;
     m.attr("state") = state;
     py::class_<Pool>(m, "ChassisPool")
         .def(py::init<const std::string &, unsigned>())
+        .def(py::init<const std::string &, unsigned, const std::string &>())
         .def("rollout", &Pool::rollout);
 }

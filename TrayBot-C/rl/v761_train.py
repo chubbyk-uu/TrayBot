@@ -40,11 +40,11 @@ def score(b):
 
 
 class PPO:
-    def __init__(self):
+    def __init__(self, extra=0):
         self.actor = Actor().cuda()
         nn.init.orthogonal_(self.actor.net[-1].weight, 0.01)
         nn.init.zeros_(self.actor.net[-1].bias)
-        self.critic = mlp([S, 512, 256, 128, 1]).cuda()
+        self.critic = mlp([S + extra, 512, 256, 128, 1]).cuda()
         self.params = [*self.actor.parameters(), *self.critic.parameters()]
         self.opt = torch.optim.Adam(
             [
@@ -56,23 +56,33 @@ class PPO:
         )
         self.graph = None
 
+    def penalty(self, x, mu):
+        return 0.0
+
     def backward(self, x, raw, old, adv, target):
         self.opt.zero_grad(set_to_none=True)
-        logp = logprob(self.actor(x[:, :D]), raw, self.actor.log_std.exp())
+        mu = self.actor(x[:, :D])
+        logp = logprob(mu, raw, self.actor.log_std.exp())
         ratio = (logp - old).exp()
         cost = -torch.minimum(adv * ratio, adv * ratio.clamp(0.8, 1.2)).mean()
         value = (self.critic(x).flatten() - target).square().mean()
-        (cost - 0.0005 * self.actor.log_std.sum() + value).backward()
+        (
+            cost + self.penalty(x, mu) - 0.0005 * self.actor.log_std.sum() + value
+        ).backward()
         g = nn.utils.clip_grad_norm_(self.actor.parameters(), 1.0)
         cg = nn.utils.clip_grad_norm_(self.critic.parameters(), 1.0)
         return torch.stack([cost.detach(), value.detach(), g, cg])
 
-    def update(self, b, i):
+    def inputs(self, b, i):
         r = score(b)
         a = torch.from_numpy(b.reshape(-1, b.shape[-1])).cuda()
         x, nxt = a[:, :S], a[:, S : 2 * S]
         mu, raw = a[:, 2 * S : M].chunk(2, -1)
         lr = np.interp(i, [1, 5000, TOTAL], [3e-4, 1.35e-4, 2.5e-5])
+        return r, x, nxt, mu, raw, lr
+
+    def update(self, b, i):
+        r, x, nxt, mu, raw, lr = self.inputs(b, i)
         self.opt.param_groups[0]["lr"] = float(lr)
         with torch.no_grad():
             std = self.actor.log_std.exp()
@@ -95,6 +105,8 @@ class PPO:
                 )
                 mc[:, k] = back
             ev = 1 - (mc - v).var() / max(mc.var(), 1e-6)
+        if not self.actor.log_std.requires_grad:
+            return self.warmup(x, target, mc, v, ev, r)
         logs = []
         for epoch in range(4):
             for idx in torch.randperm(len(x), device="cuda").chunk(4):
