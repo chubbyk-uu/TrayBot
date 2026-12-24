@@ -331,7 +331,9 @@ struct Pool {
         }
     }
     Array rollout(int batch, const Array &w, const Array &noise) {
-        require(w.ndim() == 1 && w.size() == Actor<false>::size && noise.ndim() == 3 &&
+        constexpr auto size = Actor<false>::size;
+        const bool centered = w.ndim() == 1 && w.size() == size + 1 && w.data()[size] == 1.f;
+        require(w.ndim() == 1 && (w.size() == size || centered) && noise.ndim() == 3 &&
                     noise.shape(0) == lanes && noise.shape(2) == 2 && noise.shape(1) > 0 &&
                     noise.shape(1) <= 1024 && batch >= 0,
                 "V7.6 shapes");
@@ -339,7 +341,7 @@ struct Pool {
         Array data({lanes, n, width});
         auto dst = data.mutable_data();
         auto z = noise.data();
-        Actor<false> net{w.data()};
+        Actor<false> net{w.data(), centered};
         std::fill_n(dst, data.size(), 0.f);
         std::atomic<int> next{};
         std::array<std::exception_ptr, lanes> errors{};

@@ -60,6 +60,9 @@ class RoadPPO(PPO):
             self.actor.log_std.copy_(torch.tensor(self.std).log())
         self.opt.param_groups[1]["lr"] = 1.0e-3
 
+    def sampler_weights(self):
+        return self.actor.export()
+
     def inputs(self, b, i):
         active = SCHEDULE.prepare(i - 1, self.actor, self.opt)
         self.opt.param_groups[1]["lr"] = 6.0e-4 if active else 1.0e-3
@@ -213,7 +216,7 @@ def fixtures(net):
         plan = net.draw(bank, net.probe_seed)
         std = net.actor.log_std.detach().exp().cpu().numpy()
         b = pool(plan).rollout(
-            6500, net.actor.export(), rng.standard_normal((48, 800, 2), dtype="f") * std
+            6500, net.sampler_weights(), rng.standard_normal((48, 800, 2), dtype="f") * std
         )
         samples.append((plan, b))
     return samples
@@ -249,7 +252,7 @@ def run(out, steps, pause, trainer=RoadPPO):
             std = net.actor.log_std.detach().exp().cpu().numpy()
             b = sampler.rollout(
                 6500,
-                net.actor.export(),
+                net.sampler_weights(),
                 rng.standard_normal((48, 128, 2), dtype="f") * std,
             )
             sampled = time.monotonic()

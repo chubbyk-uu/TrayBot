@@ -62,9 +62,12 @@ class PPO:
     def noise_scale(self, x):
         return 1.0
 
+    def action(self, x):
+        return self.actor(x[:, :D])
+
     def backward(self, x, raw, old, adv, target):
         self.opt.zero_grad(set_to_none=True)
-        mu = self.actor(x[:, :D])
+        mu = self.action(x)
         logp = logprob(mu, raw, self.actor.log_std.exp() * self.noise_scale(x))
         ratio = (logp - old).exp()
         cost = -torch.minimum(adv * ratio, adv * ratio.clamp(0.8, 1.2)).mean()
@@ -125,7 +128,7 @@ class PPO:
                     )
             with torch.no_grad():
                 s = self.actor.log_std.exp() * scale
-                shift = (mu - self.actor(x[:, :D])).square()
+                shift = (mu - self.action(x)).square()
                 kl = (
                     ((s / std).log() + 0.5 * (shift + std.square()) / s.square() - 0.5)
                     .sum(-1)
