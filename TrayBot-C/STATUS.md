@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.6-U 瞬态反馈自测及纵向复测
+
+固定球，基于 T 追加两组各 13 项的瞬态反馈。零输出对齐、镜像及隔离、原生 124 项、训练 154 项、Python 53 项和 smoke 通过。run/v76s-fv0FlBJw 下用 python rl/v76u.py "$u/combined.npy" "$u/up" --pulse 和 python rl/v76u_refine.py "$u/up/actor.npy" "$u/up2"。种子 1300000000、1320000000。水平盘 1 ms 从 33 变为 32/48，纵推最低 0.1172 m/s，未达 0.10。保留 T，对照单轮冲击和纵向响应。
+
 ## 2026-12-24 · V7.6-T 道路通过 32～33，完赛 41
 
 [组合试验](docs/V76T.md)。D250 固定球，水平 / 随动两档共 192 场道路。相对 1b 主步长只增不减，半步长水平盘丢了凹坑 004。受推 0/4，未达 35/48、完赛 42、受推 1。平地四组均全过，运动档仍 3/4。运行 python rl/v76t_compare.py "$u" 和 python rl/v76s_final.py "$u/combined.npy" "$u/joint" 及 --flat。原始 run/v76s-fv0FlBJw，复测权重 reference/rl-v76/t/joint/actor.npy。种子和配对表见报告。继续检查瞬态响应。

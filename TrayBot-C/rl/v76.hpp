@@ -162,11 +162,14 @@ template <bool tray> struct Actor {
     const float *weights;
     bool centerPark{};
     const float *adapter{};
+    const float *transient{};
     static constexpr int terms = 13;
     static Actor parse(const float *w, int n) {
-        bool marked = !tray && (n == size + 1 || n == size + 1 + 2 * terms) && w[size] == 1.f;
+        bool extra = n == size + 1 + 4 * terms;
+        bool marked = !tray && (extra || n == size + 1 || n == size + 1 + 2 * terms) && w[size] == 1.f;
         require(n == size || marked, "wrong V7.6 weight layout");
-        return {w, marked, n > size + 1 ? w + size + 1 : nullptr};
+        return {w, marked, n > size + 1 ? w + size + 1 : nullptr,
+                extra ? w + size + 1 + 2 * terms : nullptr};
     }
     Eigen::Vector2f forward(const Input<tray> &x) const {
         auto w = weights;
@@ -198,7 +201,7 @@ template <bool tray> struct Actor {
 
 // Episode-level policy. Both learned projections use only the current
 // observation and its causal history. No road type, hidden load or contact.
-inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k) {
+inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k, const float *extra) {
     if (!k || x[127] > .5f)
         return u;
     auto sq = [](double a) { return a * a; };
@@ -220,6 +223,33 @@ inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k
         u[0] += axial * k[j] * clip(drive[j], 3.);
         u[1] += lateral * k[j + 13] * clip(side[j], 3.);
     }
+    if (extra) {
+        // Simultaneous wheel spin, unloading and body rates distinguish a
+        // contact transient from a steady turn. No contact flags are used.
+        const double split = sq(slip) + sq(yaw) + sq(bank / .11) + sq(x[14]);
+        const double unloading = sq(std::min(0.f, x[12]) / .6);
+        const double cross = (split / (1 + split)) * ((split + unloading) / (2 + split + unloading));
+        const double recovery[] = {x[0],           x[1], v,   commonSlip, std::abs(slip), std::abs(yaw),
+                                   std::abs(u[1]), slip, yaw, x[14],      x[18],          u[1],
+                                   slip * x[12]};
+        for (int j = 0; j < 13; ++j)
+            u[j >= 7] += cross * extra[j] * clip(recovery[j], 4.);
+
+        // A rapid change in the velocity of a point above the axle is a
+        // longitudinal disturbance cue. Keep the command ramp out of it.
+        double shockPeak = 0.;
+        for (int j = 0; j < 5; ++j) {
+            int a = j * width<false>, b = a + width<false>;
+            double delta = x[a + 2] - x[b + 2] + .55 * (x[a + 1] - x[b + 1]);
+            shockPeak = std::max(shockPeak, std::abs(delta) / (lags[j + 1] - lags[j]));
+        }
+        const double event = sq(shockPeak / .065) + sq(v / .25);
+        const double driveGate = event / ((1 + event) * (1 + 4 * split + sq(x[116] / .45)));
+        const double pulse[] = {x[0],         x[1],  v,     x[10], x[17], x[129], x[1] - x[20],
+                                x[2] - x[21], x[20], x[39], x[59], x[77], x[97]};
+        for (int j = 0; j < 13; ++j)
+            u[0] += driveGate * extra[j + 13] * clip(pulse[j], 3.);
+    }
     return u;
 }
 
@@ -236,7 +266,7 @@ struct Policy {
                     Actor<false> drive, Actor<true> deck, Four noise = {}, Pair external = {}) {
         Decision d;
         d.chassis = chassis.sample(p, density, o, ref);
-        d.wheelMean = adapt(drive.mean(d.chassis), d.chassis, p, drive.adapter);
+        d.wheelMean = adapt(drive.mean(d.chassis), d.chassis, p, drive.adapter, drive.transient);
         Four last;
         d.goal = v73::target({d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1], 0, 0},
                              o.sensors.wheels.rate, last);
