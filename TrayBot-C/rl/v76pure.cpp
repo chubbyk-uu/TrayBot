@@ -17,7 +17,8 @@ constexpr auto fields = std::to_array<const char *>(
      "right",     "air_left",     "air_right",   "load_left",  "load_right", "slip",      "missing",
      "front",     "rear",         "touchdown",   "tilt_rate",  "tray_slew",  "park_x",    "park_y",
      "park_dx",   "park_dy",      "raw_ev",      "raw_ew",     "mid_raw_v",  "mid_raw_w", "mid_ref_v",
-     "mid_ref_w", "heading",      "air_ms_l",    "air_ms_r",   "contact_l",  "contact_r", "inner_ms"});
+     "mid_ref_w", "heading",      "air_ms_l",    "air_ms_r",   "contact_l",  "contact_r", "inner_ms",
+     "ball_rms",  "outward"});
 constexpr int privileged = 38;
 constexpr int state = dim<false> + privileged;
 constexpr int action = 4 + 4 + 2 + 4; // means, samples, effective wheel increments, targets
@@ -271,6 +272,7 @@ struct Worker {
         bool missing = !(o.ball.axis_valid[0] && o.ball.axis_valid[1]);
         auto start = o.now_us;
         double ev = 0, ew = 0, sat = 0, peak = 0, wp = 0, tp = 0, rate = 0;
+        double ballSq = 0, outward = 0;
         bool push = false, landed = false, front = false, rear = false;
         std::array<bool, 2> hit{}, air{}, contact{};
         Vec2 airMs{};
@@ -294,7 +296,13 @@ struct Worker {
                 rawEw += std::abs(t.yaw - raw.yaw_radps);
                 sat += f.saturated(0) || f.saturated(1);
                 rate += t.jointRate;
-                peak = std::max(peak, std::hypot(t.ball[0], t.ball[1]));
+                // Both position and velocity are relative to the moving tray.
+                // Accumulate before any reset, including a short terminal hold.
+                double radius = std::hypot(t.ball[0], t.ball[1]);
+                peak = std::max(peak, radius);
+                ballSq += radius * radius;
+                double radial = t.ball[0] * t.velocity[0] + t.ball[1] * t.velocity[1];
+                outward += std::max(0., radial) / std::max(radius, .005);
                 auto a = values(f.applied);
                 wp = std::max({wp, std::abs(a[0]), std::abs(a[1])});
                 tp = std::max({tp, std::abs(a[2]), std::abs(a[3])});
@@ -401,7 +409,9 @@ struct Worker {
             airMs[1],
             double(contact[0]),
             double(contact[1]),
-            innerMs};
+            innerMs,
+            std::sqrt(ballSq / samples),
+            outward / samples};
         std::copy(metrics.begin(), metrics.end(), row);
     }
 };

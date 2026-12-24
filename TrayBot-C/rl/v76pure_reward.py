@@ -39,14 +39,22 @@ def terms(m, free=False):
         "park": locked * (0.22 * kernel(distance, 0.01) + 0.15 * exp(distance, 0.08)),
     }
     if free:
-        r = m["ball"]
+        r = m["ball_rms"]
+        excess = np.maximum(m["ball_peak"] - 0.035, 0.0)
+        # A push can move a latched chassis. Keep its position incentive and
+        # relax only the extra quiet-tray cost until it settles again.
+        settled = 1.0 / (1.0 + (m["v"] / 0.08) ** 2 + (m["rate"] / 0.25) ** 2)
+        motion = 0.08 * (1.0 - kernel(m["joint_rate"], 0.035)) + 0.05 * (
+            1.0 - kernel(m["tray_slew"], 0.004)
+        )
         parts.update(
             ball=0.16 * kernel(r, 0.012)
             + 0.48 * kernel(r, 0.060)
             + 0.25 * exp(m["ball_peak"], 0.12),
+            outward=-0.08 * (1.0 - kernel(m["outward"], 0.20)),
+            excess=-0.06 * (1.0 - kernel(excess, 0.065)),
             tray=0.05 * kernel(m["tray_slew"], 0.04)
-            + locked
-            * (0.08 * kernel(m["joint_rate"], 0.035) + 0.05 * kernel(m["tray_slew"], 0.004)),
+            + locked * (0.13 - settled * motion),
         )
     return parts
 

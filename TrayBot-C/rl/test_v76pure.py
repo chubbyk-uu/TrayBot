@@ -314,6 +314,48 @@ class TestPure(unittest.TestCase):
             ]
             self.assertGreaterEqual(len(rows), 2)
 
+    def test_relative_ball_motion(self):
+        from v76pure_reward import score
+
+        for half in (False, True):
+            # Tilt the tray one way and then reverse it. Compare outward-only
+            # speed against radial travel on monotone segments away from zero.
+            noise = np.zeros((1, 50, 4), "f")
+            noise[:, :20, 2] = 0.3
+            noise[:, 20:, 2] = -0.6
+            rows = Sampler([plane(fixed=False, half=half)]).collect(ZERO, DECK, noise=noise)[0]
+            m = metrics(rows)
+            self.assertFalse(m["end"].any())
+            self.assertTrue(np.all(m["ball_rms"] <= m["ball_peak"]))
+            dr = np.diff(m["ball"]) / 0.02
+            np.testing.assert_allclose(m["outward"][15:20], dr[14:19], atol=0.004)
+            self.assertTrue(np.all(dr[39:49] < 0))
+            np.testing.assert_array_equal(m["outward"][40:], 0)
+            before = score(rows, True)
+            fixed = score(rows)
+            m["outward"][:] = 0
+            self.assertTrue(np.all(score(rows, True)[15:20] > before[15:20]))
+            np.testing.assert_array_equal(score(rows), fixed)
+
+    def test_push_relaxes_only_quiet_cost(self):
+        from v76pure_reward import terms
+
+        rows = Sampler([plane(fixed=False)]).collect(ZERO, DECK, count=30)[0]
+        m = metrics(rows[-1:].repeat(3, axis=0))
+        self.assertTrue(m["parked"].all())
+        m["v"][:] = [0, 0.08, -0.16]
+        m["rate"][:] = [0, 0.1, 0.2]
+        m["joint_rate"][:] = 0.1
+        m["ball_peak"][:] = [0.03, 0.035, 0.11]
+        cost = terms(m, True)
+        self.assertTrue(np.all(np.diff(cost["tray"]) > 0))
+        self.assertTrue(np.all(cost["park"] == cost["park"][0]))
+        np.testing.assert_array_equal(cost["excess"][:2], 0)
+        self.assertLess(cost["excess"][-1], 0)
+        m["parked"][:] = 0
+        free = terms(m, True)
+        self.assertTrue(np.all(free["tray"] == free["tray"][0]))
+
     def test_action(self):
         n = np.zeros((1, 3, 4), "f")
         n[0, 0] = [2.0, 0.6, -0.1, 0.3]

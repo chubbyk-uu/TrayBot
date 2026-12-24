@@ -14,7 +14,7 @@ from v76 import Actor, clipped
 from v76pure_audit import table
 from v76pure_course import plan
 from v76pure_ppo import guarded_step
-from v76pure_reward import score
+from v76pure_reward import score, terms
 from v76pure_sample import (
     EMPTY,
     STATE,
@@ -55,8 +55,11 @@ def reward_check():
     sweep("detour", fixed, False, ["cross"], [0, 0.05, 0.2, 0.5])
     sweep("wheel_slew", fixed, False, ["slew"], [0, 0.02, 0.3])
     sweep(
-        "ball", still, True, ["ball", "ball_peak"], [0, 0.003, 0.03, 0.04, 0.07, 0.10, 0.11, 0.17]
+        "ball", still, True, ["ball", "ball_rms", "ball_peak"],
+        [0, 0.003, 0.03, 0.035, 0.04, 0.07, 0.10, 0.11, 0.17]
     )
+    sweep("peak_only", still, True, ["ball_peak"], [0.035, 0.07, 0.10, 0.11, 0.17])
+    sweep("outward", still, True, ["outward"], [0, 0.02, 0.10, 0.20, 0.45])
     for sign in [-1, 1]:
         sweep("park", still[-10:], True, ["park_dx"], np.array([0, 0.005, 0.01, 0.05]) * sign)
     sweep("settled_rate", still[-10:], True, ["joint_rate"], [0, 0.02, 0.10])
@@ -90,6 +93,49 @@ def reward_check():
         np.testing.assert_allclose(score(b, free), 0.5 * score(a, free) - 11.0)
         assert (score(a, free) > 0).all() and (score(b, free) < 0).all()
     return r
+
+
+def ball_check():
+    """Rescore identical free-ball transitions, without changing the policy."""
+    w = np.load("reference/rl-v76/r-flat/ema.npy")
+    result = []
+    for half in (False, True):
+        cases = [
+            plane(fixed=False, half=half, seconds=16, **kw)
+            for kw in (dict(speed=3.0), dict(push=[0.45, 0], onset_ms=3000),
+                       dict(push=[-0.45, 0], onset_ms=3000))
+        ]
+        samples = Sampler(cases).collect(w, np.zeros(TRAY, "f"), count=800)
+        for task, x in zip(("launch", "push", "pull"), samples, strict=True):
+            n = int(np.flatnonzero(metrics(x)["end"])[0]) + 1
+            m = metrics(x[:n])
+            parts = terms(m, True)
+            # Original position score on the end sample vs the new interval RMS.
+            old = terms(dict(m, ball_rms=m["ball"]), True)["ball"]
+            rms = parts["ball"]
+            radial = rms + parts["outward"]
+            total = radial + parts["excess"]
+            assert np.all(total <= radial) and np.all(radial <= rms)
+            assert np.all(parts["excess"][m["ball_peak"] <= 0.035] == 0)
+            assert (m["outward"] > 0).any() and (m["ball_peak"] > 0.1).any()
+            if task != "launch":
+                assert (m["push"] * m["parked"]).any()
+            for name, subset in (
+                ("all", np.ones(n, dtype=bool)),
+                ("35-100", (m["ball_peak"] > 0.035) & (m["ball_peak"] <= 0.1)),
+                ("over100", m["ball_peak"] > 0.1),
+            ):
+                weights = m["dt"] * subset
+                assert weights.sum() > 0
+                result.append(dict(
+                    task=task, half=half, band_mm=name, seconds=weights.sum(),
+                    end=int(m["end"][-1]), peak_mm=m["ball_peak"].max() * 1000,
+                    previous=np.average(old, weights=weights),
+                    interval=np.average(rms, weights=weights),
+                    with_outward=np.average(radial, weights=weights),
+                    with_peak_cost=np.average(total, weights=weights),
+                ))
+    return result
 
 
 def recovery():
@@ -432,6 +478,7 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir()
     table(out / "reward.tsv", reward_check())
+    table(out / "ball.tsv", ball_check())
     table(out / "parking.tsv", recovery())
     table(out / "exploration.tsv", cold_parking())
     np.testing.assert_allclose(
