@@ -225,7 +225,7 @@ struct Lane {
         auto out = dest;
         if (features >= 0) {
             out = std::copy(reference.input.begin(), reference.input.end(), dest);
-            if (features == v75::memory)
+            if (v75::adaptive(features))
                 out = std::copy(reference.adaptive.begin(), reference.adaptive.end(), out);
             if (features & v74::extended)
                 out = std::copy(reference.tray.begin(), reference.tray.end(), out);
@@ -371,7 +371,7 @@ struct Pool {
                     l.rotate = s.value("rotate", false);
                     l.truncate = s.value("truncate_steps", 0);
                     require(l.truncate == 0 ||
-                                (mode == 3 && l.features == v75::memory && l.truncate > 0),
+                                (mode == 3 && v75::adaptive(l.features) && l.truncate > 0),
                             "only V7.5-D road training can truncate");
                     if (l.rotate) {
                         require(mode != 3 && !l.p.sportDrive, "rotate only standard flat training");

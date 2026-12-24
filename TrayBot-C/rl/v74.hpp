@@ -8,13 +8,13 @@ constexpr int relative = 1, lateral = 2, integral = 4;
 // Keep both masked controls and live observations on the same 166-input kernel.
 constexpr int extended = 8, force = 16;
 inline int width(int flags) {
-    if (flags == v75::memory)
+    if (v75::adaptive(flags))
         return v72::dim + 8;
     return flags >= 0 && (flags & extended) ? v72::dim + 2 : v72::dim;
 }
 inline bool valid(int flags) {
     return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27 || flags == v75::world ||
-           flags == v75::memory;
+           v75::adaptive(flags);
 }
 struct Reference {
     Vec2 sum{};
@@ -25,7 +25,7 @@ struct Reference {
     double speedBias{}, crossTrack{}, filtered{};
     std::array<float, 8> adaptive{};
     void accumulate(const Observation &o, int flags) {
-        if (flags < 0 || (!(flags & force) && flags != v75::memory))
+        if (flags < 0 || (!(flags & force) && !v75::adaptive(flags)))
             return;
         const auto &s = o.sensors.tray;
         if (!s.time.usable(o.now_us) || s.time.sample_us <= lastStamp)
@@ -46,10 +46,11 @@ struct Reference {
         count = 0;
         input = v72::encode(mem, obs, o);
         const double v = ref.forward_mps, w = ref.yaw_radps;
+        const double dv = (v - previous.forward_mps) / .02;
         const double dw = (w - previous.yaw_radps) / .02;
         input[27] = v / 3;
         input[28] = w;
-        input[52] = (v - previous.forward_mps) / .02;
+        input[52] = dv;
         input[53] = dw;
         previous = ref;
         input[160] = clip((v - o.forward_mps) / .4, 5.);
@@ -59,12 +60,18 @@ struct Reference {
             input[103] = o.forward_mps * w;
             input[128] = clip(o.forward_mps * dw, 5.);
         }
-        if (flags == v75::memory) {
+        if (v75::adaptive(flags)) {
             const double ev = v - o.forward_mps;
             const double gain = 1. - std::exp(-std::pow(v / .2, 2) - std::pow(w / .2, 2));
-            speedBias = clip(.99 * speedBias + .02 * clip(ev, .4), .20);
+            // Fade old evidence over ~180 ms in a sustained manoeuvre. Never reset
+            // from one command edge, or mistake a measured yaw impulse for a turn.
+            const double steady = flags & v75::decaySpeed ? std::exp(-dv * dv) : 1.;
+            const double straight = flags & v75::decayCross ? std::exp(-25 * w * w) : 1.;
+            speedBias = clip((.99 - .09 * (1 - steady)) * speedBias +
+                                 .02 * steady * clip(ev, .4), .20);
             filtered += .2 * (clip(ev, 1.) - filtered);
-            crossTrack = clip(.995 * crossTrack + .02 * o.forward_mps * std::sin(mem.heading), .6);
+            crossTrack = clip((.995 - .095 * (1 - straight)) * crossTrack +
+                                  .02 * straight * o.forward_mps * std::sin(mem.heading), .6);
             adaptive = {
                 float(speedBias / .1),
                 float(filtered / .25),
@@ -102,7 +109,7 @@ struct Reference {
             x[152] -= x[27];
             x[27] = 0;
         }
-        if (flags == v75::memory) {
+        if (v75::adaptive(flags)) {
             Eigen::Map<const Eigen::Matrix<float, 256, 8, Eigen::RowMajor>> projection(
                 net.weights + net.size() + 256 * (v72::dim - v7::dim));
             Eigen::Vector<float, 8> z = Eigen::Map<const Eigen::Vector<float, 8>>(adaptive.data());
