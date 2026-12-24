@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import torch
 import v76_native as native
@@ -37,6 +39,43 @@ def check():
         np.ones((1, 3)), np.array([[1, 2, 0]]), np.zeros((1, 3)), np.ones((1, 3))
     )
     np.testing.assert_allclose(adv, [[1.99, 1.0, 1.99]])
+    from v761_eval import calibrate, simulate
+
+    frozen = np.load(ROOT / "reference/rl-v76/1a/actor-200.npy")
+    calibrated, rows = calibrate(frozen)
+    assert len(rows) == 20 and np.isfinite(calibrated).all()
+    for half in (False, True):
+        spec = {
+            "kind": "flat",
+            "speed": 0.3,
+            "yaw": 0.3,
+            "seed": 760000100,
+            "half": half,
+            "plane": True,
+            "test": "M3",
+            "ms": 10000,
+        }
+        m, trace = simulate(frozen, spec)
+        y, reason = native.probe(
+            str(ROOT),
+            json.dumps(spec),
+            frozen,
+            np.zeros(0, "f"),
+            np.zeros((500, 6), "f"),
+            True,
+            True,
+        )
+        assert m["end"] == reason == "time" and m["counts"]["physics"] == 10000 * (
+            1 + half
+        )
+        np.testing.assert_array_equal(trace[:, 14:18], y[int(half) :: 1 + half, 9:13])
+        for j, lo, hi, ref, name in [
+            (21, 4500, 5800, 0.3, "speed_mae"),
+            (22, 7000, 8500, 0.3, "yaw_mae"),
+            (21, 9000, 10000, 0.0, "stop_mae"),
+        ]:
+            actual = abs(y[lo * (1 + half) - 1 : hi * (1 + half) - 1, j] - ref).mean()
+            assert abs(m[name] - actual) < 1e-9
     print("V7.6-1a: 48 lanes, reset, chunk boundary, pre-tanh and bootstrap OK")
 
 

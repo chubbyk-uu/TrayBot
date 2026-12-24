@@ -246,9 +246,122 @@ struct Pool {
         return data;
     }
 };
+// Fixed-ball diagnostics only. Keep original half-open scoring windows, even
+// for half steps. The manual trace has the same positions as v7_eval.cpp.
+py::tuple evaluate(const std::string &root, const std::string &spec, const Array &weights,
+                   const py::array_t<double, py::array::c_style> &commands) {
+    auto c = commands.unchecked<2>();
+    const bool manual = c.shape(0) > 0;
+    require(c.shape(1) == 2 && c.shape(0) <= 12800, "stick dimensions");
+    require(weights.ndim() == 1 && weights.size() == Actor<false>::size, "chassis weights");
+    auto s = Json::parse(spec);
+    auto profile = s.value("profile", "level");
+    require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
+            "deck profile");
+    int ms = manual ? 10 * c.shape(0) : s.value("ms", 16000);
+    require(ms >= 10 && ms <= 128000 && s.at("kind") == "flat", "flat duration");
+    py::array_t<double> data({ms, 26});
+    double *row = data.mutable_data();
+    Actor<false> net{weights.data()};
+    Json report;
+    int n = 0;
+    {
+        py::gil_scoped_release release;
+        auto cfg = readJson(fs::path(root) / "traybot.json");
+        selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
+        Trial trial(cfg, readJson(fs::path(root) / "boxes_mm.json"), s, cfg.at("track"), false);
+        auto &d = trial.design;
+        auto sc = trial.sc;
+        auto fixture = s.value("test", "road");
+        auto road = Road::load(d.config.at("road"));
+        if (manual || fixture != "road") {
+            require(manual || fixture == "M3" || fixture == "stand", "flat fixture");
+            d.config.erase("road");
+            if (manual || fixture == "stand") {
+                sc.speed = sc.yaw = 0;
+                sc.stress = false;
+                sc.maneuver = Maneuver::Straight;
+            }
+            if (manual) {
+                d.config["drive_profile"] = s.value("sport", false) ? "sport" : "standard";
+                if (s.value("arena", false)) {
+                    Road arena;
+                    arena.kind = "arena";
+                    arena.configure(d.config.at("track"));
+                    d.config["road"] = arena.config();
+                }
+                d = assemble(d.config, d.envelopes, false);
+            }
+        }
+        auto p = d.p;
+        p.enhanced = p.adaptive = true;
+        sc.stage = Stage::ChassisTraining;
+        sc.duration = Us(ms) * 1000;
+        Model model(d, Fixture::FixedBall);
+        if (s.contains("push")) {
+            model.pulse.onset = 3000000;
+            model.pulse.force = {s.at("push").get<double>(), 0.};
+        }
+        Environment env(model, false, PhysicsStep::ReuseForward);
+        Evaluation score(p, sc);
+        if (!manual && fixture == "road")
+            score.road.emplace().road = road;
+        env.sink = &score;
+        env.reset(p, sc);
+        Policy policy{};
+        MotionCommand ref{};
+        Shaper speed{}, turn{};
+        Decision a{};
+        MotorCommand u{};
+        Wave wave{};
+        if (profile == "pulse")
+            wave = {2.15, .36, 6 * deg, -3 * deg, 0.};
+        if (profile == "follow" || profile == "reverse")
+            wave.follow = profile == "follow" ? 1. : -1.;
+        while (env.end == End::None) {
+            auto &o = env.observation();
+            if (n % 10 == 0) {
+                if (manual) {
+                    double v = c(n / 10, 0), y = c(n / 10, 1);
+                    require(std::abs(v) <= p.vNom && std::abs(y) <= p.yawNom, "stick limits");
+                    env.setReference({v, y});
+                    ref = {speed.advance(v, p.vNom, p.aNom, p.jerk, .01, true),
+                           turn.advance(y, p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+                } else
+                    ref = o.reference;
+            }
+            if (n % 20 == 0) {
+                auto dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
+                a = policy.decide(p, d.mode == "linear_density", o, ref, net, {nullptr}, {},
+                                  wave.goal(n * .001, ref, dv));
+            }
+            if (n % 2 == 0)
+                u = v75::apply(servo, p, o, a.goal, v75::world);
+            env.step(u, int(1000 / p.rate.dt));
+            const auto &f = env.last();
+            const auto &v = f.truth;
+            for (auto q : {v.angle, v.ball, v.absolute})
+                row = std::copy(q.begin(), q.end(), row);
+            for (double q :
+                 {v.forward, v.yaw, ref.forward_mps, ref.yaw_radps, v.x, v.y, v.lean, v.pitch})
+                *row++ = q;
+            for (auto cmd : {f.applied, f.request})
+                for (double q : values(cmd))
+                    *row++ = q;
+            for (double q :
+                 {a.goal[2], a.goal[3], policy.chassis.heading, double(policy.chassis.parked)})
+                *row++ = q;
+            ++n;
+        }
+        require(env.end != End::Numeric, "invalid fixed-ball dynamics");
+        report = score.metrics(env);
+    }
+    return py::make_tuple(report.dump(), data[py::slice(0, n, 1)]);
+}
 } // namespace traybot::v761
 void bindChassis(pybind11::module_ &m) {
     using namespace traybot::v761;
+    m.def("fixed_eval", evaluate);
     m.attr("state") = state;
     py::class_<Pool>(m, "ChassisPool")
         .def(py::init<const std::string &, unsigned>())
