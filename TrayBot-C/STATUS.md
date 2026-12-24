@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.6-U 四次训练结束，仍保留 T
+
+[原始得失](docs/V76T.md#u短时冲击反馈)。固定球 1 ms 水平盘，单轮和纵向两组各 33/48，追加后各 32/48。完赛均 41/48，最小冲量误差 0.1172，最重退到 0.2941 m/s。没有进入半步长。run/v76s-fv0FlBJw 的 ue2 用 python rl/v76u_screen.py "$u/ue2/actor.npy" "$u/check-ue2.tsv" 逐字节复现。后续分开估计持续阻力与瞬时扰动。
+
 ## 2026-12-24 · V7.6-U 瞬态反馈自测及纵向复测
 
 固定球，基于 T 追加两组各 13 项的瞬态反馈。零输出对齐、镜像及隔离、原生 124 项、训练 154 项、Python 53 项和 smoke 通过。run/v76s-fv0FlBJw 下用 python rl/v76u.py "$u/combined.npy" "$u/up" --pulse 和 python rl/v76u_refine.py "$u/up/actor.npy" "$u/up2"。种子 1300000000、1320000000。水平盘 1 ms 从 33 变为 32/48，纵推最低 0.1172 m/s，未达 0.10。保留 T，对照单轮冲击和纵向响应。
