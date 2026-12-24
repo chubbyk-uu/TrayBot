@@ -103,7 +103,12 @@ def evaluate(src, out):
         np.isfinite(w).all() and len(w) == len(old) + 256 * EXTRA, "invalid projection"
     )
     np.testing.assert_array_equal(old, w[: len(old)])
-    sim = engine(MEMORY)
+    compare_frozen(src, out, old, w, MEMORY, "v75d")
+    diagnose(out, w, engine(MEMORY))
+
+
+def compare_frozen(src, out, old, w, flags, label):
+    sim = engine(flags)
     out.mkdir()
     roads(out / "roads", [("park", src)], evaluate=sim)
     road_pairs(out / "roads", ("park",))
@@ -115,11 +120,10 @@ def evaluate(src, out):
     )
     trace_windows(src, folder, folder)
     parked_spectrum(src, folder, folder, evaluate=sim)
-    manual(src, folder, MEMORY, "v75d")
+    manual(src, folder, flags, label)
     compare(folder, PREVIOUS)
-    pad_check(["753", "75d"], [old, w], [WORLD, MEMORY], out)
-    study(out / "extended", [("park", w)], flags=MEMORY, evaluate=sim)
-    diagnose(out, w, sim)
+    pad_check(["753", label.removeprefix("v")], [old, w], [WORLD, flags], out)
+    study(out / "extended", [("park", w)], flags=flags, evaluate=sim)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+{
+  "version": "7.5-E2",
+  "features": 867,
+  "seed": 650000000,
+  "batches": 576,
+  "steps": 3538944,
+  "seconds": 191.628275174,
+  "std": [
+    0.08,
+    0.1,
+    0.018,
+    0.022
+  ],
+  "warm": 32,
+  "parent": "7c6f4016f1c5116155e9056ca5bb0167f18bb29cb44eaa4921681433a38afc4c",
+  "actor": "3df2bd871d4b872aac467983657e354d590fca2036d1d1ce61efbbc2bd816741"
+}

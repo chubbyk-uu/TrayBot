@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from e6 import check, digest, write
+from e6 import digest, write
 from v7 import init
 from v74 import Grid
 from v75d import BASE, MEMORY, model
@@ -28,16 +28,29 @@ WARM = 32
 STD = [0.08, 0.1, 0.018, 0.022]
 
 
-def train(out, batches):
+def train(
+    out,
+    batches,
+    *,
+    make_model=model,
+    make_plan=specs,
+    features=MEMORY,
+    version="7.5-D",
+    seed=SEED,
+    budget=BUDGET,
+    initial_lr=None,
+    reward_fn=score,
+):
     out.mkdir()
-    init(SEED)
-    rng = np.random.default_rng(SEED)
-    m = model()
-    m.reward_fn = score
+    init(seed)
+    rng = np.random.default_rng(seed)
+    m = make_model()
+    m.reward_fn = reward_fn
     base = np.load(BASE)
     with torch.no_grad():
         m.actor.log_std.copy_(torch.tensor(STD, device=m.device).log())
-    avg = Average(m.actor.export())
+    initial = m.actor.export()
+    avg = Average(initial)
     grid = Grid()
     history = []
     plans = []
@@ -46,7 +59,7 @@ def train(out, batches):
     sampling = 0.0
     for i in range(1, batches + 1):
         if (i - 1) % PERIOD == 0:
-            plan = specs((i - 1) // PERIOD)
+            plan = make_plan((i - 1) // PERIOD)
             plans.append(plan)
             sampler = Sampler(plan)
         std = m.actor.log_std.exp().detach().cpu().numpy()
@@ -54,17 +67,20 @@ def train(out, batches):
         start = time.monotonic()
         b = sampler.sample(m.actor.export(), noise, grid)
         sampling += time.monotonic() - start
-        frac = max(0.0, (i - WARM) / (BUDGET - WARM))
+        frac = max(0.0, (i - WARM) / (budget - WARM))
+        lr = 0.00003 + 0.00009 * (1 - frac)
+        if initial_lr is not None:
+            lr = initial_lr * (1 - 0.75 * frac)
         info = m.update(
             b,
             frac,
-            actor_lr=0 if i <= WARM else 0.00003 + 0.00009 * (1 - frac),
+            actor_lr=0 if i <= WARM else lr,
             kl_stop=0.015,
         )
         raw = m.actor.export()
         np.testing.assert_array_equal(raw[: len(base)], base)
         if i <= WARM:
-            check(not raw[len(base) :].any(), "warm start")
+            np.testing.assert_array_equal(raw, initial)
             if i == WARM:
                 for p in m.actor.parameters():
                     m.opt.state.pop(p, None)
@@ -90,6 +106,13 @@ def train(out, batches):
             row[name + "_ball"] = np.sqrt(subset[..., 2].mean()) * 1000
         for j, k in enumerate(("park", "script", "standard", "sport")):
             row[k] = (z[ROADS:, :, 21] == j).sum()
+        if features != MEMORY:
+            sport = z[ROADS:, :, 21] == 3
+            row["sport_reset"] = (sport & (z[ROADS:, :, 1] > 0)).sum()
+            row["sport_fail"] = (sport & (z[ROADS:, :, 1] > 1)).sum()
+            row["sport_rim_ticks"] = (sport & (z[ROADS:, :, 10] > 0)).sum()
+            row["motion_rms"] = np.sqrt(np.mean(b[..., -36:-32] ** 2))
+            row["change"] = np.linalg.norm(raw - initial)
         history.append(row)
         if i % 300 == 0 or i == batches:
             np.save(out / f"ema-{i}.npy", avg.weights)
@@ -99,9 +122,9 @@ def train(out, batches):
     np.save(out / "actor.npy", avg.weights)
     np.save(out / "raw.npy", raw)
     cfg = {
-        "version": "7.5-D",
-        "features": MEMORY,
-        "seed": SEED,
+        "version": version,
+        "features": features,
+        "seed": seed,
         "batches": batches,
         "steps": batches * LANES * HORIZON,
         "seconds": time.monotonic() - t0,

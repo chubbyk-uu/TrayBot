@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-E2
+
+`python rl/v75e_train.py "$u/pilot"`，`python rl/v75e_eval.py "$u/pilot" "$u/eval2"`。种子 650000000，末批策略双步长均过 28/48，完赛 37 场，比 D 少过 2 场。平地门槛通过，运动档长回放提前碰框。见[小试结果](docs/V75E.md)。下一条命令 `python rl/test_v75e_course.py "$u/course.tsv"` 核对专项训练分布。
+
 ## 2026-12-24 · V7.5-E1
 
 `python rl/test_v75e.py "$u/e1"` 和 `python rl/test_v75e.py zero "$u/e1/latency.tsv"` 通过。冻结 V7.5.3，新增四路目标修正，关探索、零输出时双步长道路和手柄轨迹一致。CPU 0 推理 P99 21.58 µs，完整决策 24.11 µs。[动作权限测试](docs/V75E.md)。原生 120/120、训练版 142/142、Python 53/53 和 smoke 通过。下一步在 D 的同批训练清单上跑 576 批，仅评最后的平均权重。
