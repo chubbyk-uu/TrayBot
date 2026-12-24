@@ -163,13 +163,17 @@ template <bool tray> struct Actor {
     bool centerPark{};
     const float *adapter{};
     const float *transient{};
+    const float *balance{};
     static constexpr int terms = 13;
     static Actor parse(const float *w, int n) {
         bool extra = n == size + 1 + 4 * terms;
-        bool marked = !tray && (extra || n == size + 1 || n == size + 1 + 2 * terms) && w[size] == 1.f;
+        bool residual = !tray && n == size + 2 + 4 * terms && w[size + 1 + 2 * terms] == 2.f;
+        bool marked =
+            !tray && (extra || residual || n == size + 1 || n == size + 1 + 2 * terms) && w[size] == 1.f;
         require(n == size || marked, "wrong V7.6 weight layout");
         return {w, marked, n > size + 1 ? w + size + 1 : nullptr,
-                extra ? w + size + 1 + 2 * terms : nullptr};
+                extra ? w + size + 1 + 2 * terms : nullptr,
+                residual ? w + size + 2 + 2 * terms : nullptr};
     }
     Eigen::Vector2f forward(const Input<tray> &x) const {
         auto w = weights;
@@ -199,9 +203,49 @@ template <bool tray> struct Actor {
     }
 };
 
+// Nominal longitudinal force and pitch moment residuals over the most recent
+// 20 ms. The previous held wheel speed goal and two encoder readings give
+// a trapezoidal estimate of servo torque. These are not contact measurements.
+inline Pair disturbance(const Input<false> &x, const Params &p, int j) {
+    const int i = j + width<false>;
+    const double accel = 50 * (x[j + 2] - x[i + 2]);
+    const double angular = 50 * (x[j + 1] - x[i + 1]);
+    const double rad = .075 * (x[j] + x[i]);
+    const double torque = 24 * x[j + 17] - 5 * (x[j + 4] + x[j + 5] - x[i + 4] - x[i + 5]);
+    const double force = torque / p.r -
+                         (p.mass + 2 * (p.wheelI + p.wheel.armature) / (p.r * p.r)) * accel -
+                         p.ml * angular;
+    const double moment = p.inertia * angular + p.ml * (accel - p.g * std::sin(rad)) + torque;
+    return {clip(force / 32., 2.), clip(moment / 28., 2.)};
+}
+
+inline double react(const Input<false> &x, const Params &p, const float *k) {
+    const auto a = disturbance(x, p, 0);
+    const auto b = disturbance(x, p, width<false>);
+    const double traction = .5 * (a[0] + b[0]);
+    const double v = -x[2], pitch = x[0], rate = x[1];
+    auto sq = [](double a) { return a * a; };
+    const double split = 10 * p.r * (x[5] - x[4]) - p.track * x[3];
+    const double quiet = 1. / (1. + sq(x[116] / .75) + sq(split / .32) + sq(x[132] / .7) +
+                               sq(x[14] / .48) + sq(x[12] / .65));
+    const double force = sq(traction / .45);
+    const double moment = sq(a[1] / .28) + sq(b[1] / .28);
+    const double load = quiet * force / ((1. + force) * (1. + moment));
+    const double fast = quiet * moment / (1. + moment);
+    const double slow[] = {traction, a[0],         b[0],         v,   pitch, rate, x[10], x[17], x[129],
+                           x[128],   x[2] - x[21], x[1] - x[20], x[6]};
+    const double rapid[] = {a[1],  b[1],  a[0],         b[0],         v,     pitch, rate,
+                            x[10], x[17], x[1] - x[20], x[2] - x[21], x[20], x[39]};
+    double correction = 0;
+    for (int i = 0; i < 13; ++i)
+        correction += load * k[i] * clip(slow[i], 3.) + fast * k[i + 13] * clip(rapid[i], 3.);
+    return correction;
+}
+
 // Episode-level policy. Both learned projections use only the current
 // observation and its causal history. No road type, hidden load or contact.
-inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k, const float *extra) {
+inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k, const float *extra,
+                  const float *balance) {
     if (!k || x[127] > .5f)
         return u;
     auto sq = [](double a) { return a * a; };
@@ -223,6 +267,8 @@ inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k
         u[0] += axial * k[j] * clip(drive[j], 3.);
         u[1] += lateral * k[j + 13] * clip(side[j], 3.);
     }
+    if (balance)
+        u[0] += react(x, p, balance);
     if (extra) {
         // Simultaneous wheel spin, unloading and body rates distinguish a
         // contact transient from a steady turn. No contact flags are used.
@@ -266,7 +312,8 @@ struct Policy {
                     Actor<false> drive, Actor<true> deck, Four noise = {}, Pair external = {}) {
         Decision d;
         d.chassis = chassis.sample(p, density, o, ref);
-        d.wheelMean = adapt(drive.mean(d.chassis), d.chassis, p, drive.adapter, drive.transient);
+        d.wheelMean =
+            adapt(drive.mean(d.chassis), d.chassis, p, drive.adapter, drive.transient, drive.balance);
         Four last;
         d.goal = v73::target({d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1], 0, 0},
                              o.sensors.wheels.rate, last);

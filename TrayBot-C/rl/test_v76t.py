@@ -1,5 +1,6 @@
 import numpy as np
 import v76_native as native
+import v76v
 from v76 import Actor
 from v76t import BASE, drive, extend, side
 from v76u import expand, project
@@ -7,10 +8,11 @@ from v761_eval import simulate
 from v761b_eval import roads
 
 
-def check(extra=False):
+def check(extra=None):
     w = np.load(BASE.parent / "actor.npy")
     v = extend(w)
     if extra:
+        expand, project = extra
         v = expand(v)
     for n, s in roads()[3:5]:
         a, x = simulate(w, s)
@@ -37,9 +39,16 @@ def check(extra=False):
     c = native.replay(policy, tray, obs)
     for x, y in zip(a, c, strict=True):
         np.testing.assert_array_equal(x[2], y[2])
-    print("T zero, mirror and isolation OK")
+    obs[45, 23] = 1
+    after = native.replay(policy, tray, obs)[45:]
+    fresh = native.replay(policy, tray, obs[45:])
+    for x, y in zip(after, fresh, strict=True):
+        np.testing.assert_array_equal(x[2], y[2])
+    print("zero, mirror, reset and isolation OK", len(v))
 
 
 if __name__ == "__main__":
     check()
-    check(True)
+    check((expand, project))
+
+    check((v76v.expand, v76v.project))
