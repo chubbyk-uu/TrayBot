@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-F0 固定逐场基线
+
+D250，8/4 N·m。`u=run/v75f-cfEWFgw8`，`python rl/v75e_review.py "$u/review"` 和 `python rl/v75f_eval.py "$u/f0"`。复现 D、E 的全部道路评分，两档各有 32 场至少通过一次，41 场至少一方完赛。12 条速度扰动对照另计，E 对 D 新过 20 次、丢 18 次。Python 53 项通过。见 [F0](docs/V75F.md)。下一步核对融合两端、重复触发和镜像。
+
 ## 2026-12-24 · V7.5-E4 单种子结论
 
 D250、8/4 N·m、种子 680000000。在 `u=run/v75e-dQMCAK8J` 下执行 `python rl/v75e_recovery.py "$u/recovery"`、`python rl/v75e_eval.py "$u/recovery" "$u/eval4"`、`python rl/v75e_review.py "$u/review"` 和 `python rl/test_v75e.py "$u/recovery/actor.npy" "$u/latency4.tsv"`。共 1,536 万步，724.12 秒。冻结权重和逐场表在 `reference/rl-v75e/e4/`。
