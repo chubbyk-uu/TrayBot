@@ -331,12 +331,14 @@ struct Lane {
 };
 struct Pool {
     std::vector<std::unique_ptr<Lane>> lanes;
+    std::vector<int> order;
     Pool(const std::string &root, const std::string &json, bool reuse, bool split = false,
          bool incremental = false) {
         require(!incremental || split, "incremental requires common/differential actions");
         auto specs = Json::parse(json);
-        require(specs.size() == 24, "worker count");
-        lanes.resize(24);
+        require(specs.size() == 24 || (incremental && (specs.size() == 48 || specs.size() == 96)),
+                "worker count");
+        lanes.resize(specs.size());
         rl::parallelTrials(
             root, specs, 24,
             [&](const rl::Trial &trial, int j) {
@@ -374,6 +376,19 @@ struct Pool {
                 return Json();
             },
             false);
+        // Start expensive height fields first. Each lane still owns its state,
+        // output slice, random stream and complete temporal sequence.
+        for (int j = 0; j < int(lanes.size()); ++j)
+            order.push_back(j);
+        if (order.size() > 24) {
+            auto cost = [&](int j) {
+                const auto &l = *lanes[j];
+                if (l.rotate || l.road.sharp)
+                    return 0.;
+                return 1. / (l.road.dx * l.road.dy);
+            };
+            std::stable_sort(order.begin(),order.end(),[&](int a,int b){return cost(a)>cost(b);});
+        }
     }
     void curriculum(const std::array<double, 20> &cdf) {
         require(lanes[0]->features >= 0 && cdf[0] >= 0 && cdf.back() == 1. &&
@@ -386,8 +401,10 @@ struct Pool {
                   bool soft) {
         Net net{weights.data(), false};
         require(weights.ndim() == 1 &&
-                    weights.size() == net.size() + (lanes[0]->split ? (v74::width(lanes[0]->features) - dim) * 256 : 0) &&
-                    noise.ndim() == 3 && noise.shape(0) == 24 && noise.shape(2) == 4 &&
+                    weights.size() ==
+                        net.size() +
+                            (lanes[0]->split ? (v74::width(lanes[0]->features) - dim) * 256 : 0) &&
+                    noise.ndim() == 3 && noise.shape(0) == int(lanes.size()) && noise.shape(2) == 4 &&
                     noise.shape(1) > 0 && length > 0 && level > 0 && level <= 1 && stage >= 1 &&
                     stage <= 3 && (!soft || stage == 1),
                 "rollout");
@@ -396,26 +413,30 @@ struct Pool {
                            (lanes[0]->features >= 0 ? 8
                             : lanes[0]->incremental ? 4
                                                     : 0);
-        Array data({24, n, stride});
+        Array data({int(lanes.size()), n, stride});
         auto dst = data.mutable_data();
         auto z = noise.data();
         std::fill_n(dst, data.size(), 0.f);
-        std::array<std::exception_ptr, 24> errors{};
+        std::vector<std::exception_ptr> errors(lanes.size());
+        std::atomic<int> next{0};
         {
             py::gil_scoped_release release;
             std::vector<std::jthread> threads;
-            for (int j = 0; j < 24; ++j)
-                threads.emplace_back([&, j] {
-                    try {
-                        auto &l = *lanes[j];
-                        for (int i = 0; i < n; ++i) {
-                            if (!l.limit)
-                                l.reset(stage, level, length, soft);
-                            auto k = j * n + i;
-                            l.advance(net, z + 4 * k, dst + stride * k);
+            for (int worker = 0; worker < 24; ++worker)
+                threads.emplace_back([&] {
+                    for (int k; (k = next++) < int(order.size());) {
+                        const int j = order[k];
+                        try {
+                            auto &l = *lanes[j];
+                            for (int i = 0; i < n; ++i) {
+                                if (!l.limit)
+                                    l.reset(stage, level, length, soft);
+                                auto k = j * n + i;
+                                l.advance(net, z + 4 * k, dst + stride * k);
+                            }
+                        } catch (...) {
+                            errors[j] = std::current_exception();
                         }
-                    } catch (...) {
-                        errors[j] = std::current_exception();
                     }
                 });
         }
