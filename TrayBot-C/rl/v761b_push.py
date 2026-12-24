@@ -52,10 +52,10 @@ def paired(job):
     return out
 
 
-def run(weights, out):
+def run(weights, out, *, baseline=BASE, labels=("1a", "1b")):
     jobs = [
         (arm, w, h, n, s)
-        for arm, w in [("1a", np.load(BASE)), ("1b", np.load(weights))]
+        for arm, w in [(labels[0], np.load(baseline)), (labels[1], np.load(weights))]
         for h in (False, True)
         for n, s in roads()
         if "push_x_Ns" in s.get("challenge", {})

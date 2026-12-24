@@ -211,14 +211,15 @@ def scenarios():
             )
 
 
-def paired(source, out):
+def paired(source, out, *, baseline=BASE, labels=("1a", "1b")):
+    previous, current = labels
     out.mkdir()
     plan = roads()
     controls = [c for c in scenarios() if c[0].count("/") == 2]
     models = [
-        ("1a", np.load(BASE)),
+        (previous, np.load(baseline)),
         ("ema", np.load(source / "ema.npy")),
-        ("1b", np.load(source / "actor.npy")),
+        (current, np.load(source / "actor.npy")),
     ]
     jobs = [
         (out, arm, w, h, profile, n, s)
@@ -251,7 +252,7 @@ def paired(source, out):
         if (
             r["axis"]
             and r["id"].count("/") == 1
-            and r["arm"] in ("1a", "1b")
+            and r["arm"] in labels
             and r["profile"] == "level"
         ):
             suffix = (
@@ -267,7 +268,7 @@ def paired(source, out):
     fields = list(dict.fromkeys(k for r in rows for k in r))
     write(out / "roads.tsv", rows, fields)
     summary = []
-    for arm in ("1a", "ema", "1b", "no_memory"):
+    for arm in (previous, "ema", current, "no_memory"):
         for h in (False, True):
             for profile in ("level", "follow"):
 
@@ -284,7 +285,7 @@ def paired(source, out):
                 q = select(arm)
                 if not q:
                     continue
-                b = select("1a")
+                b = select(previous)
                 check(len(q) == len(b) == 48, "missing road")
                 shared = [n for n in q if q[n]["passed"] and b[n]["passed"]]
                 summary.append(
