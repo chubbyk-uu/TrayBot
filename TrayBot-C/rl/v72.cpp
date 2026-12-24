@@ -48,10 +48,11 @@ struct Record final : Sink {
         out = std::copy(x.begin(), x.end(), out);
         if (detail) {
             // Analysis only, post-step data cannot flow back into the policy.
-            for (double v : {goal[2], goal[3], joint.rate[0], joint.rate[1], t.absolute[0], t.absolute[1],
-                             t.ball[0], t.ball[1], t.velocity[0], t.velocity[1], f.applied.pitch, f.applied.roll,
-                             f.obs.sensors.tray.specific_force[0], f.obs.sensors.tray.specific_force[1],
-                             double(f.saturated(2)), double(f.saturated(3))})
+            for (double v :
+                 {goal[2], goal[3], joint.rate[0], joint.rate[1], t.absolute[0], t.absolute[1],
+                  t.ball[0], t.ball[1], t.velocity[0], t.velocity[1], f.applied.pitch, f.applied.roll,
+                  f.obs.sensors.tray.specific_force[0], f.obs.sensors.tray.specific_force[1],
+                  double(f.saturated(2)), double(f.saturated(3))})
                 *out++ = v;
         }
     }
@@ -63,8 +64,8 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
     v7::Net net{weights.data(), false};
     const int features = specs.at(0).value("features", -1);
     require(v74::valid(features) && weights.ndim() == 1 &&
-                weights.size() == net.size() + (probe ? 0 : 256 * (v74::width(features) - v7::dim)) &&
-                n > 0 && n <= 24,
+                weights.size() == net.size() + (probe ? 0 : v74::weightOffset(features)) && n > 0 &&
+                n <= 24,
             "V72 evaluation");
     int ms = specs[0].value("ms", 16000);
     bool half = specs[0].value("half", false);
@@ -114,7 +115,8 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
             v7::Memory mem{};
             v74::Reference reference{};
             int flags = s.value("features", -1);
-            require(flags == features && (flags < 0 || (incremental && !probe)), "features require V7.4");
+            require(flags == features && (flags < 0 || (incremental && !probe)),
+                    "features require V7.4");
             auto mode = design.mode == "linear_density";
             int start = s.value("probe_ms", 0);
             double center = 0;
@@ -131,8 +133,9 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
                         auto u = flags >= 0 ? reference.mean(net, flags)
                                             : mean(net, encode(mem, x, o), incremental);
                         Four raw{u[0], u[1], u[2], u[3]};
-                        rec.goal = incremental ? v73::target(raw, o.sensors.wheels.rate, mem.last)
-                                               : target(raw, mem.last);
+                        rec.goal = incremental
+                                       ? reference.target(flags, raw, o.sensors.wheels.rate, mem.last)
+                                       : target(raw, mem.last);
                     } else if (tick < start) {
                         // Diagnostic only. Establish rolling conditions with the frozen V7.1 baseline.
                         auto u = net.mean(x);
@@ -185,5 +188,11 @@ void bindV72(pybind11::module_ &m) {
         auto t = traybot::v75::resolve(o, goal);
         return pybind11::make_tuple(t.goal, t.rate);
     });
+    m.def("combine75e",
+          [](const traybot::v7::Four &base, const traybot::v7::Four &delta, const traybot::Vec2 &rates) {
+              traybot::v7::Four last{};
+              return traybot::v75e::combine(
+                  {float(base[0]), float(base[1]), float(base[2]), float(base[3])}, delta, rates, last);
+          });
     m.attr("dim72") = traybot::v72::dim;
 }

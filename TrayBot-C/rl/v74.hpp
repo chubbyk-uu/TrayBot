@@ -1,5 +1,5 @@
 #pragma once
-#include "v75.hpp"
+#include "v75e.hpp"
 
 namespace traybot::v74 {
 // Fixed 164-column layout. Reuse redundant history slots for command dynamics.
@@ -11,6 +11,10 @@ inline int width(int flags) {
     if (v75::adaptive(flags))
         return v72::dim + 8;
     return flags >= 0 && (flags & extended) ? v72::dim + 2 : v72::dim;
+}
+inline int weightOffset(int flags) {
+    return v75::parallelHead(flags) ? 256 * (v72::dim - v7::dim) + v75e::parameters
+                                    : 256 * (width(flags) - v7::dim);
 }
 inline bool valid(int flags) {
     return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27 || flags == v75::world ||
@@ -67,11 +71,11 @@ struct Reference {
             // from one command edge, or mistake a measured yaw impulse for a turn.
             const double steady = flags & v75::decaySpeed ? std::exp(-dv * dv) : 1.;
             const double straight = flags & v75::decayCross ? std::exp(-25 * w * w) : 1.;
-            speedBias = clip((.99 - .09 * (1 - steady)) * speedBias +
-                                 .02 * steady * clip(ev, .4), .20);
+            speedBias = clip((.99 - .09 * (1 - steady)) * speedBias + .02 * steady * clip(ev, .4), .20);
             filtered += .2 * (clip(ev, 1.) - filtered);
             crossTrack = clip((.995 - .095 * (1 - straight)) * crossTrack +
-                                  .02 * straight * o.forward_mps * std::sin(mem.heading), .6);
+                                  .02 * straight * o.forward_mps * std::sin(mem.heading),
+                              .6);
             adaptive = {
                 float(speedBias / .1),
                 float(filtered / .25),
@@ -103,11 +107,20 @@ struct Reference {
             }
         }
     }
-    Eigen::Vector4f mean(const v7::Net &net, int flags) const {
+    Eigen::Vector4f base{};
+    v7::Four target(int flags, const v7::Four &raw, const Vec2 &rate, v7::Four &last) const {
+        return v75::parallelHead(flags) ? v75e::combine(base, raw, rate, last)
+                                        : v73::target(raw, rate, last);
+    }
+    Eigen::Vector4f mean(const v7::Net &net, int flags) {
         auto x = input;
         if (flags & relative) {
             x[152] -= x[27];
             x[27] = 0;
+        }
+        if (v75::parallelHead(flags)) {
+            base = v72::mean(net, x, true);
+            return v75e::residual(net, input, adaptive);
         }
         if (v75::adaptive(flags)) {
             Eigen::Map<const Eigen::Matrix<float, 256, 8, Eigen::RowMajor>> projection(

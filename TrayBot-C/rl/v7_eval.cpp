@@ -28,7 +28,7 @@ struct Driver {
                 a = net.mean(x);
             inference = micros(start, Clock::now());
             Four raw{a[0], a[1], a[2], a[3]};
-            target = features >= -1 ? v73::target(raw, o.sensors.wheels.rate, memory.last)
+            target = features >= -1 ? ref.target(features, raw, o.sensors.wheels.rate, memory.last)
                                     : Servo::target(raw, memory.last);
         }
         if (o.now_us % 2000 == 0)
@@ -44,9 +44,10 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
     int features = n == 1 ? specs.at(0).value("drive_features", -2) : -2;
     if (features == -2)
         net.configure(weights.size());
-    bool valid = features == -2 ? (net.cruise || weights.size() == net.size())
-                                : (v74::valid(features) && stick.size() &&
-                                   weights.size() == net.size() + 256 * (v74::width(features) - dim));
+    bool valid = features == -2
+                     ? (net.cruise || weights.size() == net.size())
+                     : (v74::valid(features) && (stick.size() || v75::parallelHead(features)) &&
+                        weights.size() == net.size() + v74::weightOffset(features));
     require(valid && n > 0 && n <= 24 && jobs > 0 && jobs <= 24, "V7 batch");
     bool manual = stick.size() > 0;
     require(!manual || (stick.ndim() == 2 && stick.shape(1) == 2 && stick.shape(0) <= 18000 && n == 1),
@@ -124,7 +125,8 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
                               turn.advance(q[1], p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
                 }
                 auto start = Clock::now();
-                auto u = ctrl.update(p, env.observation(), d.mode == "linear_density", shaped);
+                auto u = ctrl.update(p, env.observation(), d.mode == "linear_density",
+                                     manual ? shaped : env.observation().reference);
                 auto elapsed = micros(start, Clock::now());
                 env.step(u, int(1000 / p.rate.dt));
                 if (manual) {

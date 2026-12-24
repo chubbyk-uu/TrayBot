@@ -5,9 +5,12 @@ namespace traybot::v75 {
 // V7.4 observations and actions, except that the last two angles describe
 // a desired deck normal in a level frame that follows the vehicle heading.
 constexpr int world = 35, memory = world | 64;
-constexpr int decaySpeed = 128, decayCross = 256;
+constexpr int decaySpeed = 128, decayCross = 256, residual = 512;
+constexpr bool parallelHead(int flags) {
+    return flags >= 0 && (flags & residual);
+}
 constexpr bool adaptive(int flags) {
-    return (flags & ~(decaySpeed | decayCross)) == memory;
+    return (flags & ~(decaySpeed | decayCross | residual)) == memory;
 }
 struct Tracking {
     v7::Four goal{};

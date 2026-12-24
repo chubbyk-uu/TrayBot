@@ -283,7 +283,8 @@ struct Lane {
             a[4 + j] = a[j] + noise[j];
             raw[j] = split ? a[4 + j] : mu0[j] + scale[j] * noise[j];
         }
-        auto goal = incremental ? v73::target(raw, env.observation().sensors.wheels.rate, mem.last)
+        auto goal = incremental ? reference.target(features, raw, env.observation().sensors.wheels.rate,
+                                                   mem.last)
                     : split     ? v72::target(raw, mem.last)
                                 : Servo::target(raw, mem.last);
         auto &m = meter.m;
@@ -291,7 +292,8 @@ struct Lane {
         meter.risk = 0;
         env.sink = &meter;
         for (int i = 0; i < 10 && env.end == End::None; ++i) {
-            env.step(v75::apply(servo, p, env.observation(), goal, features), int(p.rate.inner / p.rate.dt));
+            env.step(v75::apply(servo, p, env.observation(), goal, features),
+                     int(p.rate.inner / p.rate.dt));
             reference.accumulate(env.observation(), features);
             if (i % 5 == 4 && env.end == End::None)
                 command();
@@ -395,7 +397,8 @@ struct Pool {
                     return 0.;
                 return 1. / (l.road.dx * l.road.dy);
             };
-            std::stable_sort(order.begin(),order.end(),[&](int a,int b){return cost(a)>cost(b);});
+            std::stable_sort(order.begin(), order.end(),
+                             [&](int a, int b) { return cost(a) > cost(b); });
         }
     }
     void curriculum(const std::array<double, 20> &cdf) {
@@ -410,8 +413,7 @@ struct Pool {
         Net net{weights.data(), false};
         require(weights.ndim() == 1 &&
                     weights.size() ==
-                        net.size() +
-                            (lanes[0]->split ? (v74::width(lanes[0]->features) - dim) * 256 : 0) &&
+                        net.size() + (lanes[0]->split ? v74::weightOffset(lanes[0]->features) : 0) &&
                     noise.ndim() == 3 && noise.shape(0) == int(lanes.size()) && noise.shape(2) == 4 &&
                     noise.shape(1) > 0 && length > 0 && level > 0 && level <= 1 && stage >= 1 &&
                     stage <= 3 && (!soft || stage == 1),
