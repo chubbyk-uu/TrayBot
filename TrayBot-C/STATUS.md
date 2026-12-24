@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-E4 单种子结论
+
+D250、8/4 N·m、种子 680000000。在 `u=run/v75e-dQMCAK8J` 下执行 `python rl/v75e_recovery.py "$u/recovery"`、`python rl/v75e_eval.py "$u/recovery" "$u/eval4"`、`python rl/v75e_review.py "$u/review"` 和 `python rl/test_v75e.py "$u/recovery/actor.npy" "$u/latency4.tsv"`。共 1,536 万步，724.12 秒。冻结权重和逐场表在 `reference/rl-v75e/e4/`。
+
+[报告和复测命令](docs/V75E.md)。主步长与半步长均完赛 41/48、通过 30/48，相对 D 多完赛三场，通过数无净增。平地门槛、标准档和 18 构型驻车保住，运动档 0/4，纵向冲量 0/4，飞智驾驶场 17.64 秒倾角越界。共同通过道路跟速和稳球退步。原生 CTest 120/120，训练版 142/142，Python 53/53，接口 smoke 通过。保留 D，不发布 E 为替代策略，不扩种子或上公开和盲测。下一条复现命令用新目录执行 `python rl/v75e_review.py "$u/review"`。后续优先核对受推前后首 200 ms 轮端与盘面响应。
+
 ## 2026-12-24 · V7.5-E3
 
 `python rl/test_v75e_course.py "$u/course.tsv"` 复跑两次一致，核对全部课程配置和两组实际轨迹。每 48 路保留 4 条专用运动档和 8 条轮换平地，训练冲量时刻随机化，两组实测各 14 次。重测 E1 等价与动作探针一致。[采样证据](reference/rl-v75e/course.tsv)。下一步 `python rl/v75e_recovery.py "$u/recovery"`，单种子 680000000，不用小试权重。
