@@ -4,7 +4,7 @@
 namespace traybot::v75 {
 // V7.4 observations and actions, except that the last two angles describe
 // a desired deck normal in a level frame that follows the vehicle heading.
-constexpr int world = 35;
+constexpr int world = 35, memory = world | 64;
 struct Tracking {
     v7::Four goal{};
     Vec2 rate{};
@@ -35,7 +35,7 @@ inline MotorCommand apply(const v7::Servo &servo, const Params &p, const Observa
                           int flags, Tracking *record = nullptr) {
     Tracking t{target, {}};
     auto feedback = o.sensors.gimbal;
-    if (flags == world) {
+    if (flags == world || flags == memory) {
         t = resolve(o, target);
         for (int i = 0; i < 2; ++i)
             feedback.rate[i] -= t.rate[i];

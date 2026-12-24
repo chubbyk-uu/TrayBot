@@ -223,6 +223,8 @@ struct Lane {
         auto out = dest;
         if (features >= 0) {
             out = std::copy(reference.input.begin(), reference.input.end(), dest);
+            if (features == v75::memory)
+                out = std::copy(reference.adaptive.begin(), reference.adaptive.end(), out);
             if (features & v74::extended)
                 out = std::copy(reference.tray.begin(), reference.tray.end(), out);
         } else if (split) {

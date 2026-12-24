@@ -124,12 +124,15 @@ struct Memory {
     }
 };
 template <int out, int in>
-inline Eigen::Vector<float, out> layer(const float *&ptr, const Eigen::Vector<float, in> &x) {
+inline Eigen::Vector<float, out> layer(const float *&ptr, const Eigen::Vector<float, in> &x,
+                                       const Eigen::Vector<float, out> *extra = nullptr) {
     Eigen::Map<const Eigen::Matrix<float, out, in, Eigen::RowMajor>> m(ptr);
     ptr += in * out;
     Eigen::Map<const Eigen::Vector<float, out>> b(ptr);
     ptr += out;
     Eigen::Vector<float, out> y = m * x + b;
+    if (extra)
+        y += *extra;
     if constexpr (out != 4)
         y = (y.array() < 0.f).select(y.array().min(0.f).exp() - 1.f, y.array());
     return y;
@@ -158,10 +161,12 @@ struct Net {
             latent = weights + size() + 1;
     }
     int size() const { return (dim + 1) * 256 + (deep ? 257 * 256 : 0) + 257 * 128 + 129 * 4; }
-    template <int d> Eigen::Vector4f predict(const std::array<float, d> &x) const {
+    template <int d>
+    Eigen::Vector4f predict(const std::array<float, d> &x,
+                            const Eigen::Vector<float, 256> *extraInput = nullptr) const {
         auto ptr = weights;
         Eigen::Vector<float, d> a = Eigen::Map<const Eigen::Vector<float, d>>(x.data());
-        auto h = layer<256>(ptr, a);
+        auto h = layer<256>(ptr, a, extraInput);
         if (deep)
             h = layer<256>(ptr, h);
         return layer<4>(ptr, layer<128>(ptr, h));

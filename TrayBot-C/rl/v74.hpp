@@ -8,18 +8,24 @@ constexpr int relative = 1, lateral = 2, integral = 4;
 // Keep both masked controls and live observations on the same 166-input kernel.
 constexpr int extended = 8, force = 16;
 inline int width(int flags) {
+    if (flags == v75::memory)
+        return v72::dim + 8;
     return flags >= 0 && (flags & extended) ? v72::dim + 2 : v72::dim;
 }
 inline bool valid(int flags) {
-    return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27 || flags == v75::world;
+    return (flags >= -1 && flags <= 7) || flags == 11 || flags == 27 || flags == v75::world ||
+           flags == v75::memory;
 }
 struct Reference {
     Vec2 sum{};
     int count{};
     Us lastStamp{};
     std::array<float, 2> tray{};
+    // D: last two seconds of reference-relative motion. No road or contact labels.
+    double speedBias{}, crossTrack{}, filtered{};
+    std::array<float, 8> adaptive{};
     void accumulate(const Observation &o, int flags) {
-        if (flags < 0 || !(flags & force))
+        if (flags < 0 || (!(flags & force) && flags != v75::memory))
             return;
         const auto &s = o.sensors.tray;
         if (!s.time.usable(o.now_us) || s.time.sample_us <= lastStamp)
@@ -53,6 +59,25 @@ struct Reference {
             input[103] = o.forward_mps * w;
             input[128] = clip(o.forward_mps * dw, 5.);
         }
+        if (flags == v75::memory) {
+            const double ev = v - o.forward_mps;
+            const double gain = 1. - std::exp(-std::pow(v / .2, 2) - std::pow(w / .2, 2));
+            speedBias = clip(.99 * speedBias + .02 * clip(ev, .4), .20);
+            filtered += .2 * (clip(ev, 1.) - filtered);
+            crossTrack = clip(.995 * crossTrack + .02 * o.forward_mps * std::sin(mem.heading), .6);
+            adaptive = {
+                float(speedBias / .1),
+                float(filtered / .25),
+                float(mem.heading / .15),
+                float(crossTrack / .3),
+                tray[0],
+                tray[1],
+                float(clip((o.yaw_radps - w) / .6, 3.)),
+                float(clip((o.forward_mps * o.yaw_radps - o.sensors.body.specific_force[1]) / 4., 3.))};
+            // Preserve the frozen policy at zero reference, including cold parking.
+            for (auto &a : adaptive)
+                a *= float(gain);
+        }
         if (flags & integral) {
             error = clip(.99 * error + .02 * (v - o.forward_mps), .20);
             input[77] = error / .10;
@@ -76,6 +101,20 @@ struct Reference {
         if (flags & relative) {
             x[152] -= x[27];
             x[27] = 0;
+        }
+        if (flags == v75::memory) {
+            Eigen::Map<const Eigen::Matrix<float, 256, 8, Eigen::RowMajor>> projection(
+                net.weights + net.size() + 256 * (v72::dim - v7::dim));
+            Eigen::Vector<float, 8> z = Eigen::Map<const Eigen::Vector<float, 8>>(adaptive.data());
+            Eigen::Vector<float, 256> h = projection * z;
+            auto a = net.predict<v72::dim>(x, &h);
+            for (int j : {2, 3, 5, 6, 7})
+                z[j] *= -1;
+            h.noalias() = projection * z;
+            auto b = net.predict<v72::dim>(v72::mirror(x, true), &h);
+            b[1] *= -1;
+            b[3] *= -1;
+            return .5f * (a + b);
         }
         if (!(flags & extended))
             return v72::mean(net, x, true);
