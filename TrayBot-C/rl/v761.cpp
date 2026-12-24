@@ -209,7 +209,7 @@ struct Lane {
             course->privileged(env.last().truth, row + stride);
         save(row);
         auto a = row + 2 * state;
-        auto mu = adapt(net.mean(obs), obs, p, net.adapter, net.transient, net.balance);
+        auto mu = driveMean(net,obs,p,history);
         for (int j = 0; j < 2; ++j) {
             a[j] = float(mu[j]);
             a[j + 2] = a[j] + noise[j];

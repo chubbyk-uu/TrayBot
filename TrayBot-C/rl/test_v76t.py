@@ -1,6 +1,7 @@
 import numpy as np
 import v76_native as native
 import v76v
+import v76w
 from v76 import Actor
 from v76t import BASE, drive, extend, side
 from v76u import expand, project
@@ -12,8 +13,8 @@ def check(extra=None):
     w = np.load(BASE.parent / "actor.npy")
     v = extend(w)
     if extra:
-        expand, project = extra
-        v = expand(v)
+        grow, perturb = extra
+        v = grow(v)
     for n, s in roads()[3:5]:
         a, x = simulate(w, s)
         b, y = simulate(v, s)
@@ -29,7 +30,7 @@ def check(extra=None):
     policy = drive(side(extend(w), rng.normal(size=13)), rng.normal(size=13))
     if extra:
         for axis in range(2):
-            policy = project(policy, rng.normal(size=13), axis)
+            policy = perturb(policy, rng.normal(size=13), axis)
     tray = Actor(True).export()
     a = native.replay(policy, tray, obs)
     b = native.replay(policy, tray, flip)
@@ -52,3 +53,4 @@ if __name__ == "__main__":
     check((expand, project))
 
     check((v76v.expand, v76v.project))
+    check((v76w.expand, v76w.project))

@@ -40,6 +40,7 @@ template <bool tray> Input<tray> mirror(Input<tray> x) {
 template <bool tray> struct History {
     std::array<std::array<float, width<tray>>, 11> frames{};
     Pair last{};
+    std::array<Pair, 13> response{};
     int n{}, quiet{};
     bool parked{};
     double origin{}, heading{}, bias{}, filtered{}, cross{};
@@ -164,16 +165,21 @@ template <bool tray> struct Actor {
     const float *adapter{};
     const float *transient{};
     const float *balance{};
+    const float *kernel{};
     static constexpr int terms = 13;
     static Actor parse(const float *w, int n) {
         bool extra = n == size + 1 + 4 * terms;
-        bool residual = !tray && n == size + 2 + 4 * terms && w[size + 1 + 2 * terms] == 2.f;
+        const float tag = !tray && n == size + 2 + 4 * terms ? w[size + 1 + 2 * terms] : 0.f;
+        bool residual = tag == 2.f || tag == 3.f;
         bool marked =
             !tray && (extra || residual || n == size + 1 || n == size + 1 + 2 * terms) && w[size] == 1.f;
         require(n == size || marked, "wrong V7.6 weight layout");
-        return {w, marked, n > size + 1 ? w + size + 1 : nullptr,
+        return {w,
+                marked,
+                n > size + 1 ? w + size + 1 : nullptr,
                 extra ? w + size + 1 + 2 * terms : nullptr,
-                residual ? w + size + 2 + 2 * terms : nullptr};
+                tag == 2.f ? w + size + 2 + 2 * terms : nullptr,
+                tag == 3.f ? w + size + 2 + 2 * terms : nullptr};
     }
     Eigen::Vector2f forward(const Input<tray> &x) const {
         auto w = weights;
@@ -242,6 +248,30 @@ inline double react(const Input<false> &x, const Params &p, const float *k) {
     return correction;
 }
 
+// FIR response to measured changes of longitudinal force and pitch moment.
+// One shift per policy decision. No simulation time or scheduled event input.
+inline double temporal(const Input<false> &x, const Params &p, const float *kernel,
+                       std::array<Pair, 13> &past) {
+    if (x[127] > .5f) {
+        past = {};
+        return 0;
+    }
+    auto d = disturbance(x, p, 0);
+    auto sq = [](double a) { return a * a; };
+    const double slip = 10 * p.r * (x[5] - x[4]) - p.track * x[3];
+    const double quiet = 1. / (1. + sq(x[116] / .6) + sq(slip / .22) + sq(x[132] / .5) +
+                               sq(x[14] / .35) + sq(x[12] / .38));
+    const double energy = sq(d[1] / .38);
+    double force = d[0] * sq(d[0]) / (.13 + sq(d[0]));
+    double moment = clip(d[1], 1.35) * sq(energy) / (1. + sq(energy));
+    std::move_backward(past.begin(), past.end() - 1, past.end());
+    past[0] = {quiet * force / (1. + energy), quiet * moment};
+    double result = 0;
+    for (int i = 0; i < 13; ++i)
+        result += kernel[i] * past[i][0] + kernel[13 + i] * past[i][1];
+    return result;
+}
+
 // Episode-level policy. Both learned projections use only the current
 // observation and its causal history. No road type, hidden load or contact.
 inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k, const float *extra,
@@ -299,6 +329,13 @@ inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k
     return u;
 }
 
+inline Pair driveMean(Actor<false> net, const Input<false> &x, const Params &p, History<false> &state) {
+    auto u = adapt(net.mean(x), x, p, net.adapter, net.transient, net.balance);
+    if (net.kernel)
+        u[0] += temporal(x, p, net.kernel, state.response);
+    return u;
+}
+
 struct Decision {
     Input<false> chassis{};
     Input<true> tray{};
@@ -312,8 +349,7 @@ struct Policy {
                     Actor<false> drive, Actor<true> deck, Four noise = {}, Pair external = {}) {
         Decision d;
         d.chassis = chassis.sample(p, density, o, ref);
-        d.wheelMean =
-            adapt(drive.mean(d.chassis), d.chassis, p, drive.adapter, drive.transient, drive.balance);
+        d.wheelMean = driveMean(drive, d.chassis, p, chassis);
         Four last;
         d.goal = v73::target({d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1], 0, 0},
                              o.sensors.wheels.rate, last);
