@@ -13,7 +13,7 @@ from v752_eval import evaluate
 from v753 import BASE
 
 
-def roads(out, models=(("ema", BASE), ("park", REF / "rl-v753"))):
+def roads(out, models=(("ema", BASE), ("park", REF / "rl-v753")), *, evaluate=evaluate):
     out.mkdir()
     original = REF / "rl-v7/transitions"
     with gzip.open(original / "plan.jsonl.gz", "rt") as f:

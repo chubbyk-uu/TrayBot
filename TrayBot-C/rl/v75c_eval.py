@@ -21,10 +21,11 @@ from v753_roads import roads
 PREVIOUS = REF / "rl-v753"
 
 
-def road_pairs(out):
+def road_pairs(out, arms=("ema", "park")):
     old = read(PREVIOUS / "roads/scores.tsv")
+    old = [r for r in old if r["arm"] in arms]
     new = read(out / "scores.tsv")
-    check(len(old) == len(new) == 2 * 2 * 48, "road count")
+    check(len(old) == len(new) == len(arms) * 2 * 48, "road count")
     pairs = []
     for a, b in zip(old, new, strict=True):
         keys = {k: a[k] for k in ("arm", "half", "id")}
@@ -52,7 +53,7 @@ def road_pairs(out):
         )
     write(out / "pairs.tsv", pairs)
     rows = []
-    for arm in ("ema", "park"):
+    for arm in arms:
         for half in ("False", "True"):
             sub = [r for r in pairs if r["arm"] == arm and r["half"] == half]
             check(len({r["id"] for r in sub}) == 48, "duplicate id")

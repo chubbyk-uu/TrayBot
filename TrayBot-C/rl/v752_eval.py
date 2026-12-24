@@ -24,7 +24,7 @@ FAST = [
 evaluate = engine(WORLD)
 
 
-def parked(w, half):
+def parked(w, half, *, evaluate=evaluate):
     plan = [
         dict(s, speed=1.2, test="stand", yaw=0.0, seed=150000000, ms=128000, half=half)
         for s in FAST
@@ -58,7 +58,7 @@ def parked(w, half):
         }
 
 
-def sweep(w):
+def sweep(w, *, evaluate=evaluate):
     plan = []
     for i, speed in enumerate((2.65, 2.8, 2.9, 2.95, 3.0)):
         for h0, seed, count in [(680, 470000000, 8), (630, 471000000, 10)]:

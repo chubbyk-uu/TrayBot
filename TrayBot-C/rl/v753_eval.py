@@ -13,7 +13,7 @@ from v752_eval import FAST, evaluate, parked, sweep
 from v753 import BASE
 
 
-def intermediate(w, half):
+def intermediate(w, half, *, evaluate=evaluate):
     plan = [
         dict(
             s,
@@ -50,7 +50,7 @@ def intermediate(w, half):
         }
 
 
-def restart(job):
+def restart(job, *, flags=WORLD):
     arm, w, half, i = job
     seed = 490001000 + i
     rng = np.random.default_rng(seed)
@@ -63,7 +63,7 @@ def restart(job):
             (-1) ** j * rng.uniform(0.25, 0.6),
         ]
     c = {"id": f"restart-{i}", "seed": seed, "arena": False, "sport": False}
-    m, x = replay(c, w, WORLD, half, cmd)
+    m, x = replay(c, w, flags, half, cmd)
     row = measure(c, arm, half, m, x, cmd)
     for j in range(3):
         stop = 9000 + j * 42000
@@ -85,7 +85,7 @@ def restart(job):
     return row
 
 
-def study(out, models=None):
+def study(out, models=None, *, flags=WORLD, evaluate=evaluate):
     out.mkdir()
     if models is None:
         models = [
@@ -97,7 +97,7 @@ def study(out, models=None):
             dict(arm=arm, **r)
             for arm, w in models
             for h in (False, True)
-            for r in fn(w, h)
+            for r in fn(w, h, evaluate=evaluate)
         ]
         write(out / (name + ".tsv"), rows)
         for arm, _ in models:
@@ -114,7 +114,7 @@ def study(out, models=None):
     with ThreadPoolExecutor(12) as ex:
         rows = list(
             ex.map(
-                restart,
+                lambda job: restart(job, flags=flags),
                 [
                     (arm, w, half, i)
                     for arm, w in models
@@ -125,7 +125,7 @@ def study(out, models=None):
         )
     write(out / "restart.tsv", rows)
     print("restart", sum(r["passed"] for r in rows), len(rows))
-    rows = list(sweep(models[1][1]))
+    rows = list(sweep(models[-1][1], evaluate=evaluate))
     check(len(rows) == 130, "extended")
     write(out / "expanded.tsv", rows)
     print("extended", sum(r["passed"] for r in rows))
