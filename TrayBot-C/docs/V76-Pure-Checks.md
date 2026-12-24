@@ -34,6 +34,20 @@
 
 **尚需在训练中追踪的缺口**。1b 单项组首发 72 路，61 路进入有高差的路面，6 路是无高差的低附着平地，5 路粗糙路未入段。坡上停车 48 次出发仅 27 次在坡面出现低速停稳。自由球冷启动连起步都很难，2a 要从小偏差和低速开始。每个周期都要用当期策略重新统计，不能沿用这份场地检查数据。
 
+### 自由球起步课程
+
+原先 2a 难度为 0 时，36 路扰动任务里 31 路给出的速度高于脚本上限 0.4 m/s，最高 1.176 m/s。运动档手柄也会给出 0.475 m/s、0.5 rad/s。现统一降低起步练习幅度，并将部分轻推提前到起步加速。阶段、构型、任务数和种子保持不变，难度从 0 到 0.30 线性撤去这部分调整。已按生成参数逐条核对 1a、1b、2a、2b 共 960 条满难度任务，和原归档完全相同。
+
+用流 9 同一批 240 路旧 R 底盘和零输出托盘，每路只统计第一次出发的前 16 秒，提前终止后不计重置的新局。下表的速度和偏航取实际到达的原始请求，车辆可能在收到完整指令前已经碰框。
+
+| 2a 难度 0 | 请求最大幅值，m/s 和 rad/s | 到达 2 秒 | 到达 6 秒 | 扰动组实际受推 | 首次碰框中位时间 |
+|---|---|---:|---:|---:|---:|
+| [原课程](../reference/rl-v76/pure/preflight/original-summary.tsv) | 0.753 / 0.50 | 232 | 61 | 0 | 3.252 s |
+| [仅调整幅度](../reference/rl-v76/pure/preflight/amplitude-summary.tsv) | 0.400 / 0.15 | 240 | 61 | 0 | 3.267 s |
+| [另提前一部分轻推](../reference/rl-v76/pure/preflight/start-summary.tsv) | 0.400 / 0.15 | 240 | 61 | 12 | 3.269 s |
+
+三组都只有 10 路到达 11 秒，全部在 16 秒内碰框。[逐路记录](../reference/rl-v76/pure/preflight/starts.tsv)说明初期可以采到起步受推，但仍没有脚本转弯和制动样本。正式 2a 要换成已冻结底盘和当期托盘，分开记录到达时间及真正发生的事件。不能把零输出托盘的存活时间当成训练结果。
+
 ## 驻车、奖励和 PPO 更新
 
 ### 锁存以后还要能回位
@@ -104,5 +118,6 @@ d=$(mktemp -d run/v76pure-XXXXXXXX)
 python rl/test_v76pure.py > "$d/test.log" 2>&1
 python rl/v76pure_manual.py "$d/inputs.tsv" > "$d/manual.log" 2>&1
 python rl/v76pure_audit.py "$d/course" > "$d/course.log" 2>&1
+python rl/v76pure_audit.py "$d/start" --cold-start > "$d/start.log" 2>&1
 CUBLAS_WORKSPACE_CONFIG=:4096:8 python rl/v76pure_check.py "$d/check" > "$d/check.log" 2>&1
 ```

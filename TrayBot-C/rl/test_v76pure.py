@@ -116,6 +116,48 @@ class TestPure(unittest.TestCase):
             rows = [s for i in range(5) for s in plan("1a", i) if s["task"] == g]
             self.assertEqual(len({(r["height"], r["mode"]) for r in rows}), 10)
 
+    def test_free_start(self):
+        for stream in (0, 1, 2, 9):
+            rows = [s for bank in range(5) for s in plan("2a", bank, 0, stream)]
+            self.assertEqual(Counter(s["group"] for s in rows), QUOTA["flat"])
+            by_seed = {s["seed"]: s for s in rows}
+            paired = 0
+            for s in rows:
+                self.assertLessEqual(abs(s["speed"]), 0.4)
+                self.assertLessEqual(abs(s.get("yaw", 0)), 0.15)
+                self.assertLessEqual(np.linalg.norm(s.get("push", [0, 0])), 0.16)
+                if "knots" in s:
+                    cmd = np.array(s["knots"])[:, 1:]
+                    if s.get("source") == "axes":
+                        limits = [1.9, 2.0] if s["sport"] else [1.2, 0.6]
+                        cmd = np.maximum(abs(cmd) - 0.12, 0) / 0.88 * limits
+                    self.assertLessEqual(abs(cmd[:, 0]).max(), 0.4)
+                    self.assertLessEqual(abs(cmd[:, 1]).max(), 0.15 + 1e-8)
+                if "pair" in s:
+                    paired += 1
+                    other = by_seed[s["pair"]]
+                    self.assertEqual(
+                        s, dict(other, task="unforced", push=[0, 0], seed=s["seed"], pair=s["pair"])
+                    )
+            self.assertEqual(paired, 6)
+            pushes = [s for s in rows if s["task"] == "push"]
+            self.assertEqual(sum(2000 <= s["onset_ms"] < 3000 for s in pushes), 12)
+            self.assertEqual(sum(3900 <= s["onset_ms"] < 8900 for s in pushes), 18)
+            hard = [s for bank in range(5) for s in plan("2a", bank, 1, stream)]
+            self.assertEqual(set(by_seed), {s["seed"] for s in hard})
+            self.assertGreaterEqual(max(abs(s["speed"]) for s in hard), 3)
+            self.assertGreater(max(np.linalg.norm(s.get("push", [0, 0])) for s in hard), 3)
+
+    def test_cold_start_censored(self):
+        from v76pure_audit import first_attempts
+
+        specs = [plane(fixed=False, seconds=n, task="hold", group="park") for n in (1, 4)]
+        rows = Sampler(specs).collect(ZERO, DECK, count=100)
+        short, long = first_attempts(specs, rows)
+        self.assertEqual((short["end"], short["reached_2"]), ("time", 0))
+        self.assertAlmostEqual(short["seconds"], 1)
+        self.assertEqual((long["end"], long["reached_2"]), ("bank", 1))
+
     def test_inputs(self):
         # Include a mid-decision reversal, dead zone, diagonal and key-up stop.
         axes = np.zeros((400, 2))

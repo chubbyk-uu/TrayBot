@@ -132,6 +132,9 @@ def example(stage, group, k, design, seed, level):
     rng = random.Random(seed)
     sign = lambda: rng.choice([-1, 1])
     free = stage[0] != "1"
+    # Only the start of free-ball flat training has a new amplitude ramp.
+    # From level 0.30 on, retain the original draws and command sequences.
+    cold = max(0.0, 1 - level / 0.30) if stage == "2a" else 0.0
     s = {
         "group": group,
         "seed": seed,
@@ -191,6 +194,14 @@ def example(stage, group, k, design, seed, level):
         s["source"] = "axes" if axes else "command"
         if axes:
             v = w = 1.0
+        if cold and sport:
+            # At level zero, choose gentle stick throws before generating
+            # commands. Device axes still go through mapDevice exactly once.
+            if axes:
+                w *= 1 - 0.28 * cold  # max throw 0.18, mapped yaw 0.136 rad/s
+            else:
+                v *= 1 - 0.20 * cold  # max command 0.38 m/s
+                w *= 1 - 0.70 * cold  # max command 0.15 rad/s
         s["knots"] = stick(rng, task, sign() * v * scale, sign() * w * scale, s["seconds"])
     elif group == "script" or (group == "disturbance" and not free and stage == "1a"):
         task = ("turn", "slalom", "brake", "straight")[k % 4]
@@ -210,12 +221,25 @@ def example(stage, group, k, design, seed, level):
             yaw=sign() * 0.6 * (0.25 + 0.75 * level) if task in ("turn", "slalom") else 0.0,
         )
     elif group == "disturbance":
-        pulse = sign() * rng.uniform(0.25, 0.7 + 3.3 * level) if k % 6 else 0.0
+        low, high = 0.25, 0.7 + 3.3 * level
+        vmax = 1.2 + 1.8 * level
+        if cold:
+            low += cold * (0.08 - low)
+            high += cold * (0.16 - high)
+            vmax += cold * (0.4 - vmax)
+        pulse = sign() * rng.uniform(low, high) if k % 6 else 0.0
+        speed = rng.uniform(0.3, vmax)
+        onset = rng.randrange(3900, 8900)
+        if cold and k % 6 in (1, 3):
+            # One matched longitudinal push and one lateral push in the
+            # first second of acceleration. Leave the other three pushes late.
+            early = 2000 + (onset - 3900) // 5
+            onset = round(onset + cold * (early - onset))
         s.update(
             task="push" if pulse else "unforced",
-            speed=rng.uniform(0.3, 1.2 + 1.8 * level),
+            speed=speed,
             push=[pulse, 0.0] if k % 3 else [0.0, pulse],
-            onset_ms=rng.randrange(3900, 8900),
+            onset_ms=onset,
         )
     elif group == "arena":
         order = rng.sample(range(1, 6), 5)

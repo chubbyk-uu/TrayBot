@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · 纯 PPO 开训前修订完成，停在 1a 之前
+
+D250，1a 从随机权重开始，今天未正式训练。下一步先在 traybot 环境按[复测命令](docs/V76-Pure-Checks.md#复测)换空目录复现 `python rl/v76pure_check.py "$d/check"`，核对 [stress.tsv](reference/rl-v76/pure/preflight/stress.tsv)。正式 1a 训练入口尚需接入这次自检用的标准差、分组 KL 与覆盖统计，按[方案](docs/V76-Pure.md)用流 0，48 路 × 128 拍，6,500 批。不要直接运行旧 1a 脚本或加载 R 权重。手柄保留原始请求，跟踪奖励用因果整形参考。
+
+课程流 9，执行 `python rl/v76pure_audit.py run/v76pure-TksO410h/final --cold-start`。2a 最低难度的 36 路扰动任务中，超出 0.4 m/s 的请求从 31 路降到 0，首发实际受推从 0 路升到 12 路。旧底盘和零输出托盘 240 路均在 16 秒内碰框，尚未验证学习后的稳球表现。[对照记录](docs/V76-Pure-Checks.md#自由球起步课程)。四套满难度清单共 960 路未变。训练侧 15 项、Python 53 项和受影响的 PureCourseV76 复测通过。
+
 ## 2026-12-24 · 纯 PPO 自由球奖励与受推驻车
 
 D250，旧 R 和零输出托盘只做轨迹回算。两档步长加速及正反推六局均碰框，检查到首次终止。新增窗口 RMS、向外滚速、35 mm 以上平滑峰值代价，受推保留回位目标。随机初始种子 1650100000，执行 `python rl/v76pure_check.py run/v76pure-TksO410h/ball`，五阶段单步预检通过。原生 CTest 124/124，训练版 156/156，训练侧 13 项、Python 53 项、接口自测通过。脚本和手柄回放 54 条与原表逐字节相同，未做实体手柄测试。[奖励与证据](docs/V76-Pure-Checks.md#自由球奖励复核)。下一步检查 2a 最低难度。

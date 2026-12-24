@@ -255,12 +255,64 @@ def audit(stage, out, weights):
     )
 
 
+def first_attempts(specs, rows):
+    """Count only the first start, regardless of resets after a rim hit."""
+    m = metrics(rows)
+    results = []
+    for i, spec in enumerate(specs):
+        first = m["episode"][i] == 0
+        assert first.any() and m["age"][i, 0] == 1
+        a = {k: v[i, first] for k, v in m.items()}
+        dt = a["dt"].astype(float)
+        seconds = dt.sum()
+        outcome = int(a["end"][-1])
+        results.append(dict(
+            seed=spec["seed"], group=spec["group"], task=spec["task"], seconds=seconds,
+            end=native.reasons[outcome] if outcome else "bank",
+            **{f"reached_{t}": int(seconds >= t - 1e-6) for t in (2, 6, 11, 16)},
+            requested_v=max(abs(a["raw_v"]).max(), abs(a["mid_raw_v"]).max()),
+            requested_w=max(abs(a["raw_w"]).max(), abs(a["mid_raw_w"]).max()),
+            turned=int((abs(a["ref_w"]) > 0.05).any()), pushed=int(a["push"].any()),
+            rms_mm=1000 * np.sqrt(np.average(a["ball_rms"] ** 2, weights=dt)),
+            peak_mm=1000 * a["ball_peak"].max(),
+        ))
+    return results
+
+
+def cold_start(out, weights):
+    # Inspect up to 16 s per first start. Long manual tasks are censored here.
+    tray = np.zeros(TRAY, np.float32)
+    results = []
+    for b in range(5):
+        bank = plan("2a", b, level=0, stream=9)
+        pool = Sampler(bank)
+        chunks = [pool.collect(weights, tray, count=100)[..., -len(FIELDS):].copy() for _ in range(8)]
+        results.extend(first_attempts(bank, np.concatenate(chunks, axis=1)))
+    table(out / "starts.tsv", results)
+    summary = []
+    for g in (*QUOTA["flat"], "all"):
+        r = [x for x in results if g == "all" or x["group"] == g]
+        summary.append(dict(
+            group=g, starts=len(r), rim=sum(x["end"] == "rim" for x in r),
+            seconds_median=np.median([x["seconds"] for x in r]),
+            max_v=max(x["requested_v"] for x in r), max_w=max(x["requested_w"] for x in r),
+            **{k: sum(x[k] for x in r)
+               for k in ("reached_2", "reached_6", "reached_11", "reached_16", "turned", "pushed")},
+        ))
+    table(out / "start-summary.tsv", summary)
+    print("2a level 0", summary[-1])
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("out", type=Path)
+    p.add_argument("--cold-start", action="store_true", help="only probe the first 16 s of 2a level 0")
     p.add_argument("--stages", nargs="+", choices=STAGES, default=["1a", "1b", "2a", "2b"])
     args = p.parse_args()
     args.out.mkdir()
     w = np.load("reference/rl-v76/r-flat/ema.npy")
-    for stage in args.stages:
-        audit(stage, args.out / stage, w)
+    if args.cold_start:
+        cold_start(args.out, w)
+    else:
+        for stage in args.stages:
+            audit(stage, args.out / stage, w)
