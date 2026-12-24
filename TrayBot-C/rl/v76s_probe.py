@@ -6,7 +6,6 @@ from v76r_park import variants
 from v761_eval import make_plan, simulate, write
 from v761b_eval import roads
 
-d = Path(sys.argv[1])
 w = variants(Path("reference/rl-v76/r-flat/ema.npy"))[-1]
 tests = [
     (n, s)
@@ -45,6 +44,7 @@ def one(job):
 
 
 if __name__ == "__main__":
+    d = Path(sys.argv[1])
     jobs = [("R", w, n, s) for n, s in roads()]
     for key, channels in [
         ("angle", [6]),

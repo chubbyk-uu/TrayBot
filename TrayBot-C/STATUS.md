@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.6-T 道路通过 32～33，完赛 41
+
+[组合试验](docs/V76T.md)。D250 固定球，水平 / 随动两档共 192 场道路。相对 1b 主步长只增不减，半步长水平盘丢了凹坑 004。受推 0/4，未达 35/48、完赛 42、受推 1。平地四组均全过，运动档仍 3/4。运行 python rl/v76t_compare.py "$u" 和 python rl/v76s_final.py "$u/combined.npy" "$u/joint" 及 --flat。原始 run/v76s-fv0FlBJw，复测权重 reference/rl-v76/t/joint/actor.npy。种子和配对表见报告。继续检查瞬态响应。
+
 ## 2026-12-24 · V7.6-T 反馈接口与整局训练自测通过
 
 [接口](docs/V76T.md)。D250 固定球，独立训练共模与差模 13 项系数。原生 CTest 124/124，训练 CTest 154/154，Python 53/53，smoke 通过。输出 run/v76s-fv0FlBJw，复测 python rl/test_v76t.py。下一步合并反馈，复核水平盘、随动盘及原平地表，不改默认控制器。
