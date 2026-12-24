@@ -6,6 +6,9 @@ void Road::configure(double wheelTrack) {
     track = wheelTrack;
     if (arena()) {
         require(spawn >= 0 && spawn < int(lanes.size()), "unknown arena spawn");
+        auto order = stations;
+        std::sort(order.begin(), order.end());
+        require(order == Road{}.stations, "expected a permutation of five arena stations");
         dx = dy = .05;
         halfWidth = 30;
         return;
@@ -55,12 +58,16 @@ void Road::configure(double wheelTrack) {
                 "road grid exceeds 2000000 samples; use a coarser mesh");
 }
 Json Road::config() const {
-    if (arena())
-        return {{"kind", kind},   {"spawn", lanes.at(spawn).name},
+    if (arena()) {
+        Json config = {{"kind", kind},   {"spawn", lanes.at(spawn).name},
                 {"seed", seed},   {"track", track},
                 {"dx_m", dx},     {"dy_m", dy},
                 {"cols", cols()}, {"rows", rows()},
                 {"grip", grip},   {"extent_m", 60}};
+        if (stations != Road{}.stations)
+            config["station_order"] = stations;
+        return config;
+    }
     return {{"kind", kind},
             {"sharp", sharp},
             {"side", side},
@@ -84,6 +91,7 @@ Road Road::load(const Json &v) {
     r.kind = v.at("kind");
     if (r.arena()) {
         r.seed = v.at("seed");
+        r.stations = v.value("station_order", r.stations);
         while (r.spawn < int(lanes.size()) && lanes[r.spawn].name != v.at("spawn").get<std::string>())
             ++r.spawn;
         r.configure(v.at("track"));
@@ -109,13 +117,13 @@ double Road::end() const {
 namespace {
 // Five independent, progressively harder stations on each 4 m wide lane.
 // The flat shoulders let the driver change lanes between stations.
-double arenaHeight(double x, double y, double track, int seed) {
+double arenaHeight(double x, double y, double track, int seed, const std::array<int, 5> &stations) {
     int lane = laneAt(y);
     if (!lane || lane == 5 || std::abs(x) >= 25)
         return 0;
     const int station = int((x + 25) / 10);
     const double u = x + 20 - 10 * station, v = y - lanes[lane].y;
-    const double amount = station + 1;
+    const double amount = stations[station];
     const double pi = std::numbers::pi;
     auto blend = [pi](double t) { return .5 - .5 * std::cos(pi * std::clamp(t, 0., 1.)); };
     const double shoulder = blend((1.95 - std::abs(v)) / .95);
@@ -168,7 +176,7 @@ double arenaHeight(double x, double y, double track, int seed) {
 } // namespace
 double Road::height(double x, double y) const {
     if (arena())
-        return arenaHeight(x, y, track, seed);
+        return arenaHeight(x, y, track, seed, stations);
     double s = x - start;
     if (s <= 0 || kind == "flat")
         return 0;

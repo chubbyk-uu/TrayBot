@@ -1,0 +1,481 @@
+// Fixed-length rollouts for all three stages. Only Policy::decide sees the actor inputs.
+#include "tb/session.hpp"
+#include "trial.hpp"
+#include "v76.hpp"
+#include <thread>
+
+namespace traybot::pure {
+using namespace rl;
+using namespace v76;
+
+constexpr auto fields = std::to_array<const char *>(
+    {"dt",        "end",          "episode",     "age",        "ticks",      "raw_v",     "raw_w",
+     "ref_v",     "ref_w",        "v",           "yaw",        "ev",         "ew",        "x",
+     "y",         "cross",        "pitch",       "roll",       "lean",       "rate",      "gp",
+     "gr",        "joint_rate",   "ball",        "ball_peak",  "drift",      "parked",    "sat",
+     "slew",      "pitch_torque", "roll_torque", "wheel_peak", "deck_peak",  "push",      "left",
+     "right",     "air_left",     "air_right",   "load_left",  "load_right", "slip",      "missing",
+     "front",     "rear",         "touchdown",   "tilt_rate",  "tray_slew",  "park_x",    "park_y",
+     "park_dx",   "park_dy",      "raw_ev",      "raw_ew",     "mid_raw_v",  "mid_raw_w", "mid_ref_v",
+     "mid_ref_w", "heading",      "air_ms_l",    "air_ms_r",   "contact_l",  "contact_r", "inner_ms"});
+constexpr int privileged = 38;
+constexpr int state = dim<false> + privileged;
+constexpr int action = 4 + 4 + 2 + 4; // means, samples, effective wheel increments, targets
+constexpr int stride = 2 * state + dim<true> + action + int(fields.size());
+
+struct Course {
+    Road road;
+    Scenario sc;
+    Pulse push;
+    Environment::ScanFault gap{};
+    std::vector<std::array<double, 3>> knots;
+    std::array<double, 4> wave{};
+    double follow{}, mu{}, payload{};
+    bool fixed{}, density{};
+    int limit{};
+    Design physical(Json cfg, const Json &boxes, const Json &s) {
+        fixed = s.at("fixed");
+        double steps = s.at("seconds").get<double>() * 50;
+        require(steps > 0 && steps <= 6400 && std::abs(steps - std::round(steps)) < 1e-7,
+                "20 ms boundaries");
+        limit = int(std::round(steps));
+        cfg["mast_mass_mode"] = s.at("mode");
+        cfg["tray_height_mm"] = s.at("height");
+        density = s.at("mode") == "linear_density";
+        if (s.value("sport", false))
+            cfg["drive_profile"] = "sport";
+        if (s.value("half", false)) {
+            cfg["physics_dt"] = .0005;
+            cfg["rates_hz"]["physics"] = 2000;
+        }
+        if (s.contains("latency_ms"))
+            cfg["ir"]["latency"] = .001 * s.at("latency_ms").get<double>();
+        if (s.contains("lag_ms"))
+            cfg["gimbal_tau_s"] = .001 * s.at("lag_ms").get<double>();
+        cfg["challenge"] = s.at("challenge");
+        payload = s.at("challenge").value("payload_kg", 0.);
+        sc.stage = fixed ? Stage::ChassisTraining : Stage::M3;
+        sc.seed = s.at("seed");
+        sc.speed = s.at("speed");
+        sc.yaw = s.value("yaw", 0.);
+        sc.maneuver = maneuverOf(s.value("maneuver", "straight"));
+        sc.duration = Us(limit + 1) * period;
+        sc.tilt = s.at("tilt").get<double>() * deg;
+        sc.offset = s.value("offset", Vec2{});
+        sc.drop = s.value("drop", 0.);
+        sc.jitter = s.value("jitter_us", Us{0});
+        require(sc.drop >= 0 && sc.drop <= 1 && sc.jitter >= 0 && sc.jitter <= 100000, "optical fault");
+        if (s.contains("occlusion")) {
+            auto a = s.at("occlusion").get<std::array<int, 3>>();
+            require(!fixed && a[0] > 0 && a[1] > a[0] && a[1] < limit * 20 && a[2] >= 1 && a[2] <= 3,
+                    "scan gap");
+            gap = {Us(a[0]) * 1000, Us(a[1]) * 1000, a[2]};
+        }
+        if (s.contains("push")) {
+            push.onset = 1000 * s.at("onset_ms").get<Us>();
+            push.force = s.at("push").get<Vec2>();
+            for (auto &f : push.force)
+                f /= seconds(Pulse::duration);
+            require(push.onset >= 0 && push.onset + Pulse::duration <= limit * period,
+                    "pulse outside episode");
+        }
+        if (s.contains("knots")) {
+            knots = s.at("knots").get<decltype(knots)>();
+            require(!knots.empty() && knots.front()[0] == 0 && !sc.speed && !sc.yaw, "manual command");
+            double last = -1;
+            for (auto &k : knots) {
+                require(k[0] > last && std::fmod(k[0], 10) == 0 && k[0] < limit * 20, "command clock");
+                last = k[0];
+            }
+        }
+        wave = s.value("wave", wave);
+        follow = s.value("follow", 0.);
+        require(fixed || (!follow && !s.contains("wave")), "free tray needs policy");
+        road.kind = s.at("kind");
+        if (road.arena()) {
+            road.seed = s.at("seed");
+            road.spawn = s.at("spawn");
+            road.stations = s.at("station_order").get<decltype(road.stations)>();
+        } else if (road.kind != "flat") {
+            road.speed = sc.speed;
+            road.grade = s.value("grade", 4.);
+            road.sharp = s.value("sharp", false);
+            road.side = s.value("side", road.side);
+            road.start = s.at("start");
+            road.length = s.at("length");
+            road.amplitude = s.value("mm", 10.) * .001;
+            if (sc.yaw) {
+                road.halfWidth = std::ceil(7 * sc.speed + 1);
+                if (road.mixed() || road.kind == "pit" || road.side != "both")
+                    road.dy = .09;
+            }
+        }
+        road.configure(cfg.at("track"));
+        if (road.kind != "flat")
+            cfg["road"] = road.config();
+        auto d = assemble(std::move(cfg), boxes, false);
+        // Logged and ROS commands are already in SI units. Only normalized
+        // joystick/keyboard axes go through the live dead zone and profile map.
+        auto source = s.value("source", "command");
+        require(source == "axes" || source == "command", "unknown command source");
+        for (auto &k : knots) {
+            if (source == "axes") {
+                auto cmd = mapDevice({k[1], k[2], true}, d.p);
+                k[1] = cmd.forward_mps;
+                k[2] = cmd.yaw_radps;
+            }
+            require(std::abs(k[1]) <= d.p.vNom && std::abs(k[2]) <= d.p.yawNom, "stick limits");
+        }
+        mu = d.muWheel;
+        sc.stress = std::abs(sc.speed) > d.p.vNom;
+        return d;
+    }
+    Pair target(double time, MotionCommand ref, double dv) const {
+        double f = 0;
+        if (time > wave[0] && time < wave[0] + wave[1])
+            f = std::pow(std::sin(std::numbers::pi * (time - wave[0]) / wave[1]), 2);
+        return {wave[2] * f + follow * std::atan(dv / 9.81),
+                wave[3] * f - follow * std::atan(ref.forward_mps * ref.yaw_radps / 9.81)};
+    }
+};
+
+struct Worker {
+    Course course;
+    Model model;
+    Environment env;
+    Params p;
+    Scenario sc;
+    Policy policy{};
+    Shaper speed{}, turn{};
+    MotionCommand ref{};
+    int episode{-1}, age{};
+    size_t knot{};
+    double desiredX{}, desiredY{}, heading{}, originX{}, originY{};
+    Vec2 previousTarget{};
+    std::array<bool, 2> airborne{};
+    Worker(Course c, const Design &d)
+        : course(std::move(c)), model(d, course.fixed ? Fixture::FixedBall : Fixture::Free),
+          env(model, false, PhysicsStep::ReuseForward) {
+        auto cfg = d.config;
+        cfg.erase("challenge");
+        p = assemble(cfg, d.envelopes, false).p;
+        p.enhanced = p.adaptive = true;
+        reset();
+    }
+    void command() {
+        auto &ks = course.knots;
+        if (ks.empty()) {
+            ref = env.observation().reference;
+            return;
+        }
+        while (knot + 1 < ks.size() && 1000 * ks[knot + 1][0] <= env.observation().now_us)
+            ++knot;
+        auto k = ks[knot];
+        env.setReference({k[1], k[2]});
+        ref = {speed.advance(k[1], p.vNom, p.aNom, p.jerk, .01, true),
+               turn.advance(k[2], p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+    }
+    void reset() {
+        ++episode;
+        sc = course.sc;
+        sc.seed += std::uint64_t(episode) << 32;
+        model.pulse = course.push;
+        if (episode) {
+            std::mt19937_64 generator(sc.seed);
+            std::uniform_real_distribution<double> factor(.85, 1.15);
+            sc.tilt *= factor(generator);
+            for (double &f : model.pulse.force)
+                f *= factor(generator);
+        }
+        age = 0;
+        knot = 0;
+        policy = {};
+        speed = {};
+        turn = {};
+        airborne = {};
+        previousTarget = {};
+        heading = 0;
+        const auto &start = lanes.at(course.road.spawn);
+        desiredX = originX = start.x;
+        desiredY = originY = start.y;
+        env.scanFault = course.gap;
+        env.reset(p, sc);
+        command();
+    }
+    void save(float *out, const Input<false> &x) const {
+        out = std::copy(x.begin(), x.end(), out);
+        auto &t = env.last().truth;
+        auto &road = course.road;
+        // Independent of the action about to be sampled, including the same-tick wheel feed.
+        for (double z :
+             {t.forward,
+              t.yaw,
+              age ? t.pitch : sc.tilt,
+              t.roll,
+              t.normal[0] / 100,
+              t.normal[1] / 100,
+              ref.forward_mps,
+              ref.yaw_radps,
+              course.mu,
+              course.payload / 4.,
+              (age ? t.ball[0] : sc.offset[0]) / .035,
+              (age ? t.ball[1] : sc.offset[1]) / .035,
+              t.velocity[0],
+              t.velocity[1],
+              model.pulse.force[0] / 50,
+              model.pulse.force[1] / 50,
+              model.pulse.enabled() ? seconds(model.pulse.onset - env.observation().now_us) : 0.,
+              (age ? t.x - desiredX : 0.),
+              (age ? t.y - desiredY : 0.),
+              double(age) / course.limit})
+            *out++ = float(clip(z, 8));
+        for (auto name :
+             {"flat", "step", "groove", "pit", "uphill", "downhill", "wave", "rough", "route", "arena"})
+            *out++ = road.kind == name;
+        for (int j = 0; j < 2; ++j) {
+            double a = t.wheelX[j], b = t.wheelY[j], h = road.height(a, b);
+            for (double dx : {.05, .20, .55, 1.})
+                *out++ = age ? float(clip((road.height(a + dx, b) - h) * 10, 5.)) : 0.f;
+        }
+    }
+    void step(Actor<false> drive, Actor<true> tray, const float *noise, float *out) {
+        if (age == course.limit || env.end != End::None)
+            reset();
+        const auto &o = env.observation();
+        auto cmd = o.reference;
+        auto reference = ref;
+        auto midCmd = cmd, midRef = reference;
+        double dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
+        auto old = policy.chassis.last;
+        bool latched = policy.chassis.parked;
+        auto dec =
+            policy.decide(p, course.density, o, ref, drive, tray,
+                          {noise[0], noise[1], noise[2], noise[3]}, course.target(age * .02, ref, dv));
+        save(out, dec.chassis);
+        auto row = std::copy(dec.tray.begin(), dec.tray.end(), out + 2 * state);
+        for (auto &pair : {dec.wheelMean, dec.trayMean})
+            for (auto m : pair)
+                *row++ = float(m);
+        for (int i = 0; i < 4; ++i)
+            row[i] = row[i - 4] + noise[i];
+        row += 4;
+        row = std::copy(dec.feed.begin(), dec.feed.end(), row);
+        row = std::copy(dec.goal.begin(), dec.goal.end(), row);
+        double slew = std::hypot(dec.feed[0] - old[0], dec.feed[1] - old[1]);
+        double traySlew = std::hypot(dec.goal[2] - previousTarget[0], dec.goal[3] - previousTarget[1]);
+        previousTarget = {dec.goal[2], dec.goal[3]};
+        if (!latched || !policy.chassis.parked) {
+            originX = env.last().truth.x;
+            originY = env.last().truth.y;
+        }
+        bool missing = !(o.ball.axis_valid[0] && o.ball.axis_valid[1]);
+        auto start = o.now_us;
+        double ev = 0, ew = 0, sat = 0, peak = 0, wp = 0, tp = 0, rate = 0;
+        bool push = false, landed = false, front = false, rear = false;
+        std::array<bool, 2> hit{}, air{}, contact{};
+        Vec2 airMs{};
+        double innerMs = 0;
+        int ticks = 0, samples = 0;
+        double rawEv = 0, rawEw = 0;
+        auto &r = course.road;
+        for (; ticks < 10 && env.end == End::None; ++ticks) {
+            auto u = v75::apply(servo, p, env.observation(), dec.goal, v75::world);
+            // Same 1 ms samples as manual.measure, including the command that can
+            // arrive halfway through the 20 ms target hold.
+            for (int ms = 0; ms < 2 && env.end == End::None; ++ms) {
+                const auto raw = env.observation().reference;
+                env.step(u, int(p.rate.motor / p.rate.dt));
+                ++samples;
+                auto &f = env.last();
+                auto &t = f.truth;
+                ev += std::abs(t.forward - ref.forward_mps);
+                ew += std::abs(t.yaw - ref.yaw_radps);
+                rawEv += std::abs(t.forward - raw.forward_mps);
+                rawEw += std::abs(t.yaw - raw.yaw_radps);
+                sat += f.saturated(0) || f.saturated(1);
+                rate += t.jointRate;
+                peak = std::max(peak, std::hypot(t.ball[0], t.ball[1]));
+                auto a = values(f.applied);
+                wp = std::max({wp, std::abs(a[0]), std::abs(a[1])});
+                tp = std::max({tp, std::abs(a[2]), std::abs(a[3])});
+                push |= t.push[0] != 0 || t.push[1] != 0;
+                for (int j = 0; j < 2; ++j) {
+                    auto x = t.wheelX[j], y = t.wheelY[j];
+                    front |= r.arena() ? x >= -23 : x >= r.start;
+                    rear |= r.arena() ? x >= -16 : x >= r.end();
+                    bool gripStrip = r.arena() && y > 24 && x >= -10;
+                    bool zone = gripStrip || ((r.arena() || (x >= r.start && x < r.end())) &&
+                                              std::abs(r.height(x, y)) > 1e-5);
+                    hit[j] |= zone;
+                    contact[j] |= zone && t.normal[j] > 0;
+                    if (!t.wheelTouch[j])
+                        airMs[j] += 1;
+                    if (std::abs(t.yaw) > .05 && j == (t.yaw > 0 ? 0 : 1) && t.normal[j] < 5.)
+                        innerMs += 1;
+                    landed |= airborne[j] && t.wheelTouch[j];
+                    airborne[j] = !t.wheelTouch[j];
+                    air[j] |= airborne[j];
+                }
+            }
+            heading += .002 * ref.yaw_radps;
+            desiredX += .002 * ref.forward_mps * std::cos(heading);
+            desiredY += .002 * ref.forward_mps * std::sin(heading);
+            if (ticks % 5 == 4 && env.end == End::None)
+                command();
+            if (ticks == 4) {
+                midCmd = o.reference;
+                midRef = ref;
+            }
+        }
+        require(env.end != End::Numeric, "invalid physics");
+        ++age;
+        auto &t = env.last().truth;
+        int end = env.end != End::None ? int(env.end) : int(age == course.limit);
+        if (end <= 1) {
+            auto next = policy.chassis;
+            save(out + state, next.sample(p, course.density, env.observation(), ref, {}, drive.options));
+        } else
+            std::fill_n(out + state, state, 0.f);
+        auto a = values(env.last().applied);
+        auto &s = env.observation().sensors;
+        const std::array<double, fields.size()> metrics = {
+            seconds(env.observation().now_us - start),
+            double(end),
+            double(episode),
+            double(age),
+            double(ticks),
+            cmd.forward_mps,
+            cmd.yaw_radps,
+            reference.forward_mps,
+            reference.yaw_radps,
+            t.forward,
+            t.yaw,
+            ev / samples,
+            ew / samples,
+            t.x,
+            t.y,
+            -(t.x - desiredX) * std::sin(heading) + (t.y - desiredY) * std::cos(heading),
+            t.pitch,
+            t.roll,
+            t.lean,
+            t.bodyRate,
+            t.angle[0],
+            t.angle[1],
+            rate / samples,
+            std::hypot(t.ball[0], t.ball[1]),
+            peak,
+            dec.chassis[123] * .15,
+            double(policy.chassis.parked),
+            sat / samples,
+            slew,
+            a[2],
+            a[3],
+            wp,
+            tp,
+            double(push),
+            double(hit[0]),
+            double(hit[1]),
+            double(air[0]),
+            double(air[1]),
+            t.normal[0],
+            t.normal[1],
+            std::max(std::abs(t.slip[0]), std::abs(t.slip[1])),
+            double(missing),
+            double(front),
+            double(rear),
+            double(landed),
+            s.body.gyro[1],
+            traySlew,
+            originX,
+            originY,
+            t.x - originX,
+            t.y - originY,
+            rawEv / samples,
+            rawEw / samples,
+            midCmd.forward_mps,
+            midCmd.yaw_radps,
+            midRef.forward_mps,
+            midRef.yaw_radps,
+            policy.chassis.heading,
+            airMs[0],
+            airMs[1],
+            double(contact[0]),
+            double(contact[1]),
+            innerMs};
+        std::copy(metrics.begin(), metrics.end(), row);
+    }
+};
+
+template <class F> void parallel(int n, int jobs, F process) {
+    std::vector<std::exception_ptr> failures(n);
+    std::vector<std::jthread> threads;
+    std::atomic<int> next{};
+    for (int i = 0; i < std::min(n, jobs); ++i)
+        threads.emplace_back([&] {
+            for (int j; (j = next++) < n;)
+                try {
+                    process(j);
+                } catch (...) {
+                    failures[j] = std::current_exception();
+                }
+        });
+    threads.clear();
+    for (auto &e : failures)
+        if (e)
+            std::rethrow_exception(e);
+}
+
+struct Pool {
+    std::vector<std::unique_ptr<Worker>> workers;
+    bool fixed;
+    Pool(const std::string &root, const std::string &data) {
+        auto cfg = readJson(fs::path(root) / "traybot.json");
+        selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
+        auto boxes = readJson(fs::path(root) / "boxes_mm.json");
+        const auto plan = Json::parse(data);
+        require(plan.is_array() && !plan.empty() && plan.size() <= 48, "pool size");
+        workers.resize(plan.size());
+        fixed = plan.at(0).at("fixed");
+        py::gil_scoped_release unlock;
+        parallel(int(plan.size()), 12, [&](int i) {
+            Course c;
+            auto d = c.physical(cfg, boxes, plan.at(i));
+            require(c.fixed == fixed, "mixed fixtures");
+            workers[i] = std::make_unique<Worker>(std::move(c), d);
+        });
+    }
+    Array rollout(const Array &c, const Array &t, const Array &noise) {
+        int n = int(workers.size());
+        require(c.ndim() == 1 && c.size() == Actor<false>::size && t.ndim() == 1 &&
+                    t.size() == (fixed ? 0 : Actor<true>::size),
+                "raw policy weights only");
+        require(noise.ndim() == 3 && noise.shape(0) == n && noise.shape(1) > 0 &&
+                    noise.shape(1) <= 1024 && noise.shape(2) == 4,
+                "noise shape");
+        for (auto ptr : {&c, &t, &noise})
+            for (py::ssize_t i = 0; i < ptr->size(); ++i)
+                require(std::isfinite(ptr->data()[i]), "nonfinite input");
+        Actor<false> drive{c.data()};
+        drive.options.flags = DriveOptions::shapedHeading;
+        Actor<true> tray{fixed ? nullptr : t.data()};
+        int count = int(noise.shape(1));
+        Array out({n, count, stride});
+        auto dst = out.mutable_data();
+        auto src = noise.data();
+        py::gil_scoped_release unlock;
+        parallel(n, 24, [&](int i) {
+            for (int k = i * count; k < (i + 1) * count; ++k)
+                workers[i]->step(drive, tray, src + 4 * k, dst + stride * k);
+        });
+        return out;
+    }
+};
+PYBIND11_MODULE(v76pure_native, m) {
+    m.attr("fields") = fields;
+    m.attr("state") = state;
+    m.attr("reasons") = std::to_array(reasons);
+    py::class_<Pool>(m, "Pool")
+        .def(py::init<const std::string &, const std::string &>())
+        .def("rollout", &Pool::rollout);
+}
+} // namespace traybot::pure

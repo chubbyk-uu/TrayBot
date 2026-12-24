@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.6 纯 PPO 准备二　场地、实际采样和输入对齐
+
+[实测记录和命令](docs/V76-Pure-Checks.md)。D250 旧 R 原始网络仅作场地探针，航向记忆与偏航跟踪使用同一整形参考。流 9，训练清单不读取考试。双步长 54 条平地输入对照共 128,992 个完整策略窗逐项一致。新建五类训练场，固定球两个周期 307.2 万拍，自由球短测 24.576 万拍，临时水平盘未到达道路障碍。无新策略成绩。
+
+在 run/v76pure-6zExE7XU 下执行 python rl/v76pure_audit.py "$d/course/checked"，补齐反相急停和光幕遮挡后执行 python rl/v76pure_audit.py "$d/course/gaps" --stages 1b 2a 2b。归档 reference/rl-v76/pure。原生及训练构建、CTest 124/124 和 156/156、Python 53 项、接口 smoke、机械设计 9 项及 77 组校核、SDL 虚拟手柄 4 项通过。未做真人实驾。下一步检查奖励、驻车和更新步幅。
+
 ## 2026-12-24 · V7.6 纯 PPO 准备一　确定训练与测试对应关系
 
 [方案](docs/V76-Pure.md)列出五类场地、每项考试对应的训练事件、预算与阶段放行建议。D250 原始 R 末批滑动平均复测命令为 python rl/v76s_final.py reference/rl-v76/r-flat/ema.npy run/v76pure-6zExE7XU/plan/R --flat。双步长反相摆盘 60/69、驻车 0/18、再起步 0/6。沿用原种子和物理，未启动训练。下一步生成独立场地和采样清单，核对实际事件。

@@ -1,0 +1,51 @@
+"""分离两个 Actor、Critic 和事后指标。采样器不接收外挂控制配置。"""
+
+import json
+
+import numpy as np
+import v76pure_native as native
+
+STATE = native.state
+FIELDS = list(native.fields)
+CHASSIS = (134 + 1) * 256 + 257 * 128 + 129 * 2
+TRAY = (200 + 1) * 256 + 257 * 128 + 129 * 2
+EMPTY = np.empty(0, dtype=np.float32)
+
+
+def inputs(rows):
+    k = STATE * 2
+    a = k + 200
+    return {
+        "chassis": rows[..., :134],
+        "tray": rows[..., k:a],
+        "state": rows[..., :STATE],
+        "following": rows[..., STATE:k],
+        "mean": rows[..., a : a + 4],
+        "action": rows[..., a + 4 : a + 8],
+        "wheel": rows[..., a + 8 : a + 10],
+        "target": rows[..., a + 10 : a + 14],
+    }
+
+
+def metrics(rows):
+    return {name: rows[..., i - len(FIELDS)] for i, name in enumerate(FIELDS)}
+
+
+class Sampler:
+    def __init__(self, specs, root="."):
+        self.native = native.Pool(str(root), json.dumps(specs, allow_nan=False))
+        self.fixed = specs[0]["fixed"]
+        self.n = len(specs)
+
+    def collect(self, drive, tray=EMPTY, noise=None, count=128, *, bank_end=False):
+        if noise is None:
+            noise = np.zeros((self.n, count, 4), np.float32)
+        if self.fixed and np.any(noise[..., 2:]):
+            raise ValueError("fixed ball has no learned tray actions")
+        rows = self.native.rollout(drive, tray, noise)
+        if bank_end:
+            # No trajectory continues into a newly built scene. Bootstrap from
+            # the last observation of the old scene, never its successor.
+            end = metrics(rows)["end"][:, -1]
+            end[end == 0] = 1
+        return rows

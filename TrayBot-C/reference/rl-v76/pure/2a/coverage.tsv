@@ -1,0 +1,5 @@
+group	lanes	designs	steps	attempts	first_arrival	full_window	fast_brake	full_turn	entered	turn_entry	loaded_entry	inner_low_ms	pushed	slope_stop	restart	bank	time	tilt	rim	lost	fallen	off_map
+park	60	10	30720	126	0	59	0	0	0	0	0	0	66	0	0	60	0	0	66	0	0	0
+script	72	10	36864	276	0	0	0	0	0	0	0	0	0	0	0	72	0	0	204	0	0	0
+manual	72	10	36864	390	0	0	0	0	0	0	0	0	0	0	0	72	0	0	318	0	0	0
+disturbance	36	10	18432	143	0	0	0	0	0	0	0	0	0	0	0	36	0	0	107	0	0	0

@@ -10,6 +10,8 @@ struct Road {
     int cycles = 2;
     bool sharp = false;
     int spawn{}, seed{};
+    // Optional training layout. The driving arena keeps its original order.
+    std::array<int, 5> stations{1, 2, 3, 4, 5};
     bool arena() const { return kind == "arena"; }
     double friction(int surface, double normal) const {
         return arena() && surface ? grip.at(surface - 1) : normal;

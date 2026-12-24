@@ -383,6 +383,10 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     require(weights.ndim() == 1, "chassis weights");
     auto net = Actor<false>::parse(weights.data(), int(weights.size()));
     auto s = Json::parse(spec);
+    if (s.value("pure", false)) {
+        require(weights.size() == Actor<false>::size, "pure chassis requires raw weights");
+        net.options.flags = DriveOptions::shapedHeading;
+    }
     auto profile = s.value("profile", "level");
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
             "deck profile");
