@@ -164,3 +164,20 @@ sudo apt-get install build-essential ninja-build pkg-config dpkg-dev patch curl 
 保留源码、`results/`、当前使用的构建及依赖和需要的实验。`run/` 是项目的实验输出区，清理前先辨别自己新做的实验和可重新下载的报告。`logs/` 是恢复日志。`.deps/` 中有原生运行库，移走后须重新构建。优先用 `du -h --max-depth=1 run | sort -h` 定位用量，再针对已归档的具体批次处理。不要把私有 Mesa 或其他共享工具链放进实验目录。
 
 WSL 内部的 `df -h /` 与 Windows 宿主卷的剩余空间分别统计。动态 VHDX 可能需要另行压缩。先在 Windows PowerShell 用 `wsl.exe --help` 确认版本支持 `--compact`，用 `wsl.exe --list --verbose` 核对发行版名称。保存工作、退出该发行版里的会话后，才能在 Windows 侧运行 `wsl.exe --manage Ubuntu-24.04 --compact`。[微软 WSL 实现](https://github.com/microsoft/WSL/blob/99a666031543363a9147557cf961933567b3cf65/src/windows/service/exe/LxssUserSession.cpp#L1936-L1990)会在压缩前[终止目标发行版的运行实例](https://github.com/microsoft/WSL/blob/99a666031543363a9147557cf961933567b3cf65/src/windows/service/exe/LxssUserSession.cpp#L2632-L2641)。
+
+<a id="v75-local"></a>
+
+## V7.5 的本机原始记录
+
+[换机复测](V75-Summary.md#从仓库恢复)使用 Git 中的文件。2026 年 12 月 24 日开发机上 12 个 V7.5 临时目录已合并为 `run/archive-v75-20261224/experiments.tar.zst`。归档前占 328.02 MiB，压缩包和校验文件约 130.96 MiB。清理前已将解包内容与原目录逐文件比较，核对 3,250 个普通文件和两个符号链接。其他实验、手柄原始记录和离线基线原样保留。
+
+只在原开发机需要追查日志时执行下面的命令。解包到新目录，`dirs.txt` 列出各阶段原目录名。两个历史 `snapshot/actor.npy` 链接指向当时仓库内的 V7.5.1 第 3,500 批权重，`links.tsv` 记录原目标。
+
+~~~bash
+set -e
+a=run/archive-v75-20261224
+(cd "$a" && sha256sum --quiet -c SHA256SUMS)
+d=$(mktemp -d run/inspect75-XXXXXXXX)
+tar --zstd -xf "$a/experiments.tar.zst" -C "$d"
+(cd "$d" && sha256sum --quiet -c ../archive-v75-20261224/files.sha256)
+~~~
