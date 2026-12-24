@@ -138,12 +138,12 @@ def report(out, gate):
                     "speed": mean([g[k] for k in sorted(shared)]),
                     "yaw": mean([g[k] for k in sorted(shared)], "yaw"),
                     "fixed_pass": len(hit(g) & fixed),
-                    "fixed_speed": mean([g[k] for k in sorted(fixed)]),
                     "new_early": "|".join(
                         n
                         for n, r in g.items()
                         if r["end"] != "time" and base[n]["end"] == "time"
                     ),
+                    "fixed_speed": mean([g[k] for k in sorted(fixed)]),
                 }
             )
     write(out / "compare.tsv", results)
