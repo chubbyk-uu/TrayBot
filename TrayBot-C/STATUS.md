@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · Stage 3 同场评测准备
+
+已启动[单种子训练](docs/V75C.md)。输出目录 `u=run/v75c-v9FojASw`。在训练环境运行 `python rl/v753_roads.py "$u/verify"`、`python rl/v753_eval.py "$u/verify-ext"`。逐字节核对旧权重的 48 场双步长道路，以及标准与额外高度驻车、再起步、高速及光幕扰动四张表，均与 V7.5.3 归档一致。两份相同道路表配对后零得失，53 批试跑模型被正式入口拒绝。53 项 Python 测试通过。
+
+等 `python rl/v75c_train.py "$u/train"` 结束后执行 `PYTHONPATH=build-rl:rl:tools python rl/v75c_eval.py "$u/train" "$u/eval" >"$u/eval.log" 2>&1`。门槛与停训条件见上文链接。
+
 ## 2026-12-24 · Stage 3 采样核对与试跑
 
 D250，轮端 8 N·m、云台 4 N·m。复跑昨天的命令，48 场双步长两版逐场表与归档逐字节一致。世界系伺服下抽查 28 条训练道路，初级 11,200 拍、满难度 9,055 拍。训练采样和独立评测的位姿、速度、终止拍与球距峰值一致。按原规则从未标定版重建的权重逐项等于 V7.5.3。V7.4、V7.5、V7.5.2、V7.5-C 专项自测和 53 项 Python 测试通过。

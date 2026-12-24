@@ -13,7 +13,7 @@ from v752_eval import evaluate
 from v753 import BASE
 
 
-def roads(out):
+def roads(out, models=(("ema", BASE), ("park", REF / "rl-v753"))):
     out.mkdir()
     original = REF / "rl-v7/transitions"
     with gzip.open(original / "plan.jsonl.gz", "rt") as f:
@@ -26,7 +26,7 @@ def roads(out):
         "plan",
     )
     rows = []
-    for arm, p in [("ema", BASE), ("park", REF / "rl-v753")]:
+    for arm, p in models:
         w = np.load(p / "actor.npy")
         for half in (False, True):
             for group in batches(plan):

@@ -85,12 +85,13 @@ def restart(job):
     return row
 
 
-def study(out):
+def study(out, models=None):
     out.mkdir()
-    models = [
-        ("ema", np.load(BASE / "actor.npy")),
-        ("park", np.load(REF / "rl-v753/actor.npy")),
-    ]
+    if models is None:
+        models = [
+            ("ema", np.load(BASE / "actor.npy")),
+            ("park", np.load(REF / "rl-v753/actor.npy")),
+        ]
     for name, fn in [("standard", parked), ("extra", intermediate)]:
         rows = [
             dict(arm=arm, **r)
