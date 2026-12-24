@@ -13,7 +13,7 @@ inline int width(int flags) {
     return flags >= 0 && (flags & extended) ? v72::dim + 2 : v72::dim;
 }
 inline int weightOffset(int flags) {
-    if (flags == v75f::flags)
+    if (v75::fused(flags))
         return 256 * (v72::dim - v7::dim) + v75e::parameters + v75f::projectionSize + v75f::settings;
     return v75::parallelHead(flags) ? 256 * (v72::dim - v7::dim) + v75e::parameters
                                     : 256 * (width(flags) - v7::dim);
@@ -112,7 +112,7 @@ struct Reference {
     }
     Eigen::Vector4f base = Eigen::Vector4f::Zero();
     v7::Four target(int flags, const v7::Four &raw, const Vec2 &rate, v7::Four &last) const {
-        if (flags == v75f::flags)
+        if (v75::fused(flags))
             return fusion.target(base, raw, rate, last);
         return v75::parallelHead(flags) ? v75e::combine(base, raw, rate, last)
                                         : v73::target(raw, rate, last);
@@ -136,9 +136,9 @@ struct Reference {
             b[3] *= -1;
             return .5f * (a + b);
         };
-        if (flags == v75f::flags) {
+        if (v75::fused(flags)) {
             const auto tail = net.weights + net.size() + 256 * (v72::dim - v7::dim) + v75e::parameters;
-            fusion.alpha = fusion.advance(input, tail + v75f::projectionSize);
+            fusion.alpha = fusion.advance(input, tail + v75f::projectionSize, flags == v75::turnFusion);
             if (fusion.alpha != 1.)
                 fusion.drive = projected(tail);
             if (fusion.alpha == 0.)

@@ -75,7 +75,7 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
     require(ms > 0 && ms <= 128000, "duration");
     const bool detail = specs[0].value("servo_trace", false);
     const bool fusionTrace = specs[0].value("fusion_trace", false);
-    require(!fusionTrace || features == v75f::flags, "expected fusion policy");
+    require(!fusionTrace || v75::fused(features), "expected fusion policy");
     const int stride = width + (detail ? 16 : 0) + int(fusionTrace);
     Matrix data({n, ms * (1 + int(half)), stride});
     auto ptr = data.mutable_data();
@@ -203,14 +203,14 @@ void bindV72(pybind11::module_ &m) {
           });
     m.def(
         "gate75f",
-        [](const std::vector<traybot::v72::Input> &samples, float scale) {
+        [](const std::vector<traybot::v72::Input> &samples, float scale, bool anticipate) {
             traybot::v75f::Fusion f;
             const float config[]{0, 1, scale};
             std::vector<double> out;
             for (const auto &x : samples)
-                out.push_back(f.advance(x, config));
+                out.push_back(f.advance(x, config, anticipate));
             return out;
         },
-        pybind11::arg("samples"), pybind11::arg("scale") = 0.f);
+        pybind11::arg("samples"), pybind11::arg("scale") = 0.f, pybind11::arg("anticipate") = false);
     m.attr("dim72") = traybot::v72::dim;
 }

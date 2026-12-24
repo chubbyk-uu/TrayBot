@@ -1,6 +1,5 @@
 """Verify parking, manual replay and full-release flat gate on the same frozen policy."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -9,11 +8,11 @@ from v72_gate import gate
 from v72_train import stationary
 from v74 import engine
 from v74_eval import manual
-from v75f import FUSION, pack
+from v75f import FUSION, RAPID, pack
 
 
-def flat(out, weights):
-    sim = engine(FUSION)
+def flat(out, weights, flags=FUSION):
+    sim = engine(flags)
     with (out / "actor.npy").open("xb") as f:
         np.save(f, weights)
     folder = out / "park"
@@ -22,7 +21,7 @@ def flat(out, weights):
         folder / "stand.tsv",
         [r for h in (False, True) for r in stationary(weights, h, evaluate=sim)],
     )
-    manual(out, folder, FUSION, "v75f")
+    manual(out, folder, flags, "v75f")
     for h in ("False", "True"):
         for sport in ("False", "True"):
             z = [
@@ -41,6 +40,12 @@ def flat(out, weights):
 
 
 if __name__ == "__main__":
-    flat(
-        Path(sys.argv[1]), pack(scale=float(sys.argv[2]) if len(sys.argv) > 2 else 0.0)
-    )
+    from argparse import ArgumentParser
+
+    cli = ArgumentParser()
+    cli.add_argument("out", type=Path)
+    cli.add_argument("scale", type=float, nargs="?", default=0.0)
+    cli.add_argument("--turn", action="store_true")
+    args = cli.parse_args()
+    args.out.mkdir(exist_ok=True)
+    flat(args.out, pack(scale=args.scale), RAPID if args.turn else FUSION)

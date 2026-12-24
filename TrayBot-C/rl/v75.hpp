@@ -7,11 +7,15 @@ namespace traybot::v75 {
 constexpr int world = 35, memory = world | 64;
 constexpr int decaySpeed = 128, decayCross = 256, residual = 512;
 constexpr int fusion = memory | decayCross | residual | 1024;
+constexpr int turnFusion = fusion | 2048;
+constexpr bool fused(int flags) {
+    return flags == fusion || flags == turnFusion;
+}
 constexpr bool parallelHead(int flags) {
     return flags >= 0 && (flags & residual);
 }
 constexpr bool adaptive(int flags) {
-    return (flags & ~(decaySpeed | decayCross | residual)) == memory || flags == fusion;
+    return (flags & ~(decaySpeed | decayCross | residual)) == memory || fused(flags);
 }
 struct Tracking {
     v7::Four goal{};

@@ -4,7 +4,7 @@ import numpy as np
 import v71_native as native
 from test_v75e import cases
 from v74 import engine
-from v75f import D, E, FUSION, SCALE, TURN, frozen, pack
+from v75f import FUSION, RAPID, SCALE, TURN, D, E, frozen, pack
 
 
 def check():
@@ -32,6 +32,17 @@ def check():
     assert (refined[40:62] == SCALE).all() and refined[82] == 0
     frames[:, [22, 23, 161]] *= -1
     np.testing.assert_array_equal(refined, native.gate75f(frames, SCALE))
+    frames.fill(0)
+    frames[1, 28] = 0.6
+    frames[1, 53] = 1.0
+    frames[2, 28] = 1.0
+    frames[8, 53] = -2.0
+    anticipatory = native.gate75f(frames, SCALE, True)
+    assert anticipatory[:3] == [0.0, 0.0, 1.0]
+    assert 0 < anticipatory[7] < 1 and anticipatory[8] == 1 and anticipatory[49] == 0
+    frames *= -1
+    np.testing.assert_array_equal(anticipatory, native.gate75f(frames, SCALE, True))
+    assert not any(native.gate75f(frames, SCALE))
     sim = engine(FUSION)
     for half in (False, True):
         plan = [
@@ -53,7 +64,7 @@ def check():
             triggered |= np.any((f > 0) & (f < 1))
         assert triggered
         # Same cold start even after other trajectories have exercised the gate.
-        reports, refined = sim(
+        reports, refined = engine(RAPID)(
             [dict(s, fusion_trace=True) for s in plan], pack(scale=SCALE)
         )
         assert refined[:, :, -1].max() == SCALE

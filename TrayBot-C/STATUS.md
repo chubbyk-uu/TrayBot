@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-F3 急转回放复核并冻结候选
+
+D250，`u=run/v75f-cfEWFgw8`，`python rl/v75f_flat.py "$u/f3" 1.5 --turn` 和 `python rl/v75f.py "$u/f3" dev near --scale 1.5 --turn`。两档原速 32/48，完赛 41，标准 20/20，运动档 4 场全部完赛但零通过。原生 CTest 120/120、build-rl 143/143、Python 53/53、接口自测通过。执行 `python rl/v75f_verify.py "$u/f4" freeze extra`，冻结 [F3 配置和清单](reference/rl-v75f/f3/)，18 种驻车两档均过，再起步 12/12，扩展 130/130。下一步 `python rl/v75f_verify.py "$u/f4" roads`，一次性配对检查，不用于调参。
+
 ## 2026-12-24 · V7.5-F2 双步长原速保住两版全部通过场次
 
 D250、D/E 冻结。`u=run/v75f-cfEWFgw8`，`python rl/v75f.py "$u/f2" dev near --scale 1.5`，`python rl/v75f_flat.py "$u/f2" 1.5`。两档 32/48、完赛 41/48，变速 78/144，丢 D 0、丢 E 6。主步长运动档 25.648 秒碰框。重建 build-rl 后 ServoV75F、Python 53 项、接口自测通过。见 [F2](docs/V75F.md)。下一步先复跑运动档，再比较强转向时的策略切换。

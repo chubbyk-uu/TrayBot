@@ -8,7 +8,7 @@ from v75f_eval import ARCHIVE, D, E, compare, development, evaluate, frozen, nei
 
 TURN = 99 | 256
 FUSION = 867 | 1024
-
+RAPID = FUSION | 2048
 
 SCALE = 1.5
 
@@ -37,6 +37,7 @@ if __name__ == "__main__":
     cli.add_argument("out", type=Path)
     cli.add_argument("suites", nargs="+", choices=["dev", "near"])
     cli.add_argument("--scale", type=float, default=0.0)
+    cli.add_argument("--turn", action="store_true")
     args = cli.parse_args()
     for suite in args.suites:
-        run(args.out, pack(scale=args.scale), suite)
+        run(args.out, pack(scale=args.scale), suite, RAPID if args.turn else FUSION)

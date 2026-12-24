@@ -5,7 +5,6 @@ namespace traybot::v75f {
 using v7::Four;
 constexpr int projectionSize = 256 * 8;
 constexpr int settings = 3; // lower endpoint, upper endpoint, F2 correction scale (0 selects F1)
-constexpr int flags = v75::fusion;
 
 // One state per vehicle. These inputs are the current arrived IMU readings,
 // sampled on the 20 ms decision clock. No road, time-of-impact or contact labels.
@@ -24,8 +23,9 @@ struct Fusion {
             return gain;
         }
     } lateral, bounce;
+    double turn{};
     Eigen::Vector4f drive = Eigen::Vector4f::Zero();
-    double advance(const v72::Input &x, const float *config) {
+    double advance(const v72::Input &x, const float *config, bool anticipate) {
         if (config[2] == 0) {
             const bool shock = std::abs(x[23]) > .5 || std::abs(x[24]) > .5;
             return std::lerp(double(config[0]), double(config[1]), lateral.update(shock, .05));
@@ -39,8 +39,15 @@ struct Fusion {
         const bool symmetric = std::abs(x[22]) < .05 && rollRate < .1 && yawError < .12;
         const double side = lateral.update(risk > 1.5, .05);
         const double heave = bounce.update(symmetric && std::abs(x[24]) > .5, .1);
-        return std::lerp(double(config[0]), double(config[1]),
-                         std::max(side, heave) * std::clamp(double(config[2]), 0., 2.));
+        // Requested yaw and its derivative come from the shaped reference.
+        // Transfer to E for aggressive commanded turns. Only an observed
+        // disturbance may increase the correction above E's original action.
+        if (anticipate) {
+            const bool rapid = std::abs(x[53]) > 1.5 || std::abs(x[28]) > .85;
+            turn = rapid ? 1. : std::max(0., turn - .025);
+        }
+        const double impact = std::max(side, heave) * std::clamp(double(config[2]), 0., 2.);
+        return std::lerp(double(config[0]), double(config[1]), std::max(turn, impact));
     }
 
     double alpha{};

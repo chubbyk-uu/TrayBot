@@ -52,21 +52,21 @@ def evaluate(plan, flags, weights, out=None):
                         out / f"fail-{s['seed']}-{int(half)}-{shift}.npz",
                         trace=trace[: n : 10 * k],
                     )
-                yield dict(
-                    id=ident,
-                    half=half,
-                    shift=shift,
-                    target=s["speed"],
-                    end=m["end"],
-                    passed=m["pass"],
-                    issues="|".join(issues),
-                    seconds=m["duration_s"],
-                    speed=m["speed_mae"],
-                    yaw=m["yaw_mae"],
-                    rms=m["ball_rms_mm"],
-                    peak=m["ball_peak_mm"],
-                    stop=m["stop_mae"],
-                )
+                yield {
+                    "id": ident,
+                    "half": half,
+                    "shift": shift,
+                    "target": s["speed"],
+                    "end": m["end"],
+                    "passed": m["pass"],
+                    "issues": "|".join(issues),
+                    "seconds": m["duration_s"],
+                    "speed": m["speed_mae"],
+                    "yaw": m["yaw_mae"],
+                    "rms": m["ball_rms_mm"],
+                    "peak": m["ball_peak_mm"],
+                    "stop": m["stop_mae"],
+                }
 
 
 def compare(out, prefix, d, e, f):
