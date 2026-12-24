@@ -82,7 +82,7 @@ struct Lane {
     Shaper speed{}, turn{};
     std::array<MotionCommand, 8> commands{};
     unsigned seed, episode{};
-    int age{}, limit{};
+    int age{}, limit{}, truncate{};
     Lane(const Design &d, const Params &nominal, const Scenario &trial, Road r, Task mode, bool reuse)
         : model(d, Fixture::Free),
           env(model, false, reuse ? PhysicsStep::ReuseForward : PhysicsStep::Full), p(nominal),
@@ -103,7 +103,9 @@ struct Lane {
     }
     void reset(int stage, double level, int length, bool soft) {
         age = 0;
-        limit = length;
+        // Training truncation only. Keep the original command timing and bootstrap the final
+        // observation.
+        limit = truncate ? std::min(length, truncate) : length;
         sc.duration = Us(length + 1) * 20000;
         sc.seed = seed + seedStride * episode++;
         reference = {};
@@ -367,6 +369,10 @@ struct Pool {
                     l.seedStride = s.value("seed_stride", 24);
                     require(l.features == specs.at(0).value("features", -1), "mixed V7 features");
                     l.rotate = s.value("rotate", false);
+                    l.truncate = s.value("truncate_steps", 0);
+                    require(l.truncate == 0 ||
+                                (mode == 3 && l.features == v75::memory && l.truncate > 0),
+                            "only V7.5-D road training can truncate");
                     if (l.rotate) {
                         require(mode != 3 && !l.p.sportDrive, "rotate only standard flat training");
                         l.standard = l.p;
