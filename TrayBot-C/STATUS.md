@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-C 单种子训练完成
+
+D250，世界系云台，种子 510000000。执行 `u=run/v75c-v9FojASw; python rl/v75c_train.py "$u/train" >"$u/train.log" 2>&1`。9,766 批，60,002,304 步，耗时 5,139.75 秒。采样约占 91.6%，详见[吞吐记录](docs/TrainingSpeed.md)。逐批数值有限，最大 KL 0.01692 以下，平地 25,000,960 步。已核对 391 组配置可重建，按原规则重复标定逐项一致。末批未标定 EMA 的十种 3 m/s 开发场与两条长驾驶通过，128 秒驻车净位移 35.91 mm，俯仰 0.215°，驻车仍未过。未据此更换模型。
+
+[训练归档](reference/rl-v75c/)含末批原始参数、EMA 和标定权重、采样清单、首次失败片段及更新曲线。下一条复现命令为 `u=$(mktemp -d run/v75c-replay-XXXXXXXX); PYTHONPATH=build-rl:rl:tools python rl/v75c_eval.py reference/rl-v75c "$u/eval" >"$u/eval.log" 2>&1`。
+
 ## 2026-12-24 · Stage 3 同场评测准备
 
 已启动[单种子训练](docs/V75C.md)。输出目录 `u=run/v75c-v9FojASw`。在训练环境运行 `python rl/v753_roads.py "$u/verify"`、`python rl/v753_eval.py "$u/verify-ext"`。逐字节核对旧权重的 48 场双步长道路，以及标准与额外高度驻车、再起步、高速及光幕扰动四张表，均与 V7.5.3 归档一致。两份相同道路表配对后零得失，53 批试跑模型被正式入口拒绝。53 项 Python 测试通过。

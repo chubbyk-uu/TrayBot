@@ -1,0 +1,19 @@
+{
+  "stage": 3,
+  "version": "7.5-C",
+  "features": 35,
+  "seed": 510000000,
+  "steps": 60002304,
+  "previous": "5ffcfca82745a991f489597711588cd0709451b64d3cf6b1c6efc1b662327eaf",
+  "initial_std": [
+    0.035,
+    0.06,
+    0.017,
+    0.02
+  ],
+  "critic_warmup": 50,
+  "interval": 25,
+  "flat_lanes": 10,
+  "ema": 0.015625,
+  "retention": 0.5
+}
