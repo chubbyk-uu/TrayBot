@@ -59,7 +59,7 @@ struct Lane {
     Scenario sc;
     Road road;
     Task task;
-    bool split{}, incremental{}, rotate{}, longPark{};
+    bool split{}, incremental{}, rotate{}, longPark{}, varyPush{};
     unsigned parks{};
     int features{-1}, seedStride{24};
     v74::Reference reference{};
@@ -119,6 +119,10 @@ struct Lane {
         auto u = [&]() { return std::uniform_real_distribution<>(0, 1)(rng); };
         auto sign = [&]() { return u() < .5 ? -1. : 1.; };
         double roll = 0;
+        if (varyPush) {
+            // Only during training: prevent learning time-to-impact from the start cue.
+            model.pulse.onset = Us(4400 + rng() % 2201) * 1000;
+        }
         if (incremental && rotate) {
             // Independently choose a task on this worker's fixed physical model.
             const double choice = u();
@@ -371,10 +375,14 @@ struct Pool {
                     l.seedStride = s.value("seed_stride", 24);
                     require(l.features == specs.at(0).value("features", -1), "mixed V7 features");
                     l.rotate = s.value("rotate", false);
+                    l.varyPush = s.value("vary_push", false);
+                    require(!l.varyPush ||
+                                (mode == 3 && v75::parallelHead(l.features) && l.model.pulse.enabled()),
+                            "expected training pulse");
                     l.truncate = s.value("truncate_steps", 0);
                     require(l.truncate == 0 ||
                                 (mode == 3 && v75::adaptive(l.features) && l.truncate > 0),
-                            "only V7.5-D road training can truncate");
+                            "only memory-based road training can truncate");
                     if (l.rotate) {
                         require(mode != 3 && !l.p.sportDrive, "rotate only standard flat training");
                         l.standard = l.p;

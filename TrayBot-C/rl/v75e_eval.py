@@ -10,6 +10,7 @@ from e6 import REF, check, digest, read, write
 from v75d_course import HORIZON, LANES
 from v75d_eval import compare_frozen
 from v75e import BASE, FEATURES, PARAMS
+from v75e_course import BUDGET, SEED
 from v75e_train import PILOT
 
 
@@ -48,9 +49,10 @@ def evaluate(src, out):
     torch.set_num_threads(1)
     cfg = json.loads((src / "config.json").read_text())
     version = cfg["version"]
-    seed, budget, flags, params = {"7.5-E2": (650000000, PILOT, FEATURES, PARAMS)}[
-        version
-    ]
+    seed, budget, flags, params = {
+        "7.5-E2": (650000000, PILOT, FEATURES, PARAMS),
+        "7.5-E4": (SEED, BUDGET, FEATURES, PARAMS),
+    }[version]
     check(
         cfg["seed"] == seed
         and cfg["features"] == flags

@@ -40,6 +40,7 @@ def train(
     budget=BUDGET,
     initial_lr=None,
     reward_fn=score,
+    diagnostics=None,
 ):
     out.mkdir()
     init(seed)
@@ -113,6 +114,8 @@ def train(
             row["sport_rim_ticks"] = (sport & (z[ROADS:, :, 10] > 0)).sum()
             row["motion_rms"] = np.sqrt(np.mean(b[..., -36:-32] ** 2))
             row["change"] = np.linalg.norm(raw - initial)
+        if diagnostics is not None:
+            row.update(diagnostics(plan, b))
         history.append(row)
         if i % 300 == 0 or i == batches:
             np.save(out / f"ema-{i}.npy", avg.weights)

@@ -1,0 +1,5 @@
+mix	bank	steps	sport_steps	pushes	forward_ticks	first_s	last_s	unloaded_steps	rim_sport
+pilot	4	38400	1600	3	2	5.02	5.02	434	0
+recovery	4	38400	4000	14	27	4.52	6.22	747	1
+pilot	12	38400	800	3	2	5.02	5.02	644	0
+recovery	12	38400	4800	14	25	4.46	6.46	748	0

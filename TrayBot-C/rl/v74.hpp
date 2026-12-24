@@ -107,7 +107,7 @@ struct Reference {
             }
         }
     }
-    Eigen::Vector4f base{};
+    Eigen::Vector4f base = Eigen::Vector4f::Zero();
     v7::Four target(int flags, const v7::Four &raw, const Vec2 &rate, v7::Four &last) const {
         return v75::parallelHead(flags) ? v75e::combine(base, raw, rate, last)
                                         : v73::target(raw, rate, last);

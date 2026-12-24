@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-E3
+
+`python rl/test_v75e_course.py "$u/course.tsv"` 复跑两次一致，核对全部课程配置和两组实际轨迹。每 48 路保留 4 条专用运动档和 8 条轮换平地，训练冲量时刻随机化，两组实测各 14 次。重测 E1 等价与动作探针一致。[采样证据](reference/rl-v75e/course.tsv)。下一步 `python rl/v75e_recovery.py "$u/recovery"`，单种子 680000000，不用小试权重。
+
 ## 2026-12-24 · V7.5-E2
 
 `python rl/v75e_train.py "$u/pilot"`，`python rl/v75e_eval.py "$u/pilot" "$u/eval2"`。种子 650000000，末批策略双步长均过 28/48，完赛 37 场，比 D 少过 2 场。平地门槛通过，运动档长回放提前碰框。见[小试结果](docs/V75E.md)。下一条命令 `python rl/test_v75e_course.py "$u/course.tsv"` 核对专项训练分布。
