@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.6 Pure 1a 下次开工顺序
+
+已写入[正式训练主循环约定](docs/V76-Pure.md#正式训练主循环约定)。本次只更新文档。正式训练入口、跨批集成验证和 1a 长训尚未执行。
+
+1. 在 `traybot` 环境按[复测步骤](docs/V76-Pure-Checks.md#复测)新建输出目录，运行 `CUBLAS_WORKSPACE_CONFIG=:4096:8 python rl/v76pure_check.py "$d/check"`，核对[探索压力测试](reference/rl-v76/pure/preflight/stress.tsv)与[单批更新](reference/rl-v76/pure/preflight/step.tsv)。
+2. 接入正式训练主循环，先短测第 50 到 51 批换场、分路停更、有限超限时的 Adam 恢复、非有限异常停机及原始权重与 EMA 复测。验证后单独提交。
+3. 另建目录，从随机初始化启动 D250 固定球 1a，流 0，48 路 × 128 拍，共 6,500 批。第 1,501 批起满难度，每 500 批对照两套权重的 18 构型驻车、反相急停、高速跟踪与分组 KL，重点看第 2,500 至 4,500 批。
+
 ## 2026-12-24 · 纯 PPO 开训前修订完成，停在 1a 之前
 
 D250，1a 从随机权重开始，今天未正式训练。下一步先在 traybot 环境按[复测命令](docs/V76-Pure-Checks.md#复测)换空目录复现 `python rl/v76pure_check.py "$d/check"`，核对 [stress.tsv](reference/rl-v76/pure/preflight/stress.tsv)。正式 1a 训练入口尚需接入这次自检用的标准差、分组 KL 与覆盖统计，按[方案](docs/V76-Pure.md)用流 0，48 路 × 128 拍，6,500 批。不要直接运行旧 1a 脚本或加载 R 权重。手柄保留原始请求，跟踪奖励用因果整形参考。
