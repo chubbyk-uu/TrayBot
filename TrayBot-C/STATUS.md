@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-D4 冻结末批
+
+运行 `python rl/v75d_train.py run/v75d-WhCvL9NN/train`。D250，种子 650000000，1,200 批 7,372,800 步，耗时 410.86 秒。核对全部批次的有限值、种子分配、预热零输出、冻结参数和末批 EMA 一致。见[归档](reference/rl-v75d/config.json)与[训练说明](docs/V75D.md)。下一步 `python rl/v75d_eval.py reference/rl-v75d "$u/evalD"`，使用空的新路径，与 V7.5.3 配对，评测前未使用道路成绩选模。
+
 ## 2026-12-24 · V7.5-D2/D3 课程与驻车保护
 
 在训练环境运行 `python rl/test_v75d_course.py run/v75d-WhCvL9NN/noise.tsv`，核对 9 秒截断自举、道路横移与速度奖励方向。三档探索的首局终止均为道路 11/36，平地 0/12。非零新增权重下两种步长的十构型冷启动驻车与 V7.5.3 一致。[配置与记录](docs/V75D.md)。原生 build 测试 120/120，build-rl 142/142。下一步用种子 650000000 跑 `python rl/v75d_train.py "$out/train"`，只评末批 EMA。
