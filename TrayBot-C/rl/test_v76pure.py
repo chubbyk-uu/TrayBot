@@ -203,6 +203,31 @@ class TestPure(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             Sampler([plane(kind="arena", spawn=1, station_order=[1, 1, 2, 4, 5])])
 
+    def test_park_and_reward(self):
+        from v76pure_reward import score
+        from v76pure_sample import exploration_scale
+
+        a = Sampler([plane(knots=[[0, 0, 0], [410, 0.7, 0.4]])]).collect(ZERO, count=25)
+        m = metrics(a)
+        # The set point changes between policy decisions, not before its arrival.
+        self.assertEqual(m["parked"][0, 20], 1)
+        self.assertEqual(m["parked"][0, 21], 0)
+        self.assertEqual(m["raw_v"][0, 20], 0)
+        self.assertGreater(m["mid_raw_v"][0, 20], 0.6)
+        self.assertLess(m["mid_ref_v"][0, 20], 0.01)
+        y = score(a)
+        m["raw_ev"][:] = 3.0
+        m["raw_ew"][:] = 2.0
+        np.testing.assert_array_equal(y, score(a))
+        m["ev"][:] += 1.0
+        self.assertTrue(np.all(score(a) < y))
+        m["end"][:] = 2.0
+        self.assertTrue(np.all(score(a) < 0))
+        factors = exploration_scale([{"group": "park"}, {"group": "manual"}])
+        np.testing.assert_array_equal(
+            factors[:, 0], [[1 / 16, 1 / 16, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
+        )
+
     def test_gap(self):
         a = Sampler([plane(fixed=False, occlusion=[200, 350, 3]), plane(fixed=False)])
         x = a.collect(ZERO, DECK, count=25)

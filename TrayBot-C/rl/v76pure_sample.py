@@ -49,3 +49,14 @@ class Sampler:
             end = metrics(rows)["end"][:, -1]
             end[end == 0] = 1
         return rows
+
+
+def exploration_scale(specs, wheel=1 / 16, tray=1.0):
+    """Both old and new log probabilities need the scale used for sampling."""
+    if not (0 < wheel <= 1 and 0 < tray <= 1):
+        raise ValueError("positive exploration scale required")
+    factors = np.ones((len(specs), 1, 4), dtype=np.float32)
+    for i, spec in enumerate(specs):
+        if spec["group"] == "park":
+            factors[i, 0] = [wheel, wheel, tray, tray]
+    return factors
