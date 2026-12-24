@@ -1,4 +1,4 @@
-// Stage 1a/1b. A lane owns a fixed mechanical design for the entire run.
+// Stage 1a/1b/1c. A lane owns a fixed mechanical design for the entire run.
 #include "trial.hpp"
 #include "v76.hpp"
 #include <thread>
@@ -27,7 +27,7 @@ struct Course {
     Pulse impulse;
     double friction, kg;
     int length;
-    bool vary, swing;
+    bool vary, swing, activeDeck;
     void privileged(const Truth &t, float *out) const {
         for (auto name :
              {"flat", "step", "groove", "pit", "uphill", "downhill", "wave", "rough", "route"})
@@ -173,6 +173,12 @@ struct Lane {
             if (level && u() < .55)
                 wave.follow = level * (u() < .15 ? -1 : 1) * (.3 + .7 * u());
         }
+        if (course && course->activeDeck && u() < .85) {
+            // Independent of contact state. Cover the command-linked motion
+            // and an unrelated turn of the tray during the approach.
+            wave = {3.6 + 2.6 * u(), .28 + .32 * u(), sign() * (1 + 5 * u()) * deg,
+                    sign() * (1 + 5 * u()) * deg, (u() < .35 ? -1 : 1) * (.5 + .5 * u())};
+        }
         // Bootstrap at the actual observation before an episode truncation.
         sc.duration = Us(limit + 1) * period;
         env.reset(p, sc);
@@ -286,7 +292,8 @@ struct Pool {
                                        s.value("challenge", Json::object()).value("payload_kg", 0.),
                                        s.value("steps", 800),
                                        s.value("vary", true),
-                                       s.value("swing", true)};
+                                       s.value("swing", true),
+                                       s.value("active_deck", false)};
                             require(l->course->length >= 100 && l->course->length <= 800, "road length");
                         }
                     } catch (...) {

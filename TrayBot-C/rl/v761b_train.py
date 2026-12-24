@@ -30,34 +30,44 @@ SCHEDULE = RoadTransition(3.0e-4)
 
 
 class ReturnRange(nn.Module):
+    def __init__(self, upper=283):
+        super().__init__()
+        self.span = (upper + 11) / 100
+
     def forward(self, x):
-        # Per-step return is in [-11, 2.83], -11 occurs only on termination.
+        # The 1b critic was capped at 2.83 per step, -11 occurs only on termination.
         # The critic uses units of 100. Bound extrapolation on unseen contact states.
-        return 2.94 * torch.sigmoid(x) - 0.11
+        return self.span * torch.sigmoid(x) - 0.11
 
 
 class RoadPPO(PPO):
+    base = BASE
+    score = staticmethod(road_score)
+    draw = staticmethod(course)
+    seed = SEED
+    probe_seed = 810000000
+    warm_seed = 830000000
+    upper = 283
+    std = (0.045, 0.065)
+    rates = (SCHEDULE.flat_start_lr / 3, 6e-5, 1.5e-5)
+
     def __init__(self):
         super().__init__(EXTRA)
-        self.critic.append(ReturnRange())
-        self.actor.net.load_state_dict(load_model().state_dict())
+        self.critic.append(ReturnRange(self.upper))
+        self.actor.net.load_state_dict(load_model(self.base).state_dict())
         self.reference = copy.deepcopy(self.actor).requires_grad_(False)
         with torch.no_grad():
-            self.actor.log_std.copy_(torch.tensor([0.045, 0.065]).log())
+            self.actor.log_std.copy_(torch.tensor(self.std).log())
         self.opt.param_groups[1]["lr"] = 1.0e-3
 
     def inputs(self, b, i):
         active = SCHEDULE.prepare(i - 1, self.actor, self.opt)
         self.opt.param_groups[1]["lr"] = 6.0e-4 if active else 1.0e-3
-        lr = (
-            np.interp(i, [51, 1500, BUDGET], [SCHEDULE.flat_start_lr / 3, 6e-5, 1.5e-5])
-            if active
-            else 0.0
-        )
+        lr = np.interp(i, [51, 1500, BUDGET], self.rates) if active else 0.0
         a = torch.from_numpy(b.reshape(-1, b.shape[-1]))
         x, nxt = [torch.from_numpy(z).cuda() for z in states(a.numpy())]
         mu, raw = a[:, 2 * S : M].cuda().chunk(2, -1)
-        return road_score(b), x, nxt, mu, raw, lr
+        return self.score(b), x, nxt, mu, raw, lr
 
     def penalty(self, x, mu):
         # Only the twelve rotating flat lanes. No teacher or privileged Actor input.
@@ -88,16 +98,16 @@ class RoadPPO(PPO):
             "critic_grad": cg,
             "ev": ev,
             "reward": r.mean(),
-            "common": 0.045,
-            "diff": 0.065,
+            "common": self.std[0],
+            "diff": self.std[1],
         }
 
 
-def load_model():
+def load_model(path=BASE):
     from v76 import Actor
 
     net = Actor().net
-    nn.utils.vector_to_parameters(torch.from_numpy(np.load(BASE)), net.parameters())
+    nn.utils.vector_to_parameters(torch.from_numpy(np.load(path)), net.parameters())
     return net
 
 
@@ -106,7 +116,7 @@ def validate(net, samples, step):
     rows = []
     stats = {}
     for plan, b in samples:
-        r = road_score(b)
+        r = net.score(b)
         x, nxt = states(b.reshape(-1, b.shape[-1]))
         v, nv = [
             net.critic(torch.from_numpy(a).cuda()).reshape(r.shape).cpu().numpy() * 100
@@ -160,7 +170,7 @@ def refit(net, cache):
     weights = []
     for i in range(0, 50, 10):
         b = np.concatenate(cache[i : i + 10], axis=1)
-        r = road_score(b)
+        r = net.score(b)
         x, nxt = states(b.reshape(-1, b.shape[-1]))
         with torch.no_grad():
             nv = (
@@ -198,9 +208,9 @@ def refit(net, cache):
 
 def fixtures(net):
     samples = []
-    rng = np.random.default_rng(810000000)
+    rng = np.random.default_rng(net.probe_seed)
     for bank in [3, 12, 20]:
-        plan = course(bank, 810000000)
+        plan = net.draw(bank, net.probe_seed)
         std = net.actor.log_std.detach().exp().cpu().numpy()
         b = pool(plan).rollout(
             6500, net.actor.export(), rng.standard_normal((48, 800, 2), dtype="f") * std
@@ -209,13 +219,13 @@ def fixtures(net):
     return samples
 
 
-def run(out, steps, pause):
+def run(out, steps, pause, trainer=RoadPPO):
     out.mkdir()
-    init(SEED)
-    net = RoadPPO()
-    rng = np.random.default_rng(SEED)
+    init(trainer.seed)
+    net = trainer()
+    rng = np.random.default_rng(trainer.seed)
     ema = net.actor.export().copy()
-    base = np.load(BASE)
+    base = np.load(net.base)
     np.testing.assert_array_equal(ema, base)
     sigma = net.actor.log_std.detach().cpu().clone()
     validation = fixtures(net)
@@ -230,9 +240,9 @@ def run(out, steps, pause):
             if (i - 1) % (10 if i <= 50 else BANK) == 0:
                 # The first 50 batches use five independent road draws. No dev cases.
                 plan = (
-                    course((i - 1) // 10, 830000000)
+                    net.draw((i - 1) // 10, net.warm_seed)
                     if i <= 50
-                    else course((i - 1) // BANK)
+                    else net.draw((i - 1) // BANK, net.seed)
                 )
                 print(json.dumps(plan), file=manifest, flush=True)
                 sampler = pool(plan)
