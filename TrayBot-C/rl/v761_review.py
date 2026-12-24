@@ -126,6 +126,67 @@ def pulses(w):
     return rows
 
 
+def diagnose(w, out):
+    # Preserve both official scores. Extend only the stop diagnostic.
+    from manual import commands, frozen
+    from v41_idle import stick
+
+    rows = []
+    sport = commands(next(c for c in frozen() if c["id"] == "sport-log"))
+    for half in (False, True):
+        for name, cmd in (
+            ("sport-log", np.pad(sport, ((0, 600), (0, 0)))),
+            ("pad-arena", stick()),
+        ):
+            arena = name == "pad-arena"
+            spec = {
+                "kind": "flat",
+                "speed": 1.2,
+                "seed": 0,
+                "sport": not arena,
+                "arena": arena,
+                "half": half,
+            }
+            m, x = simulate(w, spec, cmd)
+            path = out / f"park-{int(half)}-level-manual_{name}.npz"
+            if path.exists():
+                old = np.load(path)["trace"]
+                np.testing.assert_array_equal(old, x[::10][: len(old)].astype("f"))
+            if arena:
+                idx = len(x)
+            else:
+                idx = 90000
+                check(m["end"] == "time", "extended sport")
+            for i in range(idx - 2000, idx if arena else len(x), 200):
+                a = x[i : i + 200]
+                rows.append(
+                    {
+                        "id": name,
+                        "half": half,
+                        "start_s": i / 1000,
+                        "x": a[-1, 10],
+                        "y": a[-1, 11],
+                        "v": a[:, 6].mean(),
+                        "ref": a[:, 8].mean(),
+                        "pitch": np.rad2deg(a[-1, 13]),
+                        "lean": np.rad2deg(a[-1, 12]),
+                        "wheel_nm": abs(a[:, 14:16]).max(),
+                    }
+                )
+            if not arena:
+                print(
+                    "sport",
+                    half,
+                    "last second actual/reference",
+                    *abs(x[89000:90000, [6, 8]]).mean(0),
+                    "first ms of sustained stop",
+                    np.flatnonzero(abs(x[:, 6]) > 0.05)[-1] + 1,
+                    "last second extended",
+                    abs(x[-1000:, 6]).mean(),
+                )
+    write(out / "tails.tsv", rows)
+
+
 def monitor(source, out):
     fast = [
         c for c in fixtures() if c["id"].startswith("M3/") and c["spec"]["speed"] == 3
@@ -161,7 +222,7 @@ def monitor(source, out):
         rows = list(
             pool.map(one, [(i, c) for i in [200, *range(500, 6501, 500)] for c in plan])
         )
-    write(out / "screen.tsv", rows)
+    write(out / "screen.tsv", rows, [k for k in rows[0] if k != "tilt"] + ["tilt"])
     check(
         np.array_equal(np.load(source / "ema.npy"), np.load(source / "actor-6500.npy")),
         "last batch",
@@ -169,6 +230,7 @@ def monitor(source, out):
     w = np.load(out / "actor.npy")
     write(out / "sensitivity.tsv", sensitivity(w))
     write(out / "pulses.tsv", pulses(w))
+    diagnose(w, out)
 
 
 if __name__ == "__main__":
