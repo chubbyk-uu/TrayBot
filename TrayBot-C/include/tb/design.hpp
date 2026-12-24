@@ -33,5 +33,5 @@ struct Design {
 };
 void selectHardware(Json &config, const Json &catalog, const std::string &name);
 Design assemble(Json config, const Json &boxes, bool computeLqr = true);
-enum class Fixture { Free, Locked, Base, Slope };
+enum class Fixture { Free, Locked, Base, Slope, FixedBall };
 } // namespace traybot

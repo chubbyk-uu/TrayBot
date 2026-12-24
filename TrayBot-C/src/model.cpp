@@ -47,16 +47,23 @@ ModelPtr loadModel(const std::string &xml) {
     require(bool(m), std::string("MJCF: ") + err);
     return m;
 }
+// Only the training fixture combines a mobile chassis, active gimbal and rigid ball.
+static bool mobile(Fixture f) {
+    return f == Fixture::Free || f == Fixture::FixedBall;
+}
+static bool fixedBall(Fixture f) {
+    return f == Fixture::Locked || f == Fixture::FixedBall;
+}
 static Road surfaceFor(const Design &d, Fixture f) {
-    return f == Fixture::Free && d.config.contains("road") ? Road::load(d.config.at("road")) : Road{};
+    return mobile(f) && d.config.contains("road") ? Road::load(d.config.at("road")) : Road{};
 }
 std::string makeModel(const Design &d, Fixture f) {
     const auto surface = surfaceFor(d, f);
     const auto &start = lanes.at(surface.spawn);
     const auto &p = d.p;
-    bool hasBase = f == Fixture::Free || f == Fixture::Locked;
-    bool active = f == Fixture::Free || f == Fixture::Base;
-    bool fixed = f == Fixture::Locked;
+    bool hasBase = mobile(f) || f == Fixture::Locked;
+    bool active = mobile(f) || f == Fixture::Base;
+    bool fixed = fixedBall(f);
     V3 up = V3::UnitZ(), o = up * (p.hO - p.r);
     std::ostringstream x;
     x.imbue(std::locale::classic());
@@ -208,7 +215,10 @@ std::string makeModel(const Design &d, Fixture f) {
     if (!fixed)
         x << "<freejoint name=\"sphere\"/>\n";
     inertial(V3::Zero(), p.ballMass, V3::Constant(d.ballI));
-    x << "<geom name=\"ball\" type=\"sphere\" size=\"" << p.radius << "\" material=\"gold\"/></body>\n";
+    x << "<geom name=\"ball\" type=\"sphere\" size=\"" << p.radius << "\"";
+    if (f == Fixture::FixedBall)
+        x << R"( contype="0" conaffinity="0")";
+    x << " material=\"gold\"/></body>\n";
     if (fixed)
         x << "</body></body></body>\n";
     x << "</worldbody>\n<contact>\n";
@@ -241,7 +251,7 @@ std::string makeModel(const Design &d, Fixture f) {
  <gyro site="center" name="tray_gyro"/><accelerometer site="center" name="tray_acc"/>
  </sensor>
 </mujoco>)";
-    if (f == Fixture::Free && d.config.contains("road"))
+    if (mobile(f) && d.config.contains("road"))
         return surface.generate(x.str());
     return x.str();
 }
@@ -259,7 +269,7 @@ Model::Model(const Design &d, Fixture f) : xml(makeModel(d, f)), m(loadModel(xml
     if (d.config.contains("challenge")) {
         const auto &a = d.config.at("challenge");
         const double jx = a.value("push_x_Ns", 0.), jy = a.value("push_y_Ns", 0.);
-        require(f == Fixture::Free && std::hypot(jx, jy) <= 10. && Pulse::start % d.p.rate.dt == 0 &&
+        require(mobile(f) && std::hypot(jx, jy) <= 10. && Pulse::start % d.p.rate.dt == 0 &&
                     Pulse::duration % d.p.rate.dt == 0,
                 "invalid free-body pulse");
         pulse.force = {jx / seconds(Pulse::duration), jy / seconds(Pulse::duration)};
@@ -278,8 +288,7 @@ Model::Model(const Design &d, Fixture f) : xml(makeModel(d, f)), m(loadModel(xml
     const char *names[] = {"body_gyro", "body_acc", "tray_gyro", "tray_acc"};
     for (int i = 0; i < 4; i++) {
         sensors[i] = m->sensor_adr[id(mjOBJ_SENSOR, names[i])];
-        bool present = i < 2 ? f == Fixture::Free || f == Fixture::Locked
-                             : f == Fixture::Free || f == Fixture::Base;
+        bool present = i < 2 ? mobile(f) || f == Fixture::Locked : mobile(f) || f == Fixture::Base;
         if (!present)
             continue;
         int j = id(mjOBJ_JOINT, joints[i]);
@@ -293,16 +302,18 @@ DataPtr Model::data() const {
 }
 void Model::reset(mjData *d, const Params &p, double tilt, V2 offset, double trayRoll) const {
     mj_resetData(m.get(), d);
-    if (fixture == Fixture::Free || fixture == Fixture::Locked) {
+    if (mobile(fixture) || fixture == Fixture::Locked) {
         int q = m->jnt_qposadr[index(m.get(), mjOBJ_JOINT, "chassis")];
         d->qpos[q + 3] = std::cos(tilt / 2);
         d->qpos[q + 5] = std::sin(tilt / 2);
     }
-    if (fixture != Fixture::Locked) {
-        if (trayRoll != 0) {
-            require(fixture == Fixture::Free && std::abs(trayRoll) < p.soft, "initial tray roll");
-            d->qpos[axes[3].q] = trayRoll;
-        }
+    if (fixture == Fixture::FixedBall)
+        require(offset.isZero(0), "fixed ball offset");
+    if (trayRoll != 0) {
+        require(mobile(fixture) && std::abs(trayRoll) < p.soft, "initial tray roll");
+        d->qpos[axes[3].q] = trayRoll;
+    }
+    if (!fixedBall(fixture)) {
         mj_kinematics(m.get(), d);
         int q = m->jnt_qposadr[index(m.get(), mjOBJ_JOINT, "sphere")];
         Eigen::Map<V3> ballCenter(d->qpos + q);
@@ -325,14 +336,24 @@ Json Model::verify(const Design &d) const {
             "assembly mass or height");
     if (fixture != Fixture::Slope)
         require(std::abs(cg - d.cg) < 1e-8, "COM mismatch");
-    if (fixture == Fixture::Free) {
-        require(m->nq == 18 && m->nv == 16 && m->nu == 4 && m->njnt == 6 && m->neq == 0 &&
-                    m->ntendon == 0,
+    if (mobile(fixture)) {
+        const bool rigid = fixedBall(fixture);
+        require(m->nq == (rigid ? 11 : 18) && m->nv == (rigid ? 10 : 16) && m->nu == 4 &&
+                    m->njnt == (rigid ? 5 : 6) && m->neq == 0 && m->ntendon == 0,
                 "unexpected constraints");
-        require(m->jnt_type[0] == mjJNT_FREE && m->jnt_type[5] == mjJNT_FREE, "free joints");
+        require(m->jnt_type[0] == mjJNT_FREE && (rigid || m->jnt_type[5] == mjJNT_FREE), "free joints");
         require(m->nexclude == 0 && m->body_parentid[pitch] == base && m->body_parentid[tray] == pitch &&
-                    m->body_parentid[ball] == 0 && m->body_parentid[base] == 0,
+                    m->body_parentid[ball] == (rigid ? tray : 0) && m->body_parentid[base] == 0,
                 "unexpected kinematic tree");
+        if (rigid) {
+            int geom = index(m.get(), mjOBJ_GEOM, "ball");
+            require(!m->geom_contype[geom] && !m->geom_conaffinity[geom] && m->body_jntnum[ball] == 0 &&
+                        std::abs(m->body_mass[ball] - p.ballMass) < 1e-12 &&
+                        (xyz(m->body_inertia, ball) - V3::Constant(d.ballI)).norm() < 1e-12,
+                    "fixed ball binding");
+            for (int i = 0; i < m->npair; ++i)
+                require(m->pair_geom1[i] != geom && m->pair_geom2[i] != geom, "fixed ball pair");
+        }
         require((xyz(state->site_xpos, center) - origin - V3(0, 0, p.H)).norm() < 1e-9 &&
                     m->site_bodyid[center] == tray,
                 "tray sensor frame");
@@ -356,11 +377,11 @@ Json Model::verify(const Design &d) const {
         }
         throw std::runtime_error("missing contact pair");
     };
-    if (fixture == Fixture::Free || fixture == Fixture::Locked)
+    if (mobile(fixture) || fixture == Fixture::Locked)
         for (auto wheel : wheels)
             for (int i = 0; i < m->body_geomnum[0]; ++i)
                 pairFriction(wheel, m->body_geomadr[0] + i, surface.friction(i, d.muWheel));
-    if (fixture != Fixture::Locked)
+    if (!fixedBall(fixture))
         pairFriction(deck, index(m.get(), mjOBJ_GEOM, "ball"), d.muBall);
     Json bindings = Json::array();
     for (int i = 0; i < 4; i++) {

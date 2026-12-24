@@ -131,7 +131,7 @@ struct Params {
 } // namespace traybot
 namespace traybot {
 enum class Mode { Level, Feedforward, ClosedLoop };
-enum class Stage { M1, M2, M3, M4, Drive };
+enum class Stage { M1, M2, M3, M4, Drive, ChassisTraining };
 enum class Maneuver { Turn, Straight, Brake, Slalom };
 struct Scenario {
     Maneuver maneuver = Maneuver::Turn;

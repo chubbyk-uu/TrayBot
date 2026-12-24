@@ -30,7 +30,7 @@ Environment::Environment(const Model &sim, bool observe, PhysicsStep step)
                     !mjcb_act_dyn && !mjcb_act_gain && !mjcb_act_bias,
                 "forward reuse requires the callback-free implicitfast model");
     sphereGeom = index(model.m.get(), mjOBJ_GEOM, "ball");
-    sphereV = model.fixture == Fixture::Locked
+    sphereV = model.fixture == Fixture::Locked || model.fixture == Fixture::FixedBall
                   ? -1
                   : model.m->jnt_dofadr[index(model.m.get(), mjOBJ_JOINT, "sphere")];
 }
@@ -39,7 +39,8 @@ ResetResult Environment::reset(const Params &params, const Scenario &sc, double 
     scenario = sc;
     require(sc.duration > 0 && sc.duration % p.rate.dt == 0, "invalid duration");
     require(model.m->opt.timestep == seconds(p.rate.dt), "simulation clock mismatch");
-    require((sc.stage == Stage::M1 && model.fixture == Fixture::Locked) ||
+    require((sc.stage == Stage::ChassisTraining && model.fixture == Fixture::FixedBall) ||
+                (sc.stage == Stage::M1 && model.fixture == Fixture::Locked) ||
                 (sc.stage == Stage::M2 && model.fixture == Fixture::Base) ||
                 ((sc.stage == Stage::M3 || sc.stage == Stage::M4 || sc.stage == Stage::Drive) &&
                  model.fixture == Fixture::Free),
@@ -219,7 +220,8 @@ void Environment::sample() noexcept {
     // A half integration step only holds the last controller observation.
     if (scenario.stage != Stage::M1)
         deliver(scenario.legacySensors || due.actuator);
-    if (due.outer && (scenario.stage == Stage::M3 || scenario.stage == Stage::M4))
+    if (due.outer && (scenario.stage == Stage::M3 || scenario.stage == Stage::M4 ||
+                      scenario.stage == Stage::ChassisTraining))
         obs.reference = trajectory(p, scenario, obs.now_us);
     pending.prePitch = obs.now_us ? frame.truth.pitch : scenario.tilt;
     if (due.imu_encoder) {

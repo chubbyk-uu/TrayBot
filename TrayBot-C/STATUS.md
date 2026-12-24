@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.6-0 固定球训练模型
+
+新增 `Fixture::FixedBall` 和专用 `Stage::ChassisTraining`，只固定球，仍有四个驱动轴。M3/M4 拒绝这套模型。D250 十构型的中立位质量、质心和刚性同运动惯量核对通过，关节对角惯量差每轴 0.0013475 kg·m²（误差 < 1e-12）。覆盖八种道路生成、冲量、双步长扫描与复位、固定球倾倒、自由球碰框和落球。未训练。
+
+在 `run/v76-0-7rrW6Y5I/` 记录 `cmake --build build --parallel`、`ctest --test-dir build --output-on-failure -j6`（123/123）、`python -m unittest -v test_design`（9/9）、`python tools/check_hardware.py --out run/v76-0-7rrW6Y5I/hardware`（77 组）及 README 接口自测。复测用 `ctest --test-dir build -R FixedBall --output-on-failure`。接下来验证策略隔离、同拍前馈和云台反作用。
+
 ## 2026-12-24 · V7.6 分阶段训练方案，尚未开训
 
 [分阶段训练计划](docs/V76-Plan.md)已写入路线图。第一阶段仅固定盘心球，云台保持可动，底盘在平地和道路上练习抗扰。现有 M1 同时锁盘固球，不能直接复用。底盘全程不读光幕，冻结前配对检查水平和活动托盘下的运动成绩及云台余量。释放自由球后只训练托盘，使用底盘同拍限幅后的共模与差模轮速增量做前馈，最后另做等预算联合微调对照。
