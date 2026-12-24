@@ -205,7 +205,6 @@ class TestPure(unittest.TestCase):
 
     def test_park_and_reward(self):
         from v76pure_reward import score
-        from v76pure_sample import exploration_scale
 
         a = Sampler([plane(knots=[[0, 0, 0], [410, 0.7, 0.4]])]).collect(ZERO, count=25)
         m = metrics(a)
@@ -223,10 +222,78 @@ class TestPure(unittest.TestCase):
         self.assertTrue(np.all(score(a) < y))
         m["end"][:] = 2.0
         self.assertTrue(np.all(score(a) < 0))
-        factors = exploration_scale([{"group": "park"}, {"group": "manual"}])
-        np.testing.assert_array_equal(
-            factors[:, 0], [[1 / 16, 1 / 16, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
+
+    def test_exploration(self):
+        from v76pure_sample import exploration_scale
+
+        for stage in STAGES:
+            specs = [s for i in range(5) for s in plan(stage, i, stream=9)]
+            factors = exploration_scale(specs)
+            np.testing.assert_array_equal(factors[..., 2:], 1)
+            for s, scale in zip(specs, factors, strict=True):
+                quiet = s["task"] in ("hold", "positive", "negative", "early", "delayed")
+                np.testing.assert_array_equal(scale[..., :2], 1 / 16 if quiet else 1)
+
+    def test_exploration_likelihood(self):
+        import torch
+        from v7 import logprob
+        from v76 import Actor
+        from v76pure_sample import exploration_std
+
+        actor = Actor()
+        scale = torch.tensor([[1 / 16, 1 / 16], [1, 1]])
+        initial = exploration_std(actor, scale, wheels=True).detach()
+        torch.testing.assert_close(initial, torch.tensor([[0.011875, 0.0175], [0.19, 0.28]]))
+        with torch.no_grad():
+            actor.log_std.copy_(torch.tensor([0.02, 0.04]).log())
+        new = exploration_std(actor, scale, wheels=True)
+        torch.testing.assert_close(new, torch.tensor([[0.01, 0.01], [0.02, 0.04]]))
+        # Exercise a change across the floor. Compare against the exact Gaussian ratio.
+        mu = torch.zeros_like(new)
+        a = initial * torch.tensor([0.2, -0.15])
+        ref = torch.distributions.Normal
+        expected = (ref(mu, new).log_prob(a) - ref(mu, initial).log_prob(a)).sum(-1)
+        torch.testing.assert_close(logprob(mu, a, new) - logprob(mu, a, initial), expected)
+        new[0].sum().backward()
+        torch.testing.assert_close(actor.log_std.grad, torch.zeros(2))
+        tray = Actor(True)
+        with torch.no_grad():
+            tray.log_std.fill_(-10)
+        torch.testing.assert_close(
+            exploration_std(tray, scale, wheels=False), 0.002 * scale
         )
+
+    def test_group_kl(self):
+        import torch
+        from v76 import Actor
+        from v76pure_ppo import guarded_step
+        from v76pure_sample import exploration_std
+
+        actor = Actor()
+        obs = torch.zeros(32, 134)
+        scale = torch.ones(32, 2)
+        scale[0] = 1 / 16
+        masks = [torch.ones(32), scale[:, 0] < 1, torch.zeros(32)]
+        opt = torch.optim.SGD(actor.parameters(), lr=0.004)
+        with torch.no_grad():
+            mu = actor(obs)
+            sigma = exploration_std(actor, scale, wheels=True)
+        # A rare low-noise lane exceeds the threshold while the batch mean passes.
+        bias = actor.net[-1].bias
+        bias.grad = torch.tensor([1.0, 0.0])
+        assert (0.5 * (0.004 / sigma[:, 0]).square()).mean() < 0.005
+        initial, final, halves = guarded_step(
+            actor, opt, obs, mu, mu, sigma, scale, masks, wheels=True
+        )
+        self.assertGreater(initial, 0.005)
+        self.assertLessEqual(final, 0.005)
+        self.assertGreater(halves, 0)
+        self.assertEqual(opt.param_groups[0]["lr"], 0.004)
+        previous = actor.export().copy()
+        bias.grad.fill_(float("nan"))
+        with self.assertRaises(FloatingPointError):
+            guarded_step(actor, opt, obs, mu, mu, sigma, scale, masks, wheels=True)
+        np.testing.assert_array_equal(actor.export(), previous)
 
     def test_gap(self):
         a = Sampler([plane(fixed=False, occlusion=[200, 350, 3]), plane(fixed=False)])

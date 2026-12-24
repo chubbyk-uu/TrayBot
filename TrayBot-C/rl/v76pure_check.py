@@ -13,6 +13,7 @@ from v7 import gae, init, logprob, mlp
 from v76 import Actor, clipped
 from v76pure_audit import table
 from v76pure_course import plan
+from v76pure_ppo import guarded_step
 from v76pure_reward import score
 from v76pure_sample import (
     EMPTY,
@@ -20,6 +21,7 @@ from v76pure_sample import (
     TRAY,
     Sampler,
     exploration_scale,
+    exploration_std,
     inputs,
     metrics,
 )
@@ -152,7 +154,10 @@ def cold_parking():
     init(SEED)
     actor = cold_actor()
     w = actor.export()
-    specs = [s for bank in range(5) for s in plan("1a", bank, 0.0, 9) if s["group"] == "park"]
+    specs = [
+        s for bank in range(5) for s in plan("1a", bank, 0.0, 9)
+        if s["group"] == "park" and s["task"] != "restart"
+    ]
     noise = np.random.default_rng(SEED).standard_normal((len(specs), 128, 4), dtype="f")
     noise[..., 2:] = 0
     noise[..., :2] *= actor.log_std.detach().exp().cpu().numpy()
@@ -198,13 +203,16 @@ def moving_observations():
     return torch.tensor(inputs(x)["chassis"][driving], device="cuda")
 
 
-def benchmark(stage, moving, uniform=False):
+def benchmark(stage, moving, uniform=False, *, wheels=None, park_floor=0.010, drive_lr=None):
     init(SEED)
     rng = np.random.default_rng(SEED)
     free = stage.startswith("2") or stage == "3"
     active = [not stage.startswith("2"), free]
     actors = [cold_actor(), cold_actor(True)]
     c, t = actors
+    if wheels is not None:
+        with torch.no_grad():
+            c.log_std.copy_(torch.tensor(wheels, device="cuda").log())
     if not active[0]:
         c.requires_grad_(False)
     specs = plan(stage, 0, level=0.0 if stage == "1a" else 1.0, stream=9)
@@ -212,18 +220,21 @@ def benchmark(stage, moving, uniform=False):
     then = time.monotonic()
     pool = Sampler(specs)
     setup = time.monotonic() - then
-    sigma = np.concatenate(
-        [
-            actor.log_std.detach().exp().cpu().numpy() if enable else np.zeros(2, "f")
-            for enable, actor in zip(active, actors, strict=True)
-        ]
-    )
+    def std(actor, factors):
+        return exploration_std(actor, factors, wheels=actor is c, park_floor=park_floor)
+
+    sigma = np.zeros_like(scale)
+    for i, actor in enumerate(actors):
+        if active[i]:
+            sl = slice(2 * i, 2 * i + 2)
+            factors = torch.as_tensor(scale[..., sl], device="cuda")
+            sigma[..., sl] = std(actor, factors).detach().cpu().numpy()
     # No previously trained weights are loaded. Report what a cold start sees.
     wc = c.export()
     wt = t.export() if free else EMPTY
 
     def collect():
-        noise = rng.standard_normal((48, 128, 4), dtype="f") * sigma * scale
+        noise = rng.standard_normal((48, 128, 4), dtype="f") * sigma
         return pool.collect(wc, wt, noise=noise)
 
     collect()
@@ -241,6 +252,8 @@ def benchmark(stage, moving, uniform=False):
         np.ones_like(m["v"], dtype=bool),
         m["parked"] > 0.5,
         (m["raw_v"] != 0) | (m["raw_w"] != 0),
+        np.broadcast_to(scale[..., 0] < 1, m["v"].shape),
+        np.broadcast_to([[s["task"] == "restart"] for s in specs], m["v"].shape),
     ]
 
     def tensor(y):
@@ -259,6 +272,7 @@ def benchmark(stage, moving, uniform=False):
     advantage = tensor((a - a.mean()) / (a.std() + 1e-8)).flatten()
     returns = tensor(target).flatten()
     data = []
+    behavior_params = []
     params = []
     opts = []
     diagnostics = []
@@ -271,18 +285,19 @@ def benchmark(stage, moving, uniform=False):
         sl = slice(j * 2, j * 2 + 2)
         mu, raw = tensor(x["mean"][..., sl]), tensor(x["action"][..., sl])
         scale_t = factor[:, sl]
-        std = actor.log_std.detach().exp() * scale_t
-        old = logprob(mu, raw, std)
+        behavior = tensor(np.broadcast_to(sigma[..., sl], (48, 128, 2)))
+        behavior_params.append((mu, behavior))
+        old = logprob(mu, raw, behavior)
         with torch.no_grad():
             new = actor(obs)
             mirrored = actor(obs[:, actor.perm] * actor.sign)
             torch.testing.assert_close(new, mirrored * actor.parity, atol=1e-6, rtol=0)
             err = (mu - new).abs().max().item()
-            ratio_error = ((logprob(new, raw, std) - old).exp() - 1).abs().max().item()
+            ratio_error = ((logprob(new, raw, std(actor, scale_t)) - old).exp() - 1).abs().max().item()
             assert err < 2e-5 and ratio_error < 2e-4
         data.extend((obs, raw, old, scale_t))
         params.append(list(actor.parameters()))
-        chassis_lr = 3e-4 if uniform else 2e-4
+        chassis_lr = drive_lr or (3e-4 if uniform else 2e-4)
         lr = {
             "1a": chassis_lr,
             "1b": chassis_lr / 3,
@@ -315,11 +330,7 @@ def benchmark(stage, moving, uniform=False):
         loss = nn.functional.smooth_l1_loss(critic(state).flatten(), returns)
         for i, actor in enumerate(nets):
             obs, action, old, scale_input = data[4 * i : 4 * i + 4]
-            lp = logprob(
-                actor(obs),
-                action,
-                actor.log_std.clamp(max=0).maximum(actor.floor).exp() * scale_input,
-            )
+            lp = logprob(actor(obs), action, std(actor, scale_input))
             loss = loss + clipped(lp, old, advantage)[0]
         loss.backward()
         return torch.stack([nn.utils.clip_grad_norm_(group, 1.0) for group in params])
@@ -339,26 +350,37 @@ def benchmark(stage, moving, uniform=False):
     # the environment, persistent optimizer, checkpoint, or training log.
     with torch.no_grad():
         previous_mean = c(moving)
-        previous_std = c.log_std.exp()
+        normal = torch.ones_like(c.log_std)
+        previous_std = std(c, normal)
     before = [p.detach().clone() for g in params for p in g]
     then = time.monotonic()
-    for opt in opts:
-        opt.step()
+    groups = [tensor(mask).flatten() for mask in masks]
+    for i, actor in enumerate(nets):
+        if uniform:
+            opts[i].step()  # Deliberately unguarded, negative control only.
+            continue
+        obs, raw, _, scale_t = data[4 * i : 4 * i + 4]
+        initial, final, halves = guarded_step(
+            actor, opts[i], obs, raw, *behavior_params[i], scale_t, groups,
+            wheels=actor is c, park_floor=park_floor,
+        )
+        diagnostics[i].update(proposed_max_kl=initial, accepted_max_kl=final, halves=halves)
+    opts[-1].step()
     torch.cuda.synchronize()
     first_adam_ms = 1000 * (time.monotonic() - then)
     with torch.no_grad():
         for i, actor in enumerate(nets):
             obs, raw, old, scale_input = data[4 * i : 4 * i + 4]
-            lp = logprob(actor(obs), raw, actor.log_std.exp() * scale_input)
+            lp = logprob(actor(obs), raw, std(actor, scale_input))
             diagnostics[i]["held_turn_n"] = 0
             diagnostics[i]["held_turn_kl"] = ""
             if actor is c:
-                std = c.log_std.exp()
+                current_std = std(c, normal)
                 divergence = (
-                    std.log()
+                    current_std.log()
                     - previous_std.log()
                     + (previous_std.square() + (previous_mean - c(moving)).square())
-                    / (2 * std.square())
+                    / (2 * current_std.square())
                     - 0.5
                 )
                 diagnostics[i]["held_turn_n"] = len(moving)
@@ -369,7 +391,7 @@ def benchmark(stage, moving, uniform=False):
                 critic_grad=norm[-1].item(),
                 clip=float(((lp - old).exp().sub(1).abs() > 0.2).float().mean()),
             )
-            for name, mask in zip(("all", "parked", "driving"), masks, strict=True):
+            for name, mask in zip(("all", "parked", "driving", "scaled", "restart"), masks, strict=True):
                 diagnostics[i][name + "_kl"] = float(kl[mask].mean()) if mask.any() else ""
                 diagnostics[i][name + "_n"] = int(mask.sum())
         if stage.startswith("2"):
@@ -386,11 +408,24 @@ def benchmark(stage, moving, uniform=False):
         "samples_s": 6144 / np.median(times),
         "batch_ms": 1000 * np.median(times),
         "graph_ms": backward_ms,
-        "first_adam_ms": first_adam_ms,
+        "first_guarded_adam_ms": first_adam_ms,
         "ends": int((m["end"] > 1).sum()),
         "sat": float(m["sat"].mean()),
         "speed": float(m["ev"].mean()),
     }, diagnostics
+
+
+def stress(moving):
+    # Same cold weights, seed and LR. Change only wheel std and the floor.
+    rows = []
+    for wheels in [(0.19, 0.28), (0.06, 0.09), (0.012, 0.030)]:
+        for floor in (0.0, 0.010):
+            _, (row,) = benchmark("1a", moving, wheels=wheels, park_floor=floor)
+            assert row["accepted_max_kl"] <= 0.005
+            rows.append(dict(common=wheels[0], diff=wheels[1], floor=floor, **row))
+        if wheels[0] == 0.19:
+            assert rows[-1]["proposed_max_kl"] == rows[-2]["proposed_max_kl"]
+    return rows
 
 
 if __name__ == "__main__":
@@ -411,6 +446,7 @@ if __name__ == "__main__":
         [[5, 4, 3]],
     )
     moving = moving_observations()
+    table(out / "stress.tsv", stress(moving))
     times, diagnostics = [], []
     for stage in ("1a", "1b", "2a", "2b", "3"):
         timing, checks = benchmark(stage, moving)

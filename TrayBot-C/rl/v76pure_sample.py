@@ -52,11 +52,23 @@ class Sampler:
 
 
 def exploration_scale(specs, wheel=1 / 16, tray=1.0):
-    """Both old and new log probabilities need the scale used for sampling."""
+    """Keep the lane assignment fixed, including braking and restart transitions."""
     if not (0 < wheel <= 1 and 0 < tray <= 1):
         raise ValueError("positive exploration scale required")
     factors = np.ones((len(specs), 1, 4), dtype=np.float32)
     for i, spec in enumerate(specs):
-        if spec["group"] == "park":
+        if spec["group"] == "park" and spec["task"] != "restart":
             factors[i, 0] = [wheel, wheel, tray, tray]
     return factors
+
+
+def exploration_std(actor, scale, *, wheels, park_floor=0.010):
+    """Use for sampling and both likelihoods. Only pass active heads.
+
+    Store the lane factors with the batch, never the effective old/new ratio.
+    Recompute after each update so a learned sigma can cross the floor.
+    """
+    sigma = actor.log_std.clamp(max=0).maximum(actor.floor).exp() * scale
+    if wheels:
+        sigma = sigma.clamp_min(park_floor).where(scale < 1, sigma)
+    return sigma
