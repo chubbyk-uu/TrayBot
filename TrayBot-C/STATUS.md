@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-D 开工前基线
+
+复跑下方冻结模型命令，V7.5-C 的双步长道路逐场表、配对表、标定版判定和 48 条诊断记录都与归档逐字节一致。原命令漏了把标定权重复制到评测目录，导致最后的诊断入口找不到权重，现已补上。证据在 `run/v75d-WhCvL9NN/eval` 与同级 `probe.tsv`。下一步对比原生物理和 GPU 采样的一致性与吞吐。
+
 ## 2026-12-24 · V7.5-C 验收完毕，暂停扩种子
 
 **保留 V7.5.3 作平地对照。** [Stage 3 结果](docs/V75C.md)使用 D250、8/4 N·m，50 Hz PPO 与 500 Hz 世界系云台。Stage 2 种子 450000000，地形种子 510000000。末批标定版两档步长均通过 M3 30/30、急停 13/13、S 弯 26/26，128 秒净位移 5.51/2.24 mm，末段俯仰 0.155°，达到 <10 mm 和 <0.20°。但十种构型驻车只过 5/10。原始 EMA 两档都未过驻车。标准档 20/20、运动档 0/4，飞智驾驶场在约 18.84 秒碰框。
@@ -16,6 +20,7 @@ b=reference/rl-v75c
 python rl/v75c_eval.py "$b" "$u/eval" >"$u/eval.log" 2>&1
 cmp "$u/eval/roads/scores.tsv" "$b/roads/scores.tsv"
 cmp "$u/eval/park/verdict.json" "$b/park/verdict.json"
+cp "$b/park/actor.npy" "$u/eval/park/"
 python rl/v75c_probe.py "$u/eval" "$u/probe.tsv" >"$u/probe.log" 2>&1
 cmp "$u/probe.tsv" "$b/probe.tsv"
 ~~~
