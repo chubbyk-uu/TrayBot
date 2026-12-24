@@ -371,7 +371,8 @@ struct Pool {
                     auto &l = *lanes[j];
                     l.incremental = true;
                     l.features = s.value("features", -1);
-                    require(v74::valid(l.features), "V7 feature flags");
+                    require(v74::valid(l.features) && l.features != v75f::flags,
+                            "V7 training feature flags");
                     l.seedStride = s.value("seed_stride", 24);
                     require(l.features == specs.at(0).value("features", -1), "mixed V7 features");
                     l.rotate = s.value("rotate", false);

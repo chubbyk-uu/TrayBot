@@ -8,7 +8,8 @@ constexpr v7::Servo servo{1., 32., .9};
 struct Record final : Sink {
     float *out{};
     Four goal{};
-    bool detail{};
+    bool detail{}, fusionTrace{};
+    double alpha{};
     v75::Tracking joint{};
     double park{}, local{};
     void write(const Frame &f) noexcept override {
@@ -55,6 +56,8 @@ struct Record final : Sink {
                   double(f.saturated(2)), double(f.saturated(3))})
                 *out++ = v;
         }
+        if (fusionTrace)
+            *out++ = alpha;
     }
 };
 template <bool incremental>
@@ -71,7 +74,9 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
     bool half = specs[0].value("half", false);
     require(ms > 0 && ms <= 128000, "duration");
     const bool detail = specs[0].value("servo_trace", false);
-    const int stride = width + (detail ? 16 : 0);
+    const bool fusionTrace = specs[0].value("fusion_trace", false);
+    require(!fusionTrace || features == v75f::flags, "expected fusion policy");
+    const int stride = width + (detail ? 16 : 0) + int(fusionTrace);
     Matrix data({n, ms * (1 + int(half)), stride});
     auto ptr = data.mutable_data();
     std::fill_n(ptr, data.size(), 0.f);
@@ -109,6 +114,7 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
             Record rec;
             rec.out = ptr + i * ms * (1 + int(half)) * stride;
             rec.detail = detail;
+            rec.fusionTrace = fusionTrace;
             score.log = &rec;
             env.sink = &score;
             env.reset(p, sc);
@@ -132,6 +138,7 @@ py::tuple evaluate(const std::string &root, const std::string &json, const Array
                             reference.sample(mem, x, o, o.reference, flags);
                         auto u = flags >= 0 ? reference.mean(net, flags)
                                             : mean(net, encode(mem, x, o), incremental);
+                        rec.alpha = reference.fusion.alpha;
                         Four raw{u[0], u[1], u[2], u[3]};
                         rec.goal = incremental
                                        ? reference.target(flags, raw, o.sensors.wheels.rate, mem.last)
@@ -194,5 +201,13 @@ void bindV72(pybind11::module_ &m) {
               return traybot::v75e::combine(
                   {float(base[0]), float(base[1]), float(base[2]), float(base[3])}, delta, rates, last);
           });
+    m.def("gate75f", [](const std::vector<traybot::v72::Input> &samples) {
+        traybot::v75f::Fusion f;
+        constexpr float config[]{0, 1};
+        std::vector<double> out;
+        for (const auto &x : samples)
+            out.push_back(f.advance(x, config));
+        return out;
+    });
     m.attr("dim72") = traybot::v72::dim;
 }

@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-F1 可重复触发的双策略融合
+
+D250、冻结 D 650000000 和 E 680000000。`u=run/v75f-cfEWFgw8`，`python rl/v75f.py "$u/f1" dev near`，平地由 `python "$u/flat.py" "$u/f1"` 复测，等价入口见 [F1](docs/V75F.md)。双步长过 31、32 场，均完赛 41 场。原速未丢 D 已过的 30 场，变速有两次偏航失分、一次相对 E 新增碰框。原生 120/120、训练版 143/143、Python 53/53、接口 smoke 通过。下一步分开验证单轮冲击和持续负载，复现用 `python rl/test_v75f.py`。
+
 ## 2026-12-24 · V7.5-F0 固定逐场基线
 
 D250，8/4 N·m。`u=run/v75f-cfEWFgw8`，`python rl/v75e_review.py "$u/review"` 和 `python rl/v75f_eval.py "$u/f0"`。复现 D、E 的全部道路评分，两档各有 32 场至少通过一次，41 场至少一方完赛。12 条速度扰动对照另计，E 对 D 新过 20 次、丢 18 次。Python 53 项通过。见 [F0](docs/V75F.md)。下一步核对融合两端、重复触发和镜像。
