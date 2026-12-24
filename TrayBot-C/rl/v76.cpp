@@ -21,7 +21,7 @@ py::list replay(const Array &c, const Array &t, const Array &samples) {
     auto drive = load<false>(c);
     auto deck = load<true>(t);
     auto x = samples.unchecked<2>();
-    require(x.shape(1) == 24, "replay columns");
+    require(x.shape(1) == 24 || x.shape(1) == 26, "replay columns");
     Params p{};
     p.r = .125;
     p.g = 9.81;
@@ -47,7 +47,8 @@ py::list replay(const Array &c, const Array &t, const Array &samples) {
         o.ball.axis_valid = {bool(x(k, 17)), bool(x(k, 18))};
         o.ball.last_measurement = {o.now_us - Us(x(k, 19)), o.now_us, bool(x(k, 17) || x(k, 18))};
         o.sensors.body.gyro[0] = x(k, 20);
-        auto d = policy.decide(p, false, o, o.reference, drive, deck, {x(k, 21), x(k, 22), 0, 0});
+        const auto ref = x.shape(1) == 26 ? MotionCommand{x(k, 24), x(k, 25)} : o.reference;
+        auto d = policy.decide(p, false, o, ref, drive, deck, {x(k, 21), x(k, 22), 0, 0});
         rows.append(py::make_tuple(d.chassis, d.tray, d.wheelMean, d.trayMean, d.feed, d.goal));
     }
     return rows;

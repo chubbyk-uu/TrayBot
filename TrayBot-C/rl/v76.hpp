@@ -12,6 +12,18 @@ template <bool tray> constexpr int dim = width<tray> * lags.size() + context + (
 template <bool tray> using Input = std::array<float, dim<tray>>;
 using Pair = std::array<double, 2>;
 
+// A tagged suffix on a V checkpoint opts into new chassis dynamics. Previous
+// files must keep their historical input semantics, including during replay.
+struct DriveOptions {
+    static constexpr unsigned shapedHeading = 1;
+    static constexpr unsigned supported = shapedHeading;
+    unsigned flags{};
+    static DriveOptions parse(float mask) {
+        require(mask >= 0 && mask <= supported && mask == std::floor(mask), "V7.6 drive flags");
+        return {static_cast<unsigned>(mask)};
+    }
+};
+
 inline Pair incremental(const Vec2 &rate, const Four &goal) {
     double l = goal[0] - rate[0], r = goal[1] - rate[1];
     return {(l + r) / 24., (r - l) / 24.};
@@ -46,7 +58,7 @@ template <bool tray> struct History {
     double origin{}, heading{}, bias{}, filtered{}, cross{};
     MotionCommand previous{};
     Input<tray> sample(const Params &p, bool density, const Observation &o, MotionCommand ref,
-                       Pair feed = {}) {
+                       Pair feed = {}, DriveOptions options = {}) {
         const auto &s = o.sensors;
         const auto &g = s.gimbal;
         const auto &w = s.wheels;
@@ -72,8 +84,11 @@ template <bool tray> struct History {
                 parked = quiet >= 10;
             }
         }
+        // The raw stick still drives intent and the latch. For the new policy
+        // integrate the tracking error against the same causal reference as yaw.
+        const double desiredYaw = options.flags & DriveOptions::shapedHeading ? y : cmd.yaw_radps;
         if (n)
-            heading = clip(heading + .02 * (o.yaw_radps - cmd.yaw_radps), .35);
+            heading = clip(heading + .02 * (o.yaw_radps - desiredYaw), .35);
         auto &f = frames[n % 11];
         int i = 0;
         auto put = [&](double a) { f[i++] = float(a); };
@@ -166,8 +181,15 @@ template <bool tray> struct Actor {
     const float *transient{};
     const float *balance{};
     const float *kernel{};
+    DriveOptions options{};
     static constexpr int terms = 13;
     static Actor parse(const float *w, int n) {
+        DriveOptions options{};
+        if (!tray && n == size + 4 + 4 * terms) {
+            require(w[n - 2] == 76.f && w[size + 1 + 2 * terms] == 2.f, "V7.6 drive suffix");
+            options = DriveOptions::parse(w[n - 1]);
+            n -= 2;
+        }
         bool extra = n == size + 1 + 4 * terms;
         const float tag = !tray && n == size + 2 + 4 * terms ? w[size + 1 + 2 * terms] : 0.f;
         bool residual = tag == 2.f || tag == 3.f;
@@ -179,7 +201,8 @@ template <bool tray> struct Actor {
                 n > size + 1 ? w + size + 1 : nullptr,
                 extra ? w + size + 1 + 2 * terms : nullptr,
                 tag == 2.f ? w + size + 2 + 2 * terms : nullptr,
-                tag == 3.f ? w + size + 2 + 2 * terms : nullptr};
+                tag == 3.f ? w + size + 2 + 2 * terms : nullptr,
+                options};
     }
     Eigen::Vector2f forward(const Input<tray> &x) const {
         auto w = weights;
@@ -348,7 +371,7 @@ struct Policy {
     Decision decide(const Params &p, bool density, const Observation &o, MotionCommand ref,
                     Actor<false> drive, Actor<true> deck, Four noise = {}, Pair external = {}) {
         Decision d;
-        d.chassis = chassis.sample(p, density, o, ref);
+        d.chassis = chassis.sample(p, density, o, ref, {}, drive.options);
         d.wheelMean = driveMean(drive, d.chassis, p, chassis);
         Four last;
         d.goal = v73::target({d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1], 0, 0},

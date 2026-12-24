@@ -56,6 +56,7 @@ struct Lane {
     unsigned seed, episode{}, parks{};
     int age{}, limit{}, task{};
     History<false> history{};
+    DriveOptions options{};
     Input<false> obs{};
     Wave wave{};
     Pair target{};
@@ -88,7 +89,7 @@ struct Lane {
     }
     void observe() {
         target = wave.goal(age * .02, ref, (ref.forward_mps - history.previous.forward_mps) / .02);
-        obs = history.sample(p, density, env.observation(), ref);
+        obs = history.sample(p, density, env.observation(), ref, {}, options);
     }
     void reset(int batch) {
         age = 0;
@@ -339,6 +340,11 @@ struct Pool {
         auto dst = data.mutable_data();
         auto z = noise.data();
         auto net = Actor<false>::parse(w.data(), int(w.size()));
+        for (auto &env : envs) {
+            require(!env->limit || env->options.flags == net.options.flags,
+                    "cannot switch observation semantics during a rollout");
+            env->options = net.options;
+        }
         std::fill_n(dst, data.size(), 0.f);
         std::atomic<int> next{};
         std::array<std::exception_ptr, lanes> errors{};
