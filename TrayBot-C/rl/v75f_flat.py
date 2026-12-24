@@ -4,11 +4,18 @@ from pathlib import Path
 
 import numpy as np
 from e6 import read, write
+from v72_diagnose import parked_spectrum, trace_windows
 from v72_gate import gate
 from v72_train import stationary
 from v74 import engine
 from v74_eval import manual
 from v75f import FUSION, RAPID, pack
+
+
+def diagnostics(out, flags):
+    folder = out / "park"
+    trace_windows(out, folder, folder)
+    parked_spectrum(out, folder, folder, evaluate=engine(flags))
 
 
 def flat(out, weights, flags=FUSION):
@@ -22,6 +29,7 @@ def flat(out, weights, flags=FUSION):
         [r for h in (False, True) for r in stationary(weights, h, evaluate=sim)],
     )
     manual(out, folder, flags, "v75f")
+    diagnostics(out, flags)
     for h in ("False", "True"):
         for sport in ("False", "True"):
             z = [

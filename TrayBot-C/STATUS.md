@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-F4 新道路逐场复核
+
+D250 8/4 N·m，F3 融合 D、E 的冻结权重，训练种子 650000000、680000000，features=3939。两档开发道路 32/48、完赛 41，变速 40/72、38/72，追加道路 64/96、63/96。三组均未丢 D 已通过项，也未新增提前终止。对 E 仍丢 6 次变速通过和同一条新道路 045 的两档通过。纵向受推速度 MAE 约 0.116 m/s，超过 0.10。运动档 0/4，驾驶场碰框。详见 [报告](docs/V75F.md) 与 [配对表](reference/rl-v75f/f4/matched.tsv)。保留候选和对照，未换默认、未扩种子、未跑正式公开或盲测。
+
+`u=run/v75f-cfEWFgw8`，先后执行 `python rl/v75f_verify.py "$u/f4" latency`、`python rl/v75f_verify.py "$u/f4" roads` 和 `python rl/v75f_report.py "$u/f4"`。新道路种子 710000000～710000095 已揭晓。复建系数、清单、得失表和均值表逐字节一致。Python 53 项和 Ruff 通过。复现先用 `python rl/test_v75f.py`，新目录的完整命令见报告末尾。后续若继续，优先另取开发种子核对纵向冲量和主动加减速。
+
 ## 2026-12-24 · V7.5-F3 急转回放复核并冻结候选
 
 D250，`u=run/v75f-cfEWFgw8`，`python rl/v75f_flat.py "$u/f3" 1.5 --turn` 和 `python rl/v75f.py "$u/f3" dev near --scale 1.5 --turn`。两档原速 32/48，完赛 41，标准 20/20，运动档 4 场全部完赛但零通过。原生 CTest 120/120、build-rl 143/143、Python 53/53、接口自测通过。执行 `python rl/v75f_verify.py "$u/f4" freeze extra`，冻结 [F3 配置和清单](reference/rl-v75f/f3/)，18 种驻车两档均过，再起步 12/12，扩展 130/130。下一步 `python rl/v75f_verify.py "$u/f4" roads`，一次性配对检查，不用于调参。
