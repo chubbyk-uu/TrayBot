@@ -67,11 +67,19 @@ py::tuple probe(const std::string &root, const std::string &spec, const Array &c
     auto s = Json::parse(spec);
     Trial trial(cfg, readJson(fs::path(root) / "boxes_mm.json"), s, cfg.at("track"), false);
     auto &design = trial.design;
+    if (s.value("plane", false)) {
+        require(s.at("kind") == "flat", "expected flat floor");
+        design.config.erase("road");
+    }
     auto nominal = design.config;
     nominal.erase("challenge");
     auto p = assemble(nominal, design.envelopes, false).p;
     p.enhanced = p.adaptive = true;
     auto sc = trial.sc;
+    if (s.value("stand", false)) {
+        sc.speed = sc.yaw = 0;
+        sc.stress = false;
+    }
     sc.duration = x.shape(0) * period;
     if (fixed)
         sc.stage = Stage::ChassisTraining;
@@ -128,7 +136,9 @@ py::tuple probe(const std::string &root, const std::string &spec, const Array &c
     return py::make_tuple(data[py::slice(0, e.counts.steps, 1)], reason(e.end));
 }
 } // namespace traybot::v76
+void bindChassis(pybind11::module_ &);
 PYBIND11_MODULE(v76_native, m) {
+    bindChassis(m);
     using namespace traybot::v76;
     m.def("probe", probe);
     m.def("replay", replay);

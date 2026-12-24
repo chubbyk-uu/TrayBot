@@ -1,0 +1,256 @@
+// Stage 1a. A lane owns a fixed mechanical design for the entire run.
+#include "trial.hpp"
+#include "v76.hpp"
+#include <thread>
+
+namespace traybot::v761 {
+using namespace rl;
+using namespace v76;
+constexpr int lanes = 48, state = dim<false> + 16, metrics = 17, stride = 2 * state + 4 + metrics;
+
+struct Wave {
+    double start{}, duration{}, pitch{}, roll{}, follow{};
+    Pair goal(double t, MotionCommand ref, double dv) const {
+        double pulse = 0;
+        if (duration > 0 && t > start && t < start + duration)
+            pulse = std::pow(std::sin(180 * deg * (t - start) / duration), 2);
+        return {clip(pitch * pulse + follow * std::atan(dv / 9.81), .48),
+                clip(roll * pulse - follow * std::atan(ref.forward_mps * ref.yaw_radps / 9.81), .48)};
+    }
+};
+
+struct Lane {
+    Model model;
+    Environment env;
+    Params standard, sport, p;
+    Scenario sc{};
+    bool density;
+    unsigned seed, episode{}, parks{};
+    int age{}, limit{}, task{};
+    History<false> history{};
+    Input<false> obs{};
+    Wave wave{};
+    Pair target{};
+    MotionCommand ref{};
+    Shaper speed{}, turn{};
+    std::array<MotionCommand, 8> commands{};
+    double desiredX{}, desiredY{}, heading{};
+    Lane(const Design &d, unsigned first)
+        : model(d, Fixture::FixedBall), env(model, false, PhysicsStep::ReuseForward), standard(d.p),
+          density(d.mode == "linear_density"), seed(first) {
+        auto cfg = d.config;
+        cfg["drive_profile"] = "sport";
+        sport = assemble(cfg, d.envelopes, false).p;
+        standard.enhanced = standard.adaptive = sport.enhanced = sport.adaptive = true;
+    }
+    void command() {
+        if (task < 2) {
+            ref = env.observation().reference;
+            return;
+        }
+        auto raw = commands[std::min(7, int(env.observation().now_us / 2000000))];
+        env.setReference(raw);
+        ref = {speed.advance(raw.forward_mps, p.vNom, p.aNom, p.jerk, .01, true),
+               turn.advance(raw.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+    }
+    void observe() {
+        target = wave.goal(age * .02, ref, (ref.forward_mps - history.previous.forward_mps) / .02);
+        obs = history.sample(p, density, env.observation(), ref);
+    }
+    void reset(int batch) {
+        age = 0;
+        sc = {};
+        sc.stage = Stage::ChassisTraining;
+        sc.seed = seed + lanes * episode++;
+        std::mt19937 rng(sc.seed);
+        auto u = [&] { return std::uniform_real_distribution<double>(0., 1.)(rng); };
+        auto sign = [&] { return u() < .5 ? -1. : 1.; };
+        const double level = std::clamp((batch - 1250.) / 850., 0., 1.);
+        const double warm = std::min(1., .20 + batch / 900.);
+        const double vmax = warm * 1.2 + 2.1 * level;
+        auto choice = u();
+        task = choice < .24 ? 0 : choice < .70 ? 1 : choice < .87 || !level ? 2 : 3;
+        p = task == 3 ? sport : standard;
+        model.pulse = {};
+        history = {};
+        speed = {};
+        turn = {};
+        commands = {};
+        wave = {};
+        desiredX = desiredY = heading = 0;
+        limit = 800;
+        if (!task) {
+            ++parks;
+            sc.tilt = (2 * u() - 1) * deg * (.5 + 1.5 * warm);
+            history.parked = parks % 2 == 0;
+            if (u() < .7) {
+                model.pulse.onset = 1000 * Us(1000 + u() * 3000);
+                model.pulse.force = {(2 * u() - 1) * 9 * warm, (2 * u() - 1) * 5 * warm};
+            }
+            limit = batch < 1250 ? 300 : (u() < .025 ? 4800 : 800);
+        } else if (task == 1) {
+            constexpr double edges[]{.12, .5, 1.2, 2., 2.6, 3.3};
+            int i = rng() % 5;
+            double v = level == 1 ? std::lerp(edges[i], edges[i + 1], u()) : std::lerp(.12, vmax, u());
+            if (u() < .25)
+                v = level == 1 ? 3. : vmax;
+            sc.speed = sign() * v;
+            sc.stress = v > p.vNom;
+            int j = rng() % 4;
+            sc.yaw = j ? sign() * (j == 3 && u() < .65 ? .6 : .2 * (j - 1 + u())) * warm : 0;
+            sc.maneuver = j ? (u() < .5 ? Maneuver::Turn : Maneuver::Slalom)
+                            : (u() < .5 ? Maneuver::Straight : Maneuver::Brake);
+        } else {
+            auto maxV = std::min(vmax, p.vNom), maxW = std::lerp(.6 * warm, p.yawNom, level);
+            bool pivot = u() < .12, cruise = u() < .38;
+            double v = sign() * maxV * u();
+            for (int i = 0; i < 7; ++i)
+                if (i || u() < .65)
+                    commands[i] = {pivot    ? 0.
+                                   : cruise ? v
+                                            : sign() * maxV * u(),
+                                   sign() * maxW * (.2 + .8 * u())};
+            if (batch < 500)
+                limit = 300;
+        }
+        if (task && u() < .65) {
+            double a = std::lerp(.4, 2. + 4 * level, u()) * deg;
+            wave = {.25 + u() * (limit * .02 - .8), .36, sign() * a, sign() * a * .65, 0.};
+            if (u() < .45)
+                wave.roll = 0;
+            if (u() < .5)
+                std::swap(wave.pitch, wave.roll);
+            if (level && u() < .55)
+                wave.follow = level * (u() < .15 ? -1 : 1) * (.3 + .7 * u());
+        }
+        // Bootstrap at the actual observation before an episode truncation.
+        sc.duration = Us(limit + 1) * period;
+        env.reset(p, sc);
+        command();
+        observe();
+    }
+    void save(float *out) const {
+        auto &t = env.last().truth;
+        out = std::copy(obs.begin(), obs.end(), out);
+        for (double a :
+             {t.forward, t.yaw, t.pitch / .15, t.roll / .15, (t.x - desiredX) / .5,
+              (t.y - desiredY) / .5, t.normal[0] / 100, t.normal[1] / 100, ref.forward_mps,
+              ref.yaw_radps, target[0] / .2, target[1] / .2, model.pulse.force[0] / 10,
+              model.pulse.force[1] / 10,
+              model.pulse.enabled() ? seconds(model.pulse.onset - env.observation().now_us) : 0.,
+              double(task)})
+            *out++ = float(clip(a, 8));
+    }
+    void advance(Actor<false> net, const float *noise, float *row) {
+        save(row);
+        auto a = row + 2 * state;
+        auto mu = net.mean(obs);
+        for (int j = 0; j < 2; ++j) {
+            a[j] = float(mu[j]);
+            a[j + 2] = a[j] + noise[j];
+        }
+        auto rate = env.observation().sensors.wheels.rate;
+        Four last;
+        auto goal = v73::target({a[2], a[3], 0, 0}, rate, last);
+        goal[2] = target[0];
+        goal[3] = target[1];
+        auto prev = history.last;
+        history.last = incremental(rate, goal);
+        double slew = std::hypot(history.last[0] - prev[0], history.last[1] - prev[1]);
+        auto start = env.observation().now_us;
+        double speedError = 0, yawError = 0, sat = 0;
+        int ticks = 0;
+        for (int i = 0; i < 10 && env.end == End::None; ++i) {
+            auto u = v75::apply(servo, p, env.observation(), goal, v75::world);
+            env.step(u, int(p.rate.inner / p.rate.dt));
+            auto &f = env.last();
+            speedError += std::abs(f.truth.forward - ref.forward_mps);
+            yawError += std::abs(f.truth.yaw - ref.yaw_radps);
+            sat += f.saturated(0) || f.saturated(1);
+            heading += .002 * ref.yaw_radps;
+            desiredX += .002 * ref.forward_mps * std::cos(heading);
+            desiredY += .002 * ref.forward_mps * std::sin(heading);
+            ++ticks;
+            if (i % 5 == 4 && env.end == End::None)
+                command();
+        }
+        require(env.end != End::Numeric, "V7.6 invalid physics");
+        ++age;
+        auto &t = env.last().truth;
+        int end = env.end != End::None ? int(env.end) : age >= limit ? 1 : 0;
+        auto m = a + 4;
+        for (double z :
+             {seconds(env.observation().now_us - start), double(end), speedError / ticks,
+              yawError / ticks,
+              -(t.x - desiredX) * std::sin(heading) + (t.y - desiredY) * std::cos(heading), t.lean,
+              obs[123] * .15, double(history.parked), sat / ticks, slew, double(age), double(task),
+              t.forward, t.yaw, ref.forward_mps, ref.yaw_radps, double(sc.seed % lanes)})
+            *m++ = float(z);
+        if (env.end == End::None) {
+            observe();
+            save(row + state);
+        }
+        if (end)
+            limit = 0;
+    }
+};
+
+struct Pool {
+    std::array<std::unique_ptr<Lane>, lanes> envs;
+    Pool(const std::string &root, unsigned seed) {
+        auto cfg = readJson(fs::path(root) / "traybot.json");
+        selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
+        auto boxes = readJson(fs::path(root) / "boxes_mm.json");
+        for (int j = 0; j < lanes; ++j) {
+            cfg["tray_height_mm"] = 630 + 100 * ((j % 10) / 2);
+            cfg["mast_mass_mode"] = j % 2 ? "linear_density" : "fixed_mass";
+            envs[j] = std::make_unique<Lane>(assemble(cfg, boxes, false), seed + j);
+        }
+    }
+    Array rollout(int batch, const Array &w, const Array &noise) {
+        require(w.ndim() == 1 && w.size() == Actor<false>::size && noise.ndim() == 3 &&
+                    noise.shape(0) == lanes && noise.shape(2) == 2 && noise.shape(1) > 0 &&
+                    noise.shape(1) <= 1024 && batch >= 0,
+                "V7.6 shapes");
+        int n = noise.shape(1);
+        Array data({lanes, n, stride});
+        auto dst = data.mutable_data();
+        auto z = noise.data();
+        Actor<false> net{w.data()};
+        std::fill_n(dst, data.size(), 0.f);
+        std::atomic<int> next{};
+        std::array<std::exception_ptr, lanes> errors{};
+        {
+            py::gil_scoped_release release;
+            std::vector<std::jthread> workers;
+            for (int i = 0; i < 24; ++i)
+                workers.emplace_back([&] {
+                    for (int j; (j = next++) < lanes;) {
+                        try {
+                            Lane &l = *envs[j];
+                            for (int k = 0; k < n; ++k) {
+                                if (!l.limit)
+                                    l.reset(batch);
+                                int r = j * n + k;
+                                l.advance(net, z + 2 * r, dst + stride * r);
+                            }
+                        } catch (...) {
+                            errors[j] = std::current_exception();
+                        }
+                    }
+                });
+        }
+        for (auto &e : errors)
+            if (e)
+                std::rethrow_exception(e);
+        return data;
+    }
+};
+} // namespace traybot::v761
+void bindChassis(pybind11::module_ &m) {
+    using namespace traybot::v761;
+    m.attr("state") = state;
+    py::class_<Pool>(m, "ChassisPool")
+        .def(py::init<const std::string &, unsigned>())
+        .def("rollout", &Pool::rollout);
+}
