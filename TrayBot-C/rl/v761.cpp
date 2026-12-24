@@ -216,8 +216,7 @@ struct Lane {
             a[j + 2] = a[j] + noise[j];
         }
         auto rate = env.observation().sensors.wheels.rate;
-        Four last;
-        auto goal = v73::target({a[2], a[3], 0, 0}, rate, last);
+        auto goal = wheelGoal(p, env.observation(), ref, options, {a[2], a[3]});
         goal[2] = target[0];
         goal[3] = target[1];
         auto prev = history.last;

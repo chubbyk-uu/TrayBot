@@ -16,7 +16,8 @@ using Pair = std::array<double, 2>;
 // files must keep their historical input semantics, including during replay.
 struct DriveOptions {
     static constexpr unsigned shapedHeading = 1;
-    static constexpr unsigned supported = shapedHeading;
+    static constexpr unsigned turnSlip = 2;
+    static constexpr unsigned supported = shapedHeading | turnSlip;
     unsigned flags{};
     static DriveOptions parse(float mask) {
         require(mask >= 0 && mask <= supported && mask == std::floor(mask), "V7.6 drive flags");
@@ -359,6 +360,31 @@ inline Pair driveMean(Actor<false> net, const Input<false> &x, const Params &p, 
     return u;
 }
 
+// At high lateral load transfer, adding each increment directly to the
+// encoder reading can keep accelerating an unloaded wheel. Blend the origins
+// of the two increments toward the rolling speeds at the axle. The reference
+// and the policy's requested changes of speed are left alone.
+inline Four wheelGoal(const Params &p, const Observation &o, MotionCommand ref, DriveOptions options,
+                      Pair raw) {
+    const auto &rate = o.sensors.wheels.rate;
+    Four last;
+    auto goal = v73::target({raw[0], raw[1], 0, 0}, rate, last);
+    if (!(options.flags & DriveOptions::turnSlip))
+        return goal;
+    const double cg = p.r + p.ml / p.mass;
+    const double lateral = std::abs(ref.forward_mps * ref.yaw_radps);
+    const double transfer = 2 * lateral * cg / (p.g * p.track);
+    if (transfer <= .40)
+        return goal;
+    const double z = std::min(1., (transfer - .40) / .24);
+    const double weight = z * z * (3 - 2 * z);
+    const double common = .5 * (rate[0] + rate[1]) + o.sensors.body.gyro[1] - o.forward_mps / p.r;
+    const double diff = .5 * (rate[1] - rate[0]) - p.track / (2 * p.r) * o.yaw_radps;
+    last[0] = clip((12 * last[0] - weight * common) / 12, 1.);
+    last[1] = clip((12 * last[1] - weight * diff) / 12, 1.);
+    return v73::fromNormalized(rate, last);
+}
+
 struct Decision {
     Input<false> chassis{};
     Input<true> tray{};
@@ -373,9 +399,8 @@ struct Policy {
         Decision d;
         d.chassis = chassis.sample(p, density, o, ref, {}, drive.options);
         d.wheelMean = driveMean(drive, d.chassis, p, chassis);
-        Four last;
-        d.goal = v73::target({d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1], 0, 0},
-                             o.sensors.wheels.rate, last);
+        d.goal = wheelGoal(p, o, ref, drive.options,
+                           {d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1]});
         chassis.last = d.feed = incremental(o.sensors.wheels.rate, d.goal);
         if (deck.weights) {
             d.tray = tray.sample(p, density, o, ref, d.feed);

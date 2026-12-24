@@ -8,7 +8,8 @@ from e6 import REF, check
 
 BASE = REF / "rl-v76/v/best-v/actor.npy"
 SHAPED = 1
-OPTIONS = {"heading": SHAPED}
+TURN = SHAPED | 2
+OPTIONS = {"heading": SHAPED, "turn": TURN}
 
 
 def variant(flags):

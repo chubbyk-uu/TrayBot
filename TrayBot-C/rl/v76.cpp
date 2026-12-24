@@ -26,6 +26,12 @@ py::list replay(const Array &c, const Array &t, const Array &samples) {
     p.r = .125;
     p.g = 9.81;
     p.H = .83;
+    // Nominal D250 for the synthetic fixture. Preserve legacy probe inputs.
+    if (drive.options.flags & DriveOptions::turnSlip) {
+        p.mass = 15.8;
+        p.ml = 3.72637;
+        p.track = .42;
+    }
     Policy policy{};
     py::list rows;
     for (int k = 0; k < x.shape(0); ++k) {

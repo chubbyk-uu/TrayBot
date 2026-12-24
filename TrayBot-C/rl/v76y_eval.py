@@ -63,6 +63,17 @@ def entrance(job):
     )
 
 
+def intermediate(weights, out):
+    """非预设高度的补测，单独保存，不并入十构型的分母。"""
+    with ThreadPoolExecutor(18) as pool:
+        rows = list(pool.map(steer, product(
+            [weights], [False, True], [-1.9, -1.8, -1.7, 1.7, 1.8, 1.9],
+            [1.70, 1.85, 1.95, 2.0], [680, 780, 880, 980], MODES, [True]
+        )))
+    write(out / "intermediate.tsv", rows)
+    print("intermediate", sum(r["end"] == "time" for r in rows), sum(r["passed"] for r in rows), len(rows))
+
+
 def run(weights, out, full=False):
     out.mkdir(exist_ok=False)
     log = stick()
@@ -92,6 +103,8 @@ def run(weights, out, full=False):
     write(out / "summary.tsv", summary)
     print("turns", [r["completed"] for r in summary])
     print("arena", [sum(r["end"] == "time" and r["half"] == h for r in nearby) for h in (False, True)])
+    if full:
+        intermediate(weights, out)
 
 
 if __name__ == "__main__":

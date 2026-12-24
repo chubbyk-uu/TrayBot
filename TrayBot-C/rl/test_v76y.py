@@ -6,7 +6,7 @@ from itertools import product
 
 from e6 import ROOT
 from v76 import Actor
-from v76y import BASE, SHAPED, variant
+from v76y import BASE, SHAPED, TURN, variant
 from v761_eval import simulate
 
 
@@ -67,10 +67,31 @@ def stateful(weights):
         np.testing.assert_array_equal(a[i][:30], prefix[i])
 
 
-def pool_check():
+def turn_slip():
+    # Feed different encoder speeds at the same chassis speed. At high load
+    # transfer only the origin of each increment should change.
+    x = np.zeros((1, 26), "f")
+    x[:, 0] = x[:, 2] = x[:, 24] = 1.9
+    x[:, 1] = x[:, 3] = x[:, 25] = 2
+    x[:, 4:6] = [14, 18]
+    for w in (2., 1.5, 0.6):
+        x[:, 1] = x[:, 3] = x[:, 25] = w
+        _, _, mu, _, feed, goal = samples(variant(TURN), x)
+        rate = x[:, 4:6].astype(float)
+        rolling = x[0, 0].item() / 0.125 + np.array([-1, 1]) * 1.68 * w
+        load = 2 * x[0, 0].item() * w * 0.36084620253164553 / (9.81 * 0.42)
+        z = np.clip((load - 0.40) / 0.24, 0, 1)
+        origin = rate + z**2 * (3 - 2 * z) * (rolling - rate)
+        mix = np.array([[1, 1], [-1, 1]])
+        step = np.tanh(0.5 * mu) + (origin - rate) @ mix.T / 24
+        expected = rate + 12 * np.clip(step, -1, 1) @ mix
+        np.testing.assert_allclose(goal[:, :2], np.clip(expected, -42, 42), atol=1e-6)
+        np.testing.assert_allclose(feed, (goal[:, :2] - rate) @ mix.T / 24, atol=1e-7)
+
+
+def pool_check(w):
     zero = np.zeros((48, 42, 2), "f")
     seed = 1560000000
-    w = variant(SHAPED)
 
     def pool():
         return native.ChassisPool(str(ROOT), seed)
@@ -100,7 +121,9 @@ def closed_loop():
 
 if __name__ == "__main__":
     heading()
-    stateful(variant(SHAPED))
-    pool_check()
+    turn_slip()
+    for mask in (SHAPED, TURN):
+        stateful(variant(mask))
+        pool_check(variant(mask))
     closed_loop()
     print("V7.6 heading, mirror, causal observations, reset and pool OK")
