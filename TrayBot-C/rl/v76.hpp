@@ -161,6 +161,13 @@ template <bool tray> struct Actor {
     static constexpr int size = (dim<tray> + 1) * 256 + 257 * 128 + 129 * 2;
     const float *weights;
     bool centerPark{};
+    const float *adapter{};
+    static constexpr int terms = 13;
+    static Actor parse(const float *w, int n) {
+        bool marked = !tray && (n == size + 1 || n == size + 1 + 2 * terms) && w[size] == 1.f;
+        require(n == size || marked, "wrong V7.6 weight layout");
+        return {w, marked, n > size + 1 ? w + size + 1 : nullptr};
+    }
     Eigen::Vector2f forward(const Input<tray> &x) const {
         auto w = weights;
         Eigen::Vector<float, dim<tray>> a = Eigen::Map<const Eigen::Vector<float, dim<tray>>>(x.data());
@@ -189,6 +196,33 @@ template <bool tray> struct Actor {
     }
 };
 
+// Episode-level policy. Both learned projections use only the current
+// observation and its causal history. No road type, hidden load or contact.
+inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k) {
+    if (!k || x[127] > .5f)
+        return u;
+    auto sq = [](double a) { return a * a; };
+    const double slip = 10 * p.r * (x[5] - x[4]) - p.track * x[3];
+    const double yaw = x[132] * .6;
+    const double bank = x[13] * .15;
+    const double v = x[118] * .4;
+    const double noise = sq(slip / .65) + sq(yaw / 1.1) + sq(bank / .09) + sq(x[14] / 1.5);
+    const double lateral = noise / (1. + noise);
+    const double shock = sq(v / .18) + sq(x[1] / .5) + sq(x[10] / .65);
+    const double axial = shock / ((1. + shock) * (1 + sq(x[116] / .6)));
+    const double commonSlip = 5 * p.r * (x[5] + x[4]) - x[2];
+    const double side[] = {slip,   yaw,   bank * 8,     x[14], x[11], x[133], x[130],
+                           x[131], x[18], x[3] - x[22], x[16], x[9],  x[7]};
+    const double drive[] = {v,      x[1],   x[0],         x[10],        x[17],
+                            x[129], x[128], x[1] - x[20], x[2] - x[21], x[10] - x[29],
+                            x[6],   x[8],   commonSlip};
+    for (int j = 0; j < 13; ++j) {
+        u[0] += axial * k[j] * clip(drive[j], 3.);
+        u[1] += lateral * k[j + 13] * clip(side[j], 3.);
+    }
+    return u;
+}
+
 struct Decision {
     Input<false> chassis{};
     Input<true> tray{};
@@ -202,7 +236,7 @@ struct Policy {
                     Actor<false> drive, Actor<true> deck, Four noise = {}, Pair external = {}) {
         Decision d;
         d.chassis = chassis.sample(p, density, o, ref);
-        d.wheelMean = drive.mean(d.chassis);
+        d.wheelMean = adapt(drive.mean(d.chassis), d.chassis, p, drive.adapter);
         Four last;
         d.goal = v73::target({d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1], 0, 0},
                              o.sensors.wheels.rate, last);

@@ -209,7 +209,7 @@ struct Lane {
             course->privileged(env.last().truth, row + stride);
         save(row);
         auto a = row + 2 * state;
-        auto mu = net.mean(obs);
+        auto mu = adapt(net.mean(obs), obs, p, net.adapter);
         for (int j = 0; j < 2; ++j) {
             a[j] = float(mu[j]);
             a[j + 2] = a[j] + noise[j];
@@ -331,17 +331,14 @@ struct Pool {
         }
     }
     Array rollout(int batch, const Array &w, const Array &noise) {
-        constexpr auto size = Actor<false>::size;
-        const bool centered = w.ndim() == 1 && w.size() == size + 1 && w.data()[size] == 1.f;
-        require(w.ndim() == 1 && (w.size() == size || centered) && noise.ndim() == 3 &&
-                    noise.shape(0) == lanes && noise.shape(2) == 2 && noise.shape(1) > 0 &&
-                    noise.shape(1) <= 1024 && batch >= 0,
+        require(w.ndim() == 1 && noise.ndim() == 3 && noise.shape(0) == lanes && noise.shape(2) == 2 &&
+                    noise.shape(1) > 0 && noise.shape(1) <= 1024 && batch >= 0,
                 "V7.6 shapes");
         int n = noise.shape(1);
         Array data({lanes, n, width});
         auto dst = data.mutable_data();
         auto z = noise.data();
-        Actor<false> net{w.data(), centered};
+        auto net = Actor<false>::parse(w.data(), int(w.size()));
         std::fill_n(dst, data.size(), 0.f);
         std::atomic<int> next{};
         std::array<std::exception_ptr, lanes> errors{};
@@ -378,10 +375,8 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     auto c = commands.unchecked<2>();
     const bool manual = c.shape(0) > 0;
     require(c.shape(1) == 2 && c.shape(0) <= 12800, "stick dimensions");
-    const bool centered = weights.ndim() == 1 && weights.size() == Actor<false>::size + 1 &&
-                          weights.data()[Actor<false>::size] == 1.f;
-    require(weights.ndim() == 1 && (weights.size() == Actor<false>::size || centered),
-            "chassis weights");
+    require(weights.ndim() == 1, "chassis weights");
+    auto net = Actor<false>::parse(weights.data(), int(weights.size()));
     auto s = Json::parse(spec);
     auto profile = s.value("profile", "level");
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
@@ -394,7 +389,6 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     const int samplesPerMs = audit && s.value("half", false) ? 2 : 1;
     py::array_t<double> data({ms * samplesPerMs, audit ? 44 : 26});
     double *row = data.mutable_data();
-    Actor<false> net{weights.data(), centered};
     Json report;
     int n = 0;
     {
