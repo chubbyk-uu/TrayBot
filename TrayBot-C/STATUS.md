@@ -1,5 +1,25 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-C 验收完毕，暂停扩种子
+
+**保留 V7.5.3 作平地对照。** [Stage 3 结果](docs/V75C.md)使用 D250、8/4 N·m，50 Hz PPO 与 500 Hz 世界系云台。Stage 2 种子 450000000，地形种子 510000000。末批标定版两档步长均通过 M3 30/30、急停 13/13、S 弯 26/26，128 秒净位移 5.51/2.24 mm，末段俯仰 0.155°，达到 <10 mm 和 <0.20°。但十种构型驻车只过 5/10。原始 EMA 两档都未过驻车。标准档 20/20、运动档 0/4，飞智驾驶场在约 18.84 秒碰框。
+
+[道路配对](reference/rl-v75c/roads/summary.tsv)主步长从 27/48 降到 24/48，半步长从 29/48 降到 24/48。均无救回。主步长新丢两场混合路跟速和一场右侧沟槽碰框。[六条退步道路的平地诊断](reference/rl-v75c/probe.tsv)显示平均超速，混合路原路面则有超速和欠速交替。先查测速窗内的误差方向和十构型驻车平衡点，再考虑下一轮训练。未满足扩种子条件，未跑公开 352 场、新盲测或新实体试驾。没有替换默认控制器。
+
+本次在训练环境执行 `u=run/v75c-v9FojASw; python rl/v75c_eval.py "$u/train" "$u/eval" >"$u/eval.log" 2>&1`，归档后执行 `python rl/v75c_probe.py reference/rl-v75c reference/rl-v75c/probe.tsv`。53 项 Python 测试通过。下次从冻结权重复测，不必重新训练。
+
+~~~bash
+set -e
+export PYTHONPATH=build-rl:rl:tools PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+u=$(mktemp -d run/v75c-replay-XXXXXXXX)
+b=reference/rl-v75c
+python rl/v75c_eval.py "$b" "$u/eval" >"$u/eval.log" 2>&1
+cmp "$u/eval/roads/scores.tsv" "$b/roads/scores.tsv"
+cmp "$u/eval/park/verdict.json" "$b/park/verdict.json"
+python rl/v75c_probe.py "$u/eval" "$u/probe.tsv" >"$u/probe.log" 2>&1
+cmp "$u/probe.tsv" "$b/probe.tsv"
+~~~
+
 ## 2026-12-24 · V7.5-C 单种子训练完成
 
 D250，世界系云台，种子 510000000。执行 `u=run/v75c-v9FojASw; python rl/v75c_train.py "$u/train" >"$u/train.log" 2>&1`。9,766 批，60,002,304 步，耗时 5,139.75 秒。采样约占 91.6%，详见[吞吐记录](docs/TrainingSpeed.md)。逐批数值有限，最大 KL 0.01692 以下，平地 25,000,960 步。已核对 391 组配置可重建，按原规则重复标定逐项一致。末批未标定 EMA 的十种 3 m/s 开发场与两条长驾驶通过，128 秒驻车净位移 35.91 mm，俯仰 0.215°，驻车仍未过。未据此更换模型。
