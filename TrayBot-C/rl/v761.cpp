@@ -365,7 +365,8 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
                 ((!manual && s.value("test", "road") == "road") || s.at("kind") == "flat"),
             "fixed duration");
     const bool audit = s.value("audit", false);
-    py::array_t<double> data({ms, audit ? 39 : 26});
+    const int samplesPerMs = audit && s.value("half", false) ? 2 : 1;
+    py::array_t<double> data({ms * samplesPerMs, audit ? 44 : 26});
     double *row = data.mutable_data();
     Actor<false> net{weights.data()};
     Json report;
@@ -425,11 +426,12 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
             wave = {2.15, .36, 6 * deg, -3 * deg, 0.};
         if (profile == "follow" || profile == "reverse")
             wave.follow = profile == "follow" ? 1. : -1.;
+        V3 previousVelocity = V3::Zero();
         while (env.end == End::None) {
             auto &o = env.observation();
-            if (n % 10 == 0) {
+            if (n % (10 * samplesPerMs) == 0) {
                 if (manual) {
-                    double v = c(n / 10, 0), y = c(n / 10, 1);
+                    double v = c(n / (10 * samplesPerMs), 0), y = c(n / (10 * samplesPerMs), 1);
                     require(std::abs(v) <= p.vNom && std::abs(y) <= p.yawNom, "stick limits");
                     env.setReference({v, y});
                     ref = {speed.advance(v, p.vNom, p.aNom, p.jerk, .01, true),
@@ -437,14 +439,14 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
                 } else
                     ref = o.reference;
             }
-            if (n % 20 == 0) {
+            if (n % (20 * samplesPerMs) == 0) {
                 auto dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
                 a = policy.decide(p, d.mode == "linear_density", o, ref, net, {nullptr}, {},
-                                  wave.goal(n * .001, ref, dv));
+                                  wave.goal(n * .001 / samplesPerMs, ref, dv));
             }
-            if (n % 2 == 0)
+            if (n % (2 * samplesPerMs) == 0)
                 u = v75::apply(servo, p, o, a.goal, v75::world);
-            env.step(u, int(1000 / p.rate.dt));
+            env.step(u, audit ? 1 : int(1000 / p.rate.dt));
             const auto &f = env.last();
             const auto &v = f.truth;
             for (auto q : {v.angle, v.ball, v.absolute})
@@ -468,6 +470,23 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
                           std::abs(values(f.applied)[3]),
                       f.obs.sensors.body.gyro[0], f.obs.sensors.body.gyro[1], v.push[0], v.push[1]})
                     *row++ = q;
+                // Post-step kinematics of the deck center. Offline only.
+                const auto &q = f.qpos;
+                const auto &dq = f.qvel;
+                M3 body = Eigen::Quaterniond(q[3], q[4], q[5], q[6]).toRotationMatrix();
+                V3 normal = ry(v.angle[0]) * rx(v.angle[1]) * V3::UnitZ();
+                V3 offset = V3::UnitZ() * (p.hO - p.r) + p.surface * normal;
+                V3 relative = V3::UnitY() * dq[model.axes[2].v] +
+                              ry(v.angle[0]) * V3::UnitX() * dq[model.axes[3].v];
+                V3 velocity = V3(dq[0], dq[1], dq[2]) + body * (V3(dq[3], dq[4], dq[5]).cross(offset) +
+                                                                p.surface * relative.cross(normal));
+                V3 accel = (velocity - previousVelocity) / seconds(f.dt);
+                previousVelocity = velocity;
+                V3 effective = accel + p.g * V3::UnitZ();
+                V3 local = body.transpose() * effective;
+                for (double q0 : {accel[0], accel[1], accel[2], std::atan2(local.x(), local.z()),
+                                  std::atan2(-local.y(), std::hypot(local.x(), local.z()))})
+                    *row++ = q0;
             }
             ++n;
         }

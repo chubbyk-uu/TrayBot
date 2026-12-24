@@ -46,9 +46,15 @@ def check():
             t[19::20, 6:8][:n].astype("f"), b[i, :n, M + 12 : M + 14]
         )
         if i in (26, 32):
-            assert np.count_nonzero(t[:, 37:]) == 50
-            assert np.count_nonzero(t[:5000, 37:]) == 0
+            assert np.count_nonzero(t[:, 37:39]) == 50
+            assert np.count_nonzero(t[:5000, 37:39]) == 0
     assert np.count_nonzero(b[26, :, OFFSET - 1] != (SEED + 26) % 48) == 0
+    h = dict(plan[26], half=True)
+    r, x0 = simulate(w, h)
+    m, x1 = simulate(w, dict(h, audit=True))
+    assert m == r and x1.shape == (32000, 44)
+    np.testing.assert_array_equal(x0, x1[1::2, :26])
+    assert np.count_nonzero(x1[:, 37:39]) == 100 and np.isfinite(x1[:, 39:]).all()
     a = b[0:1, 0:1].copy()
     a[..., M + 1 : M + 7] = 0
     for key in (1, 2, 3, 4, 5):
