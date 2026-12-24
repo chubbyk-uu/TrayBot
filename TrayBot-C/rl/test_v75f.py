@@ -4,7 +4,7 @@ import numpy as np
 import v71_native as native
 from test_v75e import cases
 from v74 import engine
-from v75f import D, E, FUSION, TURN, frozen, pack
+from v75f import D, E, FUSION, SCALE, TURN, frozen, pack
 
 
 def check():
@@ -17,6 +17,21 @@ def check():
     frames[:, 23] *= -1
     np.testing.assert_array_equal(native.gate75f(frames), gain)
     assert native.gate75f(frames[:3]) == [0] * 3
+    # A slow turn on uneven pavement should not trigger a vertical bounce.
+    frames.fill(0)
+    frames[:, 27] = 0.4
+    frames[0, 23:25] = [0.65, 1.0]
+    frames[2, 24] = -0.98
+    frames[40, 27] = 1.0
+    frames[40, 23] = -0.8
+    frames[42, 161] = 3.5
+    frames[42, 2] = 2.0
+    refined = np.array(native.gate75f(frames, SCALE))
+    assert (refined[:2] == 0).all() and (refined[2:22] == SCALE).all()
+    assert 0 < refined[22] < SCALE and refined[33] == 0
+    assert (refined[40:62] == SCALE).all() and refined[82] == 0
+    frames[:, [22, 23, 161]] *= -1
+    np.testing.assert_array_equal(refined, native.gate75f(frames, SCALE))
     sim = engine(FUSION)
     for half in (False, True):
         plan = [
@@ -38,6 +53,20 @@ def check():
             triggered |= np.any((f > 0) & (f < 1))
         assert triggered
         # Same cold start even after other trajectories have exercised the gate.
+        reports, refined = sim(
+            [dict(s, fusion_trace=True) for s in plan], pack(scale=SCALE)
+        )
+        assert refined[:, :, -1].max() == SCALE
+        for m, a in zip(reports, refined, strict=True):
+            t = a[: m["counts"]["physics"]]
+            assert np.isfinite(t).all()
+            assert np.abs(t[:, 18:20]).max() <= 42
+            assert np.abs(t[:, 32:34]).max() <= np.float32(0.48)
+            assert np.abs(t[:, 22:24]).max() <= 8
+            assert np.abs(t[:, 42:44]).max() <= 4
+            np.testing.assert_array_equal(
+                t[:, -1], np.repeat(t[::step, -1], step)[: len(t)]
+            )
         _, repeat = sim([plan[-1]], pack())
         np.testing.assert_array_equal(repeat[0], x[-1, :, :-1])
     print("V7.5-F gate and dual-clock endpoints passed")

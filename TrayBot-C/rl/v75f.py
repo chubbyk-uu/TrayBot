@@ -1,7 +1,6 @@
 """Frozen D (turn memory decay) and E on one observation history and actuator path."""
 
 from pathlib import Path
-import sys
 
 import numpy as np
 from e6 import check, read
@@ -11,12 +10,16 @@ TURN = 99 | 256
 FUSION = 867 | 1024
 
 
-def pack(low=0, high=1):
+SCALE = 1.5
+
+
+def pack(low=0, high=1, *, scale=0.0):
+    check(0 <= scale <= 2, "correction scale")
     check(0 <= low <= high <= 1, "fusion range")
     _, d = frozen(D)
     _, e = frozen(E)
     np.testing.assert_array_equal(d[:-2048], e[:-30660])
-    return np.concatenate([e, d[-2048:], np.array([low, high], "f")])
+    return np.concatenate([e, d[-2048:], np.array([low, high, scale], "f")])
 
 
 def run(out, w, suite="dev", flags=FUSION):
@@ -28,5 +31,12 @@ def run(out, w, suite="dev", flags=FUSION):
 
 
 if __name__ == "__main__":
-    for suite in sys.argv[2:]:
-        run(Path(sys.argv[1]), pack(), suite)
+    from argparse import ArgumentParser
+
+    cli = ArgumentParser()
+    cli.add_argument("out", type=Path)
+    cli.add_argument("suites", nargs="+", choices=["dev", "near"])
+    cli.add_argument("--scale", type=float, default=0.0)
+    args = cli.parse_args()
+    for suite in args.suites:
+        run(args.out, pack(scale=args.scale), suite)

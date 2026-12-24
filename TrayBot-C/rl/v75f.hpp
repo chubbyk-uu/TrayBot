@@ -4,26 +4,43 @@
 namespace traybot::v75f {
 using v7::Four;
 constexpr int projectionSize = 256 * 8;
-constexpr int settings = 2;
+constexpr int settings = 3; // lower endpoint, upper endpoint, F2 correction scale (0 selects F1)
 constexpr int flags = v75::fusion;
 
 // One state per vehicle. These inputs are the current arrived IMU readings,
 // sampled on the 20 ms decision clock. No road, time-of-impact or contact labels.
 struct Fusion {
-    int hold{};
-    double gain{};
+    struct Envelope {
+        int hold{};
+        double gain{};
+        double update(bool trigger, double release) {
+            if (trigger)
+                hold = 20;
+            if (hold) {
+                gain = 1.;
+                --hold;
+            } else
+                gain = std::max(0., gain - release);
+            return gain;
+        }
+    } lateral, bounce;
     Eigen::Vector4f drive = Eigen::Vector4f::Zero();
     double advance(const v72::Input &x, const float *config) {
-        const bool shock = std::abs(x[23]) > .5 || std::abs(x[24]) > .5;
-        if (shock)
-            hold = 20;
-        if (hold) {
-            gain = 1.;
-            --hold;
-        } else
-            gain = std::max(0., gain - .05);
-        // The two endpoints allow exact replay of either frozen strategy.
-        return std::lerp(double(config[0]), double(config[1]), gain);
+        if (config[2] == 0) {
+            const bool shock = std::abs(x[23]) > .5 || std::abs(x[24]) > .5;
+            return std::lerp(double(config[0]), double(config[1]), lateral.update(shock, .05));
+        }
+        // x[2] is relative to the shaped command. Use both speed estimates
+        // so a slipping wheel cannot instantly turn recovery off.
+        const double command = 3. * x[27];
+        const double speed = std::max(std::abs(command), std::abs(command + x[2]));
+        const double rollRate = std::abs(x[23]), yawError = .4 * std::abs(x[161]);
+        const double risk = speed * std::max(rollRate, .5 * yawError);
+        const bool symmetric = std::abs(x[22]) < .05 && rollRate < .1 && yawError < .12;
+        const double side = lateral.update(risk > 1.5, .05);
+        const double heave = bounce.update(symmetric && std::abs(x[24]) > .5, .1);
+        return std::lerp(double(config[0]), double(config[1]),
+                         std::max(side, heave) * std::clamp(double(config[2]), 0., 2.));
     }
 
     double alpha{};
@@ -35,7 +52,7 @@ struct Fusion {
         Four recovery;
         v75e::combine(base, delta, rate, recovery);
         for (int i = 0; i < 4; ++i)
-            last[i] = std::lerp(std::tanh(.5 * double(drive[i])), recovery[i], alpha);
+            last[i] = clip(std::lerp(std::tanh(.5 * double(drive[i])), recovery[i], alpha), 1.);
         return v73::fromNormalized(rate, last);
     }
 };

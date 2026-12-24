@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-24 · V7.5-F2 双步长原速保住两版全部通过场次
+
+D250、D/E 冻结。`u=run/v75f-cfEWFgw8`，`python rl/v75f.py "$u/f2" dev near --scale 1.5`，`python rl/v75f_flat.py "$u/f2" 1.5`。两档 32/48、完赛 41/48，变速 78/144，丢 D 0、丢 E 6。主步长运动档 25.648 秒碰框。重建 build-rl 后 ServoV75F、Python 53 项、接口自测通过。见 [F2](docs/V75F.md)。下一步先复跑运动档，再比较强转向时的策略切换。
+
 ## 2026-12-24 · V7.5-F1 可重复触发的双策略融合
 
 D250、冻结 D 650000000 和 E 680000000。`u=run/v75f-cfEWFgw8`，`python rl/v75f.py "$u/f1" dev near`，平地由 `python "$u/flat.py" "$u/f1"` 复测，等价入口见 [F1](docs/V75F.md)。双步长过 31、32 场，均完赛 41 场。原速未丢 D 已过的 30 场，变速有两次偏航失分、一次相对 E 新增碰框。原生 120/120、训练版 143/143、Python 53/53、接口 smoke 通过。下一步分开验证单轮冲击和持续负载，复现用 `python rl/test_v75f.py`。

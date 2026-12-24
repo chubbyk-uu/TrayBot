@@ -139,7 +139,7 @@ struct Reference {
         if (flags == v75f::flags) {
             const auto tail = net.weights + net.size() + 256 * (v72::dim - v7::dim) + v75e::parameters;
             fusion.alpha = fusion.advance(input, tail + v75f::projectionSize);
-            if (fusion.alpha < 1.)
+            if (fusion.alpha != 1.)
                 fusion.drive = projected(tail);
             if (fusion.alpha == 0.)
                 return fusion.drive;

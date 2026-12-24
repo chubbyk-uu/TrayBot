@@ -201,13 +201,16 @@ void bindV72(pybind11::module_ &m) {
               return traybot::v75e::combine(
                   {float(base[0]), float(base[1]), float(base[2]), float(base[3])}, delta, rates, last);
           });
-    m.def("gate75f", [](const std::vector<traybot::v72::Input> &samples) {
-        traybot::v75f::Fusion f;
-        constexpr float config[]{0, 1};
-        std::vector<double> out;
-        for (const auto &x : samples)
-            out.push_back(f.advance(x, config));
-        return out;
-    });
+    m.def(
+        "gate75f",
+        [](const std::vector<traybot::v72::Input> &samples, float scale) {
+            traybot::v75f::Fusion f;
+            const float config[]{0, 1, scale};
+            std::vector<double> out;
+            for (const auto &x : samples)
+                out.push_back(f.advance(x, config));
+            return out;
+        },
+        pybind11::arg("samples"), pybind11::arg("scale") = 0.f);
     m.attr("dim72") = traybot::v72::dim;
 }

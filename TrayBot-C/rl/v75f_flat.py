@@ -41,4 +41,6 @@ def flat(out, weights):
 
 
 if __name__ == "__main__":
-    flat(Path(sys.argv[1]), pack())
+    flat(
+        Path(sys.argv[1]), pack(scale=float(sys.argv[2]) if len(sys.argv) > 2 else 0.0)
+    )
