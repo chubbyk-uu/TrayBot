@@ -44,6 +44,18 @@ TEST(FixedBall, TenDesigns) {
             EXPECT_LT((rigid.transpose() * g * rigid - f).norm(), 1e-10);
             for (int i : {8, 9})
                 EXPECT_NEAR(f(i, i) - g(i, i), .0013475, 1e-12);
+
+            // At nonzero angles and zero velocity qfrc_bias is the gravity term.
+            auto rigidData = fixed.data();
+            fixed.reset(rigidData.get(), d.p, .13, V2::Zero(), -.08);
+            free.reset(data.get(), d.p, .13, V2::Zero(), -.08);
+            mj_jac(free.m.get(), data.get(), pos.data(), rot.data(), data->xpos + free.ball * 3,
+                   free.tray);
+            rigid.middleRows<3>(10) = pos.leftCols<10>();
+            rigid.bottomRows<3>() = rot.leftCols<10>();
+            Eigen::Map<const Eigen::VectorXd> aBias(rigidData->qfrc_bias, 10),
+                bBias(data->qfrc_bias, 16);
+            EXPECT_LT((rigid.transpose() * bBias - aBias).norm(), 1e-10);
         }
 }
 TEST(FixedBall, RoadAndPulse) {
@@ -104,5 +116,30 @@ TEST(FixedBall, ResetScanTermination) {
             real.reset(d.p, sc);
             EXPECT_EQ(real.step({}, 1).end, why);
         }
+    }
+}
+
+TEST(FixedBall, UnassistedContact) {
+    for (bool half : {false, true}) {
+        auto d = chassis(830, "fixed_mass", half);
+        Model fixed(d, Fixture::FixedBall);
+        Environment env(fixed, true);
+        Scenario sc;
+        sc.stage = Stage::ChassisTraining;
+        sc.duration = 2000000;
+        env.reset(d.p, sc);
+        bool slipped = false, unloaded = false;
+        while (env.end == End::None) {
+            env.step({8., 8., 0., env.observation().now_us < 40000 ? 4. : 0.}, 1);
+            auto &t = env.last().truth;
+            for (int i = 0; i < 2; ++i) {
+                slipped |= t.wheelTouch[i] && t.slip[i] > .05;
+                unloaded |= env.last().t > 10000 && !t.wheelTouch[i] && t.wheelTouch[1 - i];
+            }
+        }
+        EXPECT_TRUE(slipped);
+        EXPECT_TRUE(unloaded);
+        EXPECT_GT(env.firstTilt, 0);
+        EXPECT_EQ(env.end, End::Ground);
     }
 }
