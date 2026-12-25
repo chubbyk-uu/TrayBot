@@ -30,6 +30,7 @@ struct Course {
     Pulse push;
     Environment::ScanFault gap{};
     std::vector<std::array<double, 3>> knots;
+    std::vector<double> friction;
     std::array<double, 4> wave{};
     double follow{}, mu{}, payload{};
     bool fixed{}, density{};
@@ -128,6 +129,13 @@ struct Course {
             require(std::abs(k[1]) <= d.p.vNom && std::abs(k[2]) <= d.p.yawNom, "stick limits");
         }
         mu = d.muWheel;
+        if (s.contains("friction")) {
+            friction = s.at("friction").get<std::vector<double>>();
+            require(fixed && (road.kind == "flat" || road.kind == "rough") &&
+                        !friction.empty() && friction.front() == mu, "friction curriculum");
+            for (auto f : friction)
+                require(f >= .02 && f <= 2., "friction range");
+        }
         sc.stress = std::abs(sc.speed) > d.p.vNom;
         return d;
     }
@@ -178,6 +186,15 @@ struct Worker {
     }
     void reset() {
         ++episode;
+        // Only these training fixtures use a uniform surface. Set both
+        // sliding coefficients on the private model before resetting mjData.
+        if (!course.friction.empty()) {
+            course.mu = course.friction[episode % course.friction.size()];
+            auto *m = model.m.get();
+            require(m->npair == 2 * m->body_geomnum[0], "unexpected ground pairs");
+            for (int j = 0; j < m->npair; ++j)
+                m->pair_friction[5*j] = m->pair_friction[5*j + 1] = course.mu;
+        }
         sc = course.sc;
         sc.seed += std::uint64_t(episode) << 32;
         model.pulse = course.push;
@@ -239,11 +256,25 @@ struct Worker {
                 *out++ = age ? float(clip((road.height(a + dx, b) - h) * 10, 5.)) : 0.f;
         }
     }
-    void step(Actor<false> drive, Actor<true> tray, const float *noise, float *out) {
+    void step(Actor<false> drive, Actor<true> tray, const float *noise, float *out,
+              const std::array<float, 2> &sigma, float *stats) {
         if (age == course.limit || env.end != End::None)
             reset();
         const auto &o = env.observation();
         auto cmd = o.reference;
+        // Use the arrived command and estimates before sampling this action.
+        // In particular, a reset inside a rollout must precede this decision.
+        std::array<float, 4> scaled{};
+        if (stats) {
+            double motion = std::max(std::abs(o.forward_mps) / .15, std::abs(o.yaw_radps) / .25);
+            double u = std::clamp((motion - .25) / .75, 0., 1.);
+            stats[0] = cmd.forward_mps || cmd.yaw_radps ? 1.f : float(.125 + .875 * u*u*(3 - 2*u));
+            for (int j = 0; j < 2; ++j) {
+                stats[j + 1] = std::max(.010f, sigma[j] * stats[0]);
+                scaled[j] = stats[j + 1] * noise[j];
+            }
+            noise = scaled.data();
+        }
         auto reference = ref;
         auto midCmd = cmd, midRef = reference;
         double dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
@@ -455,6 +486,20 @@ struct Pool {
         });
     }
     Array rollout(const Array &c, const Array &t, const Array &noise) {
+        return sample(c, t, noise, {}, nullptr);
+    }
+    py::tuple adaptive(const Array &c, const Array &noise, std::array<float, 2> sigma) {
+        require(fixed && noise.ndim() == 3 && noise.shape(0) == int(workers.size()) &&
+                    noise.shape(1) > 0 && noise.shape(1) <= 1024 && noise.shape(2) == 4,
+                "adaptive chassis rollout");
+        for (auto s : sigma)
+            require(s >= .010f && s <= 1.f, "invalid driving standard deviation");
+        Array stats({int(noise.shape(0)), int(noise.shape(1)), 3});
+        auto rows = sample(c, Array(0), noise, sigma, stats.mutable_data());
+        return py::make_tuple(rows, stats);
+    }
+    Array sample(const Array &c, const Array &t, const Array &noise, std::array<float, 2> sigma,
+                 float *stats) {
         int n = int(workers.size());
         require(c.ndim() == 1 && c.size() == Actor<false>::size && t.ndim() == 1 &&
                     t.size() == (fixed ? 0 : Actor<true>::size),
@@ -475,7 +520,8 @@ struct Pool {
         py::gil_scoped_release unlock;
         parallel(n, 24, [&](int i) {
             for (int k = i * count; k < (i + 1) * count; ++k)
-                workers[i]->step(drive, tray, src + 4 * k, dst + stride * k);
+                workers[i]->step(drive, tray, src + 4 * k, dst + stride * k, sigma,
+                                 stats ? stats + 3 * k : nullptr);
         });
         return out;
     }
@@ -486,6 +532,7 @@ PYBIND11_MODULE(v76pure_native, m) {
     m.attr("reasons") = std::to_array(reasons);
     py::class_<Pool>(m, "Pool")
         .def(py::init<const std::string &, const std::string &>())
-        .def("rollout", &Pool::rollout);
+        .def("rollout", &Pool::rollout)
+        .def("adaptive", &Pool::adaptive);
 }
 } // namespace traybot::pure

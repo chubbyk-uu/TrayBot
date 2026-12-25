@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · Pure 1b-R 预检
+
+在 `run/v76pure-r-WSiMaZqn` 复现 1b 双步长道路，296 行与归档完全一致。按[复核计划](docs/V76-Pure.md#1b-r一次固定预算的复核)执行 `python rl/v76pure_r_check.py "$d/probe"` 以及 `python rl/v76pure_train.py "$d/smoke" --road-from reference/rl-v76/pure/flat/ema.npy --smoke --revised`。流 9、种子 1651100000，前 50 批无物理终止，第 41～50 批各组 GAE 目标误差 RMS 为 2.52～4.42。最大起始概率比误差 2.20e-5 以内，上限 2e-4。第 51 批驻车 KL 0.00155。[原始检查表](reference/rl-v76/pure/road-r-check/)。65 组场地均可构建，接口自测、124 项 CTest、24 项纯 PPO 测试、53 项工具测试通过。下一步用同一入口去掉 `--smoke`，输出到 `"$d/road"`。
+
 ## 2026-12-25 · V7.6 Pure 1b 结束，未放行自由球
 
 D250 固定球，种子 1661000000，流 0。在 `run/v76pure-kwf82uIM` 按[复现命令](docs/V76-Pure-1b.md#复现)跑满 3,250 批，含 50 批预热，共 19,968,000 拍、1,139.53 秒。[末批 EMA](reference/rl-v76/pure/road/ema.npy) 在 1 ms 和 0.5 ms 下水平盘通过 30/48、完赛 39/48，随动盘通过 29/48、完赛 40/48。两种摆盘均要求通过至少 31、完赛至少 40。水平盘救回混合路 035，无新增道路失分。纵推 0/4，前 200 ms 扰动缩小，后 600 ms 恢复变差。

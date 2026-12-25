@@ -266,7 +266,15 @@ def audit_bank(out, bank, specs, chunks):
         writer.writerows(episodes)
 
 
-def train(out, smoke=False, road_from=None):
+def road_lr(batch, revised):
+    if revised:
+        return float(np.interp(batch, [51, 150, ROAD_TOTAL], [1e-5, 2e-4/3, 2.5e-5/3]))
+    return float(np.interp(batch, [51, ROAD_TOTAL], [2e-4/3, 2.5e-5/3]))
+
+
+def train(out, smoke=False, road_from=None, revised=False):
+    if revised and road_from is None:
+        raise ValueError("1b-R requires --road-from")
     out.mkdir()
     road = road_from is not None
     stage = "1b" if road else "1a"
@@ -278,6 +286,9 @@ def train(out, smoke=False, road_from=None):
     head = Head(True, 2e-4)
     if road:
         initial = road_init(head, road_from)
+        if revised:
+            with torch.no_grad():
+                head.model.log_std.copy_(tensor(np.array([.045, .065], dtype="f")).log())
         transition = RoadTransition(2e-4)
         initial_std = head.model.log_std.detach().clone()
     trainer = Trainer([head])
@@ -290,6 +301,9 @@ def train(out, smoke=False, road_from=None):
     if road:
         config.update(source=str(road_from), warmup=transition.warmup, lr=[2e-4/3, 2.5e-5/3],
                       std=head.model.log_std.detach().exp().tolist())
+    if revised:
+        config.update(revised=True, lr_batches=[51, 150, ROAD_TOTAL],
+                      lr=[road_lr(b, True) for b in (51, 150, ROAD_TOTAL)], park_floor=.010)
     (out / "config.json").write_text(json.dumps(config, indent=2))
     started = time.monotonic()
     screens = []
@@ -299,24 +313,30 @@ def train(out, smoke=False, road_from=None):
         for batch in range(1, steps + 1):
             bank, level, end = schedule(stage, batch)
             if (batch - 1) % BANK == 0:
-                specs = plan(stage, bank, level, stream)
+                specs = plan(stage, bank, level, stream, revised=revised)
                 print(json.dumps(dict(bank=bank, level=level, specs=specs)), file=course)
-                scale = exploration_scale(specs)
+                scale = np.ones((48, 1, 4), "f") if revised else exploration_scale(specs)
                 pool = Sampler(specs)
                 chunks = []
             warmup = road and not transition.prepare(batch-1, head.model, head.opt)
             if road and not warmup:
-                head.opt.param_groups[0]["lr"] = float(np.interp(
-                    batch, [transition.warmup+1, ROAD_TOTAL], config["lr"]))
+                head.opt.param_groups[0]["lr"] = road_lr(batch, revised)
             elif not road:
                 head.opt.param_groups[0]["lr"] = float(np.interp(batch, [1, TOTAL], [2e-4, 2.5e-5]))
             start = time.monotonic()
             sigma = trainer.sigma(scale)
-            noise = rng.standard_normal((48, 128, 4), dtype="f") * sigma
+            noise = rng.standard_normal((48, 128, 4), dtype="f")
+            if not revised:
+                noise *= sigma
             trainer.context = dict(batch=batch, bank=bank, seed=seed)
             rows = None
             try:
-                rows = pool.collect(head.model.export(), EMPTY, noise=noise, bank_end=end)
+                if revised:
+                    rows, factors, sigma = pool.adaptive(head.model.export(), noise, sigma[0,0,:2],
+                                                         bank_end=end)
+                else:
+                    rows = pool.collect(head.model.export(), EMPTY, noise=noise, bank_end=end)
+                    factors = scale
                 sampled = time.monotonic()
                 if not np.isfinite(rows).all():
                     raise FloatingPointError("invalid samples")
@@ -330,7 +350,7 @@ def train(out, smoke=False, road_from=None):
                     previous = (m["end"][:, -1].copy(), inputs(rows)["following"][:, -1].copy())
                     if end:
                         assert (previous[0] > 0).all() and (previous[0] == 1).any()
-                log = trainer.update(specs, rows, scale, sigma, warmup=warmup, diagnostics=road)
+                log = trainer.update(specs, rows, factors, sigma, warmup=warmup, diagnostics=road)
                 raw = head.model.export()
                 if warmup:
                     np.testing.assert_array_equal(raw, initial)
@@ -375,7 +395,7 @@ def train(out, smoke=False, road_from=None):
                 if road:
                     table(out / f"values-{bank:03d}.tsv", values)
                     values.clear()
-            if batch % 500 == 0 or batch == steps:
+            if batch % 500 == 0 or batch == steps or (revised and batch in (100, 250)):
                 path = out / f"batch-{batch:04d}"
                 snapshot(path, head, ema)
                 for result in evaluate(path, path / "monitor"):
@@ -390,5 +410,6 @@ if __name__ == "__main__":
     cli.add_argument("out", type=Path)
     cli.add_argument("--smoke", action="store_true", help="independent 51-batch integration check")
     cli.add_argument("--road-from", type=Path, help="1b from final 1a EMA")
+    cli.add_argument("--revised", action="store_true", help="1b-R exploration and road curriculum")
     args = cli.parse_args()
-    train(args.out, args.smoke, args.road_from)
+    train(args.out, args.smoke, args.road_from, args.revised)

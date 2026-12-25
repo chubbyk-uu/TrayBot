@@ -43,12 +43,24 @@ class Sampler:
         if self.fixed and np.any(noise[..., 2:]):
             raise ValueError("fixed ball has no learned tray actions")
         rows = self.native.rollout(drive, tray, noise)
-        if bank_end:
-            # No trajectory continues into a newly built scene. Bootstrap from
-            # the last observation of the old scene, never its successor.
-            end = metrics(rows)["end"][:, -1]
-            end[end == 0] = 1
-        return rows
+        return truncate(rows, bank_end)
+
+    def adaptive(self, drive, normal, std, *, bank_end=False):
+        """Independent N(0,1) draws. Return the exact pre-action scale and behavior std."""
+        rows, stats = self.native.adaptive(drive, normal, std)
+        factors = np.ones_like(normal)
+        factors[..., :2] = stats[..., :1]
+        sigma = np.zeros_like(normal)
+        sigma[..., :2] = stats[..., 1:]
+        return truncate(rows, bank_end), factors, sigma
+
+
+def truncate(rows, bank_end):
+    if bank_end:
+        # Bootstrap from the previous scene before ending its trajectory.
+        end = metrics(rows)["end"][:, -1]
+        end[end == 0] = 1
+    return rows
 
 
 def exploration_scale(specs, wheel=1 / 16, tray=1.0):

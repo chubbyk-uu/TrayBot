@@ -1,0 +1,41 @@
+{
+  "stage": "1b",
+  "seed": 1651100000,
+  "stream": 9,
+  "steps": 51,
+  "epochs": 4,
+  "actor_minis": [
+    1,
+    4,
+    4,
+    4
+  ],
+  "critic_minis": 4,
+  "lanes": 48,
+  "horizon": 128,
+  "bank": 50,
+  "full_at": 751,
+  "gamma": 0.99,
+  "lam": 0.95,
+  "ema": 0.015625,
+  "value_scale": 100.0,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "source": "reference/rl-v76/pure/flat/ema.npy",
+  "warmup": 50,
+  "lr": [
+    1e-05,
+    6.666666666666667e-05,
+    8.333333333333334e-06
+  ],
+  "std": [
+    0.044999998062849045,
+    0.06499999016523361
+  ],
+  "revised": true,
+  "lr_batches": [
+    51,
+    150,
+    3250
+  ],
+  "park_floor": 0.01
+}

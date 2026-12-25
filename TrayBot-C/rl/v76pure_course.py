@@ -16,6 +16,7 @@ QUOTA = {
         "arena": 24,
     },
 }
+QUOTA["road_r"] = dict(QUOTA["road"], script=36, single=60)
 DECKS = ("level", "pulse", "follow", "reverse")
 
 
@@ -271,7 +272,35 @@ def example(stage, group, k, design, seed, level):
     return s
 
 
-def plan(stage, bank, level=1.0, stream=0):
+def revise(s, i, cycle, level):
+    """1b-R. Keep the old 1b generator for exact replay of that experiment."""
+    rng = random.Random(s["seed"] + 10_000_000)
+    if s["group"] == "script" and i >= 24:
+        j = i - 24
+        design = (j + 3 * cycle) % 10
+        turn = (design + cycle) % 2 == 0
+        s.update(height=630 + 100*(design//2), mode=("fixed_mass", "linear_density")[design%2],
+                 task="turn" if turn else "straight", maneuver="turn" if turn else "straight",
+                 speed=rng.uniform(2.8, 3.2) * (.4 + .6*level),
+                 yaw=rng.choice([-1, 1])*rng.uniform(.42, .60) if turn else 0.,
+                 deck="level" if j < 10 else "follow", follow=0. if j < 10 else rng.uniform(.55, 1.))
+        s.pop("wave", None)
+    if "wheel_mu" in s["challenge"]:
+        values = [mu + .45*(1-level) for mu in (.10, .20, .30, .35, .45)]
+        shift = (i//12 + cycle + (s["kind"] == "rough")) % len(values)
+        s["friction"] = values[shift:] + values[:shift]
+        s["challenge"]["wheel_mu"] = s["friction"][0]
+    if s["group"] == "single" and s["kind"] in ("uphill", "downhill"):
+        # Each direction keeps one ordinary and four prolonged stops per cycle.
+        if (i//12 + cycle) % 5 < 4:
+            s.update(task="slope_stop", seconds=40, start=s["speed"]*rng.uniform(5.8, 6.4),
+                     length=s["speed"]*rng.uniform(3.1, 3.25))
+        elif s["task"] == "slope_stop":
+            s.update(task=s["kind"], seconds=16, start=s["speed"]*rng.uniform(1.6, 2.5),
+                     length=rng.uniform(3, 5))
+
+
+def plan(stage, bank, level=1.0, stream=0, *, revised=False):
     """五组 48 路，共用一个分层周期。stream 0～2 留给重训，9 只做预检。"""
     if stage not in STAGES or not (0 <= bank < 1000 and 0 <= stream <= 9 and 0 <= level <= 1):
         raise ValueError("course parameters")
@@ -289,13 +318,24 @@ def plan(stage, bank, level=1.0, stream=0):
         "combined": 8,
         "arena": 10,
     }
-    for group, count in QUOTA["flat" if stage.endswith("a") else "road"].items():
+    if revised and stage != "1b":
+        raise ValueError("1b-R only")
+    quota = "road_r" if revised else "flat" if stage.endswith("a") else "road"
+    for group, count in QUOTA[quota].items():
         for i in range(count):
             # Rotate task/design associations, even for short periodic schedules.
-            k = count * cycle + i
+            k = (QUOTA["road"][group] if revised else count) * cycle + i
             repeat, variant = divmod(i, periods[group])
             design = (repeat + 3 * variant + 7 * cycle) % 10
-            result.append(example(stage, group, k, design, base + n, level))
+            # Reassign the final twelve single-terrain lanes to fast scripts.
+            # All other tasks retain their old random streams.
+            lane = n
+            if revised and 60 <= n < 180:
+                lane = 168 + n - 60 if n < 72 else n - 12
+            spec = example(stage, group, k, design, base + lane, level)
+            if revised:
+                revise(spec, i, cycle, level)
+            result.append(spec)
             n += 1
     # A matched no-push control differs only by the external force. Reset streams
     # remain independent, as with other workers.
