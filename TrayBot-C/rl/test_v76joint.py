@@ -97,3 +97,9 @@ class EventChecks(unittest.TestCase):
             event(row, x[:3800*k], spec, k == 2)
             self.assertIsNone(row["event_ms"])
             self.assertFalse(row["reached"])
+
+
+class EquivalentPark(unittest.TestCase):
+    def test_identical_design(self):
+        from v76joint_park import equivalent
+        self.assertEqual(equivalent(), (875, 2.2))

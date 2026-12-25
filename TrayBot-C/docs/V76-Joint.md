@@ -77,3 +77,11 @@ python rl/v76joint_phase.py "$d/phase-a.tsv" "$a/road/1a-scores.tsv.gz" --weight
 python rl/v76joint_phase.py "$d/phase-mpc.tsv" "$a/road-res/mpc-fixed.tsv" > "$d/phase-mpc.log" 2>&1
 python rl/v76joint_phase.py "$d/phase-joint.tsv" "$d/joint-roads/roads.tsv" --weights "$p/ema.npy" > "$d/phase-joint.log" 2>&1
 ~~~
+
+### 同一副车只改质量模式标记
+
+第 7,000 批在 18 构型驻车中只有 6 场通过。为区分立柱惯量差异和策略对模式标记的依赖，另取 D250 两种模式对应的立柱长度恰好都为 330 mm 的高度。此时盘高 875 mm，立柱都是 2.2 kg。用 geometry.assemble 核对全部零件的质量、位置和尺寸。两个试验使用同一初态和随机种子，另在理想锁存观测上只改变模式位，记录共模轮速增量。该高度仅作诊断，不加入正式驻车成绩。
+
+~~~bash
+python rl/v76joint_park.py "$d/equal.tsv" "$a/flat/ema.npy" "$d/train/batch-7000/ema.npy" "$p/ema.npy" > "$d/equal.log" 2>&1
+~~~
