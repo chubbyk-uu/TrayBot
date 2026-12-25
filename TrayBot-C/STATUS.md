@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · Pure 固定球道路对照
+
+D250 1a 末批 EMA，`d=run/v76pure-kwf82uIM`。运行 `python rl/v76pure_road.py reference/rl-v76/pure/flat/ema.npy "$d/base"`，再用 `--mode extras` 单列转向和坡停。两步长水平和随动各 29/48，完赛 38/48，纵推 0/4。960 场满转与邻近转向通过。160 条 40 秒坡停中有 28 条在 16 秒前驶出坡面，另 4 条随后驶出，须单列。旧转向、道路专项和 53 项 Python 工具测试通过。
+
+1b 训练第 500 批，1 ms，EMA 驻车从 18/18 降至 0/18，均跑满 128 秒，最大漂移 25.46 mm。过程结果在 `$d/road/batch-0500/monitor`。按原预算继续，末批复测同一清单。
+
 ## 2026-12-25 · Pure 1b 道路入口已验证
 
 D250 固定球。按上次命令在 `run/v76pure-kwf82uIM` 复测 1a，双步长汇总逐字节相同。用 `python rl/v76pure_train.py "$d/smoke" --road-from reference/rl-v76/pure/flat/ema.npy --smoke` 验证[道路配置](docs/V76-Pure.md#1b-固定球道路设置)。流 9，种子 1651100000。前 50 批底盘和探索幅度逐位不变，换场后第 51 批接受一次更新，锁存组 KL 为 0.00186，上限 0.005。[短测结果](reference/rl-v76/pure/road-check/)。更新与采样测试 18 项、Python 工具测试 53 项均通过。接下来执行 `python -u rl/v76pure_train.py "$d/road" --road-from reference/rl-v76/pure/flat/ema.npy`。正式成绩待测。

@@ -30,10 +30,12 @@ def adjacent(original, degrees):
     return dict(kind="flat", speed=1.2, seed=0, arena=True), cmd
 
 
-def steer(job):
+def steer(job, *, pure=False):
     weights, half, v, w, height, mode, reverse = job
     k = 1 + half
     spec, cmd = matrix(v, w, height, mode, reverse=reverse)
+    if pure:
+        spec["pure"] = True
     m, x = simulate(weights, dict(spec, half=half, audit=True), cmd)
     speed, yaw = np.abs(x[:, 6:8] - x[:, 8:10]).mean(0)
     # Measure inner-wheel load in full 20 ms blocks, not at a contact solver sample.
@@ -41,7 +43,7 @@ def steer(job):
     n = len(contact) // (20 * k)
     block = contact[: n * 20 * k].reshape(n, 20 * k).mean(1)
     arc = x[6000 * k : 13000 * k]
-    return dict(
+    result = dict(
         half=half, speed=v, yaw=w, height=height, mode=mode, reverse=reverse,
         end=m["end"], seconds=m["duration_s"], tilt=m["max_tilt_deg"],
         speed_mae=speed, yaw_mae=yaw, stop=m["stop_mae"],
@@ -49,6 +51,10 @@ def steer(job):
         unloaded_ms=int((block < 5).sum()) * 20,
         passed=m["end"] == "time" and speed <= 0.10 and yaw <= 0.10 and m["stop_mae"] <= 0.05,
     )
+    if pure:
+        raw = cmd[np.arange(len(x)) // (10*k)]
+        result.update(raw_v=np.abs(x[:, 6]-raw[:, 0]).mean(), raw_w=np.abs(x[:, 7]-raw[:, 1]).mean())
+    return result
 
 
 def entrance(job):
