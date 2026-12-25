@@ -23,3 +23,16 @@ python -m unittest -v rl/test_v76joint.py rl/test_v76pure*.py rl/test_v76tray.py
 python -u rl/v76pure_train.py "$d/smoke" --tray-from "$w" --smoke > "$d/smoke.log" 2>&1
 python -u rl/v76pure_train.py "$d/train" --tray-from "$w" > "$d/train.log" 2>&1
 ~~~
+
+## 末批双步长评测
+
+按原生 Evaluation 计算完整窗口，另外检查高速档的严格小于条件。驻车主项是 830 mm 固定质量构型，另列全 18 构型，末 24 秒每 20 ms 抽样。驾驶组计原始与整形后误差，重放命令以物理单位输入，避免重复映射。飞智回放与实体手柄实驾分开。
+
+额外复核已揭晓的 48 场开发道路，只作诊断，不增加地形训练。V7.5-F 按冻结的 D、E 权重与原参数重建，逐项核对原 96 行归档。共同窗口取双方先结束的时刻，速度、偏航和停车分别记录有有效样本的场数。固定 28 场为 D、E 都通过的场次，保留所有失败。共同完赛和共同通过使用原评分表。
+
+~~~bash
+p="$d/train/batch-3200"
+python rl/v76tray_pairs.py "$d/F" > "$d/F.log" 2>&1
+python rl/v76tray_eval.py "$p" "$d/final" > "$d/final.log" 2>&1
+python rl/v76tray_pairs.py "$d/F" --source "$p" --scores "$d/final/scores.tsv" --out "$d/pairs" > "$d/pairs.log" 2>&1
+~~~

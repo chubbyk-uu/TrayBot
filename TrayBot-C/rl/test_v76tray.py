@@ -55,6 +55,32 @@ class TrayTest(unittest.TestCase):
                 radius = np.linalg.norm(x[:, 2:4], axis=1).reshape(-1, 20)
                 np.testing.assert_allclose(m["ball_rms"][:n], np.sqrt((radius**2).mean(1)), atol=1e-8)
 
+    def test_flat_gate_and_strict_fast_limit(self):
+        from v76tray_eval import cases, summarize
+        scores = []
+        for name, spec, _ in cases():
+            group = name.split("/")[0]
+            if group in ("M3", "brake", "slalom") or name == "park/830-fixed_mass":
+                scores.append(dict(arm="ema", half=False, group=group, id=name, end="time",
+                                   target=spec["speed"], net_mm=0, pitch=0, roll=0,
+                                   speed=.01, yaw=.01, passed=True))
+        self.assertTrue(summarize(scores, True)["proceed"])
+        next(r for r in scores if r["group"] == "M3" and r["target"] == 3)["speed"] = .1
+        self.assertFalse(summarize(scores, True)["proceed"])
+
+    def test_common_window(self):
+        from v76tray_pairs import window
+        for k in (1, 2):
+            x = np.zeros((16000*k, 3))
+            x[4500*k-1:5800*k-1, 0] = 1.
+            x[7000*k-1:8500*k-1, 1] = .6
+            spec = dict(speed=1., yaw=.6)
+            measures = window(x, spec, k)
+            self.assertEqual(measures["speed"], 0.)
+            self.assertEqual(measures["yaw"], 0.)
+            self.assertIsNone(window(x[:4200*k], spec, k)["speed"])
+            self.assertIsNone(window(x[:8000*k], spec, k)["stop"])
+
     def test_ball_is_free_and_hidden_from_drive(self):
         w = frozen_chassis()
         tray = np.zeros(TRAY, "f")
