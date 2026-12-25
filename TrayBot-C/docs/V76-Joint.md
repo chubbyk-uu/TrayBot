@@ -53,3 +53,17 @@ python rl/v76joint_eval.py "$a/flat/ema.npy" "$d/grid-base.tsv" --grid >> "$d/di
 ~~~
 
 长坡 80 条是开发诊断集。五档高度、两种质量模式、1.25 和 1.55 m/s、6°/10°/13°/16° 交叉，8 m 长，种子 1685620000～1685620079。该组不再作为盲测。
+
+### 末批复核与归档
+
+确认前面 19 个开发检查点均已完成，旧对照文件的 SHA256SUMS 仍一致。复测过程中不使用中途检查点替换末批。归档脚本核对每组课程重建、各任务拍数、物理失败数、分组 KL、初始概率比和权重来源。与 1a、1b-R、1b-Res、V2.1 逐场核对原始种子和指令，再统计共同通过项。
+
+~~~bash
+p="$d/train/batch-9750"
+python rl/v76pure_road.py "$p/ema.npy" "$d/joint-roads" > "$d/joint-roads.log" 2>&1
+python rl/v76pure_eval.py "$p" "$d/final" --full > "$d/final.log" 2>&1
+python rl/v76pure_road.py "$p/raw.npy" "$d/raw-roads" > "$d/raw-roads.log" 2>&1
+python rl/v76pure_road.py "$p/ema.npy" "$d/extra" --mode extras > "$d/extra.log" 2>&1
+python rl/v76joint_report.py "$d" "$d/archive" > "$d/summary.log" 2>&1
+(cd "$d/archive" && sha256sum -c --quiet SHA256SUMS)
+~~~
