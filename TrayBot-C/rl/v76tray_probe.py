@@ -14,7 +14,7 @@ from v76tray import frozen_chassis
 
 
 @torch.no_grad()
-def probe(drive, tray, half, batch, sigma, *, adaptive=False):
+def probe(drive, tray, half, batch, sigma, *, adaptive=False, other=None):
     spec = dict(fixed=False, seed=150000000, height=830, mode="fixed_mass", seconds=128,
                 speed=0., tilt=0., kind="flat", challenge={}, half=half)
     sim = Sampler([spec])
@@ -55,6 +55,17 @@ def probe(drive, tray, half, batch, sigma, *, adaptive=False):
         result[label+"_over004"] = (d > .004).mean()
     result["noise_pitch_deg"], result["noise_roll_deg"] = np.rad2deg(
         (noisy-.48*np.tanh(.5*u)).std((0, 1)))
+    result.update(sensitivity(observations, target, output))
+    if other is not None:
+        # Replay the second policy on this history without feeding its actions back.
+        torch.nn.utils.vector_to_parameters(torch.from_numpy(other), actor.net.parameters())
+        response = sensitivity(observations, output(observations), output)
+        result.update({"other_"+k: v for k, v in response.items()})
+    return result
+
+
+def sensitivity(observations, target, output):
+    result = {}
     # Each channel is clamped to its own measured mean for the same tail.
     for name, fields in (("ball", range(19, 23)), ("position", (19, 20)), ("velocity", (21, 22)),
                          ("joint", range(6, 10)), ("previous", (17, 18)), ("feed", (27, 28)),

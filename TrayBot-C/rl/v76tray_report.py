@@ -180,6 +180,9 @@ def report(d, out):
         if src.name.startswith(("0-M3_", "0-park_830-fixed_mass", "0-manual_pad", "0-stand_")):
             shutil.copyfile(src, out/src.name)
     plot(out)
+    if "tray_park_scale" in json.loads((root/"config.json").read_text()):
+        import v76tray_park
+        v76tray_park.report(d, out)
     with (out/"SHA256SUMS").open("x") as f:
         for p in sorted(out.iterdir()):
             if p.name != "SHA256SUMS":

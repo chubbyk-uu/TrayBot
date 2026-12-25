@@ -128,6 +128,28 @@ class TrayTest(unittest.TestCase):
             self.assertIsNone(window(x[:4200*k], spec, k)["speed"])
             self.assertIsNone(window(x[:8000*k], spec, k)["stop"])
 
+    def test_fixed_cohort_is_independent_of_new_scores(self):
+        from v76pure_report import read
+        from v76tray_park import BASE, pair, summarize
+        a = read(BASE/"scores.tsv.gz")
+        b = [r.copy() for r in a]
+        reference = read(BASE/"pairs.tsv.gz")
+        case = next(r for r in reference if r["shared"] == "True" and r["half"] == "False")
+        change = next(r for r in b if r["arm"] == "ema" and r["half"] == "False"
+                      and r["id"] == "road/" + case["id"])
+        change["passed"] = "False"
+        rows = pair(a, b, reference)
+        self.assertEqual(sum(r["delta"] for r in rows), -1)
+        groups = {s["group"]: s for s in summarize(rows)
+                  if s["half"] == "False" and s["arm"] == "test"}
+        self.assertEqual(groups["fixed30"]["n"], 30)
+        self.assertEqual(groups["fixed30"]["passed"], 29)
+        self.assertAlmostEqual(groups["fixed30"]["rms"], 9.20167971, places=6)
+        self.assertEqual(groups["shared_road"]["n"], 30)
+        change["seed"] = "-1"
+        with self.assertRaises(AssertionError):
+            pair(a, b, reference)
+
     def test_ball_is_free_and_hidden_from_drive(self):
         w = frozen_chassis()
         tray = np.zeros(TRAY, "f")
