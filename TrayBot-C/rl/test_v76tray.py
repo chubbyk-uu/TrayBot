@@ -150,6 +150,16 @@ class TrayTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             pair(a, b, reference)
 
+    def test_park_gate_requires_all_configurations(self):
+        from v76tray_park import gates
+        scores = [dict(arm="ema", half=h, motion="69", park="18", stand="24", restart="6",
+                       standard="20", push="2", fast="True", pitch=".175", proceed="True")
+                  for h in ("False", "True")]
+        self.assertTrue(all(r["passed"] for r in gates(scores)))
+        scores[0]["park"] = "15"
+        scores[1]["pitch"] = ".20"
+        self.assertFalse(any(r["passed"] for r in gates(scores)))
+
     def test_ball_is_free_and_hidden_from_drive(self):
         w = frozen_chassis()
         tray = np.zeros(TRAY, "f")

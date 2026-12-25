@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · Pure 2a-R 双步长 15/18，停止在自由球平地阶段
+
+[结果与复测命令](docs/V76-Tray-R.md) · [归档](reference/rl-v76/pure/tray-flat-r/) · [18 构型放行表](reference/rl-v76/pure/tray-flat-r/gate-2a.tsv)。D250，`d=run/v76tray-r-c6MtYAKF`，`w=reference/rl-v76/pure/joint/ema.npy`。执行 `python -u rl/v76pure_train.py "$d/train" --tray-from "$w" --tray-park`，`python rl/v76tray_eval.py "$d/train/batch-3200" "$d/final"` 和报告所列诊断、归档。流 0，种子 1662000000，3,200 批共 19,660,800 拍，525.74 秒。底盘、初始权重与 64 组场地均核对一致。原生 124 项、V76 相关 9 项、纯 PPO 43 项和工具 53 项通过。归档哈希通过，独立进程复测 1,158 行评分逐字节相同。
+
+末批 EMA，1 ms / 0.5 ms。830 mm 末 24 秒俯仰 0.175° / 0.175°，横滚 0.307° / 0.303°。18 种构型最大净位移 4.05 / 4.01 mm，730 mm 两模式及 980 mm 固定质量俯仰超过 0.20°，两档仅 15/18。平地 69/69、站立抗扰 24/24、标准档 20/20、再起步 6/6、双向受推 2/2。运动档 0/4。开发道路双步长各过 30/48，完赛 40 / 41 场，丢了沟槽 005。原 30 场球距 RMS 从 9.20 / 9.18 增至 13.24 / 13.25 mm。2,896 批触发 KL 减半，实际接受更新从 32,757 降至 12,627 步。驻车噪声下降，横滚仍在 32 秒后增大。未回选、未追加训练、未进 2b、未改控制器和奖励，未做实车或实体手柄实驾。
+
+下次按报告设置环境变量，执行 `d=$(mktemp -d run/v76tray-r-check-XXXXXXXX)` 和 `python rl/v76tray_eval.py reference/rl-v76/pure/tray-flat-r "$d/final" > "$d/final.log" 2>&1`。先讨论剩余慢摆和共享更新受限，不自动训练。
+
 ## 2026-12-25 · 2a-R 配对复核工具
 
 [对照方法](docs/V76-Tray-R.md)。目录 `run/v76tray-r-c6MtYAKF`。正式训练的初始权重与原版 2a 逐字节相同，配置仅多两个驻车探索参数。D250，流 0，种子 1662000000。已执行 `python rl/v76tray_pairs.py "$d/F"`，V7.5-F 的 96 行与旧表一致。原版 2a 同模型交叉回算 8 行一致，386 对全部无差异，固定 30 场两档分别为 9.202、9.181 mm。托盘 8 项、工具 53 项通过。

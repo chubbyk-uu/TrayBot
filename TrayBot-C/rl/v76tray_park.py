@@ -1,6 +1,7 @@
 """2a-R 与原 2a 末批同场对照。不让新一轮的通过情况改变固定 30 场。"""
 import gzip
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -51,13 +52,13 @@ def summarize(rows):
         for group, g in by_group.items():
             for tag in ("base", "test"):
                 s = dict(half=half, group=group, arm=tag, n=len(g),
-                         passed=sum(r[tag+"_passed"] == "True" for r in g),
-                         complete=sum(r[tag+"_end"] == "time" for r in g))
+                         passed=sum(r[tag+"_passed"] == "True" for r in g))
                 for key in KEYS[4:]:
                     x = [float(r[tag+"_"+key]) for r in g if r[tag+"_"+key]]
                     s[key+"_n"] = len(x)
                     s[key] = np.mean(x) if x else None
                     s[key+"_max"] = max(x) if x else None
+                s["complete"] = sum(r[tag+"_end"] == "time" for r in g)
                 groups.append(s)
     return groups
 
@@ -84,6 +85,20 @@ def verify_training(base, root):
     return rows
 
 
+def gates(summary):
+    # Existing "proceed" checks a single 830 mm vehicle. Keep the original
+    # table intact and explicitly report this experiment's 18-vehicle gate.
+    required = dict(motion=69, park=18, stand=24, restart=6, standard=20, push=2)
+    result = []
+    for s in summary:
+        if s["arm"] == "ema":
+            ok = {k: int(s[k]) == n for k, n in required.items()}
+            ok.update(fast=s["fast"] == "True", main_pitch=float(s["pitch"]) < .2)
+            result.append(dict(half=s["half"], **ok, passed=all(ok.values())))
+    assert {s["half"] for s in result} == {"False", "True"} and len(result) == 2
+    return result
+
+
 def report(d, out):
     verify_training(BASE, d/"train")
     rows = pair(read(BASE/"scores.tsv.gz"), read(d/"final/scores.tsv"), read(BASE/"pairs.tsv.gz"))
@@ -92,6 +107,11 @@ def report(d, out):
     pack(out/"paired-2a.tsv", out/"paired-2a.tsv.gz")
     (out/"paired-2a.tsv").unlink()
     save(out/"groups-2a.tsv", summarize(rows))
+    save(out/"gate-2a.tsv", gates(read(out/"summary.tsv")))
+    for r in rows:
+        if r["delta"] < 0 or (r["group"] == "park" and r["test_passed"] == "False"):
+            name = str(int(r["half"] == "True")) + "-" + r["id"].replace("/", "_") + ".npz"
+            shutil.copyfile(d/"final"/name, out/name)
     pack(d/"smoke/updates.tsv", out/"smoke.tsv.gz")
     save(out/"noise-check.tsv", read(d/"check.tsv"))
     compare_response(BASE, out)
