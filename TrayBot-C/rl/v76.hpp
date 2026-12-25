@@ -183,6 +183,29 @@ template <bool tray> struct Actor {
     const float *balance{};
     const float *kernel{};
     DriveOptions options{};
+    const float *roadHead{};
+    static constexpr int roadSize = (dim<false> + 1) * 128 + 129 * 64 + 65 * 2;
+    static Actor pure(const float *w, int n) requires (!tray) {
+        require(n == size || n == size + roadSize, "pure chassis requires raw or residual weights");
+        Actor net{w};
+        net.options.flags = DriveOptions::shapedHeading;
+        if (n != size)
+            net.roadHead = w + size;
+        return net;
+    }
+    Pair roadMean(const Input<false> &x) const {
+        auto forwardHead = [&](const Input<false> &input) -> Eigen::Vector2f {
+            auto w = roadHead;
+            Eigen::Vector<float, dim<false>> a =
+                Eigen::Map<const Eigen::Vector<float, dim<false>>>(input.data());
+            auto h = v7::layer<128>(w, a);
+            auto z = v7::layer<64>(w, h);
+            return Eigen::Map<const Eigen::Matrix<float, 2, 64, Eigen::RowMajor>>(w) * z +
+                   Eigen::Map<const Eigen::Vector2f>(w + 128);
+        };
+        auto a = forwardHead(x), b = forwardHead(mirror<false>(x));
+        return {.5 * (a[0] + b[0]), .5 * (a[1] - b[1])};
+    }
     static constexpr int terms = 13;
     static Actor parse(const float *w, int n) {
         DriveOptions options{};
@@ -399,8 +422,22 @@ struct Policy {
         Decision d;
         d.chassis = chassis.sample(p, density, o, ref, {}, drive.options);
         d.wheelMean = driveMean(drive, d.chassis, p, chassis);
-        d.goal = wheelGoal(p, o, ref, drive.options,
-                           {d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1]});
+        if (drive.roadHead) {
+            // PPO samples the residual before gating, never the clipped wheel target.
+            auto base = d.wheelMean;
+            d.wheelMean = drive.roadMean(d.chassis);
+            double v = ref.forward_mps, w = ref.yaw_radps;
+            double gain = -std::expm1(-25 * (v * v + w * w));
+            Four normalized{};
+            for (int i = 0; i < 2; ++i) {
+                double delta = .5 * gain * float(float(d.wheelMean[i]) + float(noise[i]));
+                normalized[i] = clip(std::tanh(.5 * base[i]) + delta, 1.);
+            }
+            d.goal = v73::fromNormalized(o.sensors.wheels.rate, normalized);
+        } else {
+            d.goal = wheelGoal(p, o, ref, drive.options,
+                               {d.wheelMean[0] + noise[0], d.wheelMean[1] + noise[1]});
+        }
         chassis.last = d.feed = incremental(o.sensors.wheels.rate, d.goal);
         if (deck.weights) {
             d.tray = tray.sample(p, density, o, ref, d.feed);

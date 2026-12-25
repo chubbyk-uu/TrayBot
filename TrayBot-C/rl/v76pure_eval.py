@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from e6 import write
 from v761_eval import PROFILES, evaluate, make_plan
-from v76pure_sample import CHASSIS
+from v76pure_sample import validate_drive
 
 
 def save(path, rows):
@@ -71,8 +71,7 @@ def run(source, out, full=False):
     with ThreadPoolExecutor(16) as pool:
         for arm in ("ema", "raw"):
             w = np.load(source / f"{arm}.npy")
-            if w.shape != (CHASSIS,) or not np.isfinite(w).all():
-                raise ValueError("expected finite unmarked chassis weights")
+            validate_drive(w)
             for half in ((False, True) if full else (False,)):
                 jobs = [(out if full else None, arm, w, half, c) for c in cases]
                 rows = list(pool.map(partial(evaluate, pure=True), jobs))

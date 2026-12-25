@@ -501,7 +501,7 @@ struct Pool {
     Array sample(const Array &c, const Array &t, const Array &noise, std::array<float, 2> sigma,
                  float *stats) {
         int n = int(workers.size());
-        require(c.ndim() == 1 && c.size() == Actor<false>::size && t.ndim() == 1 &&
+        require(c.ndim() == 1 && t.ndim() == 1 &&
                     t.size() == (fixed ? 0 : Actor<true>::size),
                 "raw policy weights only");
         require(noise.ndim() == 3 && noise.shape(0) == n && noise.shape(1) > 0 &&
@@ -510,8 +510,7 @@ struct Pool {
         for (auto ptr : {&c, &t, &noise})
             for (py::ssize_t i = 0; i < ptr->size(); ++i)
                 require(std::isfinite(ptr->data()[i]), "nonfinite input");
-        Actor<false> drive{c.data()};
-        drive.options.flags = DriveOptions::shapedHeading;
+        auto drive = Actor<false>::pure(c.data(), int(c.size()));
         Actor<true> tray{fixed ? nullptr : t.data()};
         int count = int(noise.shape(1));
         Array out({n, count, stride});
@@ -527,6 +526,7 @@ struct Pool {
     }
 };
 PYBIND11_MODULE(v76pure_native, m) {
+    m.attr("road_size") = Actor<false>::roadSize;
     m.attr("fields") = fields;
     m.attr("state") = state;
     m.attr("reasons") = std::to_array(reasons);

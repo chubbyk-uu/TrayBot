@@ -1,0 +1,9 @@
+half	case	frames	columns	end	max_difference
+False	step/160000015	7360	44	tilt	0
+False	groove/160000041	16000	44	time	0
+False	uphill/160000018	16000	44	time	0
+False	flat/160000045	16000	44	time	0
+True	step/160000015	14789	44	tilt	0
+True	groove/160000041	32000	44	time	0
+True	uphill/160000018	32000	44	time	0
+True	flat/160000045	32000	44	time	0

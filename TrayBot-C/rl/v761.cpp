@@ -381,12 +381,9 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     const bool manual = c.shape(0) > 0;
     require(c.shape(1) == 2 && c.shape(0) <= 12800, "stick dimensions");
     require(weights.ndim() == 1, "chassis weights");
-    auto net = Actor<false>::parse(weights.data(), int(weights.size()));
     auto s = Json::parse(spec);
-    if (s.value("pure", false)) {
-        require(weights.size() == Actor<false>::size, "pure chassis requires raw weights");
-        net.options.flags = DriveOptions::shapedHeading;
-    }
+    auto net = s.value("pure", false) ? Actor<false>::pure(weights.data(), int(weights.size()))
+                                      : Actor<false>::parse(weights.data(), int(weights.size()));
     auto profile = s.value("profile", "level");
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
             "deck profile");

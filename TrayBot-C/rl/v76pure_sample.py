@@ -9,7 +9,14 @@ STATE = native.state
 FIELDS = list(native.fields)
 CHASSIS = (134 + 1) * 256 + 257 * 128 + 129 * 2
 TRAY = (200 + 1) * 256 + 257 * 128 + 129 * 2
+ROAD = (134 + 1) * 128 + 129 * 64 + 65 * 2
 EMPTY = np.empty(0, dtype=np.float32)
+
+
+def validate_drive(w):
+    if (w.shape not in ((CHASSIS,), (CHASSIS + ROAD,))
+            or w.dtype != np.float32 or not np.isfinite(w).all()):
+        raise ValueError("expected raw or residual chassis network")
 
 
 def inputs(rows):

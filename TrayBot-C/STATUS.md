@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · Pure 1b-Res 接口与开训前验证
+
+按[独立残差试验](docs/V76-Pure.md#1b-res冻结平地策略单独训练道路残差)，冻结 Pure 1a，零初始化末层。D250 固定球，`d=run/v76res-TRKQF2a7`。执行 `python rl/v76res_check.py "$d/probe"`，双步长 166,149 帧与 1a 一致，16 次动作探针均有运动响应。另用 `python rl/v76pure_road.py "$d/probe/ema.npy" "$d/zero-roads"` 对齐 1a 的 296 行道路记录。运行 `python rl/v76pure_train.py "$d/smoke" --road-from reference/rl-v76/pure/flat/ema.npy --residual --smoke`，独立流 9 通过 51 批短测。原生 124 项、RL 构建下 V7.6 相关 9 项、纯 PPO 29 项、Python 工具 53 项及接口自测均通过。正式运行删除 `--smoke`，改用 `"$d/road"`。
+
 ## 2026-12-25 · V7.6 Pure 1b-R 已完成，停止在固定球阶段
 
 D250，种子 1661000000，流 0，`d=run/v76pure-r-WSiMaZqn`。执行 `python -u rl/v76pure_train.py "$d/road" --road-from reference/rl-v76/pure/flat/ema.npy --revised`。3,250 批含预热，共 19,968,000 拍，用时 1,018.57 秒，首次中断另计约 995 秒。前 3,133 批 40 个非计时字段、8 次权重和监控表完全复现。仅第 3,134 批改用双精度，概率比和 KL 均未放宽。

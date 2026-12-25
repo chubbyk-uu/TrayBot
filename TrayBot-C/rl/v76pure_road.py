@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from v761b_eval import measure, roads, scenarios
 from v76pure_eval import save
-from v76pure_sample import CHASSIS, Sampler, metrics, native
+from v76pure_sample import Sampler, metrics, native, validate_drive
 from v76y_eval import HEIGHTS, MODES, RATES, steer
 
 
@@ -50,8 +50,7 @@ def slopes(w):
 def run(source, out, mode, workers):
     out.mkdir()
     w = np.load(source)
-    if w.shape != (CHASSIS,) or w.dtype != np.float32 or not np.isfinite(w).all():
-        raise ValueError("raw chassis network required")
+    validate_drive(w)
     monitor = mode == "monitor"
     with ThreadPoolExecutor(workers) as pool:
         if mode == "extras":

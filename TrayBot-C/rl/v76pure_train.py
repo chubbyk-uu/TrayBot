@@ -19,7 +19,7 @@ from v76pure_eval import run as evaluate
 from v76pure_ppo import RejectedStep, guarded_step, policy_mean
 from v76pure_reward import score
 from v76pure_sample import (
-    EMPTY, FIELDS, STATE, Sampler, exploration_scale, exploration_std, inputs, metrics,
+    CHASSIS, EMPTY, FIELDS, ROAD, STATE, Sampler, exploration_scale, exploration_std, inputs, metrics,
 )
 
 GROUPS = ("all", "parked", "driving", "scaled", "restart")
@@ -31,6 +31,35 @@ BANK = 50
 EPOCHS = 4
 MINIS = 4
 VALUE_SCALE = 100.0
+RESIDUAL_COST = .10
+
+
+class RoadActor(Actor):
+    """Only the mirrored residual is trainable. The frozen prefix stays in native inference."""
+    def __init__(self, path):
+        super().__init__()
+        self.base = np.load(path)
+        if (self.base.shape != (CHASSIS,) or self.base.dtype != np.float32
+                or not np.isfinite(self.base).all()):
+            raise ValueError("expected frozen raw chassis")
+        self.base.setflags(write=False)
+        self.net = nn.Sequential(nn.Linear(134, 128), nn.ELU(), nn.Linear(128, 64),
+                                 nn.ELU(), nn.Linear(64, 2))
+        nn.init.zeros_(self.net[-1].weight)
+        nn.init.zeros_(self.net[-1].bias)
+        self.log_std = nn.Parameter(torch.tensor([.075, .09]).log())
+
+    def export(self):
+        branch = super().export()
+        assert branch.shape == (ROAD,)
+        return np.concatenate((self.base, branch))
+
+
+def residual_terms(x, m):
+    # ref_v and ref_w come from the beginning of this decision, before sampling.
+    gain = -np.expm1(-25 * (m["ref_v"]**2 + m["ref_w"]**2))
+    correction = .5 * gain[..., None] * x["action"][..., :2]
+    return gain > 0, RESIDUAL_COST * np.square(correction).sum(-1)
 
 
 def schedule(stage, batch):
@@ -108,10 +137,14 @@ class Value(Update):
 
 
 class Head(Update):
-    def __init__(self, wheels, lr):
-        actor = Actor(tray=not wheels)
-        nn.init.orthogonal_(actor.net[-1].weight, 0.01)
-        nn.init.zeros_(actor.net[-1].bias)
+    def __init__(self, wheels, lr, frozen=None):
+        if frozen is not None:
+            assert wheels
+            actor = RoadActor(frozen)
+        else:
+            actor = Actor(tray=not wheels)
+            nn.init.orthogonal_(actor.net[-1].weight, 0.01)
+            nn.init.zeros_(actor.net[-1].bias)
         super().__init__(actor, lr)
         self.wheels = wheels
         self.name = "chassis" if wheels else "tray"
@@ -228,6 +261,13 @@ class Trainer:
         x, m = inputs(rows), metrics(rows)
         reward = score(rows, free)
         groups = masks(specs, scale, m)
+        residual = isinstance(self.heads[0].model, RoadActor)
+        if residual:
+            assert len(self.heads) == 1 and not free
+            active, cost = residual_terms(x, m)
+            reward -= cost
+            enabled = tensor(active).flatten()
+            groups = [g & enabled for g in groups]
         counts = torch.stack(groups).sum(1).tolist()
         state = tensor(x["state"]).flatten(0, 1)
         following = tensor(x["following"]).flatten(0, 1)
@@ -237,13 +277,26 @@ class Trainer:
         a, ret = gae(reward, m["end"], v, nv)
         if diagnostics:
             self.values = value_groups(specs, m, v, ret)
-        adv = tensor((a - a.mean()) / (a.std() + 1e-6)).flatten()
+        if residual:
+            # Preserve complete GAE paths and critic targets. Only enabled
+            # samples have a policy gradient or contribute to the KL budget.
+            if not counts[0]:
+                raise ValueError("residual training batch contains no driving")
+            valid = a[active]
+            normalized = (valid - valid.mean()) / (valid.std() + 1e-6)
+            masked = np.zeros_like(a)
+            masked[active] = normalized * (a.size / valid.size)
+            adv = tensor(masked).flatten()
+        else:
+            adv = tensor((a - a.mean()) / (a.std() + 1e-6)).flatten()
         target = tensor(ret / VALUE_SCALE).flatten()
         for h in self.heads:
             h.prepare(x, scale, sigma)
         loss, grad = optimize([] if warmup else self.heads, self.value, state, target, adv, groups, self.context)
         result = dict(reward=reward.mean(), value_loss=loss, value_grad=grad,
                       ev=1 - a.var() / max(ret.var(), 1e-6))
+        if residual:
+            result["residual_cost"] = cost.mean()
         for name, count in zip(GROUPS, counts, strict=True):
             result[name + "_n"] = count
         for h in self.heads:
@@ -284,7 +337,9 @@ def road_lr(batch, revised):
     return float(np.interp(batch, [51, ROAD_TOTAL], [2e-4/3, 2.5e-5/3]))
 
 
-def train(out, smoke=False, road_from=None, revised=False):
+def train(out, smoke=False, road_from=None, revised=False, residual=False):
+    if residual:
+        revised = True
     if revised and road_from is None:
         raise ValueError("1b-R requires --road-from")
     out.mkdir()
@@ -295,10 +350,10 @@ def train(out, smoke=False, road_from=None, revised=False):
         seed += 1000000
     init(seed)
     rng = np.random.default_rng(seed)
-    head = Head(True, 2e-4)
+    head = Head(True, 2e-4, road_from if residual else None)
     if road:
-        initial = road_init(head, road_from)
-        if revised:
+        initial = head.model.export() if residual else road_init(head, road_from)
+        if revised and not residual:
             with torch.no_grad():
                 head.model.log_std.copy_(tensor(np.array([.045, .065], dtype="f")).log())
         transition = RoadTransition(2e-4)
@@ -316,6 +371,9 @@ def train(out, smoke=False, road_from=None, revised=False):
     if revised:
         config.update(revised=True, lr_batches=[51, 150, ROAD_TOTAL],
                       lr=[road_lr(b, True) for b in (51, 150, ROAD_TOTAL)], park_floor=.010)
+    if residual:
+        config.update(residual=True, residual_cost=RESIDUAL_COST, park_floor=None,
+                      network=[134, 128, 64, 2], frozen=CHASSIS, gate="shaped_reference")
     (out / "config.json").write_text(json.dumps(config, indent=2))
     started = time.monotonic()
     screens = []
@@ -338,12 +396,12 @@ def train(out, smoke=False, road_from=None, revised=False):
             start = time.monotonic()
             sigma = trainer.sigma(scale)
             noise = rng.standard_normal((48, 128, 4), dtype="f")
-            if not revised:
+            if not revised or residual:
                 noise *= sigma
             trainer.context = dict(batch=batch, bank=bank, seed=seed)
             rows = None
             try:
-                if revised:
+                if revised and not residual:
                     rows, factors, sigma = pool.adaptive(head.model.export(), noise, sigma[0,0,:2],
                                                          bank_end=end)
                 else:
@@ -364,6 +422,8 @@ def train(out, smoke=False, road_from=None, revised=False):
                         assert (previous[0] > 0).all() and (previous[0] == 1).any()
                 log = trainer.update(specs, rows, factors, sigma, warmup=warmup, diagnostics=road)
                 raw = head.model.export()
+                if residual:
+                    np.testing.assert_array_equal(raw[:CHASSIS], initial[:CHASSIS])
                 if warmup:
                     np.testing.assert_array_equal(raw, initial)
                     assert torch.equal(initial_std, head.model.log_std)
@@ -424,5 +484,6 @@ if __name__ == "__main__":
     cli.add_argument("--smoke", action="store_true", help="independent 51-batch integration check")
     cli.add_argument("--road-from", type=Path, help="1b from final 1a EMA")
     cli.add_argument("--revised", action="store_true", help="1b-R exploration and road curriculum")
+    cli.add_argument("--residual", action="store_true", help="freeze 1a and train a post-tanh road policy")
     args = cli.parse_args()
-    train(args.out, args.smoke, args.road_from, args.revised)
+    train(args.out, args.smoke, args.road_from, args.revised, args.residual)
