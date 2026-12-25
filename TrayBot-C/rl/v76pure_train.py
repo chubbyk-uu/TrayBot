@@ -1,0 +1,334 @@
+"""V7.6 纯 PPO。1a 固定球从零训练，试运行不复用优化器、权重和随机流。"""
+
+import argparse
+import csv
+import gzip
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from cuda_batch import CudaBackward
+from torch import nn
+from v7 import gae, init, logprob, mlp
+from v76 import Actor, clipped
+from v76pure_audit import summarize, table
+from v76pure_course import plan
+from v76pure_eval import run as evaluate
+from v76pure_ppo import RejectedStep, guarded_step
+from v76pure_reward import score
+from v76pure_sample import (
+    EMPTY, FIELDS, STATE, Sampler, exploration_scale, exploration_std, inputs, metrics,
+)
+
+GROUPS = ("all", "parked", "driving", "scaled", "restart")
+TOTAL = 6500
+SEED = 1_660_000_000
+BANK = 50
+EPOCHS = 4
+MINIS = 4
+VALUE_SCALE = 100.0
+
+
+def schedule(stage, batch):
+    bank = (batch - 1) // BANK
+    return bank, min(1.0, bank / {"1a": 30, "2a": 15}[stage]), batch % BANK == 0
+
+
+def tensor(x):
+    return torch.as_tensor(np.ascontiguousarray(x), device="cuda")
+
+
+def masks(specs, scale, m):
+    shape = m["v"].shape
+    return [tensor(a).flatten() for a in (
+        np.ones(shape, bool), m["parked"] > 0.5,
+        (m["raw_v"] != 0) | (m["raw_w"] != 0),
+        np.broadcast_to(scale[..., 0] < 1, shape),
+        np.broadcast_to([[s["task"] == "restart"] for s in specs], shape),
+    )]
+
+
+class Update:
+    """One CUDA graph and optimizer per network, with independent gradient clipping."""
+
+    def __init__(self, model, lr):
+        self.model = model.cuda()
+        self.params = list(self.model.parameters())
+        self.opt = torch.optim.Adam(self.params, lr=lr, eps=1e-5, fused=True)
+        self.graphs = {}
+
+    def backward(self, *args):
+        self.opt.zero_grad(set_to_none=True)
+        loss = self.loss(*args)
+        loss.backward()
+        norm = nn.utils.clip_grad_norm_(self.params, 1.0)
+        return torch.stack((loss.detach(), norm))
+
+    def grad(self, *args):
+        size = len(args[0])
+        if size not in self.graphs:
+            self.graphs[size] = CudaBackward(self.backward, self.params, args)
+        return self.graphs[size].replay(args).clone()
+
+
+class Value(Update):
+    def __init__(self):
+        super().__init__(mlp([STATE, 512, 256, 128, 1]), 0.001)
+
+    def loss(self, state, target):
+        return nn.functional.smooth_l1_loss(self.model(state).flatten(), target)
+
+
+class Head(Update):
+    def __init__(self, wheels, lr):
+        actor = Actor(tray=not wheels)
+        nn.init.orthogonal_(actor.net[-1].weight, 0.01)
+        nn.init.zeros_(actor.net[-1].bias)
+        super().__init__(actor, lr)
+        self.wheels = wheels
+        self.name = "chassis" if wheels else "tray"
+        self.cols = slice(0, 2) if wheels else slice(2, 4)
+
+    def loss(self, obs, action, old, factor, advantage):
+        std = exploration_std(self.model, factor, wheels=self.wheels)
+        return clipped(logprob(self.model(obs), action, std), old, advantage)[0]
+
+    @torch.no_grad()
+    def prepare(self, x, scale, sigma):
+        # Always keep the actual conditioning observation (including sampled
+        # wheel feed) and the effective behavior std, not the new one.
+        c = self.cols
+        obs = tensor(x[self.name]).flatten(0, 1)
+        mu = tensor(x["mean"][..., c]).flatten(0, 1)
+        action = tensor(x["action"][..., c]).flatten(0, 1)
+        shape = x["action"][..., c].shape
+        std = tensor(np.broadcast_to(sigma[..., c], shape)).reshape(-1, 2)
+        factor = tensor(np.broadcast_to(scale[..., c], shape)).reshape(-1, 2)
+        old = logprob(mu, action, std)
+        start = logprob(self.model(obs), action, exploration_std(self.model, factor, wheels=self.wheels))
+        ratio_error = (start - old).expm1().abs().max().item()
+        if not np.isfinite(ratio_error) or ratio_error > 2e-4:
+            raise FloatingPointError(f"{self.name}: ratio error {ratio_error}")
+        self.data = (obs, action, old, factor)
+        self.behavior = (obs, action, mu, std, factor)
+        self.stats = dict(steps=0, halves=0, rejected=0, ratio_error=ratio_error,
+                          lr=self.opt.param_groups[0]["lr"])
+        self.proposals = []
+        self.last = torch.zeros(len(GROUPS), device=obs.device)
+        self.logs = []
+        self.stopped = False
+
+    def step(self, idx, adv, groups):
+        if self.stopped:
+            return
+        g = self.grad(*(a[idx] for a in self.data), adv[idx])
+        self.logs.append(g)
+        if not torch.isfinite(g).all().item():
+            raise FloatingPointError(f"{self.name}: nonfinite loss or gradient norm")
+        report = {}
+        try:
+            _, _, halves = guarded_step(
+                self.model, self.opt, *self.behavior, groups, wheels=self.wheels, report=report
+            )
+        except RejectedStep:
+            self.stats.update(halves=12, rejected=1)
+            self.stopped = True
+        else:
+            self.last = report["accepted"]
+            self.stats["steps"] += 1
+            self.stats["halves"] = halves
+            self.stopped = halves > 0
+        self.proposals.append(report["proposed"])
+
+    def finish(self, counts):
+        self.stats["loss"], self.stats["grad"] = torch.stack(self.logs).mean(0).tolist()
+        proposals = torch.stack(self.proposals).amax(0).tolist()
+        for name, count, proposed, accepted in zip(GROUPS, counts, proposals, self.last.tolist(), strict=True):
+            self.stats[name + "_proposed"] = proposed if count else ""
+            self.stats[name + "_kl"] = accepted if count else ""
+        return {self.name + "_" + k: v for k, v in self.stats.items()}
+
+
+def optimize(heads, value, state, target, advantage, groups, context):
+    logs = []
+    for epoch in range(EPOCHS):
+        for j, idx in enumerate(torch.randperm(len(state), device=state.device).chunk(MINIS)):
+            context.update(epoch=epoch, minibatch=j)
+            for h in heads:
+                # The first proposal can already exhaust the KL budget. Give
+                # every transition a gradient before allowing an early stop.
+                if not h.stopped and (epoch > 0 or j == 0):
+                    context["network"] = h.name
+                    h.step(idx if epoch else slice(None), advantage, groups)
+            context["network"] = "critic"
+            g = value.grad(state[idx], target[idx])
+            if not torch.isfinite(g).all().item():
+                raise FloatingPointError("nonfinite critic loss or gradient norm")
+            logs.append(g)
+            value.opt.step()
+    return torch.stack(logs).mean(0).tolist()
+
+
+class Trainer:
+    def __init__(self, heads):
+        self.heads = heads
+        self.value = Value()
+        self.context = {}
+
+    @torch.no_grad()
+    def sigma(self, scale):
+        result = np.zeros_like(scale)
+        for h in self.heads:
+            result[..., h.cols] = exploration_std(
+                h.model, tensor(scale[..., h.cols]), wheels=h.wheels
+            ).cpu().numpy()
+        return result
+
+    def update(self, specs, rows, scale, sigma, free=False):
+        x, m = inputs(rows), metrics(rows)
+        reward = score(rows, free)
+        groups = masks(specs, scale, m)
+        counts = torch.stack(groups).sum(1).tolist()
+        state = tensor(x["state"]).flatten(0, 1)
+        following = tensor(x["following"]).flatten(0, 1)
+        with torch.no_grad():
+            v, nv = (self.value.model(torch.cat((state, following))).reshape(2, *reward.shape)
+                     .cpu().numpy() * VALUE_SCALE)
+        a, ret = gae(reward, m["end"], v, nv)
+        adv = tensor((a - a.mean()) / (a.std() + 1e-6)).flatten()
+        target = tensor(ret / VALUE_SCALE).flatten()
+        for h in self.heads:
+            h.prepare(x, scale, sigma)
+        loss, grad = optimize(self.heads, self.value, state, target, adv, groups, self.context)
+        result = dict(reward=reward.mean(), value_loss=loss, value_grad=grad,
+                      ev=1 - a.var() / max(ret.var(), 1e-6))
+        for name, count in zip(GROUPS, counts, strict=True):
+            result[name + "_n"] = count
+        for h in self.heads:
+            result.update(h.finish(counts))
+        return result
+
+
+def snapshot(path, head, ema):
+    path.mkdir()
+    for label, w in (("raw", head.model.export()), ("ema", ema)):
+        if not np.isfinite(w).all():
+            raise FloatingPointError("invalid checkpoint")
+        np.save(path / f"{label}.npy", w)
+        np.testing.assert_array_equal(w, np.load(path / f"{label}.npy"))
+
+
+def audit_bank(out, bank, specs, chunks):
+    # Keep bank truncations separate from the environment's own time limits.
+    episodes = summarize(specs, np.concatenate(chunks, axis=1))
+    assert sum(r["steps"] for r in episodes) == len(chunks) * 6144
+    for row in episodes:
+        row["bank"] = bank
+    with gzip.open(out / f"episodes-{bank:03d}.tsv.gz", "wt") as f:
+        writer = csv.DictWriter(f, episodes[0], delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(episodes)
+
+
+def train(out, smoke=False):
+    out.mkdir()
+    seed, stream, steps = (1650100000, 9, 51) if smoke else (SEED, 0, TOTAL)
+    init(seed)
+    rng = np.random.default_rng(seed)
+    head = Head(True, 2e-4)
+    trainer = Trainer([head])
+    ema = head.model.export().copy()
+    np.save(out / "initial.npy", ema)
+    config = dict(stage="1a", seed=seed, stream=stream, steps=steps, epochs=EPOCHS,
+                  actor_minis=[1] + [MINIS] * (EPOCHS - 1), critic_minis=MINIS,
+                  lanes=48, horizon=128, bank=BANK, full_at=1501, gamma=0.99, lam=0.95,
+                  ema=1/64, value_scale=VALUE_SCALE, gpu=torch.cuda.get_device_name())
+    (out / "config.json").write_text(json.dumps(config, indent=2))
+    started = time.monotonic()
+    screens = []
+    previous = None
+    with (out / "updates.tsv").open("x") as f, gzip.open(out / "course.jsonl.gz", "xt") as course:
+        for batch in range(1, steps + 1):
+            bank, level, end = schedule("1a", batch)
+            if (batch - 1) % BANK == 0:
+                specs = plan("1a", bank, level, stream)
+                print(json.dumps(dict(bank=bank, level=level, specs=specs)), file=course)
+                scale = exploration_scale(specs)
+                pool = Sampler(specs)
+                chunks = []
+            head.opt.param_groups[0]["lr"] = float(np.interp(batch, [1, TOTAL], [2e-4, 2.5e-5]))
+            start = time.monotonic()
+            sigma = trainer.sigma(scale)
+            noise = rng.standard_normal((48, 128, 4), dtype="f") * sigma
+            trainer.context = dict(batch=batch, bank=bank, seed=seed)
+            rows = None
+            try:
+                rows = pool.collect(head.model.export(), EMPTY, noise=noise, bank_end=end)
+                sampled = time.monotonic()
+                if not np.isfinite(rows).all():
+                    raise FloatingPointError("invalid samples")
+                m = metrics(rows)
+                if smoke:
+                    if (batch - 1) % BANK == 0:
+                        assert (m["episode"][:, 0] == 0).all() and (m["age"][:, 0] == 1).all()
+                    else:
+                        keep = previous[0] == 0
+                        np.testing.assert_array_equal(previous[1][keep], inputs(rows)["state"][keep, 0])
+                    previous = (m["end"][:, -1].copy(), inputs(rows)["following"][:, -1].copy())
+                    if end:
+                        assert (previous[0] > 0).all() and (previous[0] == 1).any()
+                log = trainer.update(specs, rows, scale, sigma)
+                raw = head.model.export()
+                if not np.isfinite(raw).all():
+                    raise FloatingPointError("nonfinite actor")
+            except Exception:
+                (out / "error.json").write_text(json.dumps(dict(trainer.context, specs=specs)))
+                np.savez_compressed(out / "error.npz", rows=rows if rows is not None else EMPTY,
+                                    noise=noise, sigma=sigma, raw=head.model.export())
+                torch.save(dict(actor=head.model.state_dict(), critic=trainer.value.model.state_dict(),
+                                actor_opt=head.opt.state_dict(), critic_opt=trainer.value.opt.state_dict()),
+                           out / "error.pt")
+                raise
+            updated = time.monotonic()
+            ema += (raw - ema) / 64
+            chunk = rows[..., -len(FIELDS):].copy()
+            if end:
+                # The last 128 s hold is a true timeout; other runs can be cut short.
+                cut = (m["end"][:, -1] == 1) & (
+                    m["age"][:, -1] < np.array([s["seconds"] * 50 for s in specs]))
+                metrics(chunk)["end"][cut, -1] = 0
+            chunks.append(chunk)
+            if (m["end"] > 1).any() and not (out / "first-failure.npz").exists():
+                k, j = np.argwhere(m["end"].T > 1)[0]
+                np.savez_compressed(out / "first-failure.npz", batch=batch, lane=j, row=rows[j, :k+1])
+            row = dict(batch=batch, bank=bank, level=level, sample_s=sampled-start, update_s=updated-sampled,
+                       elapsed=time.monotonic()-started, failures=int((m["end"] > 1).sum()),
+                       age=m["age"].mean(), speed=m["ev"].mean(), yaw=m["ew"].mean(),
+                       raw_v=m["raw_ev"].mean(), raw_w=m["raw_ew"].mean(), sat=m["sat"].mean(),
+                       common=sigma[..., 0].max(), diff=sigma[..., 1].max(),
+                       quiet_common=sigma[..., 0].min(), quiet_diff=sigma[..., 1].min(), **log)
+            if batch == 1:
+                writer = csv.DictWriter(f, row, delimiter="\t", lineterminator="\n")
+                writer.writeheader()
+            writer.writerow(row)
+            if end or batch == steps:
+                f.flush()
+                audit_bank(out, bank, specs, chunks)
+            if batch % 500 == 0 or batch == steps:
+                path = out / f"batch-{batch:04d}"
+                snapshot(path, head, ema)
+                for result in evaluate(path, path / "monitor"):
+                    screens.append(dict(batch=batch, **result))
+                table(out / "screen.tsv", screens)
+                print(batch, screens[-2], flush=True)
+    (out / "elapsed.txt").write_text(str(time.monotonic()-started))
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("out", type=Path)
+    cli.add_argument("--smoke", action="store_true", help="independent 51-batch integration check")
+    args = cli.parse_args()
+    train(args.out, args.smoke)

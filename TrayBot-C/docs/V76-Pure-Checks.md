@@ -107,6 +107,14 @@
 
 [RTX 5080 和 24 个 CPU 工作线程的短测](../reference/rl-v76/pure/check/timing.tsv)每批 48 路各 128 拍，先预跑一次，采样耗时取随后四次中位数。固定球平地约 77,100 步/秒，道路约 23,400 步/秒。自由球平地约 60,100 步/秒，道路约 24,200 步/秒。GPU 上一次整批 CUDA Graph 前向、反向与梯度裁剪约 1.0～1.95 ms，另列首次 Adam 开销。CPU 仿真仍占主要时间。场地构建、反复复位和正式 PPO 多轮更新都会影响实际耗时。
 
+## 跨组短测
+
+用流 9、随机种子 1650100000 跑 51 批，在第 50 批截断仍在运行的局，第 51 批换场。每批 48 路，每路 128 拍。逐拍核对相邻批未终止局的末状态和下一批初状态，另测时间截断引导、物理失败清零、两路分别停更、有限超限恢复 Adam 和非有限异常停机。
+
+每轮分四小批时，前 51 批平均每批只接受 1.57 次底盘更新，第一次即停的批次只有四分之一数据贡献梯度。现在第一轮用整批提案，随后三轮各四小批。Critic 四轮各四小批，回报尺度 100。底盘学习率从 0.0002 线性降到 0.000025，EMA 系数 1/64。新短测平均每批接受 1.02 次底盘更新，驻车 KL 最大 0.00488，未发生整步拒绝。[逐批记录和复测](../reference/rl-v76/pure/integration/)仅验证数据通路，两个随机初始网络快照的 49 项均未通过。
+
+复测显式设置 `pure=True`，沿用训练的整形航向。旧 R 无补偿 EMA 在 1 ms 下重新测得高速十车速度 MAE 0.01460 m/s，驻车 0/18，再起步 0/6。未沿用旧 R 的输出校零。每 500 批分别用原始和 EMA 权重做 49 项诊断，最终成绩另用两个步长完整复测。
+
 ## 复测
 
 在 TrayBot-C 下使用现有 traybot 环境和启用训练接口的 build-rl。每次换空目录。课程表、逐局数据、分箱与耗时在[归档](../reference/rl-v76/pure/)中。以下命令只做检查。
@@ -120,4 +128,7 @@ python rl/v76pure_manual.py "$d/inputs.tsv" > "$d/manual.log" 2>&1
 python rl/v76pure_audit.py "$d/course" > "$d/course.log" 2>&1
 python rl/v76pure_audit.py "$d/start" --cold-start > "$d/start.log" 2>&1
 CUBLAS_WORKSPACE_CONFIG=:4096:8 python rl/v76pure_check.py "$d/check" > "$d/check.log" 2>&1
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+python rl/test_v76pure_train.py > "$d/loop.log" 2>&1
+python rl/v76pure_train.py "$d/integrated" --smoke > "$d/integrated.log" 2>&1
 ```

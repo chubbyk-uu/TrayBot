@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · V7.6 Pure 1a 入口集成
+
+D250 固定球。按[复测步骤](docs/V76-Pure-Checks.md#复测)在 `run/v76pure-NpFzFqDa` 复现 check，四张表逐字节相同。运行 `python rl/v76pure_train.py "$d/integrated" --smoke`，流 9、种子 1650100000，51 批完成换场，驻车 KL 最大 0.00488，旧 R 高速 MAE 复现为 0.01460 m/s。[集成证据](reference/rl-v76/pure/integration/)。更新循环 3 项、采样 15 项及 Python 53 项通过。下一步在相同环境独立执行 `python rl/v76pure_train.py "$d/flat"`，流 0、种子 1660000000，预算 6,500 批。长训成绩待测。
+
 ## 2026-12-24 · V7.6 Pure 1a 下次开工顺序
 
 已写入[正式训练主循环约定](docs/V76-Pure.md#正式训练主循环约定)。本次只更新文档。正式训练入口、跨批集成验证和 1a 长训尚未执行。

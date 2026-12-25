@@ -1,0 +1,3 @@
+batch	arm	half	cases	park	park_completed	max_mm	pitch_deg	roll_deg	push	return10	restart	reverse_brake	fast	fast_complete	speed	yaw	launch	moving
+51	ema	False	49	0	0	140.72051977304713			0	0	0	0	0	0	NA	NA	NA	NA
+51	raw	False	49	0	0	121.10752484985883			0	0	0	0	0	0	NA	NA	NA	NA

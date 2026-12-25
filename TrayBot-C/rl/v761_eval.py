@@ -133,7 +133,7 @@ def make_plan():
     return plan
 
 
-def evaluate(job):
+def evaluate(job, *, pure=False):
     out, arm, w, half, (name, s, cmd) = job
     group = name.split("/")[0]
     manual = cmd is not None
@@ -153,6 +153,8 @@ def evaluate(job):
             )
     else:
         spec = s
+    if pure:
+        spec = dict(spec, pure=True)
     profile = s.get("profile", "level")
     m, x = simulate(w, dict(spec, half=half), cmd)
     r = {
@@ -192,6 +194,14 @@ def evaluate(job):
                 r[f"locked{i}"] = a[:, 25].mean()
                 r[f"motion{i}_mm"] = 1000 * np.linalg.norm(a[-1, 10:12] - a[0, 10:12])
     elif group in ("park", "push"):
+        if pure:
+            latch = np.flatnonzero(x[:, 25])
+            if len(latch):
+                r["latched_ms"] = int(latch[0])
+                start = max(0, latch[0] - 1)
+                r["latched_mm"] = 1000 * np.linalg.norm(x[-1, 10:12] - x[start, 10:12])
+            if group == "push":
+                r["locked_before_push"] = len(x) >= 3000 and bool(x[2999, 25])
         pitch, roll = (
             np.rad2deg(x[19::20][-1200:, :2].std(0)) if len(x) >= 20 else (None, None)
         )
@@ -204,6 +214,9 @@ def evaluate(job):
             and (group == "push" or r["net_mm"] < 10 and pitch < 0.2),
         )
     else:
+        if pure and s["speed"] == 3 and m["end"] == "time":
+            for key, part in (("launch", x[1999:4499]), ("moving", x[1999:10999])):
+                r[key] = abs(part[:, 6] - part[:, 8]).mean()
         r.update(
             target=s["speed"],
             ref_yaw=s.get("yaw", 0),
@@ -221,7 +234,7 @@ def evaluate(job):
                 check(
                     abs(abs(x[start - 1 : end - 1, col] - ref).mean() - r[k]) < 1e-9, k
                 )
-    if not r["passed"] or (r.get("target") == 3 and profile == "level"):
+    if out is not None and (not r["passed"] or (r.get("target") == 3 and profile == "level")):
         key = f"{arm}-{int(half)}-{profile}-{name.replace('/', '_')}"
         np.savez_compressed(
             out / f"{key}.npz", trace=x[::10].astype("f"), last=x[-500:].astype("f")
