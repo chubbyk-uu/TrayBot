@@ -373,16 +373,24 @@ struct Pool {
         return data;
     }
 };
-// Fixed-ball diagnostics only. Keep original half-open scoring windows, even
+// Fixed and free ball diagnostics. Keep original half-open scoring windows, even
 // for half steps. The manual trace has the same positions as v7_eval.cpp.
 py::tuple evaluate(const std::string &root, const std::string &spec, const Array &weights,
-                   const py::array_t<double, py::array::c_style> &commands) {
+                   const py::array_t<double, py::array::c_style> &commands, const Array *tray) {
     auto c = commands.unchecked<2>();
     const bool manual = c.shape(0) > 0;
     require(c.shape(1) == 2 && c.shape(0) <= 12800, "stick dimensions");
     require(weights.ndim() == 1, "chassis weights");
     auto s = Json::parse(spec);
-    auto net = s.value("pure", false) ? Actor<false>::pure(weights.data(), int(weights.size()))
+    const bool freeBall = tray != nullptr;
+    Actor<true> deck{nullptr};
+    if (freeBall) {
+        require(weights.size() == Actor<false>::size && tray->ndim() == 1 &&
+                    tray->size() == Actor<true>::size && s.value("profile", "level") == "level",
+                "free ball requires two raw actors without external tray motion");
+        deck.weights = tray->data();
+    }
+    auto net = (freeBall || s.value("pure", false)) ? Actor<false>::pure(weights.data(), int(weights.size()))
                                       : Actor<false>::parse(weights.data(), int(weights.size()));
     auto profile = s.value("profile", "level");
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
@@ -429,9 +437,16 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
         cfgNominal.erase("challenge");
         auto p = assemble(cfgNominal, d.envelopes, false).p;
         p.enhanced = p.adaptive = true;
-        sc.stage = Stage::ChassisTraining;
+        sc.stage = !freeBall ? Stage::ChassisTraining
+                             : (manual || fixture == "stand" ? Stage::Drive : Stage::M3);
         sc.duration = Us(ms) * 1000;
-        Model model(d, Fixture::FixedBall);
+        Model model(d, freeBall ? Fixture::Free : Fixture::FixedBall);
+        if (freeBall && fixture == "stand") {
+            sc.tilt = deg * s.value("tilt", 0.);
+            sc.offset = {s.value("dx", 0.), s.value("dy", 0.)};
+            model.pulse.force = {s.value("fx", 0.), s.value("fy", 0.)};
+            model.pulse.onset = Us(1000) * s.value("onset_ms", 5000);
+        }
         if (s.contains("push")) {
             model.pulse.onset = 3000000;
             model.pulse.force = {s.at("push").get<double>(), 0.};
@@ -467,7 +482,7 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
             }
             if (n % (20 * samplesPerMs) == 0) {
                 auto dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
-                a = policy.decide(p, d.mode == "linear_density", o, ref, net, {nullptr}, {},
+                a = policy.decide(p, d.mode == "linear_density", o, ref, net, deck, {},
                                   wave.goal(n * .001 / samplesPerMs, ref, dv));
             }
             if (n % (2 * samplesPerMs) == 0)
@@ -516,7 +531,7 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
             }
             ++n;
         }
-        require(env.end != End::Numeric, "invalid fixed-ball dynamics");
+        require(env.end != End::Numeric, "invalid chassis or tray dynamics");
         report = score.metrics(env);
     }
     return py::make_tuple(report.dump(), data[py::slice(0, n, 1)]);
@@ -569,7 +584,15 @@ std::string fixedMpc(const std::string &root, const std::string &plan, int worke
 } // namespace traybot::v761
 void bindChassis(pybind11::module_ &m) {
     using namespace traybot::v761;
-    m.def("fixed_eval", evaluate);
+    using Commands = py::array_t<double, py::array::c_style>;
+    m.def("fixed_eval", [](const std::string &root, const std::string &spec,
+                           const Array &weights, const Commands &commands) {
+        return evaluate(root, spec, weights, commands, nullptr);
+    });
+    m.def("free_eval", [](const std::string &root, const std::string &spec, const Array &weights,
+                          const Commands &commands, const Array &tray) {
+        return evaluate(root, spec, weights, commands, &tray);
+    });
     m.def("fixed_mpc", fixedMpc);
     m.attr("road_extra") = extra;
     m.attr("state") = state;

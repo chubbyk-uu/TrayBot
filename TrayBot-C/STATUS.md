@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · 2a 接入与跨组短测完成
+
+[训练约定与命令](docs/V76-Tray.md)。D250 自由球，`d=run/v76tray-1fmLVgEu`，用 `python -u rl/v76pure_train.py "$d/smoke" --tray-from reference/rl-v76/pure/joint/ema.npy --smoke` 测了 51 批，流 9、种子 1652100000。底盘不更新、不探索，托盘初始概率比最大误差 1.91e-6。双步长训练和评测的手柄、脚本、球距与前馈对齐。接口 smoke、原生 124 项、V7.6 相关 CTest 9 项、纯 PPO 相关单测 37 项和工具 53 项通过。
+
+下一条命令为 `python -u rl/v76pure_train.py "$d/train" --tray-from reference/rl-v76/pure/joint/ema.npy > "$d/train.log" 2>&1`。固定预算 3,200 批，使用流 0、种子 1662000000，从新托盘权重起步。最终双步长门槛尚未测。
+
 ## 2026-12-25 · 联合课程通过，冻结底盘
 
 [联合课程报告与复现命令](docs/V76-Joint.md)，[末批归档](reference/rl-v76/pure/joint/)。D250 固定球，流 0，种子 1660000000，`d=run/v76joint-nuyN1mIK`。执行 `python -u rl/v76pure_train.py "$d/train" --joint`，9,750 批、59,904,000 拍、3,421.14 秒。无事后标定，按约定取末批 EMA。SHA256SUMS 通过，从归档复测 296 行道路、1,312 行平地和驾驶记录及汇总逐字节一致。联合课程与纯 PPO 34 项、工具 53 项通过。
