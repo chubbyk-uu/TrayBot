@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · V7.6 Pure 1a 通过，固定球平地
+
+在 `run/v76pure-NpFzFqDa` 执行 `python -u rl/v76pure_train.py "$d/flat"` 和[双步长评测及归档命令](docs/V76-Pure-1a.md#成本和复现)。D250，流 0，种子 1660000000，6,500 批共 39,936,000 拍，训练和过程检查 845.87 秒。按第 6,500 批 [EMA](reference/rl-v76/pure/flat/ema.npy) 放行。两档四种摆盘各 69/69，驻车 18/18，最大净位移 2.80/2.52 mm，高速 MAE 0.01670/0.01670 m/s，再起步 6/6，标准档 20/20。运动档 3/4，90 秒录像末秒停车超限。旧 R 同入口对照每档救回 35 场，未新增失分。
+
+训练中再起步任务未出现锁存后重启，关探索复测已覆盖。下一步 1b 保留有噪与无噪覆盖统计，先核对归档。按上文环境新建 `d=$(mktemp -d run/v76pure-XXXXXXXX)`，执行 `python rl/v76pure_eval.py reference/rl-v76/pure/flat "$d/flat-check" --full`，核对 [summary.tsv](reference/rl-v76/pure/flat/summary.tsv)。未训练 1b 和自由球阶段，未触碰公开和盲测清单。
+
 ## 2026-12-25 · V7.6 Pure 1a 入口集成
 
 D250 固定球。按[复测步骤](docs/V76-Pure-Checks.md#复测)在 `run/v76pure-NpFzFqDa` 复现 check，四张表逐字节相同。运行 `python rl/v76pure_train.py "$d/integrated" --smoke`，流 9、种子 1650100000，51 批完成换场，驻车 KL 最大 0.00488，旧 R 高速 MAE 复现为 0.01460 m/s。[集成证据](reference/rl-v76/pure/integration/)。更新循环 3 项、采样 15 项及 Python 53 项通过。下一步在相同环境独立执行 `python rl/v76pure_train.py "$d/flat"`，流 0、种子 1660000000，预算 6,500 批。长训成绩待测。
