@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · 2a-R 训练前驻车探索对照通过
+
+D250，冻结联合课程底盘，目录 `d=run/v76tray-r-c6MtYAKF`。按 [2a 环境](docs/V76-Tray.md#短测与复现)设置变量。先执行 `python rl/v76tray_eval.py reference/rl-v76/pure/tray-flat "$d/baseline"`，与原版归档全表逐字节一致。训练专用开关 `--tray-park` 只在上一拍已锁存、本拍原始指令为零且实测运动小的时候缩小托盘探索。两轴最小倍率 1/5，收缩下界 0.005，始终不放大驾驶标准差。采样、概率比和分组 KL 共用动作前倍率，轮端不探索。
+
+执行 `python rl/v76tray_probe.py reference/rl-v76/pure/tray-flat "$d/check.tsv" --compare-noise`。固定原版末批 EMA 的双步长观测、64 组噪声，0.004 rad 超限比例由 92.29% / 92.35% 降到 36.42% / 36.56%。再用 `python -u rl/v76pure_train.py "$d/smoke" --tray-from "$w" --tray-park --smoke` 跑流 9 的 51 批。初始概率比误差最大 1.91e-6，接受的 parked / scaled KL 最大 0.009881 / 0.009970，33 批减半，平均接受 7.22 步，无撤销。±1 N·s 受推后下一拍恢复全探索。原生 CTest 124 项、V76 相关 9 项、纯 PPO 41 项、工具 53 项及接口自测通过。
+
+下一条命令为 `python -u rl/v76pure_train.py "$d/train" --tray-from "$w" --tray-park > "$d/train.log" 2>&1`。固定流 0、种子 1662000000、3,200 批末批 EMA。只做这一轮，双步长复核后停止，不进 2b。
+
 ## 2026-12-25 · 2a 自由球动作通过，驻车俯仰超标，按计划暂停
 
 [结果和复现命令](docs/V76-Tray.md) · [联合课程底盘](reference/rl-v76/pure/joint/) · [托盘归档](reference/rl-v76/pure/tray-flat/)。D250，流 0、种子 1662000000，`d=run/v76tray-1fmLVgEu`。执行 `python -u rl/v76pure_train.py "$d/train" --tray-from reference/rl-v76/pure/joint/ema.npy` 和 `python rl/v76tray_eval.py "$d/train/batch-3200" "$d/final"`。3,200 批，19,660,800 拍，用时 686.17 秒。末批 EMA 双步长复跑 386 行全部字段一致，两份模型归档校验通过。原生 CTest 124 项、V7.6 相关 9 项、纯 PPO 相关单测 39 项、工具 53 项通过。

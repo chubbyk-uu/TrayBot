@@ -22,6 +22,7 @@ from v76pure_ppo import RejectedStep, guarded_step, policy_mean
 from v76pure_reward import score
 from v76pure_sample import (
     CHASSIS, EMPTY, FIELDS, ROAD, STATE, Sampler, exploration_scale, exploration_std, inputs, metrics,
+    TRAY_PARK_FLOOR, TRAY_PARK_SCALE,
 )
 
 GROUPS = ("all", "parked", "driving", "scaled", "restart")
@@ -98,12 +99,12 @@ def tensor(x):
     return torch.as_tensor(np.ascontiguousarray(x), device="cuda")
 
 
-def masks(specs, scale, m):
+def masks(specs, scale, m, *, free=False):
     shape = m["v"].shape
     return [tensor(a).flatten() for a in (
         np.ones(shape, bool), m["parked"] > 0.5,
         (m["raw_v"] != 0) | (m["raw_w"] != 0),
-        np.broadcast_to(scale[..., 0] < 1, shape),
+        np.broadcast_to(scale[..., 2 if free else 0] < 1, shape),
         np.broadcast_to([[s["task"] == "restart"] for s in specs], shape),
     )]
 
@@ -140,7 +141,7 @@ class Value(Update):
 
 
 class Head(Update):
-    def __init__(self, wheels, lr, frozen=None):
+    def __init__(self, wheels, lr, frozen=None, *, tray_park_floor=None):
         if frozen is not None:
             assert wheels
             actor = RoadActor(frozen)
@@ -150,11 +151,12 @@ class Head(Update):
             nn.init.zeros_(actor.net[-1].bias)
         super().__init__(actor, lr)
         self.wheels = wheels
+        self.tray_park_floor = tray_park_floor
         self.name = "chassis" if wheels else "tray"
         self.cols = slice(0, 2) if wheels else slice(2, 4)
 
     def loss(self, obs, action, old, factor, advantage):
-        std = exploration_std(self.model, factor, wheels=self.wheels)
+        std = exploration_std(self.model, factor, wheels=self.wheels, tray_park_floor=self.tray_park_floor)
         return clipped(logprob(policy_mean(self.model, obs), action, std), old, advantage)[0]
 
     @torch.no_grad()
@@ -170,7 +172,8 @@ class Head(Update):
         factor = tensor(np.broadcast_to(scale[..., c], shape)).reshape(-1, 2)
         def check_ratio():
             old = logprob(mu, action, std)
-            new_std = exploration_std(self.model, factor, wheels=self.wheels)
+            new_std = exploration_std(self.model, factor, wheels=self.wheels,
+                                      tray_park_floor=self.tray_park_floor)
             start = logprob(policy_mean(self.model, obs), action, new_std)
             return old, (start - old).expm1().abs().max().item()
 
@@ -204,7 +207,8 @@ class Head(Update):
         report = {}
         try:
             _, _, halves = guarded_step(
-                self.model, self.opt, *self.behavior, groups, wheels=self.wheels, report=report
+                self.model, self.opt, *self.behavior, groups, wheels=self.wheels,
+                tray_park_floor=self.tray_park_floor, report=report
             )
         except RejectedStep:
             self.stats.update(halves=12, rejected=1)
@@ -263,7 +267,7 @@ class Trainer:
     def update(self, specs, rows, scale, sigma, free=False, *, warmup=False, diagnostics=False):
         x, m = inputs(rows), metrics(rows)
         reward = score(rows, free)
-        groups = masks(specs, scale, m)
+        groups = masks(specs, scale, m, free=free)
         residual = isinstance(self.heads[0].model, RoadActor)
         if residual:
             assert len(self.heads) == 1 and not free
@@ -340,8 +344,11 @@ def road_lr(batch, revised):
     return float(np.interp(batch, [51, ROAD_TOTAL], [2e-4/3, 2.5e-5/3]))
 
 
-def train(out, smoke=False, road_from=None, revised=False, residual=False, joint=False, tray_from=None):
+def train(out, smoke=False, road_from=None, revised=False, residual=False, joint=False, tray_from=None,
+          tray_park=False):
     free = tray_from is not None
+    if tray_park and not free:
+        raise ValueError("--tray-park requires --tray-from")
     if free and (joint or road_from is not None or revised or residual):
         raise ValueError("2a only trains the tray")
     if free:
@@ -368,7 +375,8 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
         seed += 1000000
     init(seed)
     rng = np.random.default_rng(seed)
-    head = Head(not free, 1e-4 if free else 2e-4, road_from if residual else None)
+    head = Head(not free, 1e-4 if free else 2e-4, road_from if residual else None,
+                tray_park_floor=TRAY_PARK_FLOOR if tray_park else None)
     if road:
         initial = head.model.export() if residual else road_init(head, road_from)
         if revised and not residual:
@@ -386,6 +394,8 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
     if free:
         config.update(frozen=str(tray_from), sha256=hashlib.sha256(tray_from.read_bytes()).hexdigest(),
                       lr=[1e-4, 1.25e-5], std=[.04, .04], floor=[.002, .002])
+        if tray_park:
+            config.update(tray_park_scale=TRAY_PARK_SCALE, tray_park_floor=TRAY_PARK_FLOOR)
     if joint:
         config.update(quota=joint_course.QUOTA, std_cap_batches=[1500, 8000],
                       std_cap=[joint_course.limits(b) for b in (1500, 8000)],
@@ -431,12 +441,16 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
             start = time.monotonic()
             sigma = trainer.sigma(scale)
             noise = rng.standard_normal((48, 128, 4), dtype="f")
-            if not adaptive:
+            if not adaptive and not tray_park:
                 noise *= sigma
             trainer.context = dict(batch=batch, bank=bank, seed=seed)
             rows = None
             try:
-                if free:
+                if tray_park:
+                    tray_std = sigma[0, 0, 2:].copy()
+                    rows, factors, sigma = pool.adaptive_tray(
+                        drive, head.model.export(), noise, tray_std, bank_end=end)
+                elif free:
                     assert not sigma[..., :2].any()
                     rows = pool.collect(drive, head.model.export(), noise=noise, bank_end=end)
                     factors = scale
@@ -499,9 +513,20 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
                        common=sigma[..., 0].max(), diff=sigma[..., 1].max(),
                        quiet_common=sigma[..., 0].min(), quiet_diff=sigma[..., 1].min(), **log)
             if free:
-                row.update(pitch_std=sigma[0, 0, 2], roll_std=sigma[0, 0, 3],
+                if not tray_park:
+                    tray_std = sigma[0, 0, 2:]
+                row.update(pitch_std=tray_std[0], roll_std=tray_std[1],
                            rms_mm=1000 * np.sqrt(np.average(m["ball_rms"]**2, weights=m["dt"])),
                            peak_mm=1000 * m["ball_peak"].max())
+                if tray_park:
+                    scaled = factors[..., 2] < 1
+                    assert not sigma[..., :2].any() and scaled.sum() == log["scaled_n"]
+                    assert not (scaled & ((m["raw_v"] != 0) | (m["raw_w"] != 0) | (m["parked"] == 0))).any()
+                    quiet = factors[..., 2] == np.float32(TRAY_PARK_SCALE)
+                    row.update(quiet_n=quiet.sum(), quiet_pitch=sigma[..., 2].min(),
+                               quiet_roll=sigma[..., 3].min(),
+                               quiet_slew_sum=m["tray_slew"][quiet].sum(),
+                               quiet_over004=(m["tray_slew"][quiet] > .004).sum())
             if batch == 1:
                 writer = csv.DictWriter(f, row, delimiter="\t", lineterminator="\n")
                 writer.writeheader()
@@ -538,5 +563,7 @@ if __name__ == "__main__":
     cli.add_argument("--residual", action="store_true", help="freeze 1a and train a post-tanh road policy")
     cli.add_argument("--joint", action="store_true", help="from scratch, flat and roads in every batch")
     cli.add_argument("--tray-from", type=Path, help="2a from a frozen joint chassis, fresh tray PPO")
+    cli.add_argument("--tray-park", action="store_true", help="2a-R adaptive tray exploration in settled holds")
     args = cli.parse_args()
-    train(args.out, args.smoke, args.road_from, args.revised, args.residual, args.joint, args.tray_from)
+    train(args.out, args.smoke, args.road_from, args.revised, args.residual, args.joint,
+          args.tray_from, args.tray_park)

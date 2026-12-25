@@ -21,7 +21,7 @@ def policy_mean(actor, obs):
 
 @torch.no_grad()
 def guarded_step(actor, optimizer, obs, raw, mu, sigma, scale, groups, *, wheels,
-                 park_floor=0.010, report=None):
+                 park_floor=0.010, tray_park_floor=None, report=None):
     """Try one Adam step. Stop this head for the batch on any backtrack.
 
     mu and sigma are the stored behavior distribution, even on later epochs.
@@ -34,7 +34,8 @@ def guarded_step(actor, optimizer, obs, raw, mu, sigma, scale, groups, *, wheels
 
     def divergence():
         mean = policy_mean(actor, obs)
-        std = exploration_std(actor, scale, wheels=wheels, park_floor=park_floor)
+        std = exploration_std(actor, scale, wheels=wheels, park_floor=park_floor,
+                              tray_park_floor=tray_park_floor)
         diff = logprob(mean, raw, std) - old
         sampled = diff.expm1() - diff
         # KL(old || new), including changes to the learned std across the floor.

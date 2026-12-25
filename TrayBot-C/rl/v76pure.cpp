@@ -23,6 +23,18 @@ constexpr int privileged = 38;
 constexpr int state = dim<false> + privileged;
 constexpr int action = 4 + 4 + 2 + 4; // means, samples, effective wheel increments, targets
 constexpr int stride = 2 * state + dim<true> + action + int(fields.size());
+constexpr double trayParkFloor = .005;
+constexpr double trayParkScale = .2;
+
+// Sampling only. The previous latch alone cannot detect a push during a hold.
+float trayFactor(const Observation &o, bool latched) {
+    if (!latched || o.reference.forward_mps || o.reference.yaw_radps)
+        return 1.f;
+    const double motion = std::max({std::abs(o.forward_mps) / .15, std::abs(o.yaw_radps) / .25,
+                                    std::abs(o.pitch_rate) / .12, std::abs(o.sensors.body.gyro[0]) / .12});
+    const double u = std::clamp((motion - .25) / .75, 0., 1.);
+    return float(trayParkScale + (1. - trayParkScale) * u * u * (3 - 2 * u));
+}
 
 struct Course {
     Road road;
@@ -265,7 +277,14 @@ struct Worker {
         // Use the arrived command and estimates before sampling this action.
         // In particular, a reset inside a rollout must precede this decision.
         std::array<float, 4> scaled{};
-        if (stats) {
+        if (stats && !course.fixed) {
+            stats[0] = trayFactor(o, policy.chassis.parked);
+            for (int j = 0; j < 2; ++j) {
+                stats[j + 1] = std::min(sigma[j], std::max(float(trayParkFloor), sigma[j] * stats[0]));
+                scaled[j + 2] = stats[j + 1] * noise[j + 2];
+            }
+            noise = scaled.data();
+        } else if (stats) {
             double motion = std::max(std::abs(o.forward_mps) / .15, std::abs(o.yaw_radps) / .25);
             double u = std::clamp((motion - .25) / .75, 0., 1.);
             stats[0] = cmd.forward_mps || cmd.yaw_radps ? 1.f : float(.125 + .875 * u*u*(3 - 2*u));
@@ -489,13 +508,17 @@ struct Pool {
         return sample(c, t, noise, {}, nullptr);
     }
     py::tuple adaptive(const Array &c, const Array &noise, std::array<float, 2> sigma) {
-        require(fixed && noise.ndim() == 3 && noise.shape(0) == int(workers.size()) &&
+        return adaptiveSample(c, Array(0), noise, sigma);
+    }
+    py::tuple adaptiveSample(const Array &c, const Array &t, const Array &noise,
+                             std::array<float, 2> sigma) {
+        require(fixed == (t.size() == 0) && noise.ndim() == 3 && noise.shape(0) == int(workers.size()) &&
                     noise.shape(1) > 0 && noise.shape(1) <= 1024 && noise.shape(2) == 4,
-                "adaptive chassis rollout");
+                "adaptive rollout");
         for (auto s : sigma)
-            require(s >= .010f && s <= 1.f, "invalid driving standard deviation");
+            require(s > 0 && s <= 1.f && (!fixed || s >= .010f), "invalid standard deviation");
         Array stats({int(noise.shape(0)), int(noise.shape(1)), 3});
-        auto rows = sample(c, Array(0), noise, sigma, stats.mutable_data());
+        auto rows = sample(c, t, noise, sigma, stats.mutable_data());
         return py::make_tuple(rows, stats);
     }
     Array sample(const Array &c, const Array &t, const Array &noise, std::array<float, 2> sigma,
@@ -526,6 +549,8 @@ struct Pool {
     }
 };
 PYBIND11_MODULE(v76pure_native, m) {
+    m.attr("tray_park_floor") = trayParkFloor;
+    m.attr("tray_park_scale") = trayParkScale;
     m.attr("road_size") = Actor<false>::roadSize;
     m.attr("fields") = fields;
     m.attr("state") = state;
@@ -533,6 +558,7 @@ PYBIND11_MODULE(v76pure_native, m) {
     py::class_<Pool>(m, "Pool")
         .def(py::init<const std::string &, const std::string &>())
         .def("rollout", &Pool::rollout)
-        .def("adaptive", &Pool::adaptive);
+        .def("adaptive", &Pool::adaptive)
+        .def("adaptive_sample", &Pool::adaptiveSample);
 }
 } // namespace traybot::pure

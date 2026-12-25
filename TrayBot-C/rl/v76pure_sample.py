@@ -11,6 +11,8 @@ CHASSIS = (134 + 1) * 256 + 257 * 128 + 129 * 2
 TRAY = (200 + 1) * 256 + 257 * 128 + 129 * 2
 ROAD = (134 + 1) * 128 + 129 * 64 + 65 * 2
 EMPTY = np.empty(0, dtype=np.float32)
+TRAY_PARK_FLOOR = native.tray_park_floor
+TRAY_PARK_SCALE = native.tray_park_scale
 
 
 def validate_drive(w):
@@ -61,6 +63,17 @@ class Sampler:
         sigma[..., :2] = stats[..., 1:]
         return truncate(rows, bank_end), factors, sigma
 
+    def adaptive_tray(self, drive, tray, normal, std, *, bank_end=False):
+        """Fixed chassis. Draw tray noise using the last latch and current measurements."""
+        if self.fixed:
+            raise ValueError("adaptive tray requires a free ball")
+        rows, stats = self.native.adaptive_sample(drive, tray, normal, std)
+        factors = np.ones_like(normal, dtype=np.float32)
+        factors[..., 2:] = stats[..., :1]
+        sigma = np.zeros_like(factors)
+        sigma[..., 2:] = stats[..., 1:]
+        return truncate(rows, bank_end), factors, sigma
+
 
 def truncate(rows, bank_end):
     if bank_end:
@@ -81,13 +94,17 @@ def exploration_scale(specs, wheel=1 / 16, tray=1.0):
     return factors
 
 
-def exploration_std(actor, scale, *, wheels, park_floor=0.010):
+def exploration_std(actor, scale, *, wheels, park_floor=0.010, tray_park_floor=None):
     """Use for sampling and both likelihoods. Only pass active heads.
 
     Store the lane factors with the batch, never the effective old/new ratio.
     Recompute after each update so a learned sigma can cross the floor.
     """
-    sigma = actor.log_std.clamp(max=0).maximum(actor.floor).exp() * scale
+    base = actor.log_std.clamp(max=0).maximum(actor.floor).exp()
+    sigma = base * scale
     if wheels:
         sigma = sigma.clamp_min(park_floor).where(scale < 1, sigma)
+    elif tray_park_floor is not None:
+        # The parking floor must never increase the unscaled driving noise.
+        sigma = sigma.clamp_min(tray_park_floor).minimum(base).where(scale < 1, sigma)
     return sigma

@@ -1,5 +1,6 @@
 """从实测驻车轨迹回算策略对各输入的局部响应。不改策略，不让改过的输入进入仿真。"""
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -13,11 +14,18 @@ from v76tray import frozen_chassis
 
 
 @torch.no_grad()
-def probe(drive, tray, half, batch, sigma):
+def probe(drive, tray, half, batch, sigma, *, adaptive=False):
     spec = dict(fixed=False, seed=150000000, height=830, mode="fixed_mass", seconds=128,
                 speed=0., tilt=0., kind="flat", challenge={}, half=half)
     sim = Sampler([spec])
-    rows = np.concatenate([sim.collect(drive, tray, count=800)[0] for _ in range(8)])
+    if adaptive:
+        # Zero draws keep the closed loop deterministic. Capture the exact pre-action
+        # scale that the training sampler would use at those same measurements.
+        calls = [sim.adaptive_tray(drive, tray, np.zeros((1, 800, 4), "f"), sigma) for _ in range(8)]
+        rows = np.concatenate([r[0] for r, _, _ in calls])
+        sigma = np.concatenate([s[0, :, 2:] for _, _, s in calls])[-1200:]
+    else:
+        rows = np.concatenate([sim.collect(drive, tray, count=800)[0] for _ in range(8)])
     m = metrics(rows)
     assert (m["episode"] == 0).all() and m["end"][-1] == 1
     rows = rows[-1200:]
@@ -61,16 +69,40 @@ def probe(drive, tray, half, batch, sigma):
     return result
 
 
+def compare_noise(root):
+    """On the archived policy, only change the scale of the same Gaussian draws."""
+    row = read(root/"updates.tsv.gz")[-1]
+    sigma = np.array([float(row[k]) for k in ("pitch_std", "roll_std")])
+    data = []
+    drive, tray = frozen_chassis(), np.load(root/"ema.npy")
+    for half in (False, True):
+        old = next(r for r in read(root/"sensitivity.tsv") if r["batch"] == "3200"
+                   and r["half"] == str(half))
+        for adaptive in (False, True):
+            r = probe(drive, tray, half, 3200, sigma, adaptive=adaptive)
+            for k in ("pitch", "roll", "closed_slew", "closed_over004", "noise_slew", "noise_over004"):
+                if not (adaptive and k.startswith("noise")):
+                    assert abs(float(old[k]) - r[k]) < 1e-6, k
+            data.append(dict(adaptive=adaptive, **r))
+    return data
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--batches", type=int, nargs="+", default=[1000, 2000, 2500, 3000, 3200])
+    p.add_argument("--compare-noise", action="store_true", help="paired draws on the archived 2a EMA")
     a = p.parse_args()
+    if a.compare_noise:
+        save(a.out, compare_noise(a.root))
+        raise SystemExit
+    adaptive = "tray_park_scale" in json.loads((a.root/"config.json").read_text())
     w = frozen_chassis()
     updates = read(a.root/"updates.tsv")
     rows = [probe(w, np.load(a.root/f"batch-{n:04d}/ema.npy"), half, n,
-                  np.array([float(updates[n-1][k]) for k in ("pitch_std", "roll_std")]))
+                  np.array([float(updates[n-1][k]) for k in ("pitch_std", "roll_std")]),
+                  adaptive=adaptive)
             for n in a.batches for half in ((False, True) if n == 3200 else (False,))]
     save(a.out, rows)
     print(len(rows), "parked replays")

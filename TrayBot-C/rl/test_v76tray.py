@@ -12,6 +12,53 @@ from v76tray import FROZEN, frozen_chassis
 
 
 class TrayTest(unittest.TestCase):
+    def test_adaptive_tray(self):
+        import torch
+        from v76 import Actor
+        from v76pure_sample import exploration_std, TRAY_PARK_FLOOR
+        w = frozen_chassis()
+        tray = np.load("reference/rl-v76/pure/tray-flat/ema.npy")
+        specs = [plane(fixed=False, knots=[[0, 0, 0], [610, 0, .3], [1000, 1., 0]])]
+        z = np.random.default_rng(177).standard_normal((1, 240, 4), dtype="f")
+        base = [.024, .035]
+        rows, factors, sigma = Sampler(specs).adaptive_tray(w, tray, z, base)
+        m = metrics(rows)
+        np.testing.assert_array_equal(rows, Sampler(specs).collect(w, tray, noise=z*sigma))
+        np.testing.assert_array_equal(sigma[..., :2], 0)
+        np.testing.assert_array_equal(factors[..., 2], factors[..., 3])
+        f = factors[0, :, 2]
+        self.assertAlmostEqual(f[30], .2)
+        self.assertEqual(f[31], 1.)
+        self.assertEqual(f[200], 1.)
+        self.assertEqual(m["episode"][0, 200], 1)
+        np.testing.assert_array_equal(f[(m["raw_v"][0] != 0) | (m["raw_w"][0] != 0)], 1.)
+        np.testing.assert_allclose(sigma[0, 30, 2:], [.005, .007])
+        z[:, 30:] *= -1
+        _, other, _ = Sampler(specs).adaptive_tray(w, tray, z, base)
+        np.testing.assert_array_equal(factors[:, :31], other[:, :31])
+        actor = Actor(True)
+        scale = torch.tensor(factors[..., 2:])
+        for s in (base, [.003, .026]):
+            with torch.no_grad():
+                actor.log_std.copy_(torch.tensor(s).log())
+            std = exploration_std(actor, scale, wheels=False, tray_park_floor=TRAY_PARK_FLOOR)
+            expected = np.minimum(s, np.maximum(.005, np.array(s)*scale.numpy()))
+            np.testing.assert_allclose(std.detach().numpy(), expected, rtol=1e-6)
+        std[0, 30].sum().backward()
+        torch.testing.assert_close(actor.log_std.grad, torch.tensor([.003, .0052]))
+
+    def test_recovery_exploration(self):
+        w = frozen_chassis()
+        tray = np.load("reference/rl-v76/pure/tray-flat/ema.npy")
+        for half in (False, True):
+            specs = [plane(fixed=False, half=half, push=[k, 0], onset_ms=1000) for k in (1., -1.)]
+            rows, f, _ = Sampler(specs).adaptive_tray(w, tray, np.zeros((2, 200, 4), "f"), [.04, .04])
+            self.assertTrue(metrics(rows)["parked"][:, 50:52].all())
+            np.testing.assert_allclose(f[:, 50, 2:], .2)
+            np.testing.assert_array_equal(f[:, 51, 2:], 1.)
+            np.testing.assert_allclose(f[:, -1, 2:], .2)
+            self.assertTrue(np.any((f[..., 2] > .2) & (f[..., 2] < 1)))
+
     def test_weights_and_schedule(self):
         with self.assertRaises(ValueError):
             frozen_chassis(FROZEN.with_name("raw.npy"))
