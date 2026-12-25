@@ -17,13 +17,13 @@ def read(path):
         return list(csv.DictReader(f, delimiter="\t"))
 
 
-def coverage(root, cycles):
+def coverage(root, cycles, curriculum="flat"):
     result = []
     for cycle in range(cycles):
         items = []
         for bank in range(5 * cycle, 5 * cycle + 5):
             items.extend(read(root / f"episodes-{bank:03d}.tsv.gz"))
-        for name, quota in QUOTA["flat"].items():
+        for name, quota in QUOTA[curriculum].items():
             rows = [r for r in items if r["group"] == name]
             steps = sum(int(r["steps"]) for r in rows)
             lanes = len({r["seed"] for r in rows})
@@ -43,13 +43,22 @@ def coverage(root, cycles):
                 **{k: sum(float(r[k])*int(r["steps"]) for r in rows)/steps
                    for k in ("raw_ev", "raw_ew", "ev", "ew")},
             ))
+            if curriculum == "road":
+                result[-1].update(
+                    **{k: sum(int(r[k]) for r in rows) for k in
+                       ("entered", "loaded_entry", "turn_entry", "slope_stop", "parking_16_40",
+                        "landed", "air_ms_l", "air_ms_r", "left", "right")},
+                    recovery800=sum(int(r["event_steps"]) == 40 for r in rows),
+                    slope_attempts=sum(r["task"] == "slope_stop" for r in rows),
+                    restart_complete=sum(r["task"] == "restart" and r["end"] == "time" for r in rows),
+                )
     return result
 
 
-def windowed(rows):
+def windowed(rows, width=500):
     result = []
-    for batch in range(500, len(rows)+1, 500):
-        data = rows[batch-500:batch]
+    for batch in range(width, len(rows)+1, width):
+        data = rows[batch-width:batch]
         def values(k):
             return np.array([float(r[k]) for r in data if r[k]])
         row = dict(batch=batch, time_s=float(data[-1]["elapsed"]),
@@ -112,7 +121,8 @@ def rest_probe(root, batch, rows):
 def archive_screen(root, out, end):
     screens, scores = [], []
     rest = []
-    for i in range(500, end+1, 500):
+    checkpoints = sorted(set(range(500, end+1, 500)) | {end})
+    for i in checkpoints:
         monitor = root / f"batch-{i:04d}" / "monitor"
         for row in read(monitor / "summary.tsv"):
             screens.append(dict(batch=i, **row))
@@ -120,7 +130,7 @@ def archive_screen(root, out, end):
         rest.extend(rest_probe(root, i, current))
         for row in current:
             scores.append(dict(batch=i, **row))
-    assert len(screens) == 2*end//500 and len(scores) == 49*len(screens)
+    assert len(screens) == 2*len(checkpoints) and len(scores) == 49*len(screens)
     for name, data in (("screen", screens), ("probes", scores)):
         keys = list(dict.fromkeys(k for row in data for k in row))
         table(out / f"{name}.tsv", [{k: r.get(k) or "NA" for k in keys} for r in data])
@@ -205,11 +215,12 @@ def sport_tail(weights):
     return result
 
 
-def restart_probe(weights, std):
+def restart_probe(weights, std, stage="1a"):
     """Same frozen policy and restart inputs. Noise is varied only in this audit."""
     from v76pure_sample import Sampler, metrics
 
-    specs = [s for bank in range(5) for s in plan("1a", bank, 1, 9) if s["task"] == "restart"]
+    specs = [s for bank in range(5) for s in plan(stage, bank, 1, 9) if s["task"] == "restart"]
+    assert specs
     z = np.random.default_rng(1650100000).standard_normal((len(specs), 1600, 4), dtype="f")
     z[..., :2] *= std
     z[..., 2:] = 0

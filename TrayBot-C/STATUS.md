@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · V7.6 Pure 1b 结束，未放行自由球
+
+D250 固定球，种子 1661000000，流 0。在 `run/v76pure-kwf82uIM` 按[复现命令](docs/V76-Pure-1b.md#复现)跑满 3,250 批，含 50 批预热，共 19,968,000 拍、1,139.53 秒。[末批 EMA](reference/rl-v76/pure/road/ema.npy) 在 1 ms 和 0.5 ms 下水平盘通过 30/48、完赛 39/48，随动盘通过 29/48、完赛 40/48。两种摆盘均要求通过至少 31、完赛至少 40。水平盘救回混合路 035，无新增道路失分。纵推 0/4，前 200 ms 扰动缩小，后 600 ms 恢复变差。
+
+两档四种摆盘平地各 69/69、标准档 20/20、再起步 6/6，运动档 3/4。驻车 16/18，630 和 680 mm 等线密度构型超 10 mm。高速 MAE 0.03418/0.03433 m/s 超过 0.020。极限转向通过 960/960，坡停专项 160 场中只有 80 场在后 24 秒持续留在坡段，12° 上坡 0/40。保留 1a，未校零、未补训、未触碰公开和盲测清单。2a 因底盘未达标暂停。
+
+下一次在 traybot 环境按报告设置路径，执行 `d=$(mktemp -d run/v76pure-XXXXXXXX)` 和 `python rl/v76pure_road.py reference/rl-v76/pure/road/ema.npy "$d/roads" > "$d/roads.log" 2>&1`，对照 [1b 道路汇总](reference/rl-v76/pure/road/1b-roads.tsv)。
+
 ## 2026-12-25 · Pure 固定球道路对照
 
 D250 1a 末批 EMA，`d=run/v76pure-kwf82uIM`。运行 `python rl/v76pure_road.py reference/rl-v76/pure/flat/ema.npy "$d/base"`，再用 `--mode extras` 单列转向和坡停。两步长水平和随动各 29/48，完赛 38/48，纵推 0/4。960 场满转与邻近转向通过。160 条 40 秒坡停中有 28 条在 16 秒前驶出坡面，另 4 条随后驶出，须单列。旧转向、道路专项和 53 项 Python 工具测试通过。
