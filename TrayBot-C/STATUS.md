@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · Pure 1b 道路入口已验证
+
+D250 固定球。按上次命令在 `run/v76pure-kwf82uIM` 复测 1a，双步长汇总逐字节相同。用 `python rl/v76pure_train.py "$d/smoke" --road-from reference/rl-v76/pure/flat/ema.npy --smoke` 验证[道路配置](docs/V76-Pure.md#1b-固定球道路设置)。流 9，种子 1651100000。前 50 批底盘和探索幅度逐位不变，换场后第 51 批接受一次更新，锁存组 KL 为 0.00186，上限 0.005。[短测结果](reference/rl-v76/pure/road-check/)。更新与采样测试 18 项、Python 工具测试 53 项均通过。接下来执行 `python -u rl/v76pure_train.py "$d/road" --road-from reference/rl-v76/pure/flat/ema.npy`。正式成绩待测。
+
 ## 2026-12-25 · V7.6 Pure 1a 通过，固定球平地
 
 在 `run/v76pure-NpFzFqDa` 执行 `python -u rl/v76pure_train.py "$d/flat"` 和[双步长评测及归档命令](docs/V76-Pure-1a.md#成本和复现)。D250，流 0，种子 1660000000，6,500 批共 39,936,000 拍，训练和过程检查 845.87 秒。按第 6,500 批 [EMA](reference/rl-v76/pure/flat/ema.npy) 放行。两档四种摆盘各 69/69，驻车 18/18，最大净位移 2.80/2.52 mm，高速 MAE 0.01670/0.01670 m/s，再起步 6/6，标准档 20/20。运动档 3/4，90 秒录像末秒停车超限。旧 R 同入口对照每档救回 35 场，未新增失分。

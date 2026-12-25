@@ -1,4 +1,4 @@
-"""V7.6 纯 PPO。1a 固定球从零训练，试运行不复用优化器、权重和随机流。"""
+"""固定球纯 PPO。1a 从零训练，1b 从 1a 末批 EMA 进入道路。"""
 
 import argparse
 import csv
@@ -12,7 +12,7 @@ import torch
 from cuda_batch import CudaBackward
 from torch import nn
 from v7 import gae, init, logprob, mlp
-from v76 import Actor, clipped
+from v76 import Actor, RoadTransition, clipped
 from v76pure_audit import summarize, table
 from v76pure_course import plan
 from v76pure_eval import run as evaluate
@@ -24,6 +24,8 @@ from v76pure_sample import (
 
 GROUPS = ("all", "parked", "driving", "scaled", "restart")
 TOTAL = 6500
+ROAD_TOTAL = 3250
+RAMP = {"1a": 30, "1b": 15, "2a": 15}
 SEED = 1_660_000_000
 BANK = 50
 EPOCHS = 4
@@ -33,7 +35,31 @@ VALUE_SCALE = 100.0
 
 def schedule(stage, batch):
     bank = (batch - 1) // BANK
-    return bank, min(1.0, bank / {"1a": 30, "2a": 15}[stage]), batch % BANK == 0
+    return bank, min(1.0, bank / RAMP[stage]), batch % BANK == 0
+
+
+def road_init(head, path):
+    weights = np.load(path)
+    if weights.shape != head.model.export().shape or weights.dtype != np.float32 or not np.isfinite(weights).all():
+        raise ValueError("expected raw, finite chassis network")
+    nn.utils.vector_to_parameters(tensor(weights), head.model.net.parameters())
+    np.testing.assert_array_equal(head.model.export(), weights)
+    return weights
+
+
+def value_groups(specs, m, v, ret):
+    """Store sufficient statistics for grouped, pre-update GAE target errors."""
+    rows = []
+    groups = np.array([s["group"] for s in specs])
+    for name in sorted(set(groups)):
+        idx = groups == name
+        err = (v[idx] - ret[idx]).astype(float)
+        target = ret[idx].astype(float)
+        fail = m["end"][idx] > 1
+        rows.append(dict(group=name, n=err.size, err=err.sum(), err2=(err**2).sum(),
+                         target=target.sum(), target2=(target**2).sum(),
+                         failures=fail.sum(), terminal_error=err[fail].sum()))
+    return rows
 
 
 def tensor(x):
@@ -186,7 +212,7 @@ class Trainer:
             ).cpu().numpy()
         return result
 
-    def update(self, specs, rows, scale, sigma, free=False):
+    def update(self, specs, rows, scale, sigma, free=False, *, warmup=False, diagnostics=False):
         x, m = inputs(rows), metrics(rows)
         reward = score(rows, free)
         groups = masks(specs, scale, m)
@@ -197,17 +223,25 @@ class Trainer:
             v, nv = (self.value.model(torch.cat((state, following))).reshape(2, *reward.shape)
                      .cpu().numpy() * VALUE_SCALE)
         a, ret = gae(reward, m["end"], v, nv)
+        if diagnostics:
+            self.values = value_groups(specs, m, v, ret)
         adv = tensor((a - a.mean()) / (a.std() + 1e-6)).flatten()
         target = tensor(ret / VALUE_SCALE).flatten()
         for h in self.heads:
             h.prepare(x, scale, sigma)
-        loss, grad = optimize(self.heads, self.value, state, target, adv, groups, self.context)
+        loss, grad = optimize([] if warmup else self.heads, self.value, state, target, adv, groups, self.context)
         result = dict(reward=reward.mean(), value_loss=loss, value_grad=grad,
                       ev=1 - a.var() / max(ret.var(), 1e-6))
         for name, count in zip(GROUPS, counts, strict=True):
             result[name + "_n"] = count
         for h in self.heads:
-            result.update(h.finish(counts))
+            if warmup:
+                assert not h.logs and not h.opt.state and not any(p.requires_grad for p in h.params)
+                result.update({h.name + "_" + k: v for k, v in h.stats.items()})
+                result.update({h.name+"_"+k: "" for k in ["loss", "grad"] +
+                               [g + suffix for g in GROUPS for suffix in ("_proposed", "_kl")]})
+            else:
+                result.update(h.finish(counts))
         return result
 
 
@@ -232,33 +266,50 @@ def audit_bank(out, bank, specs, chunks):
         writer.writerows(episodes)
 
 
-def train(out, smoke=False):
+def train(out, smoke=False, road_from=None):
     out.mkdir()
-    seed, stream, steps = (1650100000, 9, 51) if smoke else (SEED, 0, TOTAL)
+    road = road_from is not None
+    stage = "1b" if road else "1a"
+    seed, stream, steps = (1650100000, 9, 51) if smoke else (SEED, 0, ROAD_TOTAL if road else TOTAL)
+    if road:
+        seed += 1000000
     init(seed)
     rng = np.random.default_rng(seed)
     head = Head(True, 2e-4)
+    if road:
+        initial = road_init(head, road_from)
+        transition = RoadTransition(2e-4)
+        initial_std = head.model.log_std.detach().clone()
     trainer = Trainer([head])
     ema = head.model.export().copy()
     np.save(out / "initial.npy", ema)
-    config = dict(stage="1a", seed=seed, stream=stream, steps=steps, epochs=EPOCHS,
+    config = dict(stage=stage, seed=seed, stream=stream, steps=steps, epochs=EPOCHS,
                   actor_minis=[1] + [MINIS] * (EPOCHS - 1), critic_minis=MINIS,
-                  lanes=48, horizon=128, bank=BANK, full_at=1501, gamma=0.99, lam=0.95,
+                  lanes=48, horizon=128, bank=BANK, full_at=1+BANK*RAMP[stage], gamma=0.99, lam=0.95,
                   ema=1/64, value_scale=VALUE_SCALE, gpu=torch.cuda.get_device_name())
+    if road:
+        config.update(source=str(road_from), warmup=transition.warmup, lr=[2e-4/3, 2.5e-5/3],
+                      std=head.model.log_std.detach().exp().tolist())
     (out / "config.json").write_text(json.dumps(config, indent=2))
     started = time.monotonic()
     screens = []
+    values = []
     previous = None
     with (out / "updates.tsv").open("x") as f, gzip.open(out / "course.jsonl.gz", "xt") as course:
         for batch in range(1, steps + 1):
-            bank, level, end = schedule("1a", batch)
+            bank, level, end = schedule(stage, batch)
             if (batch - 1) % BANK == 0:
-                specs = plan("1a", bank, level, stream)
+                specs = plan(stage, bank, level, stream)
                 print(json.dumps(dict(bank=bank, level=level, specs=specs)), file=course)
                 scale = exploration_scale(specs)
                 pool = Sampler(specs)
                 chunks = []
-            head.opt.param_groups[0]["lr"] = float(np.interp(batch, [1, TOTAL], [2e-4, 2.5e-5]))
+            warmup = road and not transition.prepare(batch-1, head.model, head.opt)
+            if road and not warmup:
+                head.opt.param_groups[0]["lr"] = float(np.interp(
+                    batch, [transition.warmup+1, ROAD_TOTAL], config["lr"]))
+            elif not road:
+                head.opt.param_groups[0]["lr"] = float(np.interp(batch, [1, TOTAL], [2e-4, 2.5e-5]))
             start = time.monotonic()
             sigma = trainer.sigma(scale)
             noise = rng.standard_normal((48, 128, 4), dtype="f") * sigma
@@ -279,8 +330,13 @@ def train(out, smoke=False):
                     previous = (m["end"][:, -1].copy(), inputs(rows)["following"][:, -1].copy())
                     if end:
                         assert (previous[0] > 0).all() and (previous[0] == 1).any()
-                log = trainer.update(specs, rows, scale, sigma)
+                log = trainer.update(specs, rows, scale, sigma, warmup=warmup, diagnostics=road)
                 raw = head.model.export()
+                if warmup:
+                    np.testing.assert_array_equal(raw, initial)
+                    assert torch.equal(initial_std, head.model.log_std)
+                if road:
+                    values.extend(dict(batch=batch, **r) for r in trainer.values)
                 if not np.isfinite(raw).all():
                     raise FloatingPointError("nonfinite actor")
             except Exception:
@@ -316,6 +372,9 @@ def train(out, smoke=False):
             if end or batch == steps:
                 f.flush()
                 audit_bank(out, bank, specs, chunks)
+                if road:
+                    table(out / f"values-{bank:03d}.tsv", values)
+                    values.clear()
             if batch % 500 == 0 or batch == steps:
                 path = out / f"batch-{batch:04d}"
                 snapshot(path, head, ema)
@@ -330,5 +389,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("out", type=Path)
     cli.add_argument("--smoke", action="store_true", help="independent 51-batch integration check")
+    cli.add_argument("--road-from", type=Path, help="1b from final 1a EMA")
     args = cli.parse_args()
-    train(args.out, args.smoke)
+    train(args.out, args.smoke, args.road_from)

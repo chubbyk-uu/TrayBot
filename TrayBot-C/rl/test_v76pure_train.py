@@ -15,7 +15,7 @@ from v76pure_train import Head, Value, optimize, schedule
 
 class TrainChecks(unittest.TestCase):
     def test_boundaries(self):
-        for stage, last in (("1a", 1500), ("2a", 750)):
+        for stage, last in (("1a", 1500), ("1b", 750), ("2a", 750)):
             self.assertEqual(schedule(stage, 1), (0, 0, False))
             self.assertEqual(schedule(stage, 50), (0, 0, True))
             self.assertEqual(schedule(stage, 51)[0], 1)
