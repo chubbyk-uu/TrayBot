@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · 固定球底盘同场对照
+
+为区分底盘和稳球的影响，在训练之外补了同一固定球模型、同一水平盘或随动盘指令的 V2.1 轮端对照。用原 MPC + recovery 的左右轮请求，云台两路换用与 PPO 完全相同的摆盘与世界系伺服。不会用作教师、奖励或策略输入，也不代替 V2.1 自由球成绩。D250，开发种子 160000000～160000047，`d=run/v76res-TRKQF2a7`，执行 `python rl/v76res_eval.py "$d" --mpc --workers 6`，改用 4 线程另存复跑，`mpc-fixed.tsv` 共 192 行逐字节一致。先 1 ms 后 0.5 ms，水平盘通过 37 / 37，随动盘 36 / 35，均完赛 41/48。原生 124 项、V7.6 相关 9 项、纯 PPO 29 项和工具 53 项均通过。下一步等 1b-Res 末批按同一批种子做配对复核。
+
 ## 2026-12-25 · Pure 1b-Res 接口与开训前验证
 
 按[独立残差试验](docs/V76-Pure.md#1b-res冻结平地策略单独训练道路残差)，冻结 Pure 1a，零初始化末层。D250 固定球，`d=run/v76res-TRKQF2a7`。执行 `python rl/v76res_check.py "$d/probe"`，双步长 166,149 帧与 1a 一致，16 次动作探针均有运动响应。另用 `python rl/v76pure_road.py "$d/probe/ema.npy" "$d/zero-roads"` 对齐 1a 的 296 行道路记录。运行 `python rl/v76pure_train.py "$d/smoke" --road-from reference/rl-v76/pure/flat/ema.npy --residual --smoke`，独立流 9 通过 51 批短测。原生 124 项、RL 构建下 V7.6 相关 9 项、纯 PPO 29 项、Python 工具 53 项及接口自测均通过。正式运行删除 `--smoke`，改用 `"$d/road"`。

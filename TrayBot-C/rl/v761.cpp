@@ -521,10 +521,56 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     }
     return py::make_tuple(report.dump(), data[py::slice(0, n, 1)]);
 }
+
+// Offline chassis comparison only. Both policies drive the same fixed-ball
+// fixture with the same exogenous deck reference. Never called from a rollout.
+std::string fixedMpc(const std::string &root, const std::string &plan, int workers) {
+    const auto cases = Json::parse(plan);
+    require(cases.is_array() && !cases.empty() && cases.size() <= 192 && workers > 0,
+            "fixed MPC plan");
+    auto run = [&](const Trial &trial, int i) {
+        const auto profile = cases.at(i).at("profile").get<std::string>();
+        require(profile == "level" || profile == "follow", "fixed MPC deck");
+        Wave wave{};
+        wave.follow = profile == "follow" ? 1. : 0.;
+        auto sc = trial.sc;
+        sc.stage = Stage::ChassisTraining;
+        auto p = trial.design.controllerParams();
+        p.enhanced = p.adaptive = p.recovery = true;
+        Model model(trial.design, Fixture::FixedBall);
+        Environment env(model, false, PhysicsStep::ReuseForward);
+        Evaluation score(p, sc);
+        score.road.emplace().road = Road::load(trial.design.config.at("road"));
+        env.sink = &score;
+        Predictive ctrl(p, sc.stage, {false, sc.stress, sc.maneuver == Maneuver::Brake});
+        ctrl.reset(env.reset(p, sc).metadata);
+        double previous = 0;
+        Pair target{};
+        MotorCommand deck{};
+        while (env.end == End::None) {
+            const auto &o = env.observation();
+            auto request = ctrl.update(o, p.rate.at(o.now_us));
+            if (o.now_us % period == 0) {
+                const double v = o.reference.forward_mps;
+                target = wave.goal(seconds(o.now_us), o.reference, (v - previous) / .02);
+                previous = v;
+            }
+            if (o.now_us % 2000 == 0)
+                deck = v75::apply(servo, p, o, {0., 0., target[0], target[1]}, v75::world);
+            request.pitch = deck.pitch;
+            request.roll = deck.roll;
+            env.step(request, int(p.rate.motor / p.rate.dt), ctrl.info);
+        }
+        require(env.end != End::Numeric, "invalid fixed MPC dynamics");
+        return score.metrics(env);
+    };
+    return Json(parallelTrials(root, cases, workers, run)).dump();
+}
 } // namespace traybot::v761
 void bindChassis(pybind11::module_ &m) {
     using namespace traybot::v761;
     m.def("fixed_eval", evaluate);
+    m.def("fixed_mpc", fixedMpc);
     m.attr("road_extra") = extra;
     m.attr("state") = state;
     py::class_<Pool>(m, "ChassisPool")
