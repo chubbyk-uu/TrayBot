@@ -16,7 +16,7 @@ from v76 import Actor, RoadTransition, clipped
 from v76pure_audit import summarize, table
 from v76pure_course import plan
 from v76pure_eval import run as evaluate
-from v76pure_ppo import RejectedStep, guarded_step
+from v76pure_ppo import RejectedStep, guarded_step, policy_mean
 from v76pure_reward import score
 from v76pure_sample import (
     EMPTY, FIELDS, STATE, Sampler, exploration_scale, exploration_std, inputs, metrics,
@@ -119,7 +119,7 @@ class Head(Update):
 
     def loss(self, obs, action, old, factor, advantage):
         std = exploration_std(self.model, factor, wheels=self.wheels)
-        return clipped(logprob(self.model(obs), action, std), old, advantage)[0]
+        return clipped(logprob(policy_mean(self.model, obs), action, std), old, advantage)[0]
 
     @torch.no_grad()
     def prepare(self, x, scale, sigma):
@@ -132,14 +132,24 @@ class Head(Update):
         shape = x["action"][..., c].shape
         std = tensor(np.broadcast_to(sigma[..., c], shape)).reshape(-1, 2)
         factor = tensor(np.broadcast_to(scale[..., c], shape)).reshape(-1, 2)
-        old = logprob(mu, action, std)
-        start = logprob(self.model(obs), action, exploration_std(self.model, factor, wheels=self.wheels))
-        ratio_error = (start - old).expm1().abs().max().item()
+        def check_ratio():
+            old = logprob(mu, action, std)
+            new_std = exploration_std(self.model, factor, wheels=self.wheels)
+            start = logprob(policy_mean(self.model, obs), action, new_std)
+            return old, (start - old).expm1().abs().max().item()
+
+        old, fp32_error = check_ratio()
+        ratio_error = fp32_error
+        if np.isfinite(fp32_error) and fp32_error > 2e-4:
+            # Small sigma magnifies native vs GPU accumulation error. Keep
+            # the sampled distribution and the original bound unchanged.
+            obs, action, mu, std, factor = (t.double() for t in (obs, action, mu, std, factor))
+            old, ratio_error = check_ratio()
         if not np.isfinite(ratio_error) or ratio_error > 2e-4:
             raise FloatingPointError(f"{self.name}: ratio error {ratio_error}")
         self.data = (obs, action, old, factor)
         self.behavior = (obs, action, mu, std, factor)
-        self.stats = dict(steps=0, halves=0, rejected=0, ratio_error=ratio_error,
+        self.stats = dict(steps=0, halves=0, rejected=0, ratio_error=ratio_error, fp32_error=fp32_error,
                           lr=self.opt.param_groups[0]["lr"])
         self.proposals = []
         self.last = torch.zeros(len(GROUPS), device=obs.device)
@@ -149,7 +159,9 @@ class Head(Update):
     def step(self, idx, adv, groups):
         if self.stopped:
             return
-        g = self.grad(*(a[idx] for a in self.data), adv[idx])
+        # An exceptional batch must not replay the usual FP32 CUDA graph.
+        backward = self.backward if self.data[0].dtype == torch.float64 else self.grad
+        g = backward(*(a[idx] for a in self.data), adv[idx])
         self.logs.append(g)
         if not torch.isfinite(g).all().item():
             raise FloatingPointError(f"{self.name}: nonfinite loss or gradient norm")
@@ -362,7 +374,8 @@ def train(out, smoke=False, road_from=None, revised=False):
             except Exception:
                 (out / "error.json").write_text(json.dumps(dict(trainer.context, specs=specs)))
                 np.savez_compressed(out / "error.npz", rows=rows if rows is not None else EMPTY,
-                                    noise=noise, sigma=sigma, raw=head.model.export())
+                                    noise=noise, sigma=sigma, raw=head.model.export(), ema=ema,
+                                    factors=factors if rows is not None else EMPTY)
                 torch.save(dict(actor=head.model.state_dict(), critic=trainer.value.model.state_dict(),
                                 actor_opt=head.opt.state_dict(), critic_opt=trainer.value.opt.state_dict()),
                            out / "error.pt")

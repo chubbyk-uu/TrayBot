@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · 1b-R 概率比精度检查
+
+第一次执行正式训练时，第 3,134 批在更新前停止。前 3,133 批计时 995.01 秒。异常现场在 `run/v76pure-r-WSiMaZqn/interrupted/error.{json,npz,pt}`。种子 1661000000，第 62 组第 46 路第 67 拍（从零计），共模原始均值 10.65418，标准差 0.01248。原生与 GPU 单精度前向相差 1.91e-6。整批 6,144 拍有一拍概率比偏差 0.000287，超过 0.0002。双精度复算最大偏差 0.000044。
+
+有限偏差超限时，对该路整批重新用双精度计算前向、概率比、损失和 KL。行为分布仍取采样值。双精度仍超限或出现非有限值即停。用保存的批次与优化器重做诊断更新，接受 4 步，分组 KL 最大 0.00465 以内，未将诊断权重带入训练。执行 `python -m unittest -v rl/test_v76pure*.py` 和 `PYTHONPATH=tools python -m unittest discover -v -s tests -p '*.py'`，25 和 53 项通过，包括 CUDA Graph 前后切换、真实分布不一致和 NaN 拦截。
+
+中断点缺少完整仿真和随机数状态。从同一 1a、同一种子重新执行 `python -u rl/v76pure_train.py "$d/road" --road-from reference/rl-v76/pure/flat/ema.npy --revised`，其中 `d=run/v76pure-r-WSiMaZqn`。需核对中断前各检查点、逐批记录和最终双步长成绩。
+
 ## 2026-12-25 · Pure 1b-R 预检
 
 在 `run/v76pure-r-WSiMaZqn` 复现 1b 双步长道路，296 行与归档完全一致。按[复核计划](docs/V76-Pure.md#1b-r一次固定预算的复核)执行 `python rl/v76pure_r_check.py "$d/probe"` 以及 `python rl/v76pure_train.py "$d/smoke" --road-from reference/rl-v76/pure/flat/ema.npy --smoke --revised`。流 9、种子 1651100000，前 50 批无物理终止，第 41～50 批各组 GAE 目标误差 RMS 为 2.52～4.42。最大起始概率比误差 2.20e-5 以内，上限 2e-4。第 51 批驻车 KL 0.00155。[原始检查表](reference/rl-v76/pure/road-r-check/)。65 组场地均可构建，接口自测、124 项 CTest、24 项纯 PPO 测试、53 项工具测试通过。下一步用同一入口去掉 `--smoke`，输出到 `"$d/road"`。

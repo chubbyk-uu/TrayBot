@@ -2,12 +2,13 @@
 
 import copy
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import torch
 from v7 import gae, init
 from v76 import Actor
-from v76pure_ppo import RejectedStep, guarded_step
+from v76pure_ppo import RejectedStep, guarded_step, policy_mean
 from v76pure_sample import STATE
 from v76pure_sample import exploration_std
 from v76pure_train import Head, Value, optimize, schedule
@@ -51,6 +52,45 @@ class TrainChecks(unittest.TestCase):
             guarded_step(actor, opt, obs, mu, mu, sigma, factor, groups, wheels=True)
         np.testing.assert_array_equal(actor.export(), weights)
         torch.testing.assert_close(opt.state_dict()["state"], previous["state"], atol=0, rtol=0)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA Graph")
+    def test_ratio_precision(self):
+        init(962)
+        h = Head(True, 1e-8)
+        n = 64
+        obs = torch.randn(1, n, 134, device="cuda")
+        scale = np.full((1, n, 4), .04, dtype="f")
+        groups = [torch.ones(n, device="cuda") for _ in range(5)]
+        advantage = torch.ones(n, device="cuda")
+
+        def batch():
+            sigma = exploration_std(h.model, torch.tensor(scale[..., :2], device="cuda"), wheels=True)
+            mean = h.model(obs).detach().cpu().numpy()
+            std = sigma.detach().cpu().numpy()
+            return dict(chassis=obs.cpu().numpy(), mean=mean, action=mean + 2 * std), std
+
+        def rounded(actor, x):
+            y = policy_mean(actor, x)
+            return y + 2e-6 if x.dtype == torch.float32 else y
+
+        # A graph captured with the same shape must neither override the
+        # high-precision update nor retain its gradients on the next step.
+        for precise in (False, True, False):
+            x, std = batch()
+            with patch("v76pure_train.policy_mean", rounded if precise else policy_mean):
+                h.prepare(x, scale, std)
+                self.assertEqual(h.data[0].dtype, torch.float64 if precise else torch.float32)
+                self.assertLess(h.stats["ratio_error"], 2e-4)
+                h.step(slice(None), advantage, groups)
+                self.assertEqual(h.stats["steps"], 1)
+                self.assertLessEqual(h.last.max().item(), .005)
+        x, std = batch()
+        x["mean"][0, 0, 0] += .01
+        with self.assertRaises(FloatingPointError):
+            h.prepare(x, scale, std)
+        x["mean"][0, 0, 0] = np.nan
+        with self.assertRaises(FloatingPointError):
+            h.prepare(x, scale, std)
 
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA Graph")
     def test_split(self):

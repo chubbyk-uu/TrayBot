@@ -11,6 +11,14 @@ class RejectedStep(Exception):
     """Finite KL stayed above the limit, with parameters and Adam restored."""
 
 
+def policy_mean(actor, obs):
+    """An FP64 observation opts the whole update into high precision, including KL."""
+    if obs.dtype != torch.float64:
+        return actor(obs)
+    params = {name: p.double() for name, p in actor.named_parameters()}
+    return torch.func.functional_call(actor, params, (obs,))
+
+
 @torch.no_grad()
 def guarded_step(actor, optimizer, obs, raw, mu, sigma, scale, groups, *, wheels,
                  park_floor=0.010, report=None):
@@ -21,11 +29,11 @@ def guarded_step(actor, optimizer, obs, raw, mu, sigma, scale, groups, *, wheels
     """
     limit = 0.005 if wheels else 0.01
     old = logprob(mu, raw, sigma)
-    masks = torch.stack(tuple(groups)).reshape(len(groups), -1).float()
+    masks = torch.stack(tuple(groups)).reshape(len(groups), -1).to(obs.dtype)
     counts = masks.sum(1).clamp_min(1.0)
 
     def divergence():
-        mean = actor(obs)
+        mean = policy_mean(actor, obs)
         std = exploration_std(actor, scale, wheels=wheels, park_floor=park_floor)
         diff = logprob(mean, raw, std) - old
         sampled = diff.expm1() - diff
