@@ -56,6 +56,9 @@ def near(w, label, workers):
 
 
 def corrections(w):
+    import torch
+    from v761_eval import actor
+
     # This audit records the requested post-gate correction before target limits.
     # The separate closed-loop evaluations already include all actuator dynamics.
     designs = product((630, 730, 830, 930, 1030), ("fixed_mass", "linear_density"))
@@ -69,6 +72,16 @@ def corrections(w):
     np.testing.assert_array_equal(likelihood_mean, x["action"][..., :2])
     g = -np.expm1(-25*(m["ref_v"]**2 + m["ref_w"]**2))
     request = 6*g[..., None]*likelihood_mean
+    # The stored feed is the final increment after both target limits. Only
+    # subtract the residual where neither limiter can have changed the sum.
+    effective = 12*x["wheel"]
+    interior = ((np.abs(effective) < 11.9999).all(-1)
+                & (np.abs(x["target"][..., :2]) < 41.9999).all(-1))
+    with torch.no_grad():
+        base_net = actor(w[:CHASSIS])
+        u = base_net(torch.from_numpy(x["chassis"][interior]).double())
+        expected = 12*torch.tanh(.5*u).numpy()
+    np.testing.assert_allclose(effective[interior] - request[interior], expected, atol=1.e-4)
     result = []
     for i, spec in enumerate(items):
         n = int(np.sum(m["episode"][i] == 0))
@@ -82,14 +95,21 @@ def corrections(w):
         else:
             windows = [("no_entry", 0, n)]
         for name, begin, end in windows:
-            d = request[i, max(0,begin):min(n,end)]
+            window = slice(max(0, begin), min(n, end))
+            d = request[i, window]
             if not len(d):
                 continue
+            u = effective[i, window, 0]
+            valid = interior[i, window]
+            base = u[valid] - d[valid, 0]
+            assert (np.abs(base) <= 12.0001).all()
             result.append(dict(**{k:spec[k] for k in ("kind","height","mode","seed","speed")},
                                window=name, steps=len(d), full=len(d)==end-begin,
                                common=d[:,0].mean(), diff=d[:,1].mean(),
                                common_rms=np.sqrt(np.mean(d[:,0]**2)), diff_rms=np.sqrt(np.mean(d[:,1]**2)),
-                               peak=np.abs(d).max()))
+                               peak=np.abs(d).max(), effective_common=u.mean(),
+                               effective_rms=np.sqrt(np.mean(u**2)), interior_steps=int(valid.sum()),
+                               base_common=base.mean() if len(base) else None))
     return result
 
 

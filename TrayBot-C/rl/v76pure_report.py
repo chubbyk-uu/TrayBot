@@ -86,13 +86,17 @@ def rest_probe(root, batch, rows):
     """Local read-only diagnostic, never used for training or model selection."""
     import torch
     from v761_eval import actor
+    from v76pure_sample import CHASSIS, validate_drive
 
     torch.set_num_threads(1)
     result = []
     for label in ("ema", "raw"):
         cases = [r for r in rows if r["arm"] == label and r["group"] == "park"]
         assert len(cases) == 18
-        net = actor(np.load(root / f"batch-{batch:04d}" / f"{label}.npy"))
+        w = np.load(root / f"batch-{batch:04d}" / f"{label}.npy")
+        validate_drive(w)
+        # This probe is at zero shaped reference. The residual gate is exactly zero.
+        net = actor(w[:CHASSIS])
         # Six frames at rest, latched, with only the encoder displacement
         # varied. Preserve the true height and density-mode design channels.
         x = torch.zeros(3, len(cases), 134, dtype=torch.float64)

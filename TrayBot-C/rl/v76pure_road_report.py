@@ -18,14 +18,14 @@ END = 3250
 PROFILES = ("level", "follow")
 
 
-def compare(base, test):
-    def index(folder):
-        rows = read(folder / "roads.tsv")
+def compare(base, test, *, fixed_mpc=False):
+    def index(folder, mpc=False):
+        rows = read(folder / ("mpc-fixed.tsv" if mpc else "roads.tsv"))
         idx = {(r["half"], r["profile"], r["id"]): r for r in rows}
-        assert len(idx) == len(rows) == 296
-        return idx
+        assert len(idx) == len(rows) == (192 if mpc else 296)
+        return {k: r for k, r in idx.items() if not fixed_mpc or k[2].count("/") == 1}
 
-    a, b = index(base), index(test)
+    a, b = index(base, fixed_mpc), index(test)
     assert a.keys() == b.keys()
     results, pairs = [], []
     for half in ("False", "True"):
@@ -205,7 +205,7 @@ def pack(src, dest):
         shutil.copyfileobj(f, z)
 
 
-def curves(out, baseline, revised=False):
+def curves(out, baseline, revised=False, residual=False):
     from v73_plot import AMBER, GREY, INK, SEA, plt, setup
 
     setup()
@@ -214,7 +214,7 @@ def curves(out, baseline, revised=False):
     flat.extend(read(out / "screen.tsv"))
     fig, axes = plt.subplots(2, 2, figsize=(12, 7))
     fig.subplots_adjust(left=.085, right=.965, top=.79, bottom=.12, wspace=.24, hspace=.52)
-    stage = "1b-R" if revised else "1b"
+    stage = "1b-Res" if residual else "1b-R" if revised else "1b"
     fig.text(.055, .92, f"V7.6 Pure {stage}    /    固定球道路训练", fontsize=20, weight="bold")
     fig.text(.055, .86, "第 0 批为 1a 末批    ·    1 ms 仿真    ·    关探索复测    ·    虚线为放行条件",
              color=GREY, size=11)
@@ -252,7 +252,8 @@ def report(d, out):
     updates = read(root / "updates.tsv")
     assert len(updates) == END and all(int(r["batch"]) == i+1 for i, r in enumerate(updates))
     assert all(r["chassis_steps"] == "0" and float(r["chassis_lr"]) == 0 for r in updates[:50])
-    revised = json.loads((root / "config.json").read_text()).get("revised", False)
+    config = json.loads((root / "config.json").read_text())
+    revised, residual = config.get("revised", False), config.get("residual", False)
     extra_checks = (100, 250) if revised else ()
     assert float(updates[50]["chassis_lr"]) == (1e-5 if revised else 2e-4/3)
     if revised:
@@ -269,7 +270,23 @@ def report(d, out):
     events(root, out, revised)
     archive_screen(root, out, END, extra_checks)
     w = np.load(final / "ema.npy")
-    table(out / "impulses.tsv", impulse_pairs({"1a": np.load(root / "initial.npy"), "1b": w}))
+    baseline = np.load(root / "initial.npy")
+    if residual:
+        from v76pure_sample import CHASSIS, ROAD
+        baseline = np.load(config["source"])
+        for path in [root / "initial.npy", *root.glob("batch-*/*.npy")]:
+            checkpoint = np.load(path)
+            assert checkpoint.shape == (CHASSIS+ROAD,)
+            np.testing.assert_array_equal(checkpoint[:CHASSIS], baseline)
+        assert max(float(r["chassis_ratio_error"]) for r in updates) <= 2e-4
+        assert all(0 < int(r["all_n"]) <= 6144 for r in updates)
+        for name in ("neighbors", "residual"):
+            pack(d / f"{name}.tsv", out / f"{name}.tsv.gz")
+        shutil.copyfile(d / "mpc-fixed.tsv", out / "mpc-fixed.tsv")
+        pairs, both = compare(d, d / "roads", fixed_mpc=True)
+        table(out / "vs-mpc-fixed.tsv", pairs)
+        table(out / "shared-mpc-fixed.tsv", both)
+    table(out / "impulses.tsv", impulse_pairs({"1a": baseline, "1b": w}))
     std = [float(updates[-1][k]) for k in ("common", "diff")]
     table(out / "restart.tsv", restart_probe(w, std, "1b", revised=revised))
     checks = (*extra_checks, *range(500, END, 500), END)
@@ -284,8 +301,9 @@ def report(d, out):
         pack(out / "development.tsv", out / "development.tsv.gz")
         (out / "development.tsv").unlink()
         pairs, both = compare(d / "old", d / "roads")
-        table(out / "vs-1b.tsv", pairs)
-        table(out / "shared-1b.tsv", both)
+        previous = "1b-r" if residual else "1b"
+        table(out / f"vs-{previous}.tsv", pairs)
+        table(out / f"shared-{previous}.tsv", both)
     screens = []
     for batch in (0, *checks):
         path = d / "base" if not batch else d / "roads" if batch == END else root / f"batch-{batch:04d}/development"
@@ -294,7 +312,7 @@ def report(d, out):
                 screens.append(dict(batch=batch, **row))
     assert len(screens) == 2*(len(checks)+1)
     table(out / "road-screen.tsv", screens)
-    curves(out, d / "flat-check", revised)
+    curves(out, d / "flat-check", revised, residual)
     for stage, folder, extra in (("1a", "base", "base-extra"), ("1b", "roads", "extra"), ("raw", "raw-roads", None)):
         shutil.copyfile(d / folder / "summary.tsv", out / f"{stage}-roads.tsv")
         pack(d / folder / "roads.tsv", out / f"{stage}-scores.tsv.gz")
