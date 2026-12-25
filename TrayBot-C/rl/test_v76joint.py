@@ -64,3 +64,36 @@ class JointChecks(unittest.TestCase):
             ids = [i for i, s in enumerate(specs) if s["group"] == group]
             self.assertGreaterEqual(m["front"][ids, :760].any(axis=1).sum(), 7)
         self.assertTrue(m["push"][:, :100].any())
+
+
+class EventChecks(unittest.TestCase):
+    def test_windows(self):
+        from v76joint_eval import event
+        for k in (1, 2):
+            x = np.zeros((6000*k, 44))
+            x[:, 10] = (np.arange(len(x))/k >= 4000)*3
+            x[:, 6] = 1.5
+            x[4000*k:4400*k, 6] = 1.
+            x[4400*k:5200*k, 6] = 1.75
+            slope = {}
+            event(slope, x, dict(kind="uphill", speed=1.5), k == 2)
+            self.assertEqual(slope["event_ms"], 4000)
+            self.assertEqual([slope[f"speed{i}"] for i in range(3)], [.5, .25, 0.])
+            x[:, 29:31] = 50
+            x[0, 29] = 0
+            x[4200*k, 30] = 0
+            x[:, 7] = -1.
+            x[:, 11] = .125
+            x[5700*k-1, 11] = -.625
+            spec = dict(kind="step", start=2.9, speed=1.6)
+            row = {}
+            event(row, x, spec, k == 2)
+            self.assertEqual(row["event_ms"], 4200)
+            self.assertAlmostEqual(row["heading400"], .4)
+            self.assertAlmostEqual(row["lateral1500"], .75)
+            event(row, x[:4500*k], spec, k == 2)
+            self.assertIsNone(row["heading400"])
+            self.assertIsNone(row["lateral1500"])
+            event(row, x[:3800*k], spec, k == 2)
+            self.assertIsNone(row["event_ms"])
+            self.assertFalse(row["reached"])

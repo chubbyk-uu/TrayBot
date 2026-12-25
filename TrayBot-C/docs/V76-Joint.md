@@ -37,3 +37,19 @@ python -m unittest -v rl/test_v76joint.py rl/test_v76pure*.py > "$d/rlcheck.log"
 python rl/v76pure_train.py "$d/smoke" --joint --smoke > "$d/smoke.log" 2>&1
 python -u rl/v76pure_train.py "$d/train" --joint > "$d/train.log" 2>&1
 ~~~
+
+### 独立检查点复测
+
+下列命令只读取已写完的权重，训练时可以并行运行。未入坡或失载后过早终止时，对应分段留空，不用零误差填充。坡道用车轴越过路段起点对齐。冲击诊断用 3.5 秒后首次单轮法向力低于 1 N 对齐，记录偏航率积分的绝对值和相对事件起点的横移。它只表示失载时间，是否到达障碍另列。原计分一律按项目的固定时间窗。
+
+~~~bash
+for n in $(seq 500 500 9500); do
+    p=$(printf '%s/train/batch-%04d' "$d" "$n")
+    python rl/v76joint_eval.py "$p/ema.npy" "$p/development" --workers 6 >> "$d/monitor.log" 2>&1
+done
+a=reference/rl-v76/pure
+python rl/v76joint_eval.py "$a/flat/ema.npy" "$d/diag-base" > "$d/diag.log" 2>&1
+python rl/v76joint_eval.py "$a/flat/ema.npy" "$d/grid-base.tsv" --grid >> "$d/diag.log" 2>&1
+~~~
+
+长坡 80 条是开发诊断集。五档高度、两种质量模式、1.25 和 1.55 m/s、6°/10°/13°/16° 交叉，8 m 长，种子 1685620000～1685620079。该组不再作为盲测。
