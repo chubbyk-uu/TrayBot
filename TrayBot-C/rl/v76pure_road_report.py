@@ -103,14 +103,15 @@ def values(root):
     return partial
 
 
-def events(root, out):
+def events(root, out, revised=False):
     with gzip.open(root / "course.jsonl.gz", "rt") as f:
         banks = [json.loads(line) for line in f]
     assert len(banks) == END//50
     seen, data, parking, scripts = set(), [], [], []
     for i, bank in enumerate(banks):
         level = min(1, i/15)
-        assert bank["bank"] == i and bank["level"] == level and bank["specs"] == plan("1b", i, level, 0)
+        assert bank["bank"] == i and bank["level"] == level
+        assert bank["specs"] == plan("1b", i, level, 0, revised=revised)
         specs = {s["seed"]: s for s in bank["specs"]}
         assert len(specs) == 48 and not seen.intersection(specs)
         seen.update(specs)
@@ -120,6 +121,9 @@ def events(root, out):
             if r["group"] == "disturbance":
                 kind = "none" if r["task"] == "unforced" else "push_x" if spec["push"][0] else "push_y"
             mu = spec["challenge"].get("wheel_mu", "nominal")
+            if "friction" in spec:
+                sequence = spec["friction"]
+                mu = sequence[int(r["episode"]) % len(sequence)]
             if r["group"] == "script":
                 scripts.append(dict(bank=i, speed=spec["speed"], yaw=spec.get("yaw", 0),
                                     **{k: r[k] for k in ("seed", "task", "deck", "height", "mode",
@@ -141,6 +145,59 @@ def events(root, out):
     table(out / "events.tsv", data)
     table(out / "parking.tsv", parking)
     table(out / "scripts.tsv", scripts)
+    if revised:
+        # One lane can now produce several different friction conditions.
+        # Account for time at risk as well as the number of resets.
+        groups = {}
+        for r in data:
+            if r["bank"] >= 15 and r["mu"] != "nominal":
+                groups.setdefault((r["event"], r["mu"]), []).append(r)
+        exposure = []
+        for (kind, mu), rows in sorted(groups.items()):
+            failed = [r for r in rows if r["end"] not in ("time", "bank")]
+            exposure.append(dict(
+                kind=kind, mu=mu, lanes=len({r["seed"] for r in rows}), attempts=len(rows),
+                steps=sum(int(r["steps"]) for r in rows), failed=len(failed),
+                failed_1s=sum(int(r["steps"]) <= 50 for r in failed),
+                failed_2s=sum(int(r["steps"]) <= 100 for r in failed),
+                complete=sum(r["end"] == "time" for r in rows),
+                truncated=sum(r["end"] == "bank" for r in rows),
+            ))
+        # Ten full-difficulty cycles of ten lanes, 50 batches of 128 steps each.
+        assert sum(r["steps"] for r in exposure) == 10 * 10 * 50 * 128
+        table(out / "friction.tsv", exposure)
+
+
+def first_regressions(d, out, checks):
+    """Reproduce the first EMA loss against 1a in each monitor, without ranking policies."""
+    from v761_eval import evaluate, make_plan, simulate
+    from v761b_eval import roads
+
+    baseline = {(r["profile"], r["id"]) for r in read(d / "base/roads.tsv")
+                if r["half"] == "False" and r["passed"] == "True"}
+    saved = set()
+    history = []
+    for batch in checks:
+        p = d / f"road/batch-{batch:04d}"
+        rows = read(p / "development/roads.tsv")
+        assert len(rows) == 96
+        history.extend(dict(batch=batch, **r) for r in rows)
+        for r in rows:
+            if "road" not in saved and r["passed"] == "False" and (r["profile"], r["id"]) in baseline:
+                spec = dict(roads())[r["id"]]
+                replay, trace = simulate(np.load(p / "ema.npy"),
+                                         dict(spec, pure=True, half=False, profile=r["profile"], audit=True))
+                assert not replay["pass"] and replay["end"] == r["end"]
+                np.savez_compressed(out / f"first-{batch}-0-{r['profile']}-{r['seed']}.npz",
+                                    trace=trace[::5].astype("f"), start_ms=0)
+                saved.add("road")
+        for r in read(p / "monitor/scores.tsv"):
+            if "park" not in saved and r["arm"] == "ema" and r["group"] == "park" and r["passed"] == "False":
+                case = next(c for c in make_plan() if c[0] == r["id"])
+                replay = evaluate((out, f"first-{batch}", np.load(p / "ema.npy"), False, case), pure=True)
+                assert not replay["passed"] and replay["net_mm"] == float(r["net_mm"])
+                saved.add("park")
+    table(out / "development.tsv", history)
 
 
 def pack(src, dest):
@@ -148,7 +205,7 @@ def pack(src, dest):
         shutil.copyfileobj(f, z)
 
 
-def curves(out, baseline):
+def curves(out, baseline, revised=False):
     from v73_plot import AMBER, GREY, INK, SEA, plt, setup
 
     setup()
@@ -157,7 +214,8 @@ def curves(out, baseline):
     flat.extend(read(out / "screen.tsv"))
     fig, axes = plt.subplots(2, 2, figsize=(12, 7))
     fig.subplots_adjust(left=.085, right=.965, top=.79, bottom=.12, wspace=.24, hspace=.52)
-    fig.text(.055, .92, "V7.6 Pure 1b    /    固定球道路训练", fontsize=20, weight="bold")
+    stage = "1b-R" if revised else "1b"
+    fig.text(.055, .92, f"V7.6 Pure {stage}    /    固定球道路训练", fontsize=20, weight="bold")
     fig.text(.055, .86, "第 0 批为 1a 末批    ·    1 ms 仿真    ·    关探索复测    ·    虚线为放行条件",
              color=GREY, size=11)
     for ax, (key, title, threshold) in zip(axes.flat, [
@@ -171,7 +229,8 @@ def curves(out, baseline):
         ax.set_xticks([0, 500, 1000, 1500, 2000, 2500, 3250])
         ax.set_xlabel("训练批次")
         if key in ("passed", "complete"):
-            ax.set_ylim(threshold-6, threshold+4)
+            counts = [int(r[key]) for r in dev]
+            ax.set_ylim(min(threshold-6, min(counts)-1), max(threshold+4, max(counts)+1))
             field, rows, labels = "profile", dev, (("level", "水平盘"), ("follow", "随动盘"))
         else:
             field, rows, labels = "arm", flat, (("ema", "EMA"), ("raw", "原始权重"))
@@ -193,34 +252,49 @@ def report(d, out):
     updates = read(root / "updates.tsv")
     assert len(updates) == END and all(int(r["batch"]) == i+1 for i, r in enumerate(updates))
     assert all(r["chassis_steps"] == "0" and float(r["chassis_lr"]) == 0 for r in updates[:50])
-    assert float(updates[50]["chassis_lr"]) == 2e-4/3
+    revised = json.loads((root / "config.json").read_text()).get("revised", False)
+    extra_checks = (100, 250) if revised else ()
+    assert float(updates[50]["chassis_lr"]) == (1e-5 if revised else 2e-4/3)
+    if revised:
+        assert float(updates[149]["chassis_lr"]) == 2e-4/3
     windows = windowed(updates, 250)
-    groups = coverage(root, END//250, "road")
+    groups = coverage(root, END//250, "road_r" if revised else "road")
     critic = values(root)
     assert sum(x["failures"] for x in windows) == sum(x["failed"] for x in groups) == sum(x["failures"] for x in critic)
     table(out / "windows.tsv", windows)
     table(out / "coverage.tsv", groups)
     table(out / "value.tsv", critic)
-    events(root, out)
-    archive_screen(root, out, END)
+    if revised:
+        shutil.copyfile(root / "values-000.tsv", out / "warmup.tsv")
+    events(root, out, revised)
+    archive_screen(root, out, END, extra_checks)
     w = np.load(final / "ema.npy")
     table(out / "impulses.tsv", impulse_pairs({"1a": np.load(root / "initial.npy"), "1b": w}))
-    table(out / "restart.tsv", restart_probe(w, [float(updates[-1][k]) for k in ("common", "diff")], "1b"))
-    fast = [r for i in (*range(500, END, 500), END) for r in fast_windows(root, i)]
+    std = [float(updates[-1][k]) for k in ("common", "diff")]
+    table(out / "restart.tsv", restart_probe(w, std, "1b", revised=revised))
+    checks = (*extra_checks, *range(500, END, 500), END)
+    fast = [r for i in checks for r in fast_windows(root, i)]
     table(out / "fast.tsv", fast + fast_windows(root, END, True))
     table(out / "flat-paired.tsv", paired(d / "flat-check", d / "final"))
     pairs, both = compare(d / "base", d / "roads")
     table(out / "paired.tsv", pairs)
     table(out / "shared.tsv", both)
+    if revised:
+        first_regressions(d, out, checks[:-1])
+        pack(out / "development.tsv", out / "development.tsv.gz")
+        (out / "development.tsv").unlink()
+        pairs, both = compare(d / "old", d / "roads")
+        table(out / "vs-1b.tsv", pairs)
+        table(out / "shared-1b.tsv", both)
     screens = []
-    for batch in (0, *range(500, END, 500), END):
+    for batch in (0, *checks):
         path = d / "base" if not batch else d / "roads" if batch == END else root / f"batch-{batch:04d}/development"
         for row in read(path / "summary.tsv"):
             if row["half"] == "False":
                 screens.append(dict(batch=batch, **row))
-    assert len(screens) == 16
+    assert len(screens) == 2*(len(checks)+1)
     table(out / "road-screen.tsv", screens)
-    curves(out, d / "flat-check")
+    curves(out, d / "flat-check", revised)
     for stage, folder, extra in (("1a", "base", "base-extra"), ("1b", "roads", "extra"), ("raw", "raw-roads", None)):
         shutil.copyfile(d / folder / "summary.tsv", out / f"{stage}-roads.tsv")
         pack(d / folder / "roads.tsv", out / f"{stage}-scores.tsv.gz")

@@ -43,7 +43,7 @@ def coverage(root, cycles, curriculum="flat"):
                 **{k: sum(float(r[k])*int(r["steps"]) for r in rows)/steps
                    for k in ("raw_ev", "raw_ew", "ev", "ew")},
             ))
-            if curriculum == "road":
+            if curriculum in ("road", "road_r"):
                 result[-1].update(
                     **{k: sum(int(r[k]) for r in rows) for k in
                        ("entered", "loaded_entry", "turn_entry", "slope_stop", "parking_16_40",
@@ -118,10 +118,10 @@ def rest_probe(root, batch, rows):
     return result
 
 
-def archive_screen(root, out, end):
+def archive_screen(root, out, end, extra=()):
     screens, scores = [], []
     rest = []
-    checkpoints = sorted(set(range(500, end+1, 500)) | {end})
+    checkpoints = sorted(set(range(500, end+1, 500)) | {end} | set(extra))
     for i in checkpoints:
         monitor = root / f"batch-{i:04d}" / "monitor"
         for row in read(monitor / "summary.tsv"):
@@ -215,19 +215,24 @@ def sport_tail(weights):
     return result
 
 
-def restart_probe(weights, std, stage="1a"):
+def restart_probe(weights, std, stage="1a", *, revised=False):
     """Same frozen policy and restart inputs. Noise is varied only in this audit."""
     from v76pure_sample import Sampler, metrics
 
-    specs = [s for bank in range(5) for s in plan(stage, bank, 1, 9) if s["task"] == "restart"]
+    specs = [s for bank in range(5) for s in plan(stage, bank, 1, 9, revised=revised)
+             if s["task"] == "restart"]
     assert specs
     z = np.random.default_rng(1650100000).standard_normal((len(specs), 1600, 4), dtype="f")
-    z[..., :2] *= std
     z[..., 2:] = 0
+    fixed = z.copy()
+    fixed[..., :2] *= std
     result = []
-    for scale in (1., 0.):
+    for scale in ((1., "adaptive", 0.) if revised else (1., 0.)):
         pool = Sampler(specs)
-        rows = np.concatenate([pool.collect(weights, noise=z[:, j:j+800]*scale) for j in (0, 800)], axis=1)
+        rows = np.concatenate([
+            pool.adaptive(weights, z[:, j:j+800], std)[0] if scale == "adaptive"
+            else pool.collect(weights, noise=fixed[:, j:j+800]*scale)
+            for j in (0, 800)], axis=1)
         m = metrics(rows)
         for i, s in enumerate(specs):
             valid = m["episode"][i] == 0
