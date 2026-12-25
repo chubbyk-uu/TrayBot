@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-25 · 固定球底盘联合课程预检
+
+D250，Pure 1a 随机初始化种子 1660000000，沿用其观测和奖励。[方案和命令](docs/V76-Joint.md)。目录 `run/v76joint-nuyN1mIK`。先用 `python rl/v76pure_road.py reference/rl-v76/pure/road-res/ema.npy "$d/roads"` 对齐归档 296 行。正式课程全部 195 组场地构建成功。独立流 9 的 `--joint --smoke` 跑通 51 批和一次切换，初始概率比最大误差 4.77e-6，分组 KL 最大 0.004998 以内。联合与纯 PPO 单测 32 项、工具单测 53 项通过。下一步按文档运行 `python -u rl/v76pure_train.py "$d/train" --joint`，固定 9,750 批。末批闭环待测。
+
 ## 2026-12-25 · Pure 1b-Res 完成，暂停在固定球阶段
 
 [报告与复现](docs/V76-Pure-1b-Res.md)和[末批归档](reference/rl-v76/pure/road-res/)。D250，种子 1661000000，流 0，`d=run/v76res-TRKQF2a7`。执行 `python -u rl/v76pure_train.py "$d/road" --road-from reference/rl-v76/pure/flat/ema.npy --residual`，3,250 批共 19,968,000 拍，1,419.82 秒。原生 124 项、V7.6 相关 9 项、纯 PPO 29 项和工具 53 项通过。
