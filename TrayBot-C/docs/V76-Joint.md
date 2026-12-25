@@ -67,3 +67,13 @@ python rl/v76pure_road.py "$p/ema.npy" "$d/extra" --mode extras > "$d/extra.log"
 python rl/v76joint_report.py "$d" "$d/archive" > "$d/summary.log" 2>&1
 (cd "$d/archive" && sha256sum -c --quiet SHA256SUMS)
 ~~~
+
+### 锐边相位敏感性
+
+补充检查沿用开工前研究的两条沟槽与一条台阶。按指令速度乘以 0、2、…、18 ms 改变原起点，左右侧各测一遍，保留原始几何、速度和评分。标称位移只用来改变接触相位，实际接触时刻仍由动力学决定。每个控制器的 6 条原始记录要和原评测表核对一致。此项为开发诊断，不参与训练、放行和模型选择。
+
+~~~bash
+python rl/v76joint_phase.py "$d/phase-a.tsv" "$a/road/1a-scores.tsv.gz" --weights "$a/flat/ema.npy" > "$d/phase-a.log" 2>&1
+python rl/v76joint_phase.py "$d/phase-mpc.tsv" "$a/road-res/mpc-fixed.tsv" > "$d/phase-mpc.log" 2>&1
+python rl/v76joint_phase.py "$d/phase-joint.tsv" "$d/joint-roads/roads.tsv" --weights "$p/ema.npy" > "$d/phase-joint.log" 2>&1
+~~~
