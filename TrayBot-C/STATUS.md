@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · Pure 2b 续训接口和短测通过
+
+[方案和命令](docs/V76-Free.md)。D250 自由球，目录 `d=run/v76-road-tray-D2DvE3Ua`。双步长复现原 2a 的 1,158 行成绩一致，托盘初始文件与原版末批 EMA 逐字节相同，冻结联合课程底盘。执行 `python rl/v76free_probe.py "$d/probe.tsv"`、`python -u rl/v76free_train.py "$d/preflight" --smoke`。独立流 9，51 批最大起始概率比误差 4.96e-5，目标 <2e-4。探索标准差、峰值学习率均从原计划减半后，首个解冻批接受 13 步，最大分组 KL 0.004244，低于 0.01。强化学习 46 项、工具 53 项通过，改学习率后专项 3 项重测通过。
+
+下一条为 `python -u rl/v76free_train.py "$d/road" > "$d/road.log" 2>&1`。正式流 0，1,700 批只训练托盘。驻车问题仍保留，待末批复测。
+
 ## 2026-12-25 · Pure 2a-R 双步长 15/18，停止在自由球平地阶段
 
 [结果与复测命令](docs/V76-Tray-R.md) · [归档](reference/rl-v76/pure/tray-flat-r/) · [18 构型放行表](reference/rl-v76/pure/tray-flat-r/gate-2a.tsv)。D250，`d=run/v76tray-r-c6MtYAKF`，`w=reference/rl-v76/pure/joint/ema.npy`。执行 `python -u rl/v76pure_train.py "$d/train" --tray-from "$w" --tray-park`，`python rl/v76tray_eval.py "$d/train/batch-3200" "$d/final"` 和报告所列诊断、归档。流 0，种子 1662000000，3,200 批共 19,660,800 拍，525.74 秒。底盘、初始权重与 64 组场地均核对一致。原生 124 项、V76 相关 9 项、纯 PPO 43 项和工具 53 项通过。归档哈希通过，独立进程复测 1,158 行评分逐字节相同。
