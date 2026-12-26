@@ -1,0 +1,35 @@
+{
+  "stage": "2a-split",
+  "seed": 1662000000,
+  "stream": 0,
+  "steps": 3600,
+  "epochs": 4,
+  "minis": 4,
+  "lanes": 48,
+  "horizon": 128,
+  "bank": 50,
+  "full_at": 751,
+  "gamma": 0.99,
+  "lam": 0.95,
+  "ema": 0.015625,
+  "value_scale": 100.0,
+  "frozen": "reference/rl-v76/pure/joint/ema.npy",
+  "sha256": "bf26a871bddc53a131466d5d3e0caa1bbd86fea055ae6f1ff78a2c6f66d7ef2d",
+  "lr": [
+    0.0001,
+    1.25e-05
+  ],
+  "drive_std": [
+    0.04,
+    0.04
+  ],
+  "park_std": [
+    0.02,
+    0.02
+  ],
+  "floor": [
+    0.002,
+    0.002
+  ],
+  "gpu": "NVIDIA GeForce RTX 5080"
+}
