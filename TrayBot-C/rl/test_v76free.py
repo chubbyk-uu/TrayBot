@@ -61,6 +61,30 @@ class RoadTraining(unittest.TestCase):
             self.assertAlmostEqual(lr_at(total, total, TRAY_LR), TRAY_LR/8)
 
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA")
+    def test_branches(self):
+        from v7 import init
+        from v76free_train import branch_heads, ROAD
+        from v76pure_train import Trainer
+        from v76pure_sample import exploration_std
+        init(1654100000)
+        a, = branch_heads("frozen")
+        critic = Trainer([a]).value.model
+        init(1654100000)
+        wheel, b = branch_heads("joint")
+        other = Trainer([wheel,b]).value.model
+        for p, q in zip(critic.parameters(),other.parameters(),strict=True):
+            self.assertTrue(torch.equal(p,q))
+        np.testing.assert_array_equal(a.model.export(),b.model.export())
+        np.testing.assert_array_equal(a.model.export(),np.load(ROAD/"ema.npy"))
+        np.testing.assert_array_equal(wheel.model.export(),frozen_chassis())
+        std=exploration_std(wheel.model,torch.ones(2,device="cuda"),wheels=True)
+        np.testing.assert_array_equal(a.frozen_std,std.detach().cpu())
+        x=torch.randn(16,200,device="cuda",requires_grad=True)
+        b.model(x).square().mean().backward()
+        self.assertIsNone(x.grad)
+        self.assertTrue(all(p.grad is None for p in wheel.params))
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA")
     def test_pair(self):
         h, = make_heads()
         tray = np.load(BASE/"ema.npy")

@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · Pure 3 对照入口与配对短测
+
+D250，`d=run/v76-road-tray-D2DvE3Ua`。按 [复现命令](docs/V76-Free.md) 运行 `python -u rl/v76free_train.py "$d/pair-joint" --branch joint --smoke` 及 frozen 组。短测种子 1654100000、流 9。两组初始权重、采样第 1 和 51 批、解冻首步后的托盘 EMA 完全相同。联合组起始概率比最大误差 0.000120，小于 0.0002，5 个入口单测通过。下一步用 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和 joint 组各 2,450 批，按末批关闭探索双步长复测。正式成绩待测。
+
 ## 2026-12-26 · Pure 2b 双步长 31/48，制动精度下降
 
 [结果与复现](docs/V76-Free.md) · [归档](reference/rl-v76/pure/tray-road/)。D250，`d=run/v76-road-tray-D2DvE3Ua`，种子 1663000000，`python -u rl/v76free_train.py "$d/road"` 实跑 1,700 批，612.79 秒。运行报告所列原生双步长、分段回算、同输入诊断、归档和复测，训练单测 47 项、工具 53 项、SHA-256 及独立进程复跑 772 行一致。

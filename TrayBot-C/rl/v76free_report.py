@@ -38,7 +38,7 @@ def verify(root, dest):
         for n, r in enumerate(updates, 1):
             assert int(r["batch"]) == n and int(r["all_n"]) == 6144
             assert (r["warmup"] == "True") == (n <= cfg["warmup"])
-            if "chassis" not in cfg["lr"]:
+            if stage == "2b":
                 assert float(r["common"]) == float(r["diff"]) == 0
             assert float(r[head+"_ratio_error"]) < 2e-4
             if n <= cfg["warmup"]:
@@ -106,6 +106,9 @@ def archive(d, name, out):
     joint = "chassis" in cfg["lr"]
     for filename in ("config.json", "elapsed.txt", "first-failure.npz", "course.jsonl.gz"):
         shutil.copy(root/filename, out)
+    if stage == "3":
+        for b in (1,51):
+            shutil.copy(root/f"rollout-{b}.sha256",out)
     for file in checkpoint.glob("*.npy"):
         shutil.copy(file, out)
     pack(root/"updates.tsv",out/"updates.tsv.gz")
