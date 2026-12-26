@@ -1,4 +1,39 @@
-# 冻结底盘后，托盘能从道路训练中学到什么？
+# V7.6 纯 PPO 自由球对照
+
+**保留原版 2a 作动态对照，到此结束本轮训练。** 继续练托盘和同时微调底盘都没能稳定多过一条道路。冻结组在 1 ms 多过的混合路，半步长复测就丢了。联合组减轻了一部分制动球偏，却在 18 种构型上都出现了驻车位移超标。没有一份策略同时通过平地、站立抗扰和驻车要求。
+
+## 同场结果
+
+D250，单轮 8 N·m，云台每轴 4 N·m。下表每个单元格按 1 ms 和 0.5 ms 排列，相同结果只写一次。球距按固定 30 场逐场算 RMS 后取平均，单位 mm。所有学习策略均用预先指定的末批 EMA，关闭探索。V2.1 用 MPC 加恢复控制。本轮只给 V2.1 复测了平地动作和开发道路。
+
+| 策略 | 平地动作 /69 | 开发道路 /48 | 固定 30 场球距 | 站立抗扰 /24 | 128 秒驻车 /18 |
+|---|---:|---:|---:|---:|---:|
+| V2.1 | 69 | 36 | 3.38 / 3.39 | — | — |
+| 原版 2a | 69 | 31 | 9.20 / 9.18 | 24 | 5 |
+| 2a-R 缩小驻车探索 | 69 | 30 | 13.24 / 13.25 | 24 | 15 |
+| 2b 只练托盘上路 | 69 | 31 | 10.85 / 10.83 | 24 | 4 |
+| [A 冻结底盘续训](../reference/rl-v76/pure/tray-frozen/) | 60 | 32 / 31 | 18.27 / 18.23 | 0 | 14 |
+| [B 底盘和托盘联合微调](../reference/rl-v76/pure/tray-joint/) | 64 | 30 | 12.89 / 12.85 | 24 | 0 |
+
+![同场通过数、固定道路稳球误差和纵推跟速误差](../reference/rl-v76/pure/free-results/common.png)
+
+[同场统计](../reference/rl-v76/pure/free-results/common.tsv)和[逐条道路](../reference/rl-v76/pure/free-results/roads.tsv)保留了提前终止。各组同时完赛的道路有 40 / 41 场，同时通过的有 30 场。除 2a-R 主步长完赛 40 场外，其余都完赛 41 场。四次纵向冲量，2a 的平均速度 MAE 为 0.1895 m/s，优于 V2.1 的 0.2274 m/s。两者都没有一场达到 0.10 m/s。这个单种子结果只适用于当前配方和开发集。
+
+### 哪些地方真的变了
+
+- **道路。** 相对 2b，A 只救回了主步长的混合路 035。速度 MAE 为 0.098713 / 0.100038 m/s，按原始值评分。B 两档都丢了沟槽 005，球距峰值从 77.52 / 90.46 增至 136.16 / 109.01 mm。与 V7.5-F 相比，A 两档都多过 005、少过上坡 018，半步长还少过 035。B 两档都少过 018 和 035。
+- **平地。** A 的 M3、急停、双向 S 弯分别为 26/30、10/13、24/26，B 为 27/30、11/13、26/26。所有新增失分都涉及球距，峰值集中在 12.4～13.1 秒。两组都保住标准档 20/20、再起步 6/6、双向受推回位 2/2 和飞智平地回放。运动档 A 为 0/4，B 为 1/4，B 的 90 秒长回放在 26.445 / 26.411 秒碰框。飞智驾驶场两组都没达标，B 半步长在 20.8125 秒碰框。
+- **驻车。** A 的 24 场抗扰全都站满了 10 秒，主步长球距 RMS 为 10.43～12.23 mm，全部超过 10 mm。830 mm 固定质量车末 24 秒的[球位均值](../reference/rl-v76/pure/free-results/park-ball-mm.tsv)沿纵向偏了 −10.81 mm。B 的 18 种车净位移为 14.39～33.00 / 14.13～32.76 mm，全部超过 10 mm。[830 mm 主车](../reference/rl-v76/pure/tray-joint/idle.tsv)第 8 秒已经移了 22.29 mm，第 128 秒为 22.62 mm，主要偏移发生在开头。A、B 末 24 秒主车俯仰标准差均低于 0.20°，横滚仍有 0.399°、0.224°。
+
+### 继续训练为什么不划算
+
+相对 2b，两档下 A 的固定 30 场球距 RMS 全部升高，B 各有 29 场升高。[分段重放](../reference/rl-v76/pure/free-results/windows.tsv)显示，主步长制动段合并 RMS 从 17.89 mm 升到 23.71、22.31 mm。其余时段从 7.89 mm 升到 16.63、8.62 mm。A 的退步已经扩展到日常巡航。
+
+3 m/s 急停的[实测峰值](../reference/rl-v76/pure/free-results/phases.tsv)从 87.15 升至 124.59、111.70 mm，制动段轮端和云台均未饱和。对[同一份 2a 历史](../reference/rl-v76/pure/free-results/brake-plane.tsv)，12～12.6 秒平均俯仰目标从 2a 的 −11.46° 变为 2b 的 −10.53°、A 的 −10.05°、B 的 −9.86°。[原训练奖励](../reference/rl-v76/pure/free-results/brake-reward.tsv)在这条急停的制动段也降低了。可以确认策略给出的制动倾角减小，单凭这组实验无法区分课程比例、探索和参数更新各自的贡献。
+
+两组各 2,450 批，合计 30,105,600 步。两进程共享 24 个逻辑核和一张 RTX 5080，同时训练分别用时 1,240.47、1,340.17 秒，不能相加当作等待时间。A 的托盘更新遇到 262 批减半，B 的底盘和托盘分别为 49、336 批，均无整步拒绝。起始概率比最大误差 0.0001712，低于 0.0002。两组末批从归档独立加载，各 772 行复测逐字节一致。保留原默认控制器，不扩种子，不进入公开 352 场或新盲测。
+
+## 2b 与配对训练记录
 
 **2b 没有多过一场，主要退步在制动。** [末批权重与双步长逐场记录](../reference/rl-v76/pure/tray-road/)来自单种子 MuJoCo 仿真。2a 的所有道路得失都保留，固定 30 场球距 RMS 却升高了约 18%。2a 仍是动态对照。2b 只作为下一步同起点实验模型，驻车仍未通过。
 
@@ -144,4 +179,35 @@ done
 python rl/v76free_eval.py "$d/frozen-q1000" --source "$d/frozen/batch-1000" --screen --workers 8 > "$d/frozen-q1000.log" 2>&1
 python rl/v76free_eval.py "$d/joint-q1000" --source "$d/joint/batch-1000" --screen --workers 8 --joint > "$d/joint-q1000.log" 2>&1
 python rl/v76free_diagnose.py "$d/mid-reward" 2a=$p/tray-flat 2b=$p/tray-road A1000=$d/frozen/batch-1000 B1000=$d/joint/batch-1000 > "$d/mid-reward.log" 2>&1
+~~~
+
+### 复测末批和汇总两组
+
+沿用上文的环境变量。仅复测时直接从仓库归档读取，不必训练。每次使用新的输出目录。
+
+~~~bash
+for a in frozen joint; do
+    flags=()
+    if [[ $a == joint ]]; then flags=(--joint); fi
+    (cd "$p/tray-$a" && sha256sum --quiet -c SHA256SUMS)
+    python rl/v76free_eval.py "$d/$a-replay" --source "$p/tray-$a" "${flags[@]}" > "$d/$a-replay.log" 2>&1
+    cmp <(gzip -cd "$p/tray-$a/scores.tsv.gz") "$d/$a-replay/scores.tsv"
+done
+models=(2a=$p/tray-flat 2a-R=$p/tray-flat-r 2b=$p/tray-road A=$p/tray-frozen B=$p/tray-joint)
+python rl/v76free_compare.py "$p/free-mpc.tsv" "$d/comparison" --branches A B "${models[@]}" > "$d/compare-final.log" 2>&1
+python rl/v76free_windows.py "$d/windows.tsv" "${models[@]}" > "$d/windows-final.log" 2>&1
+python rl/v76free_diagnose.py "$d/pair-detail" "${models[@]}" > "$d/pair-detail.log" 2>&1
+~~~
+
+重新训练后，用以下命令生成两份独立归档。需要先按上文生成 V7.5-F 的回放目录。A 复用联合课程底盘，B 必须加载同批的底盘和托盘。归档内的 `gates.tsv` 检查完整 18 种驻车构型，`summary.tsv` 的旧字段 `proceed` 只看主车驻车和运动项。
+
+~~~bash
+for a in frozen joint; do
+    flags=()
+    if [[ $a == joint ]]; then flags=(--joint); fi
+    src="$d/$a/batch-2450"
+    python rl/v76free_eval.py "$d/$a-final" --source "$src" "${flags[@]}" > "$d/$a-final.log" 2>&1
+    python rl/v76tray_pairs.py "$d/F" --source "$src" --scores "$d/$a-final/scores.tsv" --out "$d/$a-F" "${flags[@]}" > "$d/$a-F.log" 2>&1
+    python rl/v76free_report.py "$d" "$a" "$d/$a-archive" > "$d/$a-report.log" 2>&1
+done
 ~~~
