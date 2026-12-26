@@ -1,0 +1,23 @@
+{
+  "stage": "2b",
+  "steps": 1700,
+  "seed": 1663000000,
+  "stream": 0,
+  "warmup": 50,
+  "chassis_sha": "bf26a871bddc53a131466d5d3e0caa1bbd86fea055ae6f1ff78a2c6f66d7ef2d",
+  "tray_sha": "32901e2946c57351115cc2d3ca7539fc27a048921a7bdfd251099703346539ee",
+  "lanes": 48,
+  "horizon": 128,
+  "bank": 50,
+  "ema": 0.015625,
+  "lr": {
+    "tray": 1.6666666666666667e-05
+  },
+  "std": {
+    "tray": [
+      0.011995703913271427,
+      0.01764116995036602
+    ]
+  },
+  "gpu": "NVIDIA GeForce RTX 5080"
+}
