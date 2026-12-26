@@ -4,9 +4,13 @@
 
 [文档目录](docs/README.md) · [最新验收报告](docs/V76-Accept.md) · [冻结配置与逐场结果](reference/rl-v76/pure/accept/) · [历次交接](docs/archive/status/README.md) · [实验档案](docs/archive/README.md)
 
-## V8 预检准备
+## V8-0 已通过，下一步做 V8-1
 
-六项方案修订在 `bafe0e0`。本轮预检与正式训练分开，PPO 和均匀回放 SAC 各一个种子、各 9,750 批，只认末批 EMA。先核对开发基线和预检，触发[约定的停止条件](docs/V8-Plan.md#本轮的比较口径与停止条件)就保存现场。没有启动正式训练，未触及公开或盲测清单。
+D250 固定球、1 ms，预检种子 2014100000。[报告](docs/V8-Chassis.md)和[逐项证据](reference/rl-v8/preflight/)记录了双 Q、镜像、真值隔离、时间截断、坡停回算和吞吐。工作目录 `run/v80-AYIl2HKt`。SAC、PPO 独立初始化的动作均值和 51 批课程逐字节相同。短测的第 51 批 EMA 都还站不稳。施加相同探索尺度的旧模型标定能同时锁存驻车和完成高速驾驶。预检权重不进正式训练。
+
+在 TrayBot-C 下按[预检命令](docs/V8-Chassis.md#复核命令)复测。构建与 CTest 两套通过 123、155 项，额外通过 43 项 Python 工具和 35 项训练测试。跳过会读公开或盲测清单的 `PythonReports`、`TeacherHold`，单跑范围内的工具测试。只在开发数据上核对 V7.6，组合托盘 386 场、两个来源模型各 234 场均与原记录一致。
+
+下一步用 `PYTHONPATH=build-rl:rl:tools python rl/v8_train.py run/v81-新目录 sac`，正式种子 2014000000，预热 8 批，48 × 1,024 均匀回放。先到 1,850 批，复核 500、950、1,550、1,850 批再决定能否继续同一次训练。出现[约定的熔断](docs/V8-Plan.md#本轮的比较口径与停止条件)立即保存现场，不擅自继续。
 
 ## V7.6 解决了什么
 
@@ -16,14 +20,9 @@
 - 运动档仍为 0/4。驾驶场的飞智手柄实录能跑完，但球距峰值达 149.47 / 160.36 mm。没有做本版实体手柄实驾、多训练种子对照和桌面负载测试。
 - 240 场盲测的常规、挑战、边界分别通过 96/104、62/104、9/32。挑战组比 V2.1 少过 24 场。39 场完赛失分中，36 场速度误差超限。上坡平均慢 0.169 m/s，下坡平均快 0.141 m/s。
 
-## 继续工作前
+## V7.6 开发复测
 
-在 `TrayBot-C/` 下执行。第一条只检查归档，第二条需要已构建的训练扩展，复核 468 场历史评分。盲测种子 1986000001～1986000240 已揭晓，后续独立验收应另抽清单。
-
-~~~bash
-(cd reference/rl-v76/pure/accept && sha256sum --quiet -c SHA256SUMS)
-PYTHONPATH=build-rl:rl:tools python rl/v76_accept.py check reference/rl-v76/pure/accept/freeze
-~~~
+在 `TrayBot-C/` 下执行 `PYTHONPATH=build-rl:rl:tools python rl/v8_baseline.py`。这次只核对开发记录，不启动会读取正式清单的旧验收入口。
 
 [最近一轮的完整命令和数据清理记录](docs/archive/status/v76-tray.md)含本机恢复方法。清理后开发目录占用约 7.89 GiB。保留手柄原始输入、归档和去重清单指向的源文件。
 

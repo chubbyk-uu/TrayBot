@@ -1,0 +1,84 @@
+joint bf26a871bddc53a131466d5d3e0caa1bbd86fea055ae6f1ff78a2c6f66d7ef2d
+tray-flat 32901e2946c57351115cc2d3ca7539fc27a048921a7bdfd251099703346539ee
+tray-split ec2f61826aefd09ea7e918fcbf2031df029db9ccf44f8ba965ed605a85131763
+tray-flat/scores.tsv.gz 234 ok
+tray-split/scores.tsv.gz 234 ok
+accept/development.tsv.gz 386 ok
+test_boundaries (__main__.Interface.test_boundaries) ... ok
+test_fifo (__main__.Interface.test_fifo) ... ok
+test_native (__main__.Interface.test_native) ... ok
+test_schedule (__main__.Interface.test_schedule) ... ok
+test_squash (__main__.Interface.test_squash) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.699s
+
+OK
+physical/time/reset False 2 0.00800000037997961
+physical/time/reset True 8 0.003000000026077032
+chassis max_mu 2.0372681e-09 max_sigma 5.9604645e-08 mirror 4.76837158203125e-07 continuous 274
+tray max_mu 2.0954758e-09 max_sigma 5.9604645e-08 mirror 4.76837158203125e-07 continuous 272
+logprob 1.0709621619753307e-05 gradient 1.9667734629802425e-07
+paired initial.npy ee036fce02a9ce2f804be4779ad347ea9d201752ac7521507770fb0139f9195c
+paired course.jsonl 3d8ef95ac21c00ff53eedd293d0e9bd3a36e0a4909a61e3a9af2aecc8a4eba28
+ratio max 4.291543518775143e-06
+updates 2064 Q absolute peak 24.633956909179688
+circular replay, optimizer, RNG and graph restart: identical
+native constructor 195 banks 5e3f022036d8a26b020f22648a201699b7e9baf9427228a951b947656ebfdd40
+independent monitoring probe {'batch': 51, 'park_full': 0, 'park_latch': 9, 'park_reach': 0, 'park_v': None, 'park_sat': 0.0, 'turn_full': 0, 'turn_latch': 9, 'turn_reach': 0, 'turn_v': None, 'turn_sat': 0.0, 'uphill_full': 0, 'uphill_latch': 9, 'uphill_reach': 0, 'uphill_v': None, 'uphill_sat': 0.0, 'downhill_full': 0, 'downhill_latch': 9, 'downhill_reach': 0, 'downhill_v': None, 'downhill_sat': 0.0, 'stationary_lock': 0, 'q_probe_max': 24.67728042602539, 'arm': 'ema', 'half': False, 'cases': 49, 'park': 0, 'park_completed': 0, 'max_mm': np.float64(178.97291558854124), 'pitch_deg': None, 'roll_deg': None, 'push': 0, 'return10': 0, 'restart': 0, 'reverse_brake': 0, 'fast': 0, 'fast_complete': 0, 'speed': None, 'yaw': None, 'launch': None, 'moving': None, 'road': 0, 'complete': 0, 'latched': 0}
+coverage 9360 {'step': 24.9643806700889, 'downhill': 19.998291436856146, 'uphill': 19.982943460588455, 'rough': 19.942909191887388, 'groove': 398.41710056093757, 'route': 19.97347393085231, 'wave': 49.140392075353844, 'pit': 49.779093938841}
+off park lock 10 full 10 speed 2.321661966107058e-05
+off restart lock 10 full 10 speed 0.1242138996720314
+off push lock 10 full 10 speed -0.0035500953905284404
+off fast lock 0 full 10 speed 2.99921555519104
+off turn lock 0 full 10 speed 2.9988864421844483
+off slope lock 0 full 10 speed 0.6645414710044861
+initial park lock 10 full 10 speed -2.8099500286771218e-05
+initial restart lock 10 full 10 speed 0.12337835729122162
+initial push lock 10 full 10 speed -0.0035385015420615674
+initial fast lock 0 full 10 speed 2.9986823320388796
+initial turn lock 0 full 10 speed 2.9975013971328734
+initial slope lock 0 full 10 speed 0.6647838622331619
+late park lock 10 full 10 speed -2.8099500286771218e-05
+late restart lock 10 full 10 speed 0.12398381009697915
+late push lock 10 full 10 speed -0.0035489704459905624
+late fast lock 0 full 10 speed 2.999118375778198
+late turn lock 0 full 10 speed 2.9986559391021728
+late slope lock 0 full 10 speed 0.6640426993370057
+uphill 40 stationary 40
+downhill 40 stationary 40
+flat 40 stationary 40
+seconds 21.099850425001932
+eager-capture max parameter abs 0.0
+utd 6 1024 True 7.5914 0.2149 0.5999 13.2979 5.9866 0.6688
+utd 24 1024 True 28.9841 1.2612 0.884 16.6667 9.5772 2.2042
+utd 48 512 True 49.8308 0.6557 1.8361 17.1108 10.947 2.5429
+utd 48 1024 True 57.2817 0.7331 1.3899 16.4855 10.9619 2.5562
+utd 96 512 True 99.3872 0.7504 1.6022 13.3751 16.5404 2.5046
+utd 24 1024 False 26.4314 0.2756 1.6168 14.7921 15.8699 1.8871
+utd 48 1024 False 52.4267 0.081 0.6072 24.8856 14.2053 2.56
+ctest-build
+
+100% tests passed, 0 tests failed out of 123
+
+Total Test time (real) = 138.39 sec
+ctest-build-rl
+
+100% tests passed, 0 tests failed out of 155
+
+Total Test time (real) = 338.86 sec
+focused
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   4.53 sec
+python
+----------------------------------------------------------------------
+Ran 43 tests in 0.769s
+
+OK
+support
+----------------------------------------------------------------------
+Ran 35 tests in 7.798s
+
+OK

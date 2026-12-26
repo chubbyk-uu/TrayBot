@@ -1,0 +1,35 @@
+{
+  "method": "ppo",
+  "smoke": true,
+  "seed": 2014100000,
+  "lanes": 48,
+  "horizon": 128,
+  "quota": {
+    "park": 10,
+    "script": 8,
+    "manual": 6,
+    "slope": 10,
+    "edge": 10,
+    "disturbance": 4
+  },
+  "bank": 50,
+  "full_at": 1501,
+  "batches": 51,
+  "dt_ms": 1,
+  "physics": "ReuseForward",
+  "gamma": 0.99,
+  "ema": 0.015625,
+  "checks": [
+    51
+  ],
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "torch": "2.16.0+cu132",
+  "lr": [
+    0.0002,
+    2.5e-05
+  ],
+  "lam": 0.95,
+  "epochs": 4,
+  "minis": 4,
+  "group_kl": 0.005
+}

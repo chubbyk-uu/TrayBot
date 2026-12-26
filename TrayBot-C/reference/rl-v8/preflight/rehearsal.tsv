@@ -1,0 +1,4 @@
+case	previous	last	decision
+one	12	18	continue
+confirmed	12	12	stop
+full	18	18	budget

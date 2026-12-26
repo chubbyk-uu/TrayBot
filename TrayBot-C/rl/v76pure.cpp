@@ -160,6 +160,38 @@ struct Course {
     }
 };
 
+// Optional SAC data are separate so the V7.6 row layout and its consumers stay unchanged.
+struct SacSample {
+    const float *head;
+    // Bounds in log space: quiet low/high, driving low/high, two axes each.
+    std::array<float, 8> bounds;
+    float *extra;
+    int width;
+
+    static float moving(const Observation &o) {
+        if (o.reference.forward_mps || o.reference.yaw_radps)
+            return 1.f;
+        double motion = std::max(std::abs(o.forward_mps) / .15, std::abs(o.yaw_radps) / .25);
+        double t = std::clamp((motion - .25) / .75, 0., 1.);
+        return float(t * t * (3. - 2. * t));
+    }
+
+    template <bool tray>
+    void draw(const Input<tray> &x, const float *normal, float *scaled, float *record) const {
+        // Both log standard deviations are even, including differential/roll.
+        Actor<tray> net{head};
+        auto a = net.forward(x), b = net.forward(mirror<tray>(x));
+        for (int j = 0; j < 2; ++j) {
+            float lo = std::lerp(bounds[j], bounds[j + 4], record[0]);
+            float hi = std::lerp(bounds[j + 2], bounds[j + 6], record[0]);
+            float p = 1.f / (1.f + std::exp(-.5f * (a[j] + b[j])));
+            record[j + 2] = std::exp(std::lerp(lo, hi, p));
+            int axis = (tray ? 2 : 0) + j;
+            scaled[axis] = normal[axis] * record[j + 2];
+        }
+    }
+};
+
 struct Worker {
     Course course;
     Model model;
@@ -270,7 +302,7 @@ struct Worker {
     }
     void step(Actor<false> drive, Actor<true> tray, const float *noise, float *out,
               const std::array<float, 2> &sigma, float *stats, double scale, float floor,
-              const std::array<float, 4> *splitSigma = nullptr) {
+              const std::array<float, 4> *splitSigma = nullptr, const SacSample *sac = nullptr) {
         if (age == course.limit || env.end != End::None)
             reset();
         const auto &o = env.observation();
@@ -279,7 +311,20 @@ struct Worker {
         // In particular, a reset inside a rollout must precede this decision.
         std::array<float, 4> scaled{};
         bool expectPark = false;
-        if (splitSigma) {
+        if (sac) {
+            stats[0] = SacSample::moving(o);
+            if (course.fixed) {
+                auto h = policy.chassis;
+                sac->draw<false>(h.sample(p, course.density, o, ref, {}, drive.options), noise,
+                                 scaled.data(), stats);
+            } else {
+                // Fixture for checking the tray replay interface with a deterministic chassis.
+                auto preview = policy;
+                auto d = preview.decide(p, course.density, o, ref, drive, tray);
+                sac->draw<true>(d.tray, noise, scaled.data(), stats);
+            }
+            noise = scaled.data();
+        } else if (splitSigma) {
             require(!course.fixed && stats != nullptr && tray.parkHead != nullptr, "split sample mode");
             expectPark = policy.tray.parked;
             int q = policy.tray.quiet;
@@ -418,6 +463,18 @@ struct Worker {
             save(out + state, next.sample(p, course.density, env.observation(), ref, {}, drive.options));
         } else
             std::fill_n(out + state, state, 0.f);
+        if (sac) {
+            stats[1] = end <= 1 ? SacSample::moving(env.observation()) : 0.f;
+            if (!course.fixed) {
+                if (end <= 1) {
+                    // Includes timeouts. No reset, no extra physics, no mutation of live histories.
+                    auto preview = policy;
+                    auto d = preview.decide(p, course.density, env.observation(), ref, drive, tray);
+                    std::copy(d.tray.begin(), d.tray.end(), stats + 4);
+                } else
+                    std::fill_n(stats + 4, dim<true>, 0.f);
+            }
+        }
         auto a = values(env.last().applied);
         auto &s = env.observation().sensors;
         const std::array<double, fields.size()> metrics = {
@@ -560,9 +617,28 @@ struct Pool {
         auto rows = sample(c, t, noise, {}, stats.mutable_data(), 1., float(trayParkFloor), &both);
         return py::make_tuple(rows, stats);
     }
+    py::tuple sacSample(const Array &c, const Array &t, const Array &noise, const Array &head,
+                        const std::array<float, 8> &bounds) {
+        require(c.size() == Actor<false>::size && (fixed || t.size() == Actor<true>::size),
+                "SAC requires single raw actors");
+        require(head.ndim() == 1 && head.size() == (fixed ? c : t).size(), "log std shape");
+        for (py::ssize_t i = 0; i < head.size(); ++i)
+            require(std::isfinite(head.data()[i]), "nonfinite log std head");
+        for (int i : {0, 1, 4, 5})
+            require(bounds[i] >= -12.f && bounds[i] <= bounds[i + 2] && bounds[i + 2] <= 0.f,
+                    "log std bounds");
+        require(noise.ndim() == 3 && noise.shape(0) == int(workers.size()) && noise.shape(1) > 0 &&
+                    noise.shape(1) <= 1024,
+                "SAC rollout shape");
+        int width = 4 + (fixed ? 0 : dim<true>);
+        Array extra({int(workers.size()), int(noise.shape(1)), width});
+        SacSample sac{head.data(), bounds, extra.mutable_data(), width};
+        auto rows = sample(c, t, noise, {}, nullptr, 1., 0.f, nullptr, &sac);
+        return py::make_tuple(rows, extra);
+    }
     Array sample(const Array &c, const Array &t, const Array &noise, std::array<float, 2> sigma,
                  float *stats, double scale = trayParkScale, float floor = float(trayParkFloor),
-                 const std::array<float, 4> *splitSigma = nullptr) {
+                 const std::array<float, 4> *splitSigma = nullptr, const SacSample *sac = nullptr) {
         int n = int(workers.size());
         require(c.ndim() == 1 && t.ndim() == 1 &&
                     (t.size() == (fixed ? 0 : Actor<true>::size) ||
@@ -584,7 +660,10 @@ struct Pool {
         parallel(n, 24, [&](int i) {
             for (int k = i * count; k < (i + 1) * count; ++k)
                 workers[i]->step(drive, tray, src + 4 * k, dst + stride * k, sigma,
-                                 stats ? stats + 3 * k : nullptr, scale, floor, splitSigma);
+                                 sac     ? sac->extra + k * sac->width
+                                 : stats ? stats + 3 * k
+                                         : nullptr,
+                                 scale, floor, splitSigma, sac);
         });
         return out;
     }
@@ -600,6 +679,7 @@ PYBIND11_MODULE(v76pure_native, m) {
     py::class_<Pool>(m, "Pool")
         .def(py::init<const std::string &, const std::string &>())
         .def("rollout", &Pool::rollout)
+        .def("sac_sample", &Pool::sacSample)
         .def("adaptive", &Pool::adaptive)
         .def("adaptive_sample", &Pool::adaptiveSample, py::arg("drive"), py::arg("tray"),
              py::arg("noise"), py::arg("sigma"), py::arg("scale") = trayParkScale,
