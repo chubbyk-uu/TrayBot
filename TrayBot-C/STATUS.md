@@ -1,5 +1,8 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · Pure 2-Joint 固定条件与基线
+按[单阶段方案](docs/V76-Tray-Joint.md)追加一轮独立托盘训练。D250，`d=run/v76-tray-joint-3rzai5Q5`，`p=reference/rl-v76/pure`。已校验 2a 的 SHA 并运行 `python rl/v76free_eval.py "$d/base" --source "$p/tray-flat"`，双步长原始及 EMA 共 772 行与归档完全一致。平地 69/69、道路 31/48、驻车 5/18。下一步用 51 批独立流核对倍率、动作回放与 KL 后启动 4,900 批，不回选。
+
 ## 2026-12-26 · V7.6 纯 PPO 自由球收口，保留 2a 作动态对照
 
 [结果与完整命令](docs/V76-Free.md) · [同场表](reference/rl-v76/pure/free-results/) · [冻结组](reference/rl-v76/pure/tray-frozen/) · [联合组](reference/rl-v76/pure/tray-joint/)。D250，8/4 N·m，1 ms / 0.5 ms，`d=run/v76-road-tray-D2DvE3Ua`，`p=reference/rl-v76/pure`。在 2b 末批基础上运行 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和同样的 joint 组。种子 1664000000，流 0，每组 2,450 批，含 50 批价值预热。并行训练各耗 1,240.47、1,340.17 秒。按末批 EMA 关探索复测，不做事后校零或检查点回选。
