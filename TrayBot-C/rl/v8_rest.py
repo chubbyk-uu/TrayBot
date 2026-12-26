@@ -120,9 +120,90 @@ def stability(root, out):
         )
 
 
+def trace_worst(root, out):
+    """Replay the largest parking error in each scheduled diagnostic from its initial state."""
+    from v8_grade import first, rollout, setup
+    from v76pure_reward import terms
+    from v76pure_sample import inputs, metrics, native
+
+    rows = []
+    traces = []
+    for f in sorted(root.glob("[0-9]*/flat.tsv")):
+        cases = [r for r in read(f) if r["group"] == "park"]
+        case = max(cases, key=lambda r: float(r["net_mm"]))
+        height, mode = case["id"].split("/")[1].split("-")
+        spec = setup(int(height), mode, speed=0.0, seconds=128, seed=int(case["seed"]))
+        w = np.load(f.parent / "ema.npy")
+        data = rollout([spec], w)[0]
+        data = data[metrics(data)["episode"] == 0]
+        m = metrics(data)
+        x = inputs(data)
+        u = x["chassis"]
+        assert native.reasons[int(m["end"][-1])] == case["end"]
+        np.testing.assert_allclose(
+            1000 * np.hypot(m["x"][-1], m["y"][-1]), float(case["net_mm"]), atol=1e-3, rtol=1e-6
+        )
+        assert (m["raw_v"] == 0).all() and (m["raw_w"] == 0).all()
+        park = terms(m)["park"]
+        clipped = abs(u[:, 123]) >= 5
+        result = dict(
+            batch=int(f.parent.name),
+            id=case["id"],
+            seed=spec["seed"],
+            end=case["end"],
+            net_mm=case["net_mm"],
+            sat=case["sat"],
+            seconds=case["seconds"],
+            last_v=m["v"][-50:].mean(),
+            last_position_input_m=0.15 * u[-1, 123],
+            last_reward=park[-50:].mean(),
+            position_clip_s=clipped.sum() * 0.02,
+        )
+        for name, flags in (
+            ("latched", u[:, 127] > 0.5),
+            ("ten_mm", abs(m["x"]) > 0.01),
+            ("fifty_mm", abs(m["x"]) > 0.05),
+            ("clip", clipped),
+        ):
+            i = first(flags)
+            result[name + "_s"] = None if i is None else 0.02 * (i + int(name.endswith("_mm")))
+        rows.append(result)
+        # Preserve full fixed-clock position, velocity, latch and command through first exit.
+        detail = np.column_stack(
+            (
+                np.full(len(m["v"]), result["batch"]),
+                np.arange(len(m["v"])),
+                u[:, 127],
+                u[:, 123] * 0.15,
+                u[:, 118] * 0.4,
+                x["mean"][:, 0],
+                m["pitch"],
+                m["v"],
+                m["x"],
+                m["wheel_peak"],
+                m["sat"],
+                park,
+            )
+        )
+        traces.append(detail.astype("<f4"))
+    save(out / "worst.tsv.gz", rows)
+    import gzip
+    import io
+
+    b = io.BytesIO()
+    np.save(b, np.concatenate(traces))
+    (out / "worst.npy.gz").write_bytes(gzip.compress(b.getvalue(), mtime=0))
+    (out / "worst-fields.txt").write_text(
+        "batch tick latch encoder_m error_mps common_raw pitch_rad v_mps x_m wheel_Nm sat park_reward\n"
+    )
+    print("128 s parking probes", len(rows), "worst", max(float(r["net_mm"]) for r in rows))
+
+
 if __name__ == "__main__":
     import sys
 
     probe(Path(sys.argv[1]), Path(sys.argv[2]))
-    if len(sys.argv) == 4:
+    if len(sys.argv) in (4, 5):
         stability(sorted(Path(sys.argv[1]).glob("[0-9]*/flat.tsv"))[-1].parent, Path(sys.argv[3]))
+    if len(sys.argv) == 5 and sys.argv[4] == "--trace":
+        trace_worst(Path(sys.argv[1]), Path(sys.argv[3]).parent)

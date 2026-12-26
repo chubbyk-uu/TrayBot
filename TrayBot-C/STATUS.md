@@ -4,13 +4,19 @@
 
 [文档目录](docs/README.md) · [最新验收报告](docs/V76-Accept.md) · [冻结配置与逐场结果](reference/rl-v76/pure/accept/) · [历次交接](docs/archive/status/README.md) · [实验档案](docs/archive/README.md)
 
+## V8-2 均匀回放 SAC 已到末批
+
+在 `run/v82-sBTCp4OH` 执行 `python rl/v8_train.py run/v82-sBTCp4OH/sac sac --continue-sac`，累计 9,750 批、59,904,000 步、3,510.50 秒。D250 固定球，种子 2014000000。[末批归档](reference/rl-v8/sac/)独立抽检四份文件逐字节一致。1 ms 水平盘道路通过 32/48、完赛 41/48，驻车 17/18，1,030 mm 线密度车 10.75 mm 超限。3 m/s 十车速度 MAE 0.03666 m/s，高于研究目标 0.020。训练中高杆驻车发生过大幅滑移，[逐拍回放](docs/V8-Chassis.md#sac-末批与训练中的驻车异常)保留诊断。完整双步长对比尚未做。
+
+下一步运行 `python rl/v8_train.py run/v82-sBTCp4OH/ppo ppo`，同机单独从零训练。
+
 ## V8-1 已通过稳定性检查，驻车精度仍不合格
 
 D250 固定球，1 ms，种子 2014000000。在 `run/v81-bpJgcpb2` 运行 `python rl/v8_train.py run/v81-bpJgcpb2/sac sac`。第 1,850 批经验池已全部是满难度，耗时 617.44 秒。EMA 关探索后 18/18 锁存且站满，位移小于 10 mm 的为 0/18，最差 3.73 m。3 m/s 十车完赛，速度 MAE 0.0344 m/s。20° 上坡 10/10、下坡 8/10 完赛。开发道路通过 30/48、完赛 40/48。Q 和轮端饱和未触发熔断。四份抽检逐字节复现。见[短训报告](docs/V8-Chassis.md#v8-1能站住驻车却有明显漂移)及[归档](reference/rl-v8/short/)。
 
 第 1,851 批首次恢复时新进程跳过 cuBLAS 初始化。保留 `run/v81-bpJgcpb2/sac/error.*`，未发生非有限数或模型崩盘，尚未更新任何参数。修正进程预热后 `python rl/test_v8_restore.py run/v81-bpJgcpb2/sac` 核对原始现场与 48 次普通和图更新逐位一致。另有 43 项工具、5 项 V8 测试通过。[错误记录和复核摘要](reference/rl-v8/restore/)可查。
 
-下一步在相同环境执行 `python rl/v8_train.py run/v82-sBTCp4OH/sac sac --continue-sac`。从第 1,850 批另存的现场继续，使用同一份经验、随机流、优化器和权重。之后串行从零跑 PPO。正式结果只取第 9,750 批 EMA。
+从第 1,850 批另存的现场继续，使用同一份经验、随机流、优化器和权重。正式结果只取第 9,750 批 EMA。
 
 ## V8-0 已通过
 

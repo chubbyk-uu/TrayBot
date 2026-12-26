@@ -1,6 +1,6 @@
 # V8　同课程底盘对照
 
-**V8-1 已完成。短训学会了站立和巡航，锁存后仍会滑。** 这份报告只记录 D250 的仿真结果。训练时球固定在盘心，托盘可以转动。底盘学会站立、跟速和转向以后，才把冻结的底盘接到同一套 V7.6 托盘上，检验自由球。两项成绩分开报。
+**均匀回放 SAC 跑满 9,750 批，待同课程 PPO 和整车复核。** 这份报告只记录 D250 的仿真结果。训练时球固定在盘心，托盘可以转动。底盘学会站立、跟速和转向以后，才把冻结的底盘接到同一套 V7.6 托盘上，检验自由球。两项成绩分开报。
 
 ## V8-0　先排除接口和采样误差
 
@@ -79,6 +79,16 @@ SAC 从零训练 1,850 批，合计 11,366,400 步，耗时 617.44 秒，含抽�
 
 现在每个新实例都用前三次实际更新初始化 CUDA 库，从第四次开始捕获。没有增加梯度步或抽样次数。[独立测试](../reference/rl-v8/restore/check.json)复现了现场的 6,144 步数据。对同一保存点分别执行普通更新和 CUDA Graph 更新，48 次后参数、优化器、随机流和各项训练指标逐位相同。验证用副本全部丢弃，正式训练从第 1,850 批的原始保存点继续。首次失败的进程约 6.8 秒单列为排错开销。
 
+## V8-2　固定球底盘
+
+### SAC 末批与训练中的驻车异常
+
+[均匀回放 SAC](../reference/rl-v8/sac/)共 59,904,000 步，467,616 次双 Q 更新。总用时 3,510.50 秒，其中抽检 149.23 秒。最大绝对 Q 为 247.73，末批温度 0.01013。四份末批抽检在新进程[逐字节一致](../reference/rl-v8/sac/reproduce.sha256)。
+
+第 6,500 批，1,030 mm 线密度车在 0.18 秒锁存，1.52 秒位移超过 10 mm，20.78 秒才碰到编码器位移输入的 ±0.75 m 截断。此后 107.22 秒该输入停在上限。末秒仍以 0.716 m/s 前行，净位移 77.15 m，轮端从未饱和。零指令下锁存只固定位置原点，车动起来也不会解除。截断发生在漂移之后，能解释策略为何分不清更远的距离，不能解释最初的漂移。
+
+末批最差仍是这辆车。它在约 5 秒时偏出 10.70 mm，最后停在 10.75 mm，末秒平均绝对车速小于 0.000001 m/s。此时是停错了位置。静态扫描只看原点附近 ±5 mm 的响应，不能用局部斜率外推大位移。每次抽检取位移最大的一场，从初态重放并核对终止与位移，见[时间点](../reference/rl-v8/sac/worst.tsv.gz)、[逐拍轨迹](../reference/rl-v8/sac/worst.npy.gz)及[列名](../reference/rl-v8/sac/worst-fields.txt)。这些探针没有参与训练或模型选择。
+
 ## 复核命令
 
 在 TrayBot-C 下使用已有的 traybot 环境和 build-rl。预检不调用全量验收入口。
@@ -105,4 +115,14 @@ python rl/v8_archive.py "$s/sac" "$s/check" --reproduce
 python rl/test_v8_restore.py "$s/sac"
 python rl/v8_archive.py "$s/sac" "$s/short"
 python rl/v8_rest.py "$s/sac" "$s/short/rest.tsv.gz" "$s/short/stability.tsv.gz"
+~~~
+
+
+确认短训通过后，继续同一次训练。下例从没有报错的全新短训目录接续。
+
+~~~bash
+python rl/v8_train.py "$s/sac" sac --continue-sac
+python rl/v8_archive.py "$s/sac" "$s/archived-sac"
+python rl/v8_archive.py "$s/sac" "$s/verify-sac" --reproduce
+python rl/v8_rest.py "$s/sac" "$s/archived-sac/rest.tsv.gz" "$s/archived-sac/stability.tsv.gz" --trace
 ~~~
