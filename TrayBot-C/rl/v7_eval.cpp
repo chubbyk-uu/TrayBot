@@ -1,5 +1,6 @@
 #include "e6.hpp"
 #include "v74.hpp"
+#include "v76.hpp"
 
 namespace traybot::v7 {
 using namespace rl;
@@ -36,15 +37,19 @@ struct Driver {
         return held;
     }
 };
-py::tuple evaluate(const std::string &root, const std::string &cases, const Array &weights, int jobs,
-                   const Matrix &stick) {
+static py::tuple evaluate(const std::string &root, const std::string &cases, const Array &weights,
+                          int jobs, const Matrix &stick, const Array *tray) {
     auto specs = Json::parse(cases);
     int n = int(specs.size());
     Net net{weights.data(), false};
     int features = n == 1 ? specs.at(0).value("drive_features", -2) : -2;
-    if (features == -2)
+    if (!tray && features == -2)
         net.configure(weights.size());
-    bool valid = features == -2
+    bool valid = tray ? !stick.size() && weights.ndim() == 1 && tray->ndim() == 1 &&
+                            weights.size() == v76::Actor<false>::size &&
+                            (tray->size() == v76::Actor<true>::size ||
+                             tray->size() == v76::Actor<true>::splitSize)
+                 : features == -2
                      ? (net.cruise || weights.size() == net.size())
                      : (v74::valid(features) && (stick.size() || v75::parallelHead(features)) &&
                         weights.size() == net.size() + v74::weightOffset(features));
@@ -113,6 +118,14 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
             }
             env.sink = &score;
             Driver ctrl{net, features};
+            v76::Policy policy{};
+            v76::Actor<false> chassis{nullptr};
+            v76::Actor<true> deck{nullptr};
+            if (tray) {
+                chassis = v76::Actor<false>::pure(weights.data(), int(weights.size()));
+                deck = v76::Actor<true>::pure(tray->data(), int(tray->size()));
+            }
+            const bool density = d.mode == "linear_density";
             env.reset(p, sc);
             Shaper forward, turn;
             MotionCommand shaped{};
@@ -125,8 +138,18 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
                               turn.advance(q[1], p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
                 }
                 auto start = Clock::now();
-                auto u = ctrl.update(p, env.observation(), d.mode == "linear_density",
-                                     manual ? shaped : env.observation().reference);
+                const auto &o = env.observation();
+                if (tray) {
+                    ctrl.inference = 0;
+                    if (ms % 20 == 0) {
+                        auto begin = Clock::now();
+                        ctrl.target = policy.decide(p, density, o, o.reference, chassis, deck).goal;
+                        ctrl.inference = micros(begin, Clock::now());
+                    }
+                    if (ms % 2 == 0)
+                        ctrl.held = v75::apply(v76::servo, p, o, ctrl.target, v75::world);
+                }
+                auto u = tray ? ctrl.held : ctrl.update(p, o, density, manual ? shaped : o.reference);
                 auto elapsed = micros(start, Clock::now());
                 env.step(u, int(1000 / p.rate.dt));
                 if (manual) {
@@ -163,5 +186,13 @@ py::tuple evaluate(const std::string &root, const std::string &cases, const Arra
 }
 } // namespace traybot::v7
 void bindV7Eval(pybind11::module_ &m) {
-    m.def("evaluate", &traybot::v7::evaluate);
+    using namespace traybot::v7;
+    m.def("evaluate", [](const std::string &root, const std::string &cases, const Array &weights,
+                         int jobs, const Matrix &stick) {
+        return evaluate(root, cases, weights, jobs, stick, nullptr);
+    });
+    m.def("evaluate76", [](const std::string &root, const std::string &cases, const Array &weights,
+                           int jobs, const Array &tray) {
+        return evaluate(root, cases, weights, jobs, Matrix(0), &tray);
+    });
 }
