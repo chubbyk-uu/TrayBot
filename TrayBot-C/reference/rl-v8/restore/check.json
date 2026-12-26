@@ -1,0 +1,8 @@
+{
+  "batch": 1851,
+  "q_steps": 88464,
+  "verified": "new CUDA process, physical rows, optimizer, RNG, EMA input, actor, Q, targets and temperature",
+  "sha256_rows": "c5f6a0967b55cdcf7c490bd6a35ca04f3bcdd8b6817790dbcc9b83d70391db20",
+  "sha256_raw": "f7a18bb2845e6c69ec744fdff7af41225940fd3b34880ad378b0236079047e54",
+  "exact": true
+}

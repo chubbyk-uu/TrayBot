@@ -73,6 +73,12 @@ SAC 从零训练 1,850 批，合计 11,366,400 步，耗时 617.44 秒，含抽�
 
 最后 300 批平均 Q 为 170.14，两路 Q 平均绝对差 0.61，平均绝对时序差分误差 0.79，训练轮端饱和占 2.10%。未触发既定熔断条件。[四份抽检文件](../reference/rl-v8/short/reproduce.sha256)在新进程中逐字节复现。继续原训练，保留驻车全部失分，没有改配方或重跑短训。
 
+### 从独立进程恢复
+
+第一次恢复在第 1,851 批的第一层矩阵乘法处收到 [cuBLAS 初始化错误](../reference/rl-v8/restore/first-capture.txt)。原先的检查在同一进程内加载断点，CUDA 库已经初始化。新进程加载了训练历史中的 88,416 次更新计数，却跳过了当前进程所需的预热。报错时参数、温度、Adam 状态与短训结束时逐位相同，观测和噪声均有限。
+
+现在每个新实例都用前三次实际更新初始化 CUDA 库，从第四次开始捕获。没有增加梯度步或抽样次数。[独立测试](../reference/rl-v8/restore/check.json)复现了现场的 6,144 步数据。对同一保存点分别执行普通更新和 CUDA Graph 更新，48 次后参数、优化器、随机流和各项训练指标逐位相同。验证用副本全部丢弃，正式训练从第 1,850 批的原始保存点继续。首次失败的进程约 6.8 秒单列为排错开销。
+
 ## 复核命令
 
 在 TrayBot-C 下使用已有的 traybot 环境和 build-rl。预检不调用全量验收入口。
@@ -96,6 +102,7 @@ python rl/v8_checks.py "$d"
 s=$(mktemp -d run/v81-XXXXXXXX)
 python rl/v8_train.py "$s/sac" sac
 python rl/v8_archive.py "$s/sac" "$s/check" --reproduce
+python rl/test_v8_restore.py "$s/sac"
 python rl/v8_archive.py "$s/sac" "$s/short"
 python rl/v8_rest.py "$s/sac" "$s/short/rest.tsv.gz" "$s/short/stability.tsv.gz"
 ~~~

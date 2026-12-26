@@ -250,6 +250,8 @@ class SAC:
             for i, p in enumerate(self.params)
         ]
         self.updates = 0
+        # The training counter survives restore, cuBLAS initialization does not.
+        self.eager_remaining = 3
         self.graph = None
         self.capture = graph and device == "cuda"
         self.b = torch.tensor(bounds(1), device=device)
@@ -316,7 +318,10 @@ class SAC:
         # Three real updates initialize Adam and the CUDA libraries. Capture itself
         # does not execute an update. No warm-up draws are discarded.
         self.updates += 1
-        if not self.capture or self.updates <= 3:
+        if not self.capture:
+            return self.step(x, eps)
+        if self.eager_remaining:
+            self.eager_remaining -= 1
             return self.step(x, eps)
         if self.graph is None:
             self.gx, self.geps = torch.empty_like(x), torch.empty_like(eps)

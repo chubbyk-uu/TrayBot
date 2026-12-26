@@ -8,7 +8,9 @@
 
 D250 固定球，1 ms，种子 2014000000。在 `run/v81-bpJgcpb2` 运行 `python rl/v8_train.py run/v81-bpJgcpb2/sac sac`。第 1,850 批经验池已全部是满难度，耗时 617.44 秒。EMA 关探索后 18/18 锁存且站满，位移小于 10 mm 的为 0/18，最差 3.73 m。3 m/s 十车完赛，速度 MAE 0.0344 m/s。20° 上坡 10/10、下坡 8/10 完赛。开发道路通过 30/48、完赛 40/48。Q 和轮端饱和未触发熔断。四份抽检逐字节复现。见[短训报告](docs/V8-Chassis.md#v8-1能站住驻车却有明显漂移)及[归档](reference/rl-v8/short/)。
 
-下一步在相同环境执行 `python rl/v8_train.py run/v81-bpJgcpb2/sac sac --continue-sac`，继续同一份经验、随机流、优化器和权重。之后串行从零跑 PPO。正式结果只取第 9,750 批 EMA。
+第 1,851 批首次恢复时新进程跳过 cuBLAS 初始化。保留 `run/v81-bpJgcpb2/sac/error.*`，未发生非有限数或模型崩盘，尚未更新任何参数。修正进程预热后 `python rl/test_v8_restore.py run/v81-bpJgcpb2/sac` 核对原始现场与 48 次普通和图更新逐位一致。另有 43 项工具、5 项 V8 测试通过。[错误记录和复核摘要](reference/rl-v8/restore/)可查。
+
+下一步在相同环境执行 `python rl/v8_train.py run/v82-sBTCp4OH/sac sac --continue-sac`。从第 1,850 批另存的现场继续，使用同一份经验、随机流、优化器和权重。之后串行从零跑 PPO。正式结果只取第 9,750 批 EMA。
 
 ## V8-0 已通过
 

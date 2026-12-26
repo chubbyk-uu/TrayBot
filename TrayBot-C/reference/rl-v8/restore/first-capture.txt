@@ -1,0 +1,56 @@
+Traceback (most recent call last):
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_sac.py", line 325, in learn
+    self.gv = self.step(self.gx, self.geps)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_sac.py", line 264, in step
+    na, nlp, _, _ = self.actor.draw(nxt[:, :OBS], ng, self.b, eps[0])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_sac.py", line 81, in draw
+    mu, ls = self.parameters_at(x, g, b)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_sac.py", line 74, in parameters_at
+    hidden = self.net[:-1](x2)
+             ^^^^^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1788, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1799, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+            ^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1788, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1799, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/nn/modules/linear.py", line 134, in forward
+    return F.linear(input, self.weight, self.bias)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: CUDA error: CUBLAS_STATUS_NOT_INITIALIZED when calling `status`
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_train.py", line 297, in run
+    log = model.train(rows, batch, specs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_train.py", line 126, in train
+    log = self.net.update(self.replay, batch, UPDATES, SIZE)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_sac.py", line 338, in update
+    results.append(self.learn(x, eps))
+                   ^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/robot_ws/TrayBot/TrayBot-C/rl/v8_sac.py", line 324, in learn
+    with torch.cuda.graph(self.graph):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/cuda/graphs.py", line 1550, in __exit__
+    self.cuda_graph.capture_end()
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/cuda/graphs.py", line 682, in capture_end
+    self.capture_end_pre()
+  File "/home/jerry/miniconda3/envs/traybot/lib/python3.12/site-packages/torch/cuda/graphs.py", line 660, in capture_end_pre
+    super().capture_end_pre()
+torch.AcceleratorError: CUDA error: operation failed due to a previous error during capture
+Search for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
