@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from e6 import batch, check
 from v76pure_eval import save
-from v76pure_sample import CHASSIS, TRAY
+from v76pure_sample import CHASSIS, SPLIT_TRAY, TRAY
 from v76tray import frozen_chassis
 from v76tray_eval import cases, evaluate, summarize
 
@@ -20,8 +20,8 @@ def actors(path, arm, joint):
     else:
         w = frozen_chassis()
     tray = np.load(path / f"{arm}.npy")
-    for model, size in ((tray, TRAY), (w, CHASSIS)):
-        check(model.shape == (size,) and model.dtype == np.float32 and np.isfinite(model).all(), arm)
+    check(tray.shape in ((TRAY,), (SPLIT_TRAY,)) and tray.dtype == np.float32 and np.isfinite(tray).all(), arm)
+    check(w.shape == (CHASSIS,) and w.dtype == np.float32 and np.isfinite(w).all(), arm)
     return w, tray
 
 

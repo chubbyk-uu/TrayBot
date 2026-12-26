@@ -184,13 +184,22 @@ template <bool tray> struct Actor {
     const float *kernel{};
     DriveOptions options{};
     const float *roadHead{};
+    const float *parkHead{};
     static constexpr int roadSize = (dim<false> + 1) * 128 + 129 * 64 + 65 * 2;
+    static constexpr int splitSize = 2 * size;
     static Actor pure(const float *w, int n) requires (!tray) {
         require(n == size || n == size + roadSize, "pure chassis requires raw or residual weights");
         Actor net{w};
         net.options.flags = DriveOptions::shapedHeading;
         if (n != size)
             net.roadHead = w + size;
+        return net;
+    }
+    static Actor pure(const float *w, int n) requires (tray) {
+        require(n == size || n == splitSize, "pure tray requires raw or split weights");
+        Actor net{w};
+        if (n == splitSize)
+            net.parkHead = w + size;
         return net;
     }
     Pair roadMean(const Input<false> &x) const {
@@ -208,6 +217,10 @@ template <bool tray> struct Actor {
     }
     static constexpr int terms = 13;
     static Actor parse(const float *w, int n) {
+        if constexpr (tray) {
+            if (n == splitSize)
+                return pure(w, n);
+        }
         DriveOptions options{};
         if (!tray && n == size + 4 + 4 * terms) {
             require(w[n - 2] == 76.f && w[size + 1 + 2 * terms] == 2.f, "V7.6 drive suffix");
@@ -229,7 +242,8 @@ template <bool tray> struct Actor {
                 options};
     }
     Eigen::Vector2f forward(const Input<tray> &x) const {
-        auto w = weights;
+        static_assert(!tray || dim<true> == 200);
+        auto w = (tray && parkHead && x[199] > .5f) ? parkHead : weights;
         Eigen::Vector<float, dim<tray>> a = Eigen::Map<const Eigen::Vector<float, dim<tray>>>(x.data());
         auto h = v7::layer<256>(w, a);
         auto z = v7::layer<128>(w, h);

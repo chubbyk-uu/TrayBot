@@ -269,7 +269,8 @@ struct Worker {
         }
     }
     void step(Actor<false> drive, Actor<true> tray, const float *noise, float *out,
-              const std::array<float, 2> &sigma, float *stats, double scale, float floor) {
+              const std::array<float, 2> &sigma, float *stats, double scale, float floor,
+              const std::array<float, 4> *splitSigma = nullptr) {
         if (age == course.limit || env.end != End::None)
             reset();
         const auto &o = env.observation();
@@ -277,7 +278,28 @@ struct Worker {
         // Use the arrived command and estimates before sampling this action.
         // In particular, a reset inside a rollout must precede this decision.
         std::array<float, 4> scaled{};
-        if (stats && !course.fixed) {
+        bool expectPark = false;
+        if (splitSigma) {
+            require(!course.fixed && stats != nullptr && tray.parkHead != nullptr, "split sample mode");
+            expectPark = policy.tray.parked;
+            int q = policy.tray.quiet;
+            if (cmd.forward_mps || cmd.yaw_radps) {
+                expectPark = false;
+                q = 0;
+            } else if (!expectPark) {
+                q = std::abs(o.forward_mps) < .02 && std::abs(o.yaw_radps) < .03 &&
+                            std::abs(o.pitch_rate) < .04
+                        ? q + 1
+                        : 0;
+                expectPark = q >= 10;
+            }
+            stats[0] = expectPark ? 1.f : 0.f;
+            for (int j = 0; j < 2; ++j) {
+                stats[j + 1] = (*splitSigma)[(expectPark ? 2 : 0) + j];
+                scaled[j + 2] = stats[j + 1] * noise[j + 2];
+            }
+            noise = scaled.data();
+        } else if (stats && !course.fixed) {
             stats[0] = trayFactor(o, policy.chassis.parked, scale);
             for (int j = 0; j < 2; ++j) {
                 stats[j + 1] = std::min(sigma[j], std::max(floor, sigma[j] * stats[0]));
@@ -302,6 +324,8 @@ struct Worker {
         auto dec =
             policy.decide(p, course.density, o, ref, drive, tray,
                           {noise[0], noise[1], noise[2], noise[3]}, course.target(age * .02, ref, dv));
+        if (splitSigma)
+            require(expectPark == (dec.tray[199] > .5f), "split latch mismatch");
         save(out, dec.chassis);
         auto row = std::copy(dec.tray.begin(), dec.tray.end(), out + 2 * state);
         for (auto &pair : {dec.wheelMean, dec.trayMean})
@@ -523,11 +547,26 @@ struct Pool {
         auto rows = sample(c, t, noise, sigma, stats.mutable_data(), scale, floor);
         return py::make_tuple(rows, stats);
     }
+    py::tuple splitSample(const Array &c, const Array &t, const Array &noise,
+                          std::array<float, 2> driveSigma, std::array<float, 2> parkSigma) {
+        require(!fixed && t.size() == Actor<true>::splitSize && noise.ndim() == 3 &&
+                    noise.shape(0) == int(workers.size()) && noise.shape(1) > 0 &&
+                    noise.shape(1) <= 1024 && noise.shape(2) == 4,
+                "split tray rollout");
+        std::array<float, 4> both{driveSigma[0], driveSigma[1], parkSigma[0], parkSigma[1]};
+        for (auto s : both)
+            require(s > 0 && s <= 1.f, "invalid split standard deviation");
+        Array stats({int(noise.shape(0)), int(noise.shape(1)), 3});
+        auto rows = sample(c, t, noise, {}, stats.mutable_data(), 1., float(trayParkFloor), &both);
+        return py::make_tuple(rows, stats);
+    }
     Array sample(const Array &c, const Array &t, const Array &noise, std::array<float, 2> sigma,
-                 float *stats, double scale = trayParkScale, float floor = float(trayParkFloor)) {
+                 float *stats, double scale = trayParkScale, float floor = float(trayParkFloor),
+                 const std::array<float, 4> *splitSigma = nullptr) {
         int n = int(workers.size());
         require(c.ndim() == 1 && t.ndim() == 1 &&
-                    t.size() == (fixed ? 0 : Actor<true>::size),
+                    (t.size() == (fixed ? 0 : Actor<true>::size) ||
+                     (!fixed && t.size() == Actor<true>::splitSize)),
                 "raw policy weights only");
         require(noise.ndim() == 3 && noise.shape(0) == n && noise.shape(1) > 0 &&
                     noise.shape(1) <= 1024 && noise.shape(2) == 4,
@@ -536,7 +575,7 @@ struct Pool {
             for (py::ssize_t i = 0; i < ptr->size(); ++i)
                 require(std::isfinite(ptr->data()[i]), "nonfinite input");
         auto drive = Actor<false>::pure(c.data(), int(c.size()));
-        Actor<true> tray{fixed ? nullptr : t.data()};
+        Actor<true> tray = fixed ? Actor<true>{nullptr} : Actor<true>::pure(t.data(), int(t.size()));
         int count = int(noise.shape(1));
         Array out({n, count, stride});
         auto dst = out.mutable_data();
@@ -545,7 +584,7 @@ struct Pool {
         parallel(n, 24, [&](int i) {
             for (int k = i * count; k < (i + 1) * count; ++k)
                 workers[i]->step(drive, tray, src + 4 * k, dst + stride * k, sigma,
-                                 stats ? stats + 3 * k : nullptr, scale, floor);
+                                 stats ? stats + 3 * k : nullptr, scale, floor, splitSigma);
         });
         return out;
     }
@@ -554,6 +593,7 @@ PYBIND11_MODULE(v76pure_native, m) {
     m.attr("tray_park_floor") = trayParkFloor;
     m.attr("tray_park_scale") = trayParkScale;
     m.attr("road_size") = Actor<false>::roadSize;
+    m.attr("split_tray_size") = Actor<true>::splitSize;
     m.attr("fields") = fields;
     m.attr("state") = state;
     m.attr("reasons") = std::to_array(reasons);
@@ -563,6 +603,8 @@ PYBIND11_MODULE(v76pure_native, m) {
         .def("adaptive", &Pool::adaptive)
         .def("adaptive_sample", &Pool::adaptiveSample, py::arg("drive"), py::arg("tray"),
              py::arg("noise"), py::arg("sigma"), py::arg("scale") = trayParkScale,
-             py::arg("floor") = trayParkFloor);
+             py::arg("floor") = trayParkFloor)
+        .def("split_sample", &Pool::splitSample, py::arg("drive"), py::arg("tray"),
+             py::arg("noise"), py::arg("drive_sigma"), py::arg("park_sigma"));
 }
 } // namespace traybot::pure

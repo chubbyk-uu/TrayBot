@@ -9,6 +9,7 @@ STATE = native.state
 FIELDS = list(native.fields)
 CHASSIS = (134 + 1) * 256 + 257 * 128 + 129 * 2
 TRAY = (200 + 1) * 256 + 257 * 128 + 129 * 2
+SPLIT_TRAY = 2 * TRAY
 ROAD = (134 + 1) * 128 + 129 * 64 + 65 * 2
 EMPTY = np.empty(0, dtype=np.float32)
 TRAY_PARK_FLOOR = native.tray_park_floor
@@ -74,6 +75,16 @@ class Sampler:
         sigma = np.zeros_like(factors)
         sigma[..., 2:] = stats[..., 1:]
         return truncate(rows, bank_end), factors, sigma
+
+    def split_tray(self, drive, tray, normal, drive_std, park_std, *, bank_end=False):
+        """Fixed chassis. Draw tray noise from independent drive/park stds matched to tray[199]."""
+        if self.fixed:
+            raise ValueError("split tray requires a free ball")
+        rows, stats = self.native.split_sample(drive, tray, normal, drive_std, park_std)
+        parked = stats[..., 0] > 0.5
+        sigma = np.zeros_like(normal, dtype=np.float32)
+        sigma[..., 2:] = stats[..., 1:]
+        return truncate(rows, bank_end), parked, sigma
 
 
 def truncate(rows, bank_end):

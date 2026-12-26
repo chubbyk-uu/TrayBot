@@ -12,7 +12,7 @@ from v7_a import plan as stand
 from v761_eval import make_plan
 from v761b_eval import roads
 from v76pure_eval import save
-from v76pure_sample import TRAY
+from v76pure_sample import SPLIT_TRAY, TRAY
 from v76tray import frozen_chassis
 
 
@@ -140,7 +140,7 @@ def run(source, out, quick=False, workers=16):
     with ThreadPoolExecutor(workers) as pool:
         for arm in (("ema",) if quick else ("level", "ema", "raw")):
             tray = np.zeros(TRAY, "f") if arm == "level" else np.load(source/f"{arm}.npy")
-            check(tray.shape == (TRAY,) and tray.dtype == np.float32 and np.isfinite(tray).all(), arm)
+            check(tray.shape in ((TRAY,), (SPLIT_TRAY,)) and tray.dtype == np.float32 and np.isfinite(tray).all(), arm)
             for half in ((False,) if quick else (False, True)):
                 jobs = [(None if quick else out, arm, w, tray, half, case) for case in plan]
                 rows = list(pool.map(evaluate, jobs))

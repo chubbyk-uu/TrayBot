@@ -386,9 +386,10 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     Actor<true> deck{nullptr};
     if (freeBall) {
         require(weights.size() == Actor<false>::size && tray->ndim() == 1 &&
-                    tray->size() == Actor<true>::size && s.value("profile", "level") == "level",
+                    (tray->size() == Actor<true>::size || tray->size() == Actor<true>::splitSize) &&
+                    s.value("profile", "level") == "level",
                 "free ball requires two raw actors without external tray motion");
-        deck.weights = tray->data();
+        deck = Actor<true>::pure(tray->data(), int(tray->size()));
     }
     auto net = (freeBall || s.value("pure", false)) ? Actor<false>::pure(weights.data(), int(weights.size()))
                                       : Actor<false>::parse(weights.data(), int(weights.size()));
