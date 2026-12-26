@@ -1,0 +1,11 @@
+id	arm	before	after	prior_end	end	issues
+E1/local/05	2a	True	False	time	time	speed_mae
+E1/local/06	hybrid	True	False	time	time	speed_mae
+E1/local/06	2a	True	False	time	time	speed_mae
+E1/local/06	split	True	False	time	time	speed_mae
+E1/local/07	hybrid	True	False	time	time	speed_mae
+E1/local/07	2a	True	False	time	time	speed_mae
+E1/local/07	split	True	False	time	time	speed_mae
+E1/local/08	hybrid	True	False	time	time	speed_mae
+E1/local/08	2a	True	False	time	time	speed_mae
+E1/local/08	split	True	False	time	time	speed_mae

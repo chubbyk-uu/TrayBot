@@ -1,0 +1,9 @@
+arm	group	n	before	after	gain	loss
+mpc21	all	91	85	83	1	3
+mpc21	route16	16	16	16	0	0
+hybrid	all	91	22	27	6	1
+hybrid	route16	16	8	8	0	0
+2a	all	91	26	23	2	5
+2a	route16	16	8	8	0	0
+split	all	91	17	17	3	3
+split	route16	16	8	8	0	0

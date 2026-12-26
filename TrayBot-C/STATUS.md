@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · V7.6 组合公开与专项复测
+
+`d=run/v76-accept-XIselQ4W`。D250 原门槛，同场运行 `python rl/v76_exam.py "$d" public special half`，再用 `python rl/v76_review.py "$d" public special half` 复核。原生 MPC 的公开表逐字节匹配。候选常规 145/156、挑战 96/156、边界 10/40。挑战上下坡均未过，速度均差分别为 −0.157 和 +0.131 m/s。M3 30/30，M4 200/200，急停与 S 弯全过。91 场半步长有 6 场转过、1 场转失，标准混合路两档均 8/16。9 份压缩逐场表与原数据一致，见 [验收报告](docs/V76-Accept.md)。已按冻结配置启动 240 场留出与驾驶检查，切勿重复运行盲测。下一步在独占 CPU 0 时运行 `python rl/v76_exam.py "$d" timing`。
+
 ## 2026-12-26 · 冻结 V7.6 行驶与驻车组合，完成原生入口预检
 
 D250，主候选为 2a 行驶与 Split 驻车，底盘保持 Joint 末批。模型与清单见 [冻结记录](reference/rl-v76/pure/accept/freeze/seal.json)，[验收约定](docs/V76-Accept.md)。`d=run/v76-accept-XIselQ4W`，`python rl/v76_accept.py freeze "$d/freeze"` 生成新留出 104 / 104 / 32 场，种子 1986000001～1986000240。旧扫描器不支持列表型训练配置，改为递归扫描，并核对速度与镜像。未用新样本调参。
