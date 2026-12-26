@@ -1,5 +1,7 @@
 """同场双步长比较。固定 30 场不随结果改变，同时按实际完赛与通过的交集统计。"""
 import argparse
+import gzip
+import json
 from pathlib import Path
 
 import numpy as np
@@ -9,8 +11,25 @@ from v76pure_report import read
 from v76tray_park import BASE
 
 
+def check_pair(frozen, joint):
+    """核对相同起点、预热数据和全部课程。解冻后允许采样轨迹分化。"""
+    a, b = [json.loads((p/"config.json").read_text()) for p in (frozen, joint)]
+    assert a.pop("branch") == "frozen" and b.pop("branch") == "joint"
+    assert b["lr"].pop("chassis") == a["lr"]["tray"]/5
+    np.testing.assert_allclose(b["std"].pop("chassis"), a["wheel_probe"], rtol=1e-6)
+    assert a == b and a["stage"] == "3"
+    for filename in ("rollout-1.sha256", "rollout-51.sha256", "warmup.tsv"):
+        assert (frozen/filename).read_bytes() == (joint/filename).read_bytes(), filename
+    with gzip.open(frozen/"course.jsonl.gz") as left, gzip.open(joint/"course.jsonl.gz") as right:
+        assert left.read() == right.read()
+
+
 def compare(mpc, models):
     result, changes = [], []
+    # Only a diagnostic reference. The fixed ball never enters free-ball scores.
+    fixed_ball = {(r["half"], r["id"]): r for r in read(BASE/"fixture.tsv.gz")
+                  if r["group"] == "road"}
+    assert len(fixed_ball) == 96
     for half in ("False", "True"):
         def select(rows):
             items = [r for r in rows if r["half"] == half and r.get("arm","ema")=="ema"
@@ -49,9 +68,14 @@ def compare(mpc, models):
                 result.append(row)
         for key in road:
             r = dict(half=half, id=key, fixed30=key in fixed)
+            fixture = fixed_ball[half, key]
+            for field in ("fixed_end", "fixed_passed", "fixed_speed", "fixed_yaw", "fixed_stop"):
+                r[field] = fixture[field]
             for name, idx in data.items():
                 r.update({name+"_"+f:idx[key][f] for f in
                           ("passed","end","seconds","rms","peak","speed","yaw","stop")})
+                if "issues" in idx[key]:
+                    r[name+"_issues"] = idx[key]["issues"]
             changes.append(r)
     return result, changes
 
@@ -87,11 +111,14 @@ if __name__=="__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("mpc",type=Path)
     cli.add_argument("out",type=Path)
+    cli.add_argument("--branches", nargs=2, metavar=("FROZEN","JOINT"))
     cli.add_argument("model",nargs="+",help="name=archive")
     a = cli.parse_args()
-    a.out.mkdir()
     paths = dict(s.split("=",1) for s in a.model)
+    if a.branches:
+        check_pair(*(Path(paths[name]) for name in a.branches))
     table, changes = compare(read(a.mpc), {name:read(Path(p)/"scores.tsv.gz") for name,p in paths.items()})
+    a.out.mkdir()
     save(a.out/"common.tsv",table)
     save(a.out/"roads.tsv",changes)
     figure(table,a.out/"common.png")

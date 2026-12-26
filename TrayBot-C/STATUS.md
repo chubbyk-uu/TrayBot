@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · Pure 3 分支一致性与 2b 逐场差距
+
+D250，`d=run/v76-road-tray-D2DvE3Ua`。种子 1664000000、流 0，按[等预算分支](docs/V76-Free.md)启动 frozen 和 joint。前 50 批分组价值误差、第 1 与第 51 批采样哈希完全一致。加入归档前配置与权重校验、两组完整课程核对及固定球诊断列。短测文件交换检验能拒绝采样哈希或预热记录差异。复验 2b 归档 772 行，训练 48 项和工具 53 项单测通过。
+
+`python rl/v76free_compare.py "$p/free-mpc.tsv" "$d/compare-test" 2a=$p/tray-flat 2a-R=$p/tray-flat-r 2b=$p/tray-road` 核对双步长。V2.1 与 2b 都跑完相同的 41 场。五场差距里四场在速度，一场在球距峰值。三场速度误差在固定球时就已超限。两组训练中，下一步 `python rl/v76free_eval.py "$d/joint-final" --source "$d/joint/batch-2450" --joint`，冻结组不带 `--joint`。
+
 ## 2026-12-26 · Pure 3 对照入口与配对短测
 
 D250，`d=run/v76-road-tray-D2DvE3Ua`。按 [复现命令](docs/V76-Free.md) 运行 `python -u rl/v76free_train.py "$d/pair-joint" --branch joint --smoke` 及 frozen 组。短测种子 1654100000、流 9。两组初始权重、采样第 1 和 51 批、解冻首步后的托盘 EMA 完全相同。联合组起始概率比最大误差 0.000120，小于 0.0002，5 个入口单测通过。下一步用 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和 joint 组各 2,450 批，按末批关闭探索双步长复测。正式成绩待测。

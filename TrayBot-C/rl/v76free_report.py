@@ -31,6 +31,11 @@ def verify(root, dest):
     assert sha(root/"tray-initial.npy") == cfg["tray_sha"]
     if stage == "2b":
         assert sha(BASE/"ema.npy") == cfg["tray_sha"]
+    elif stage == "3":
+        assert sha(BASE.parent/"tray-road"/"ema.npy") == cfg["tray_sha"]
+        assert (cfg["branch"] == "joint") == ("chassis" in cfg["lr"])
+        if cfg["branch"] == "joint":
+            assert sha(root/"chassis-initial.npy") == SHA
     updates = read(root/"updates.tsv")
     assert len(updates) == total
     summary = []
@@ -106,9 +111,10 @@ def archive(d, name, out):
     joint = "chassis" in cfg["lr"]
     for filename in ("config.json", "elapsed.txt", "first-failure.npz", "course.jsonl.gz"):
         shutil.copy(root/filename, out)
-    if stage == "3":
+    if cfg["stage"] == "3":
         for b in (1,51):
             shutil.copy(root/f"rollout-{b}.sha256",out)
+        shutil.copy(root/"values-000.tsv", out/"warmup.tsv")
     for file in checkpoint.glob("*.npy"):
         shutil.copy(file, out)
     pack(root/"updates.tsv",out/"updates.tsv.gz")
