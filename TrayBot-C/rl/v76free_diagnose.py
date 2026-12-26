@@ -79,14 +79,16 @@ def braking(paths, dest):
                 if tag == source:
                     np.testing.assert_allclose(pred, a["target"][:,2:], atol=2e-6)
                 delta = np.rad2deg(pred[:,0]-a["target"][:,2])
-                for t0, t1 in ((9,11),(11,11.4),(11.4,12),(12,12.6),(12.6,13.2),(13.2,15)):
+                for t0, t1 in ((2,2.4),(2.4,3),(3,3.6),(3.6,4.1),(4.1,4.5),
+                               (9,11),(11,11.4),(11.4,12),(12,12.6),(12.6,13.2),(13.2,15)):
                     sl = slice(round(t0*50), round(t1*50))
                     rows.append(dict(history=source, actor=tag, start=t0, end=t1,
                         peak_mm=1000*m["ball_peak"][sl].max(), mean_speed=m["v"][sl].mean(),
                         pitch_deg=np.rad2deg(m["pitch"][sl].mean()),
                         goal_deg=np.rad2deg(pred[sl,0].mean()), delta_deg=delta[sl].mean(),
                         delta_rms_deg=np.sqrt(np.mean(delta[sl]**2))))
-    save(dest/"brake-plane.tsv",rows)
+    save(dest/"start-plane.tsv",[r for r in rows if r["start"] < 9])
+    save(dest/"brake-plane.tsv",[r for r in rows if r["start"] >= 9])
     save(dest/"brake-reward.tsv",rewards)
 
 

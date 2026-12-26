@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · Pure 2-Joint 单阶段托盘训练收口
+
+**保留原版 2a 作动态对照，停止本轮训练。** [完整报告](docs/V76-Tray-Joint.md)。D250，1 ms / 0.5 ms，末批 EMA 的驻车从 5/18 提到 15/18，最差位移 2.91 / 3.04 mm，三种构型俯仰仍超过 0.20°。平地 51/69，站立 24/24，标准档 20/20。开发道路完赛均为 41/48，通过 25 / 24 场，未达到 31 场。固定 30 场球距 RMS 均值 23.52 / 23.50 mm，超过 10 mm 目标。1 ms 起步段合并球距 RMS 从 11.29 升到 46.51 mm，同一份 2a 输入下新策略给的起步托盘前倾角较小，未见云台力矩饱和。
+
+`d=run/v76-tray-joint-3rzai5Q5`，`p=reference/rl-v76/pure`，运行 `python -u rl/v76pure_train.py "$d/mixed" --tray-from "$p/joint/ema.npy" --tray-joint`。种子 1662000000，流 0，场景从 1700000000 起。冻结底盘，轮端零探索，托盘从零训练 4,900 批共 30,105,600 拍，耗时 2,097.96 秒。权重、训练曲线与失败记录在 `reference/rl-v76/pure/tray-mixed/`，同场与同输入诊断在 `reference/rl-v76/pure/mixed-results/`。两份归档校验通过，复跑 772 行评分逐字节一致。仅清理本轮有相同副本的 257 份轨迹，约 54 MiB。
+
+原生 CTest 124 项、build-rl 的 V76 测试 9 项、训练相关 Python 测试 51 项和工具测试 53 项通过。按计划未扩种子、未上公开清单和独立盲测，飞智仅做指令回放。复测按报告设置环境，运行 `out=$(mktemp -d run/v76-mixed-XXXXXXXX) && python rl/v76free_eval.py "$out/replay" --source reference/rl-v76/pure/tray-mixed > "$out/replay.log" 2>&1`。
+
 ## 2026-12-26 · 核对 2-Joint 检查点与覆盖统计
 
 D250，`d=run/v76-tray-joint-3rzai5Q5`，种子 1662000000。原版 2a 初始随机权重匹配。正式训练第 500 批，1 ms 中途关探索，18 种驻车通过，3 m/s M3 为 0/10，急停已完赛但峰值 162.06 mm。最近 250 批平均接受 5.90 步，未整步拒绝。按原配方继续到 4,900 批。
