@@ -13,3 +13,22 @@
 ## 判定与停止条件
 
 按 1 ms 和 0.5 ms 分别核对平地 69/69、站立抗扰 24/24、标准档 20/20、18 种构型 128 秒驻车全部净位移小于 10 mm 且末 24 秒俯仰标准差小于 0.20°。保留再起步、双向受推、运动档和飞智回放。开发道路目标至少 31/48，固定 30 场球距 RMS 均值不超过 10 mm，另列完赛数与得失。保持全部原始成绩和门槛。比较 2a、2a-R、2b 和 V2.1。单种子跑完即停止，不追加联合微调或更改默认控制器。
+
+## 启动检查
+
+原版 2a 归档的 772 行双步长评分复现一致。独立流 9 的 51 批短测中，平均每批接受 11.71 次更新，11 批减半，未整步拒绝，起始概率比最大误差 0.00000191，接受 KL 最高 0.00999963。全批锁存占比 37.60%。短测仅验证接口，不能预判后期收敛。
+
+每 48 路固定留出 4 条 128 秒和 1 条 64 秒的驻车任务。配置的 32 秒以后拍数上限占 6.77%，实际有效覆盖要扣除提前失败等影响。十种构型轮换到四种高速脚本。原始轴值和已映射指令沿用各自输入通道。探索倍率、下界只用于训练采样和对数似然，默认值仍可复现 2a-R。
+
+~~~bash
+export PYTHONPATH=build-rl:rl:tools OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+d=$(mktemp -d run/v76-tray-joint-XXXXXXXX)
+p=reference/rl-v76/pure
+cmake --build build-rl --parallel > "$d/build-rl.log" 2>&1
+python rl/v76free_eval.py "$d/base" --source "$p/tray-flat" > "$d/base.log" 2>&1
+gzip -cd "$p/tray-flat/scores.tsv.gz" | awk -F '\t' '$1!="level"' | cmp - "$d/base/scores.tsv"
+python -m unittest -v rl/test_v76joint.py rl/test_v76pure*.py rl/test_v76tray*.py rl/test_v76free.py > "$d/tests.log" 2>&1
+python -u rl/v76pure_train.py "$d/smoke" --smoke --tray-from "$p/joint/ema.npy" --tray-joint > "$d/smoke.log" 2>&1
+python -u rl/v76pure_train.py "$d/mixed" --tray-from "$p/joint/ema.npy" --tray-joint > "$d/mixed.log" 2>&1
+~~~

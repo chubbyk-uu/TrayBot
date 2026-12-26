@@ -63,11 +63,12 @@ class Sampler:
         sigma[..., :2] = stats[..., 1:]
         return truncate(rows, bank_end), factors, sigma
 
-    def adaptive_tray(self, drive, tray, normal, std, *, bank_end=False):
+    def adaptive_tray(self, drive, tray, normal, std, *, bank_end=False,
+                      scale=TRAY_PARK_SCALE, floor=TRAY_PARK_FLOOR):
         """Fixed chassis. Draw tray noise using the last latch and current measurements."""
         if self.fixed:
             raise ValueError("adaptive tray requires a free ball")
-        rows, stats = self.native.adaptive_sample(drive, tray, normal, std)
+        rows, stats = self.native.adaptive_sample(drive, tray, normal, std, scale, floor)
         factors = np.ones_like(normal, dtype=np.float32)
         factors[..., 2:] = stats[..., :1]
         sigma = np.zeros_like(factors)

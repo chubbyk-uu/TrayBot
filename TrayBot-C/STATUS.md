@@ -1,5 +1,9 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · 2-Joint 入口和独立流短测通过
+
+D250，`d=run/v76-tray-joint-3rzai5Q5`。[复现与预算](docs/V76-Tray-Joint.md)。原生 CTest 124 项、接口自测、训练 50 项、工具 53 项通过。独立种子 1652100000、流 9，`--tray-joint --smoke` 首 51 批平均接受 11.71 步，11 批减半，0 次整步拒绝，起始概率比误差 1.91e-6，接受 KL 小于 0.01。底盘逐拍无探索并核对托盘前馈。下一步 `python -u rl/v76pure_train.py "$d/mixed" --tray-from "$p/joint/ema.npy" --tray-joint` 跑唯一正式种子 1662000000。
+
 ## 2026-12-26 · Pure 2-Joint 固定条件与基线
 按[单阶段方案](docs/V76-Tray-Joint.md)追加一轮独立托盘训练。D250，`d=run/v76-tray-joint-3rzai5Q5`，`p=reference/rl-v76/pure`。已校验 2a 的 SHA 并运行 `python rl/v76free_eval.py "$d/base" --source "$p/tray-flat"`，双步长原始及 EMA 共 772 行与归档完全一致。平地 69/69、道路 31/48、驻车 5/18。下一步用 51 批独立流核对倍率、动作回放与 KL 后启动 4,900 批，不回选。
 

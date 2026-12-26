@@ -27,13 +27,13 @@ constexpr double trayParkFloor = .005;
 constexpr double trayParkScale = .2;
 
 // Sampling only. The previous latch alone cannot detect a push during a hold.
-float trayFactor(const Observation &o, bool latched) {
+float trayFactor(const Observation &o, bool latched, double scale) {
     if (!latched || o.reference.forward_mps || o.reference.yaw_radps)
         return 1.f;
     const double motion = std::max({std::abs(o.forward_mps) / .15, std::abs(o.yaw_radps) / .25,
                                     std::abs(o.pitch_rate) / .12, std::abs(o.sensors.body.gyro[0]) / .12});
     const double u = std::clamp((motion - .25) / .75, 0., 1.);
-    return float(trayParkScale + (1. - trayParkScale) * u * u * (3 - 2 * u));
+    return float(scale + (1. - scale) * u * u * (3 - 2 * u));
 }
 
 struct Course {
@@ -269,7 +269,7 @@ struct Worker {
         }
     }
     void step(Actor<false> drive, Actor<true> tray, const float *noise, float *out,
-              const std::array<float, 2> &sigma, float *stats) {
+              const std::array<float, 2> &sigma, float *stats, double scale, float floor) {
         if (age == course.limit || env.end != End::None)
             reset();
         const auto &o = env.observation();
@@ -278,9 +278,9 @@ struct Worker {
         // In particular, a reset inside a rollout must precede this decision.
         std::array<float, 4> scaled{};
         if (stats && !course.fixed) {
-            stats[0] = trayFactor(o, policy.chassis.parked);
+            stats[0] = trayFactor(o, policy.chassis.parked, scale);
             for (int j = 0; j < 2; ++j) {
-                stats[j + 1] = std::min(sigma[j], std::max(float(trayParkFloor), sigma[j] * stats[0]));
+                stats[j + 1] = std::min(sigma[j], std::max(floor, sigma[j] * stats[0]));
                 scaled[j + 2] = stats[j + 1] * noise[j + 2];
             }
             noise = scaled.data();
@@ -511,18 +511,20 @@ struct Pool {
         return adaptiveSample(c, Array(0), noise, sigma);
     }
     py::tuple adaptiveSample(const Array &c, const Array &t, const Array &noise,
-                             std::array<float, 2> sigma) {
+                             std::array<float, 2> sigma, double scale = trayParkScale,
+                             float floor = float(trayParkFloor)) {
+        require(scale > 0 && scale <= 1 && floor > 0 && floor <= 1, "invalid parking exploration");
         require(fixed == (t.size() == 0) && noise.ndim() == 3 && noise.shape(0) == int(workers.size()) &&
                     noise.shape(1) > 0 && noise.shape(1) <= 1024 && noise.shape(2) == 4,
                 "adaptive rollout");
         for (auto s : sigma)
             require(s > 0 && s <= 1.f && (!fixed || s >= .010f), "invalid standard deviation");
         Array stats({int(noise.shape(0)), int(noise.shape(1)), 3});
-        auto rows = sample(c, t, noise, sigma, stats.mutable_data());
+        auto rows = sample(c, t, noise, sigma, stats.mutable_data(), scale, floor);
         return py::make_tuple(rows, stats);
     }
     Array sample(const Array &c, const Array &t, const Array &noise, std::array<float, 2> sigma,
-                 float *stats) {
+                 float *stats, double scale = trayParkScale, float floor = float(trayParkFloor)) {
         int n = int(workers.size());
         require(c.ndim() == 1 && t.ndim() == 1 &&
                     t.size() == (fixed ? 0 : Actor<true>::size),
@@ -543,7 +545,7 @@ struct Pool {
         parallel(n, 24, [&](int i) {
             for (int k = i * count; k < (i + 1) * count; ++k)
                 workers[i]->step(drive, tray, src + 4 * k, dst + stride * k, sigma,
-                                 stats ? stats + 3 * k : nullptr);
+                                 stats ? stats + 3 * k : nullptr, scale, floor);
         });
         return out;
     }
@@ -559,6 +561,8 @@ PYBIND11_MODULE(v76pure_native, m) {
         .def(py::init<const std::string &, const std::string &>())
         .def("rollout", &Pool::rollout)
         .def("adaptive", &Pool::adaptive)
-        .def("adaptive_sample", &Pool::adaptiveSample);
+        .def("adaptive_sample", &Pool::adaptiveSample, py::arg("drive"), py::arg("tray"),
+             py::arg("noise"), py::arg("sigma"), py::arg("scale") = trayParkScale,
+             py::arg("floor") = trayParkFloor);
 }
 } // namespace traybot::pure

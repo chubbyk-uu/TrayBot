@@ -14,6 +14,7 @@ from cuda_batch import CudaBackward
 from torch import nn
 from v7 import gae, init, logprob, mlp
 import v76joint_course as joint_course
+import v76tray_joint as mixed
 from v76 import Actor, RoadTransition, clipped
 from v76pure_audit import summarize, table
 from v76pure_course import plan
@@ -29,7 +30,7 @@ GROUPS = ("all", "parked", "driving", "scaled", "restart")
 TOTAL = 6500
 ROAD_TOTAL = 3250
 TRAY_TOTAL = 3200
-RAMP = {"1a": 30, "1b": 15, "2a": 15, "joint": joint_course.RAMP}
+RAMP = {"1a": 30, "1b": 15, "2a": 15, "joint": joint_course.RAMP, "2-joint": mixed.RAMP}
 SEED = 1_660_000_000
 BANK = 50
 EPOCHS = 4
@@ -345,8 +346,13 @@ def road_lr(batch, revised):
 
 
 def train(out, smoke=False, road_from=None, revised=False, residual=False, joint=False, tray_from=None,
-          tray_park=False):
+          tray_park=False, tray_joint=False):
     free = tray_from is not None
+    if tray_joint and (not free or tray_park):
+        raise ValueError("--tray-joint requires --tray-from and sets its own exploration")
+    tray_park = tray_park or tray_joint
+    park_scale, park_floor = ((mixed.SCALE, mixed.FLOOR) if tray_joint else
+                              (TRAY_PARK_SCALE, TRAY_PARK_FLOOR))
     if tray_park and not free:
         raise ValueError("--tray-park requires --tray-from")
     if free and (joint or road_from is not None or revised or residual):
@@ -365,8 +371,9 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
     stage = "1b" if road else "1a"
     seed, stream, steps = (1650100000, 9, 51) if smoke else (SEED, 0, ROAD_TOTAL if road else TOTAL)
     if free:
-        stage = "2a"
-        steps = 51 if smoke else TRAY_TOTAL
+        stage = "2-joint" if tray_joint else "2a"
+        tray_total = mixed.TOTAL if tray_joint else TRAY_TOTAL
+        steps = 51 if smoke else tray_total
         seed += 2_000_000
     if joint:
         stage = "joint"
@@ -376,7 +383,7 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
     init(seed)
     rng = np.random.default_rng(seed)
     head = Head(not free, 1e-4 if free else 2e-4, road_from if residual else None,
-                tray_park_floor=TRAY_PARK_FLOOR if tray_park else None)
+                tray_park_floor=park_floor if tray_park else None)
     if road:
         initial = head.model.export() if residual else road_init(head, road_from)
         if revised and not residual:
@@ -395,7 +402,10 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
         config.update(frozen=str(tray_from), sha256=hashlib.sha256(tray_from.read_bytes()).hexdigest(),
                       lr=[1e-4, 1.25e-5], std=[.04, .04], floor=[.002, .002])
         if tray_park:
-            config.update(tray_park_scale=TRAY_PARK_SCALE, tray_park_floor=TRAY_PARK_FLOOR)
+            config.update(tray_park_scale=park_scale, tray_park_floor=park_floor)
+        if tray_joint:
+            config.update(quota_5=mixed.QUOTA, std_cap=[mixed.cap(1), mixed.cap(mixed.TOTAL)],
+                          scene_base=mixed.BASE+stream*100_000)
     if joint:
         config.update(quota=joint_course.QUOTA, std_cap_batches=[1500, 8000],
                       std_cap=[joint_course.limits(b) for b in (1500, 8000)],
@@ -419,7 +429,8 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
         for batch in range(1, steps + 1):
             bank, level, end = schedule(stage, batch)
             if (batch - 1) % BANK == 0:
-                specs = (joint_course.plan(bank, stream) if joint else
+                specs = (mixed.plan(bank, stream) if tray_joint else
+                         joint_course.plan(bank, stream) if joint else
                          plan(stage, bank, level, stream, revised=revised))
                 print(json.dumps(dict(bank=bank, level=level, specs=specs)), file=course)
                 scale = np.ones((48, 1, 4), "f") if revised or joint or free else exploration_scale(specs)
@@ -433,7 +444,10 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
                     log_std = head.model.log_std
                     log_std.clamp_(max=log_std.new_tensor(joint_course.limits(batch)).log())
             elif free:
-                head.opt.param_groups[0]["lr"] = float(np.interp(batch, [1, TRAY_TOTAL], config["lr"]))
+                head.opt.param_groups[0]["lr"] = float(np.interp(batch, [1, tray_total], config["lr"]))
+                if tray_joint:
+                    with torch.no_grad():
+                        head.model.log_std.clamp_(max=float(np.log(mixed.cap(batch))))
             elif road and not warmup:
                 head.opt.param_groups[0]["lr"] = road_lr(batch, revised)
             elif not road:
@@ -449,7 +463,8 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
                 if tray_park:
                     tray_std = sigma[0, 0, 2:].copy()
                     rows, factors, sigma = pool.adaptive_tray(
-                        drive, head.model.export(), noise, tray_std, bank_end=end)
+                        drive, head.model.export(), noise, tray_std, bank_end=end,
+                        scale=park_scale, floor=park_floor)
                 elif free:
                     assert not sigma[..., :2].any()
                     rows = pool.collect(drive, head.model.export(), noise=noise, bank_end=end)
@@ -464,6 +479,10 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
                 if not np.isfinite(rows).all():
                     raise FloatingPointError("invalid samples")
                 m = metrics(rows)
+                if tray_joint:
+                    x = inputs(rows)
+                    np.testing.assert_array_equal(x["mean"][..., :2], x["action"][..., :2])
+                    np.testing.assert_array_equal(x["tray"][..., 27:29], x["wheel"])
                 if smoke:
                     if (batch - 1) % BANK == 0:
                         assert (m["episode"][:, 0] == 0).all() and (m["age"][:, 0] == 1).all()
@@ -522,7 +541,7 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
                     scaled = factors[..., 2] < 1
                     assert not sigma[..., :2].any() and scaled.sum() == log["scaled_n"]
                     assert not (scaled & ((m["raw_v"] != 0) | (m["raw_w"] != 0) | (m["parked"] == 0))).any()
-                    quiet = factors[..., 2] == np.float32(TRAY_PARK_SCALE)
+                    quiet = factors[..., 2] == np.float32(park_scale)
                     row.update(quiet_n=quiet.sum(), quiet_pitch=sigma[..., 2].min(),
                                quiet_roll=sigma[..., 3].min(),
                                quiet_slew_sum=m["tray_slew"][quiet].sum(),
@@ -537,12 +556,15 @@ def train(out, smoke=False, road_from=None, revised=False, residual=False, joint
                 if road or joint or free:
                     table(out / f"values-{bank:03d}.tsv", values)
                     values.clear()
-            if batch % 500 == 0 or batch == steps or ((revised or joint or free) and batch in (100, 250)):
+            if (batch % 500 == 0 or batch == steps or
+                    (tray_joint and batch in (51, 250)) or
+                    ((revised or joint or free) and not tray_joint and batch in (100, 250))):
                 path = out / f"batch-{batch:04d}"
                 snapshot(path, head, ema)
                 if free:
                     np.testing.assert_array_equal(drive, np.load(tray_from))
-                    result = monitor_tray(path, drive, ema, batch, smoke)
+                    result = (mixed.monitor(drive, ema, batch) if tray_joint else
+                              monitor_tray(path, drive, ema, batch, smoke))
                     screens.extend(result)
                     table(out / "screen.tsv", screens)
                     print(batch, screens[-1], flush=True)
@@ -564,6 +586,7 @@ if __name__ == "__main__":
     cli.add_argument("--joint", action="store_true", help="from scratch, flat and roads in every batch")
     cli.add_argument("--tray-from", type=Path, help="2a from a frozen joint chassis, fresh tray PPO")
     cli.add_argument("--tray-park", action="store_true", help="2a-R adaptive tray exploration in settled holds")
+    cli.add_argument("--tray-joint", action="store_true", help="mixed terrain and flat training of the tray")
     args = cli.parse_args()
     train(args.out, args.smoke, args.road_from, args.revised, args.residual, args.joint,
-          args.tray_from, args.tray_park)
+          args.tray_from, args.tray_park, args.tray_joint)
