@@ -82,7 +82,7 @@ done
 python3 tools/course_compare.py "$z/mpc21" "$z/classical" > "$z/v1-pair.json"
 ~~~
 
-接着做残差 PPO 对照时，按[采样器构建说明](ResidualPPO.md#复测)编译当前版本的可选模块。先确认无残差时，训练接口与原生程序的评分表相同。预编译的旧模块可能忽略急停或 S 弯。
+接着做残差 PPO 对照时，按[采样器构建说明](archive/v3/ResidualPPO.md#复测)编译当前版本的可选模块。先确认无残差时，训练接口与原生程序的评分表相同。预编译的旧模块可能忽略急停或 S 弯。
 
 ~~~bash
 conda activate traybot

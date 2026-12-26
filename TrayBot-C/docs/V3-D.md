@@ -73,7 +73,7 @@
 
 ## 复测
 
-按[构建说明](ResidualPPO.md#复测)准备采样模块。在 `TrayBot-C/` 执行，完整输出存入本次运行目录。只想核对逐场变化时，直接运行最后两条对照命令即可，不需要 MuJoCo 和训练环境。
+按[构建说明](archive/v3/ResidualPPO.md#复测)准备采样模块。在 `TrayBot-C/` 执行，完整输出存入本次运行目录。只想核对逐场变化时，直接运行最后两条对照命令即可，不需要 MuJoCo 和训练环境。
 
 ~~~bash
 conda activate traybot
