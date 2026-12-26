@@ -41,12 +41,14 @@ def braking(paths, dest):
     # Validate the independent plane trace before using it for paired input probes.
     import torch
     from v76 import Actor
+    from v76pure_reward import score, terms
     from v76pure_sample import Sampler, inputs, metrics
     name, spec, _ = next(c for c in cases() if c[0] == "brake/3.0/267")
     task = dict(spec, fixed=False, height=830, mode="fixed_mass", seconds=16,
                 deck="learned", tilt=0., challenge={})
     models = {}
     histories = {}
+    rewards = []
     for tag, p in paths.items():
         folder = Path(p)
         w, tray = actors(folder, "ema", (folder/"chassis-ema.npy").exists())
@@ -55,6 +57,15 @@ def braking(paths, dest):
         m, a = metrics(y), inputs(y)
         np.testing.assert_array_equal(a["target"][:,2:],x[::20,22:24].astype("f"))
         np.testing.assert_array_equal(m["v"],x[19::20,6].astype("f"))
+        # Only compare means on complete runs. A reset would mix different drives.
+        assert len(y) == 800 and not m["end"][:-1].any() and m["end"][-1] <= 1
+        reward = score(y, free=True)
+        parts = terms(m, free=True)
+        for start, stop in ((0,16),(0,2),(2,4.5),(4.5,11),(11,15),(15,16)):
+            s = slice(round(start*50), round(stop*50))
+            rewards.append(dict(arm=tag, start=start, stop=stop, steps=len(reward[s]),
+                                avg=reward[s].mean(), peak_mm=1000*m["ball_peak"][s].max(),
+                                **{k:v[s].mean() for k,v in parts.items()}))
         histories[tag] = (m, a)
         models[tag] = Actor(tray=True)
         torch.nn.utils.vector_to_parameters(torch.from_numpy(tray), models[tag].net.parameters())
@@ -76,6 +87,7 @@ def braking(paths, dest):
                         goal_deg=np.rad2deg(pred[sl,0].mean()), delta_deg=delta[sl].mean(),
                         delta_rms_deg=np.sqrt(np.mean(delta[sl]**2))))
     save(dest/"brake-plane.tsv",rows)
+    save(dest/"brake-reward.tsv",rewards)
 
 
 if __name__=="__main__":
