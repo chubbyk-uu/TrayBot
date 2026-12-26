@@ -1,0 +1,8 @@
+{
+  "batch": 1850,
+  "elapsed": 617.4402279700007,
+  "eval_s": 36.56900727899483,
+  "steps": 11366400,
+  "approved_for_review": true,
+  "ema_sha256": "9ce8d3729f2b438abd964aac02a92e0cc44dbe2a948d626b7f2db2078bc5b41d"
+}

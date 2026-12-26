@@ -4,13 +4,19 @@
 
 [文档目录](docs/README.md) · [最新验收报告](docs/V76-Accept.md) · [冻结配置与逐场结果](reference/rl-v76/pure/accept/) · [历次交接](docs/archive/status/README.md) · [实验档案](docs/archive/README.md)
 
-## V8-0 已通过，下一步做 V8-1
+## V8-1 已通过稳定性检查，驻车精度仍不合格
+
+D250 固定球，1 ms，种子 2014000000。在 `run/v81-bpJgcpb2` 运行 `python rl/v8_train.py run/v81-bpJgcpb2/sac sac`。第 1,850 批经验池已全部是满难度，耗时 617.44 秒。EMA 关探索后 18/18 锁存且站满，位移小于 10 mm 的为 0/18，最差 3.73 m。3 m/s 十车完赛，速度 MAE 0.0344 m/s。20° 上坡 10/10、下坡 8/10 完赛。开发道路通过 30/48、完赛 40/48。Q 和轮端饱和未触发熔断。四份抽检逐字节复现。见[短训报告](docs/V8-Chassis.md#v8-1能站住驻车却有明显漂移)及[归档](reference/rl-v8/short/)。
+
+下一步在相同环境执行 `python rl/v8_train.py run/v81-bpJgcpb2/sac sac --continue-sac`，继续同一份经验、随机流、优化器和权重。之后串行从零跑 PPO。正式结果只取第 9,750 批 EMA。
+
+## V8-0 已通过
 
 D250 固定球、1 ms，预检种子 2014100000。[报告](docs/V8-Chassis.md)和[逐项证据](reference/rl-v8/preflight/)记录了双 Q、镜像、真值隔离、时间截断、坡停回算和吞吐。工作目录 `run/v80-AYIl2HKt`。SAC、PPO 独立初始化的动作均值和 51 批课程逐字节相同。短测的第 51 批 EMA 都还站不稳。施加相同探索尺度的旧模型标定能同时锁存驻车和完成高速驾驶。预检权重不进正式训练。
 
 在 TrayBot-C 下按[预检命令](docs/V8-Chassis.md#复核命令)复测。构建与 CTest 两套通过 123、155 项，额外通过 43 项 Python 工具和 35 项训练测试。跳过会读公开或盲测清单的 `PythonReports`、`TeacherHold`，单跑范围内的工具测试。只在开发数据上核对 V7.6，组合托盘 386 场、两个来源模型各 234 场均与原记录一致。
 
-下一步用 `PYTHONPATH=build-rl:rl:tools python rl/v8_train.py run/v81-新目录 sac`，正式种子 2014000000，预热 8 批，48 × 1,024 均匀回放。先到 1,850 批，复核 500、950、1,550、1,850 批再决定能否继续同一次训练。出现[约定的熔断](docs/V8-Plan.md#本轮的比较口径与停止条件)立即保存现场，不擅自继续。
+正式种子 2014000000，预热 8 批，48 × 1,024 均匀回放。出现[约定的熔断](docs/V8-Plan.md#本轮的比较口径与停止条件)立即保存现场，不擅自继续。
 
 ## V7.6 解决了什么
 
