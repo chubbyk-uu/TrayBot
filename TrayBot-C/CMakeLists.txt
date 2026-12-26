@@ -98,7 +98,8 @@ if(TRAYBOT_RL)
     add_test(NAME SteeringV76 COMMAND "${Python_EXECUTABLE}" rl/test_v76y.py)
     add_test(NAME PureCourseV76 COMMAND "${Python_EXECUTABLE}" rl/test_v76pure.py)
     add_test(NAME UniformSACV8 COMMAND "${Python_EXECUTABLE}" rl/test_v8.py)
-    set_tests_properties(SteeringV76 PureCourseV76 UniformSACV8 PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    add_test(NAME PairedComparisonV8 COMMAND "${Python_EXECUTABLE}" rl/test_v8_eval.py)
+    set_tests_properties(SteeringV76 PureCourseV76 UniformSACV8 PairedComparisonV8 PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         ENVIRONMENT "PYTHONPATH=$<TARGET_FILE_DIR:v76_native>;OPENBLAS_NUM_THREADS=1;OMP_NUM_THREADS=1")
     add_test(NAME RecoveryV761 COMMAND "${Python_EXECUTABLE}" rl/test_v761c.py)
     add_test(NAME RoadV761 COMMAND "${Python_EXECUTABLE}" rl/test_v761b.py)
