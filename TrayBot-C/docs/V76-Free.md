@@ -41,3 +41,16 @@ python -u rl/v76free_train.py "$d/preflight" --smoke > "$d/preflight.log" 2>&1
 python -u rl/v76free_train.py "$d/road" > "$d/road.log" 2>&1
 python rl/v76tray_eval.py "$d/road/batch-1700" "$d/road-final" > "$d/road-final.log" 2>&1
 ~~~
+
+### 同场对照
+
+[V2.1 的 234 行原始成绩](../reference/rl-v76/pure/free-mpc.tsv)用 E6 原生入口重跑 69 个平地动作和 48 条开发道路。两档的种子、得失、终止原因、球距与三项跟踪误差均已和上次运行核对。固定 30 场取原版 2a 和 V7.5-F 都通过的道路，不随新结果改变。单场 RMS 先按实际轨迹计算，再对各场等权平均。全体完赛与全体通过另列，提前终止的道路仍计入总数。
+
+~~~bash
+python rl/v76free_eval.py "$d/mpc.tsv" --mpc > "$d/mpc.log" 2>&1
+cmp "$d/mpc.tsv" "$p/free-mpc.tsv"
+python rl/v76tray_pairs.py "$d/F" > "$d/F.log" 2>&1
+python rl/v76tray_pairs.py "$d/F" --source "$d/road/batch-1700" --scores "$d/road-final/scores.tsv" --out "$d/road-F" > "$d/road-F.log" 2>&1
+~~~
+
+联合组用 `v76free_eval.py --joint` 读取配套底盘，禁止误用原冻结底盘。过程诊断加 `--screen`，仅测 1 ms 的 193 场 EMA，不参与权重选择。全量保留两个步长、EMA 和原始末批。正式放行看 `gates.tsv`，其中驻车覆盖 18 种构型。旧表的 `proceed` 只查 830 mm 主项与平地动作。

@@ -13,7 +13,6 @@ from v75f import RAPID, SCALE, pack
 from v761b_eval import roads
 from v76pure_eval import save
 from v76pure_report import read
-from v76tray import frozen_chassis
 from v76tray_eval import simulate
 
 FOLDER = REF / "rl-v75f/f3"
@@ -58,10 +57,10 @@ def window(x, spec, k):
                 yaw=mae(1, spec.get("yaw", 0.), 7000, 8500), stop=mae(0, 0., 15000, 16000))
 
 
-def compare(source, ref, scores, out, workers):
+def compare(source, ref, scores, out, workers, joint=False):
     out.mkdir()
-    w = frozen_chassis()
-    tray = np.load(source/"ema.npy")
+    from v76free_eval import actors
+    w, tray = actors(source, "ema", joint)
     f = {(a["half"], a["id"]): a for a in read(FOLDER/"dev.tsv")}
     b = {(a["half"], a["id"][5:]): a for a in read(scores) if a["arm"] == "ema" and a["group"] == "road"}
     check(len(f) == 96 and f.keys() == b.keys(), "paired roads")
@@ -115,11 +114,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("ref", type=Path)
     ap.add_argument("--source", type=Path)
+    ap.add_argument("--joint", action="store_true")
     ap.add_argument("--scores", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--workers", type=int, default=12)
     args = ap.parse_args()
     if args.source:
-        compare(args.source, args.ref, args.scores, args.out, args.workers)
+        compare(args.source, args.ref, args.scores, args.out, args.workers, args.joint)
     else:
         baseline(args.ref)

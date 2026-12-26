@@ -1,5 +1,7 @@
 """自由球道路续训与等预算对照的防退步检查。"""
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import numpy as np
 import torch
 from v76free_course import course, BATCHES
@@ -37,6 +39,20 @@ class RoadTraining(unittest.TestCase):
             for kind in ("step", "groove", "pit"):
                 self.assertEqual({s["side"] for s in specs if s["kind"] == kind},
                                  {"both", "left", "right"})
+
+    def test_checkpoint_pair(self):
+        from v76free_eval import actors
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            np.save(root/"ema.npy", np.load(BASE/"ema.npy"))
+            with self.assertRaises(ValueError):
+                actors(root, "ema", True)
+            w, _ = actors(root, "ema", False)
+            np.testing.assert_array_equal(w, frozen_chassis())
+            np.save(root/"chassis-ema.npy", w)
+            with self.assertRaises(ValueError):
+                actors(root, "ema", False)
+            np.testing.assert_array_equal(w, actors(root, "ema", True)[0])
 
     def test_schedule(self):
         for total in BATCHES.values():
