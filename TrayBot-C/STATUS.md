@@ -1,5 +1,13 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · V7.6 行驶与驻车组合验收完成
+
+[验收结论](docs/V76-Accept.md)与[逐场数据](reference/rl-v76/pure/accept/)。D250，Joint 底盘种子 1660000000，2a 行驶和 Split 驻车均为 1662000000、流 0。冻结单种子，未调参或回选。两档步长平地 69/69、站立 24/24、标准档 20/20、驻车 18/18，最差净位移 3.74 mm、末 24 秒俯仰 0.109°，门槛 10 mm、0.20°。驾驶场飞智回放完赛但球距峰值 149.47 / 160.36 mm，运动档 0/4。CPU 0 决策拍完整控制 P99 为 40.08 µs。未测实体手柄、异步桌面负载或多训练种子。
+
+新盲测 1986000001～1986000240 已一次跑完，常规 96/104、挑战 62/104、边界 9/32。挑战比 2a 多过 1 场，比 V2.1 少过 24 场，39 场完赛失分中有 36 场速度超限，上下坡分别慢 0.169、快 0.141 m/s。该清单已揭晓，勿重用做独立验收。保留组合供比较，未更改默认控制器。
+
+在 `d=run/v76-accept-XIselQ4W` 下依次完成 `python rl/v76_exam.py "$d" blind`、`python rl/v76_drive_exam.py "$d"`、`python rl/v76_review.py "$d" blind manual`、`python rl/v76_exam.py "$d" timing`、`python rl/v76_review.py "$d" verify`。复核 3,880 条同场评分、352 局驾驶与 386 条开发记录。归档校验通过，保留输入、日志、逐局结果与失败片段，移除本次临时逐帧数组 11.13 GiB。工具测试 53 项及自由球与双分支测试 8 项通过。下次从 `PYTHONPATH=build-rl:rl:tools python rl/v76_accept.py check reference/rl-v76/pure/accept/freeze` 开始，已在归档目录复核 468 场一致。
+
 ## 2026-12-26 · V7.6 组合公开与专项复测
 
 `d=run/v76-accept-XIselQ4W`。D250 原门槛，同场运行 `python rl/v76_exam.py "$d" public special half`，再用 `python rl/v76_review.py "$d" public special half` 复核。原生 MPC 的公开表逐字节匹配。候选常规 145/156、挑战 96/156、边界 10/40。挑战上下坡均未过，速度均差分别为 −0.157 和 +0.131 m/s。M3 30/30，M4 200/200，急停与 S 弯全过。91 场半步长有 6 场转过、1 场转失，标准混合路两档均 8/16。9 份压缩逐场表与原数据一致，见 [验收报告](docs/V76-Accept.md)。已按冻结配置启动 240 场留出与驾驶检查，切勿重复运行盲测。下一步在独占 CPU 0 时运行 `python rl/v76_exam.py "$d" timing`。

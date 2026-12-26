@@ -1,0 +1,145 @@
+tier	family	arm	n	passed	early	reasons	mean_early_s	missed	speed_misses	rescued	lost
+regular	all	mpc21	104	102	0			2	2	0	0
+regular	motion	mpc21	8	8	0			0	0	0	0
+regular	all	hybrid	104	96	0			8	8	0	6
+regular	motion	hybrid	8	8	0			0	0	0	0
+regular	all	2a	104	96	0			8	8	0	6
+regular	motion	2a	8	8	0			0	0	0	0
+regular	all	split	104	97	0			7	7	0	5
+regular	motion	split	8	8	0			0	0	0	0
+regular	slope	mpc21	8	8	0			0	0	0	0
+regular	slope	hybrid	8	5	0			3	3	0	3
+regular	slope	2a	8	5	0			3	3	0	3
+regular	slope	split	8	5	0			3	3	0	3
+regular	wave	mpc21	8	8	0			0	0	0	0
+regular	wave	hybrid	8	8	0			0	0	0	0
+regular	wave	2a	8	8	0			0	0	0	0
+regular	wave	split	8	8	0			0	0	0	0
+regular	step	mpc21	8	8	0			0	0	0	0
+regular	step	hybrid	8	8	0			0	0	0	0
+regular	step	2a	8	8	0			0	0	0	0
+regular	step	split	8	8	0			0	0	0	0
+regular	groove	mpc21	8	8	0			0	0	0	0
+regular	groove	hybrid	8	8	0			0	0	0	0
+regular	groove	2a	8	8	0			0	0	0	0
+regular	groove	split	8	8	0			0	0	0	0
+regular	pit	mpc21	8	8	0			0	0	0	0
+regular	pit	hybrid	8	8	0			0	0	0	0
+regular	pit	2a	8	8	0			0	0	0	0
+regular	pit	split	8	8	0			0	0	0	0
+regular	rough	mpc21	8	8	0			0	0	0	0
+regular	rough	hybrid	8	7	0			1	1	0	1
+regular	rough	2a	8	7	0			1	1	0	1
+regular	rough	split	8	8	0			0	0	0	0
+regular	route	mpc21	8	8	0			0	0	0	0
+regular	route	hybrid	8	7	0			1	1	0	1
+regular	route	2a	8	7	0			1	1	0	1
+regular	route	split	8	7	0			1	1	0	1
+regular	push	mpc21	8	6	0			2	2	0	0
+regular	push	hybrid	8	6	0			2	2	0	0
+regular	push	2a	8	6	0			2	2	0	0
+regular	push	split	8	6	0			2	2	0	0
+regular	payload	mpc21	8	8	0			0	0	0	0
+regular	payload	hybrid	8	8	0			0	0	0	0
+regular	payload	2a	8	8	0			0	0	0	0
+regular	payload	split	8	8	0			0	0	0	0
+regular	grip	mpc21	8	8	0			0	0	0	0
+regular	grip	hybrid	8	8	0			0	0	0	0
+regular	grip	2a	8	8	0			0	0	0	0
+regular	grip	split	8	8	0			0	0	0	0
+regular	delay	mpc21	8	8	0			0	0	0	0
+regular	delay	hybrid	8	8	0			0	0	0	0
+regular	delay	2a	8	8	0			0	0	0	0
+regular	delay	split	8	8	0			0	0	0	0
+regular	combined	mpc21	8	8	0			0	0	0	0
+regular	combined	hybrid	8	7	0			1	1	0	1
+regular	combined	2a	8	7	0			1	1	0	1
+regular	combined	split	8	7	0			1	1	0	1
+challenge	all	mpc21	104	86	0			18	17	0	0
+challenge	motion	mpc21	8	8	0			0	0	0	0
+challenge	all	hybrid	104	62	3	rim=3	6.202333333333333	39	36	1	25
+challenge	motion	hybrid	8	8	0			0	0	0	0
+challenge	all	2a	104	61	3	rim=2,tilt=1	6.269	40	38	1	26
+challenge	motion	2a	8	8	0			0	0	0	0
+challenge	all	split	104	60	3	rim=2,tilt=1	6.914666666666666	41	38	1	27
+challenge	motion	split	8	8	0			0	0	0	0
+challenge	slope	mpc21	8	5	0			3	3	0	0
+challenge	slope	hybrid	8	0	0			8	7	0	5
+challenge	slope	2a	8	0	0			8	7	0	5
+challenge	slope	split	8	0	0			8	7	0	5
+challenge	wave	mpc21	8	7	0			1	1	0	0
+challenge	wave	hybrid	8	6	0			2	1	0	1
+challenge	wave	2a	8	6	0			2	1	0	1
+challenge	wave	split	8	7	0			1	1	0	0
+challenge	step	mpc21	8	6	0			2	2	0	0
+challenge	step	hybrid	8	4	2	rim=2	5.635999999999999	2	2	0	2
+challenge	step	2a	8	4	2	rim=2	5.6355	2	2	0	2
+challenge	step	split	8	4	1	rim=1	5.827	3	3	0	2
+challenge	groove	mpc21	8	6	0			2	1	0	0
+challenge	groove	hybrid	8	4	0			4	4	1	3
+challenge	groove	2a	8	3	0			5	5	1	4
+challenge	groove	split	8	3	0			5	5	1	4
+challenge	pit	mpc21	8	7	0			1	1	0	0
+challenge	pit	hybrid	8	5	0			3	2	0	2
+challenge	pit	2a	8	6	0			2	2	0	1
+challenge	pit	split	8	5	0			3	2	0	2
+challenge	rough	mpc21	8	7	0			1	1	0	0
+challenge	rough	hybrid	8	2	1	rim=1	7.335	5	5	0	5
+challenge	rough	2a	8	2	0			6	6	0	5
+challenge	rough	split	8	2	0			6	6	0	5
+challenge	route	mpc21	8	5	0			3	3	0	0
+challenge	route	hybrid	8	0	0			8	8	0	5
+challenge	route	2a	8	0	0			8	8	0	5
+challenge	route	split	8	0	0			8	8	0	5
+challenge	push	mpc21	8	4	0			4	4	0	0
+challenge	push	hybrid	8	4	0			4	4	0	0
+challenge	push	2a	8	4	0			4	4	0	0
+challenge	push	split	8	4	0			4	4	0	0
+challenge	payload	mpc21	8	8	0			0	0	0	0
+challenge	payload	hybrid	8	8	0			0	0	0	0
+challenge	payload	2a	8	8	0			0	0	0	0
+challenge	payload	split	8	6	1	rim=1	7.654	1	0	0	2
+challenge	grip	mpc21	8	8	0			0	0	0	0
+challenge	grip	hybrid	8	8	0			0	0	0	0
+challenge	grip	2a	8	7	1	tilt=1	7.536	0	0	0	1
+challenge	grip	split	8	7	1	tilt=1	7.263	0	0	0	1
+challenge	delay	mpc21	8	8	0			0	0	0	0
+challenge	delay	hybrid	8	8	0			0	0	0	0
+challenge	delay	2a	8	8	0			0	0	0	0
+challenge	delay	split	8	8	0			0	0	0	0
+challenge	combined	mpc21	8	7	0			1	1	0	0
+challenge	combined	hybrid	8	5	0			3	3	0	2
+challenge	combined	2a	8	5	0			3	3	0	2
+challenge	combined	split	8	6	0			2	2	0	1
+boundary	all	mpc21	32	19	5	rim=2,tilt=3	5.6636	8	7	0	0
+boundary	slope	mpc21	4	3	0			1	1	0	0
+boundary	all	hybrid	32	9	6	fallen=1,tilt=5	5.045833333333333	17	14	0	10
+boundary	slope	hybrid	4	0	0			4	3	0	3
+boundary	all	2a	32	9	7	fallen=2,rim=1,tilt=4	6.2374285714285715	16	13	0	10
+boundary	slope	2a	4	0	0			4	3	0	3
+boundary	all	split	32	7	6	rim=1,tilt=5	5.2335	19	16	0	12
+boundary	slope	split	4	0	0			4	3	0	3
+boundary	step	mpc21	6	5	0			1	1	0	0
+boundary	step	hybrid	6	1	0			5	5	0	4
+boundary	step	2a	6	1	0			5	5	0	4
+boundary	step	split	6	0	0			6	6	0	5
+boundary	groove	mpc21	6	2	3	rim=2,tilt=1	5.761333333333333	1	1	0	0
+boundary	groove	hybrid	6	2	2	fallen=1,tilt=1	8.014	2	2	0	0
+boundary	groove	2a	6	2	3	fallen=2,tilt=1	9.36	1	1	0	0
+boundary	groove	split	6	2	2	rim=1,tilt=1	7.669499999999999	2	2	0	0
+boundary	pit	mpc21	4	3	0			1	1	0	0
+boundary	pit	hybrid	4	2	0			2	1	0	1
+boundary	pit	2a	4	2	0			2	1	0	1
+boundary	pit	split	4	2	0			2	1	0	1
+boundary	rough	mpc21	4	2	0			2	1	0	0
+boundary	rough	hybrid	4	2	0			2	1	0	0
+boundary	rough	2a	4	2	0			2	1	0	0
+boundary	rough	split	4	1	0			3	2	0	1
+boundary	push	mpc21	4	2	0			2	2	0	0
+boundary	push	hybrid	4	2	0			2	2	0	0
+boundary	push	2a	4	2	0			2	2	0	0
+boundary	push	split	4	2	0			2	2	0	0
+boundary	grip	mpc21	4	2	2	tilt=2	5.517	0	0	0	0
+boundary	grip	hybrid	4	0	4	tilt=4	3.56175	0	0	0	2
+boundary	grip	2a	4	0	4	rim=1,tilt=3	3.8954999999999997	0	0	0	2
+boundary	grip	split	4	0	4	tilt=4	4.0155	0	0	0	2
