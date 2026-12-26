@@ -4,11 +4,13 @@
 
 [文档目录](docs/README.md) · [最新验收报告](docs/V76-Accept.md) · [冻结配置与逐场结果](reference/rl-v76/pure/accept/) · [历次交接](docs/archive/status/README.md) · [实验档案](docs/archive/README.md)
 
+## V8-2 两组末批已冻结，正在复测
+
+在 `run/v82-sBTCp4OH` 执行 `python rl/v8_train.py run/v82-sBTCp4OH/ppo ppo`，PPO 独立从零训练 9,750 批，用时 3,262.58 秒。口径、种子、初始均值和课程与 SAC 对齐。[PPO 归档](reference/rl-v8/ppo/)四份关探索抽检逐字节一致。1 ms 水平盘道路通过 33/48、完赛 40/48，驻车 6/18，最差 44.80 mm，3 m/s 十车速度 MAE 0.01632 m/s。下一步用 `python rl/v8_eval.py budgets run/v82-sBTCp4OH/sac run/v82-sBTCp4OH/ppo run/v82-sBTCp4OH/budgets` 按墙钟选择进度点，另跑两档物理步长和组合托盘复核。
+
 ## V8-2 均匀回放 SAC 已到末批
 
 在 `run/v82-sBTCp4OH` 执行 `python rl/v8_train.py run/v82-sBTCp4OH/sac sac --continue-sac`，累计 9,750 批、59,904,000 步、3,510.50 秒。D250 固定球，种子 2014000000。[末批归档](reference/rl-v8/sac/)独立抽检四份文件逐字节一致。1 ms 水平盘道路通过 32/48、完赛 41/48，驻车 17/18，1,030 mm 线密度车 10.75 mm 超限。3 m/s 十车速度 MAE 0.03666 m/s，高于研究目标 0.020。训练中高杆驻车发生过大幅滑移，[逐拍回放](docs/V8-Chassis.md#sac-末批与训练中的驻车异常)保留诊断。完整双步长对比尚未做。
-
-下一步运行 `python rl/v8_train.py run/v82-sBTCp4OH/ppo ppo`，同机单独从零训练。
 
 ## V8-1 已通过稳定性检查，驻车精度仍不合格
 

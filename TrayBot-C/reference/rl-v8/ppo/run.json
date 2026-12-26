@@ -1,0 +1,21 @@
+{
+  "stage": "full",
+  "budget": 9750,
+  "steps": "59904000",
+  "batch": "9750",
+  "elapsed": "3262.5838821219986",
+  "eval_s": "157.74766532300055",
+  "train_s": "3104.836216798998",
+  "gpu_peak_mb": "90.5380859375",
+  "course_sha256": "5e3f022036d8a26b020f22648a201699b7e9baf9427228a951b947656ebfdd40",
+  "init_sha256": "a37acd6fa8ac7e07cc0cc6dd37f9001e991459d5405bd0b23d79ede8f46e5257",
+  "gpu_mean": 19.665948938788066,
+  "gpu_p95": 43.0,
+  "system_vram_peak_mib": 7656.0,
+  "summed_s": {
+    "sample_s": 2640.3698517171033,
+    "learn_s": 361.0458137452115,
+    "copy_s": 0.0,
+    "sync_s": 3.485173024029791
+  }
+}
