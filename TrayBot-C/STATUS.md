@@ -1,5 +1,11 @@
 # TrayBot 开发与验收记录
 
+## 2026-12-26 · 核对 2-Joint 检查点与覆盖统计
+
+D250，`d=run/v76-tray-joint-3rzai5Q5`，种子 1662000000。原版 2a 初始随机权重匹配。正式训练第 500 批，1 ms 中途关探索，18 种驻车通过，3 m/s M3 为 0/10，急停已完赛但峰值 162.06 mm。最近 250 批平均接受 5.90 步，未整步拒绝。按原配方继续到 4,900 批。
+
+`python -m unittest -v rl/test_v76joint.py rl/test_v76pure*.py rl/test_v76tray*.py rl/test_v76free.py` 51 项、工具 53 项、build-rl 的 V76 测试 9 项通过。验证旧 2b 的归档汇总、窗口与课程统计不变。V7.5-F 双步长 96 行已核对。下一步末批运行 `python rl/v76free_eval.py "$d/mixed-final" --source "$d/mixed/batch-4900"`。
+
 ## 2026-12-26 · 2-Joint 入口和独立流短测通过
 
 D250，`d=run/v76-tray-joint-3rzai5Q5`。[复现与预算](docs/V76-Tray-Joint.md)。原生 CTest 124 项、接口自测、训练 50 项、工具 53 项通过。独立种子 1652100000、流 9，`--tray-joint --smoke` 首 51 批平均接受 11.71 步，11 批减半，0 次整步拒绝，起始概率比误差 1.91e-6，接受 KL 小于 0.01。底盘逐拍无探索并核对托盘前馈。下一步 `python -u rl/v76pure_train.py "$d/mixed" --tray-from "$p/joint/ema.npy" --tray-joint` 跑唯一正式种子 1662000000。

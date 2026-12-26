@@ -69,5 +69,22 @@ class MixedTray(unittest.TestCase):
             got = exploration_std(actor, torch.tensor(factors[..., 2:]), wheels=False,
                                   tray_park_floor=FLOOR)
         np.testing.assert_allclose(got.numpy(), sig[...,2:], rtol=1e-6)
-        with self.assertRaises(Exception):
+        with self.assertRaisesRegex(RuntimeError, "invalid parking exploration"):
             Sampler(specs).adaptive_tray(w,t,z,base,scale=1.1)
+
+    def test_screen_alignment(self):
+        from v76free_report import mixed_progress
+        from v76pure_report import read
+        from v76tray_park import BASE
+        rows = [r for r in read(BASE/"scores.tsv.gz")
+                if r["half"] == "False" and r["arm"] == "ema" and
+                (r["group"] == "park" or
+                 (r["group"] in ("M3","brake") and r["target"] == "3.0"))]
+        screen = [dict(batch=b, **r) for b in (2,3) for r in rows]
+        updates = [dict(tray_steps=i, tray_rejected=0, tray_halves=0,
+                        parked_n=2000, pitch_std=.03, roll_std=.03) for i in (1,2,5)]
+        a, b = mixed_progress(screen, updates)
+        self.assertEqual((a["steps"], b["steps"]), (3,5))
+        self.assertEqual((a["fast"], a["park"]), (10,5))
+        with self.assertRaises(ValueError):
+            list(mixed_progress(screen[:-1], updates))
