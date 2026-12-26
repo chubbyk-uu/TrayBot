@@ -16,7 +16,7 @@ z=$(mktemp -d run/route-XXXXXXXX)
 
 ### 回放与记录
 
-接着上面的例子，装好桌面版后可以慢放、查看机构运动或导出视频。
+在同一终端里接着运行下面的命令。装好桌面版后可以慢放、查看机构运动或导出视频。导出视频还需要 FFmpeg。
 
 ~~~bash
 ./build-ui/traybot replay --run "$z/mpc21" --speed 0.25

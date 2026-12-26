@@ -117,5 +117,4 @@ sudo apt-get install build-essential ninja-build pkg-config dpkg-dev patch curl 
 
 WSL 内部的 `df -h /` 与 Windows 宿主卷的剩余空间分别统计。动态 VHDX 可能需要另行压缩。先在 Windows PowerShell 用 `wsl.exe --help` 确认版本支持 `--compact`，用 `wsl.exe --list --verbose` 核对发行版名称。保存工作、退出该发行版里的会话后，才能在 Windows 侧运行 `wsl.exe --manage Ubuntu-24.04 --compact`。[微软 WSL 实现](https://github.com/microsoft/WSL/blob/99a666031543363a9147557cf961933567b3cf65/src/windows/service/exe/LxssUserSession.cpp#L1936-L1990)会在压缩前[终止目标发行版的运行实例](https://github.com/microsoft/WSL/blob/99a666031543363a9147557cf961933567b3cf65/src/windows/service/exe/LxssUserSession.cpp#L2632-L2641)。
 
-
 开发机上的手柄原始记录、历史遥测和压缩包另有[恢复说明](archive/LocalData.md)。这些文件不随 Git 下载。
