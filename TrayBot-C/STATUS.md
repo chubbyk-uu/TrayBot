@@ -28,3 +28,4 @@ PYTHONPATH=build-rl:rl:tools python rl/v76_accept.py check reference/rl-v76/pure
 - 2026-12-26　按实验阶段拆分历次交接，将中间实验移入 `docs/archive/`。保留当时的命令、失败记录和证据，当前进度只列最近的验收和续做入口。
 - 2026-12-26　重写首页和工程手册，分列驾驶、测试与训练环境。在 `run/docs-g9RROFAp` 核对 12° 混合路的四组成绩，V2.1 回放 16,000 帧一致。机械基线、V7.6 归档摘要及上面的 468 场复核均通过。
 - 2026-12-26　[路线图](Roadmap.md)统一使用公开 352 场。按归档 TSV 核对了 12 组配置的 36 个分层成绩和首页 6 个盲测成绩。独立源码目录运行 `bash restore.sh --gui`，无窗口版 124 项、桌面版 128 项 CTest 全部通过，首页无窗口示例复测通过。保留 `logs/docs-clean-k7vn1GwV/` 下的构建日志和本轮评分摘要，清理临时构建和逐帧文件。未启动训练或实体试驾。
+- 2026-12-26　更新仓库开发约定，补齐训练、模型冻结与盲测要求。恢复根目录的 `TrayBot-V1-V2.sha256`，与 `v2.0.0` 标签一致。将[原始审核报告](docs/archive/ReviewReport.md)与[逐项复查](docs/AuditFollowup.md)关联。

@@ -4,6 +4,10 @@
 
 [当前进度](../../STATUS.md) · [开发机数据恢复](LocalData.md) · [原车平地验收](v1-flat.md) · [原车 MPC 验收](v2-flat.md) · [V4 六方对照](../V4-E6.md) · [V7.5 小结](../V75-Summary.md) · [V7.6 验收](../V76-Accept.md)
 
+## 代码审核
+
+[2026 年 12 月 21 日原始审核](ReviewReport.md) · [第一轮修复与整车复测](../ReviewFixes.md) · [按原问题编号查处理结果](../AuditFollowup.md)
+
 ## 早期实验计划
 
 [V4 接口](v4/plan-interface.md) · [V4 模仿学习](v4/plan-imitation.md) · [V4 强化学习与验收](v4/plan-ppo.md) · [V4.1 实驾](v4/plan-manual.md) · [V5 至 V7 路线设计](Algorithms.md)
