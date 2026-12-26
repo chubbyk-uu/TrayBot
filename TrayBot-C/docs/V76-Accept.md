@@ -60,7 +60,7 @@
 
 ## 复核方法
 
-在 TrayBot-C 下使用 traybot 环境和已编译的 build-rl。先核对[归档](../reference/rl-v76/pure/accept/)和封存输入，再复测原版 2a 与 Split 各 117 场、两档步长。检查不执行盲测。
+在 `TrayBot-C/` 下使用[训练环境和已编译的扩展](Training.md#编译训练扩展)。先核对[归档](../reference/rl-v76/pure/accept/)和封存输入，再复测原版 2a 与 Split 各 117 场、两档步长。检查不执行盲测。
 
 ```bash
 export PYTHONPATH=build-rl:rl:tools OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -72,6 +72,7 @@ python rl/v76_accept.py check "$p/freeze"
 如需重跑公开组、专项、驾驶和时延，沿用同一份冻结权重并换空目录。时延单独跑，避免其他批次抢占 CPU。
 
 ```bash
+mkdir -p run
 d=$(mktemp -d run/v76-accept-XXXXXXXX)
 cp -r "$p/freeze" "$d/freeze"
 python rl/v76_exam.py "$d" public special half

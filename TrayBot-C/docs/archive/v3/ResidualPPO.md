@@ -55,7 +55,7 @@
 
 ## 复测
 
-在 `TrayBot-C/` 下操作，先按[训练环境自检](../../../README.md#v3-训练环境自检)装好依赖。在专用终端执行以下命令。默认构建关闭训练模块，原生程序运行不需要 Python、PyTorch 或 CUDA。
+在 `TrayBot-C/` 下操作，先按[训练环境自检](../../Training.md#v3-训练环境自检)装好依赖。在专用终端执行以下命令。默认构建关闭训练模块，原生程序运行不需要 Python、PyTorch 或 CUDA。
 
 ~~~bash
 conda activate traybot

@@ -54,7 +54,7 @@
 - 从 Git 暂存区用 `git checkout-index --all` 导出独立临时目录，用本机 MuJoCo 4.2.0 SDK 按 README 从零构建 Release 无窗口程序。CTest 79/79、C++ 接口自测、机械校核 6/6、Python 测试 27/27 均通过。留出清单 544 局指纹一致。见 `clean-build.log`。
 - 在该目录执行 `python tools/wheel_contact.py --tmp /dev/shm --jobs 12 --out run/contact-check` 和同一命令追加 `--varied`、改用 `--out run/contact-varied`。两组种子与前述 216 局、96 局相同。两份逐局表、两份事件表共 312 局和 8,915 行事件均与原记录逐字节一致。首次比对发现 216 局历史摘要缺少匹配容差 6,000 µs 与持续时间 8,000 µs 两个说明字段。原数据保留，Git 随附的两份 `reference/wheel-contact-*.json` 均已与干净构建的输出核对成功。见 `clean-drive.log`、`clean-compare.log`。
 - 另跑 `python tools/v21.py --verify --tmp /dev/shm --jobs 3 --case delivery/nominal/v2/uphill-4-both-v0.6 --case delivery/limits/v2/pit-80-left-v2-l0.4 --case delivery/approach/v2/step-10-left-v2.8-l0.24-box-2202-dt1 --out run/three`，上坡通过，凹坑与凸台碰框，均与基线相同。见 `clean-road.tsv`。收尾未重复全量积分，已对前述 2,619 局的 `observer-v21/evidence.tsv` 再次执行 `cmp`。
-- 按仓库根目录 `du -sB1 .` 实际分配空间，从约 3.85 GiB 降至 1.69 GiB，释放约 2.16 GiB。清理多次构建、临时筛选、重复回放和无须保留的逐帧数据。保留 `results/`、验收报告与样本、在用构建、依赖和实驾输入。历史大包 `dev-traces.tar.zst`、`development.tar.zst` 已由[精简归档](../../Restore.md#v21-诊断与本地归档)取代，不再提供全部早期调参轨迹。
+- 按仓库根目录 `du -sB1 .` 实际分配空间，从约 3.85 GiB 降至 1.69 GiB，释放约 2.16 GiB。清理多次构建、临时筛选、重复回放和无须保留的逐帧数据。保留 `results/`、验收报告与样本、在用构建、依赖和实驾输入。历史大包 `dev-traces.tar.zst`、`development.tar.zst` 已由[精简归档](../LocalData.md#v21-诊断与本地归档)取代，不再提供全部早期调参轨迹。
 - 把 4 份本地归档实际解压至临时目录，核验文件摘要和归档内容，16 个实驾 `replay.bin` 均与各自的指标文件匹配。`sha256sum -c reference/baseline.sha256` 通过，`python tools/reproduce.py audit` 核对 V1、V2 共 10,476 局一致。见 `restore-check.log`。下一条复核命令为 `python tools/wheel_contact.py --varied --tmp /dev/shm --jobs 8 --out run/recheck-wheel-96 && cmp reference/wheel-contact-96.json run/recheck-wheel-96/summary.json`。
 
 ## V2.2 研究 · 越过 35° 后能否恢复
@@ -131,7 +131,7 @@
 - 按[三档过槽示例](../../Torque.md#复验)重跑 12° 坡、20 mm 障碍、1.2 m/s、种子 0。三档的回放摘要与 `reference/d250-servo.tsv` 一致。省略车型和扭矩时用的是 D250，四轴连续上限为 8、8、4、4 N·m。该场球距峰值 35.84 mm，低于 100 mm，回放 16,000 帧无差异。
 - 原车文档的 10 条路测和演示命令在无窗口模式下全部通过。D250 的 8° 演示和 `reference/sport` 的 90 秒驾驶指令也通过，后者球距峰值 19.08 mm。没有重测桌面帧率、实体手柄或实车。
 - 从 GitHub 下载 `v2.0.0` 证据包，核对 SHA-256 后在独立目录恢复 11,999 个文件。原开发目录的 44 份历史回放与包内文件逐个比对一致，已清掉这些本地副本。需要回放时运行 `python3 tools/restore_reports.py`。网页、视频和逐场指标保留，`python3 tools/reproduce.py audit` 核对 10,476 场全部一致。
-- 同时清掉了上述 12 场试验及其重复复验中可重建的逐帧文件。保留输入、配置、结果表和失败片段。将原车冲击试验完整压缩为 `run/v22-study.tar.zst`，逐项核对归档后移除展开的副本。手柄实录和早期归档校验通过。`run/` 实际占用从 2.42 GiB 降至 1.32 GiB。[恢复和校验方法](../../Restore.md#v21-诊断与本地归档)可查到保留内容。
+- 同时清掉了上述 12 场试验及其重复复验中可重建的逐帧文件。保留输入、配置、结果表和失败片段。将原车冲击试验完整压缩为 `run/v22-study.tar.zst`，逐项核对归档后移除展开的副本。手柄实录和早期归档校验通过。`run/` 实际占用从 2.42 GiB 降至 1.32 GiB。[恢复和校验方法](../LocalData.md#v21-诊断与本地归档)可查到保留内容。
 
 下次可以先复测这条路线，对照车身俯仰、托盘跟踪误差和球距的峰值时刻。
 

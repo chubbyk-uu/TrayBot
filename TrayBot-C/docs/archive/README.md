@@ -2,7 +2,7 @@
 
 查某一版为什么改、哪一步失败，可以从下面的实验报告入手。要找某天用过的种子、命令和本机数据位置，查[历次交接](status/README.md)。历史报告按实验当时的设置写成，文中的命令仍以 `TrayBot-C/` 为工作目录。
 
-[当前进度](../../STATUS.md) · [原车平地验收](v1-flat.md) · [原车 MPC 验收](v2-flat.md) · [V4 六方对照](../V4-E6.md) · [V7.5 小结](../V75-Summary.md) · [V7.6 验收](../V76-Accept.md)
+[当前进度](../../STATUS.md) · [开发机数据恢复](LocalData.md) · [原车平地验收](v1-flat.md) · [原车 MPC 验收](v2-flat.md) · [V4 六方对照](../V4-E6.md) · [V7.5 小结](../V75-Summary.md) · [V7.6 验收](../V76-Accept.md)
 
 ## V3 给原控制器加力矩修正
 

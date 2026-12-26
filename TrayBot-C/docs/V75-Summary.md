@@ -25,7 +25,7 @@ D250，单轮 8 N·m，云台每轴 4 N·m。以下都是仿真，使用同一�
 
 ## 从仓库恢复
 
-在 `TrayBot-C/` 执行。第一条命令只检查文件，涵盖 720 份 V7.5 归档，以及开发道路、手柄清单和三份输入记录。第二组命令只组装冻结权重和核对清单，需先按[训练环境自检](../README.md#v3-训练环境自检)和[扩展模块构建](archive/v3/ResidualPPO.md#复测)准备环境。
+在 `TrayBot-C/` 执行。第一条命令只检查文件，涵盖 720 份 V7.5 归档，以及开发道路、手柄清单和三份输入记录。第二组命令只组装冻结权重和核对清单，需先按[训练环境自检](Training.md#v3-训练环境自检)和[扩展模块构建](archive/v3/ResidualPPO.md#复测)准备环境。
 
 ~~~bash
 sha256sum -c --quiet reference/v75-archive.sha256
@@ -43,4 +43,4 @@ cmp "$u/check/roads.jsonl" reference/rl-v75f/f3/roads.jsonl
 
 F 的权重由 [D](../reference/rl-v75d/config.json) 和 [E](../reference/rl-v75e/e4/config.json) 组装，运行时还要指定 `features=3939`。F2 和 F3 的权重字节相同，切换逻辑不同。完整命令见 [F 复测](archive/v75/V75F.md#从冻结文件复测)。收尾时已重新仿真原速和变速两组，核对逐场记录和汇总。追加 96 场只重算归档表，种子 710000000～710000095 已揭晓。
 
-[本机工作目录的恢复办法](Restore.md#v75-local)只供查阅原始日志。仓库复测不用还原历史 `run/` 路径。
+[本机工作目录的恢复办法](archive/LocalData.md#v75-local)只供查阅原始日志。仓库复测不用还原历史 `run/` 路径。

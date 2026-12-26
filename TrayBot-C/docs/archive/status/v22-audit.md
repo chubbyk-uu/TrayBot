@@ -10,7 +10,7 @@
 - 用 `python tools/model_study.py coupled --baseline "$z/nominal" --full --tmp /dev/shm --jobs 12 --exe "$z/b3" --out "$z/coupled-full"` 跑联用版，2,394/2,619，新增 23、退步 12。常规 567/567，标准混合路 16/16，平均球距 RMS 4.53 mm。倾角越界 57、碰框 22。联用时有入段记录的非平地工况最大速度差 0.02887 m/s，平均增加 0.00015 m/s。轮端版同组实测速度完全一致。
 - 两批新随机路况各 480 场。生成种子 2026122102 和 2026122103。两批合计，V2.1 通过 719/960，轮端和联用各通过 736/960。两种方案均净增 17 场，稳球精度没有一致改善。第一批见 `independent/`、`coupled-independent/`，第二批见 `fresh-allocation/`、`fresh-coupled/`。最终程序共重算 209 个工况与版本组合，覆盖所有翻转和标准混合路，见 `verified-a.json`、`verified-c.json`、`verified-joint.json`。
 - `bash "$z/motion.sh" allocation "$z/motion"`，另跑 `pivot`、`coupled`。三组 M3 直行、转弯、制动、蛇形均通过。标称转弯球距 RMS/峰值分别为 1.794/5.738、1.673/5.686、1.673/5.686 mm，门槛 30/100 mm。M4 种子 0～19、1 和 0.5 ms 下各 20/20，门槛 18/20。核对 150 条回放后清理可重建的逐帧记录，保留指标和摘要，见 `motion-verified.json`。接口自测通过。用 `cmake --build build --parallel` 和 `ctest --test-dir build --output-on-failure --parallel 4` 复测，桌面版换用 `build-ui`。无窗口 117/117、桌面 121/121，见 `logs/final-ctest-*`。本轮未改图形或手柄，未做实体试驾。
-- 提交前按[工程手册的四组示例](../../../README.md#在同一条路上对比-v21-和-v22)复测 12°、20 mm 高差、1.2 m/s 路线，种子 0。四组全过，联用版 16,000 帧重积分一致。逐组指标在 `run/compare-v22-5FwY3q8i/`，命令、日志和回放核验结果在 `run/publish-MD4h7JaT/`。
+- 提交前按[工程手册的四组示例](../../Testing.md#在同一条路上对比-v21-和-v22)复测 12°、20 mm 高差、1.2 m/s 路线，种子 0。四组全过，联用版 16,000 帧重积分一致。逐组指标在 `run/compare-v22-5FwY3q8i/`，命令、日志和回放核验结果在 `run/publish-MD4h7JaT/`。
 
 下一条可直接复现的命令为 `./build/traybot road --headless --controller mpc21 --control-study allocation --terrain route --grade-deg 16 --relief-mm 15 --length-m 6 --target-mps 1.6`。本机复跑速度 MAE 0.10331 m/s，超过 0.10 m/s，返回 1。去掉试验开关后 V2.1 为 0.09664 m/s，返回 0。两份回放摘要均与全量一致，见 `$z/last/`。后续可从这个速度退步和标准混合路的球距退步继续分析。未启动 V3 训练。
 

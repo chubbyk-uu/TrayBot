@@ -71,6 +71,6 @@ python tools/generalization.py --tmp /dev/shm --jobs 8 --out run/contact-origina
 
 仓库内的 [216 局统计](../reference/wheel-contact-216.json)和 [96 局统计](../reference/wheel-contact-96.json)来自保留原控制律的版本。`cmp` 成功时不输出内容。若结果不同，先核对依赖、工况清单与回放摘要，再对比逐轮事件。离地识别统计包含提前失败前的有效采样，整局通过数见 `passed`，完整越障数见 `covered`。
 
-上述命令在新克隆中可重现正式版本。未采纳的补偿代码、3,163 局配对明细和关闭应急降速的对照仅保存在原开发机的 `run/goal90/contact-study.tar.gz`，详见[存储说明](Restore.md#v21-诊断与本地归档)。
+上述命令在新克隆中可重现正式版本。未采纳的补偿代码、3,163 局配对明细和关闭应急降速的对照仅保存在原开发机的 `run/goal90/contact-study.tar.gz`，详见[存储说明](archive/LocalData.md#v21-诊断与本地归档)。
 
 独立试验的清单指纹为 `9097103b266d55965e058dd370890e0eda8185030f46882b22ecf99738210b3d`。对照其他程序时给 `tools/generalization.py` 指定 `--exe` 和 `--baseline run/contact-original-blind/cases.csv`，程序核对所有命令和模型摘要。开关 `--development` 对应另外 240 局开发样本。已经用过的 544 局可做回归，后续算法若根据这些结果作了修改，应另封存一组独立验证数据。

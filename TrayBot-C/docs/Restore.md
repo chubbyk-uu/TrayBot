@@ -64,10 +64,10 @@ python3 tools/reproduce.py verify all --jobs 4 --out run/check-all
 ## 验收报告与样本
 
 - 原始 Rev C、V1 平地版和 V2 平地版的源码分别在 `archive/rev-c`、`archive/v1-flat`、`archive/v2-flat` 标签下。可用 `git ls-tree -r --name-only archive/v1-flat` 查看，或在仓库根目录用 `git archive --format=zip --output=../TrayBot-V1-source.zip archive/v1-flat` 单独导出文件。
-- Git 中的 `v2.0.0` 标记原验收快照。使用手柄运动档和右摇杆镜头控制时请构建主分支，见[窗口操作](../README.md#窗口操作)。校验历史 `run/validated/recovery/frozen.sha256` 时使用该标签或原始源码包。日常在主分支用 `sha256sum -c reference/baseline.sha256` 核对机械基线。
+- Git 中的 `v2.0.0` 标记原验收快照。使用手柄运动档和右摇杆镜头控制时请构建主分支，见[窗口操作](Driving.md#窗口操作)。校验历史 `run/validated/recovery/frozen.sha256` 时使用该标签或原始源码包。日常在主分支用 `sha256sum -c reference/baseline.sha256` 核对机械基线。
 - [原始 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 含源码 ZIP、证据 ZIP 与两包的 SHA-256。证据包独立解压后双击 `打开报告.html` 即可浏览 23 个报告页、球距查询、6 组交互曲线和 6 段视频。只看报告无需构建。
 - 在 `TrayBot-C/` 运行 `python3 tools/restore_reports.py` 可单独取回报告。已有压缩包时用 `python3 tools/restore_reports.py --archive /path/to/TrayBot-V1-V2-Final-Evidence.zip`。工具按仓库清单校验，已有的相同文件跳过，发现冲突先退出。临时下载文件用完自动回收，建议预留 2 GiB。
-- 证据包提供全部 10,476 局的试验计划、逐局指标及 44 局原生复验输入。只看网页或运行 `reproduce.py audit` 用不到 `replay.bin`。如果已经清掉这些回放文件，运行下面两条 `evidence.py` 命令前先用 `python3 tools/restore_reports.py` 补齐。其余逐帧数据可用上面的 `run` 命令按需复原。首次开发的调参中间目录和旧构建缓存已清理，`STATUS.md` 的历史命令保留当时路径。
+- 证据包提供全部 10,476 局的试验计划、逐局指标及 44 局原生复验输入。只看网页或运行 `reproduce.py audit` 用不到 `replay.bin`。如果已经清掉这些回放文件，运行下面两条 `evidence.py` 命令前先用 `python3 tools/restore_reports.py` 补齐。其余逐帧数据可用上面的 `run` 命令按需复原。首次开发的调参中间目录和旧构建缓存已清理，[历次交接](archive/status/README.md)的历史命令保留当时路径。
 
 ~~~bash
 python3 tools/reproduce.py audit
@@ -76,54 +76,6 @@ python3 tools/evidence.py --verify-drives run/check-driving
 ~~~
 
 后两条会额外写出 44 局完整复验轨迹。只需比对结果时，前述 `verify` 模式节省磁盘。证据包中的六份 `plan.json` 记录验收当时的可执行文件路径。复原工具只检查参数，用本机 `build/traybot` 运行。
-
-## V4.1 试驾和 12 月 22 日的本地归档
-
-试驾和回归需要的权重、指令与结果表已随 Git 提交。新机器按[驻车复测](V41-Idle.md)运行即可。下面两个压缩包仅供开发机查阅原始数据，路径相对于 `TrayBot-C/`。
-
-- `run/drive-20261222.tar.zst` 保存 Xbox 和飞智两次实驾的完整目录。原目录仍有输入、事件、配置和指标。查看完整原局时先解到独立目录，原局包含退出事件。
-- `run/experiments-20261222.tar.zst` 保存实验过程中的遥测、重复回放和批量指标。两个包都经逐文件比较和 SHA-256 核对。同名 `.list` 文件列出各自内容。
-
-~~~bash
-(cd run && sha256sum -c drive-20261222.sha256 experiments-20261222.sha256)
-dest=$(mktemp -d run/inspect-XXXXXXXX)
-tar --zstd -xf run/drive-20261222.tar.zst -C "$dest"
-~~~
-
-另有 288 份模仿学习开发轨迹已重跑核对，完整状态与决策序列一致。本机 `run/close-Xn4rbz8n/reproduced.tsv` 记录模型、工况路径、半步长标记和摘要，`clips/` 保留首次漂移和越界前后片段。在训练环境里可按数据行号重建单份轨迹，例如第一行。
-
-~~~bash
-dest=$(mktemp -d run/trace-XXXXXXXX)
-PYTHONPATH=build-rl:rl:tools python run/close-Xn4rbz8n/rebuild.py 1 "$dest/trace.npz"
-~~~
-
-## V2.1 诊断与本地归档
-
-在新机器上按[逐轮离地试验](WheelContact.md#复核命令)重跑即可。正式控制器、路测清单、两组离地诊断的统计摘要和 544 局留出工况的生成程序均随 Git 提交。V2.1 的复测不需要下载 V1、V2 报告包。
-
-开发机还保留了下面的原始数据。它们不随 Git 或 `v2.0.0` 发布。
-
-| 本地路径 | 保留的内容 |
-|---|---|
-| `run/goal90/contact-study.tar.gz` | 未采纳的补偿方案、复建脚本、3,163 局配对结果、消融和离地事件。复建方法见包内 `frozen-study/README.md` |
-| `run/drive-traces.tar.zst` | 16 段手柄实驾的大文件，包括原始回放、遥测及模型。输入、指标与操作事件仍在各自的原目录 |
-| `run/impact-traces.tar.zst` | 10 份冲击试验完整轨迹，另含 15 局历史开发试验各自末尾 5,000 行遥测及原有事件表 |
-| `run/v22-study.tar.zst` | 原车倾角试验、两种轮端反馈的源码副本、逐场结果和失败片段 |
-| `run/hardware-study/`、`run/d250-torque/` | 底盘和扭矩试验的配置、输入、逐场指标与失败片段。可从源码重建的逐帧数据已清理 |
-| `run/test-notes.tar.zst` | 早期筛选脚本、统计表和重复验收的记录，用于核对历史开发过程 |
-
-从 `TrayBot-C/` 运行以下命令校验本地归档。查看 `run/*.list` 可定位单个文件，解压到新目录可避免覆盖后续实验。
-
-~~~bash
-(cd run && sha256sum -c drive-traces.sha256 impact-traces.sha256 test-notes.sha256 v22-study.sha256)
-dest=$(mktemp -d run/study.XXXXXXXX)
-tar -xzf run/goal90/contact-study.tar.gz -C "$dest"
-(cd "$dest" && sha256sum -c study.sha256)
-tar --zstd -xf run/impact-traces.tar.zst -C "$dest"
-tar --zstd -xf run/v22-study.tar.zst -C "$dest"
-~~~
-
-如需将实驾大文件放回现有的原始目录，先确认 `run/drive-traces.list` 中的文件尚未恢复，再运行 `tar --zstd --keep-old-files -xf run/drive-traces.tar.zst -C run`。历史实驾由当时的不同开发版本生成。核对正式版本时，应使用 Git 中的参考清单。
 
 ## 离线校核与分析
 
@@ -165,19 +117,5 @@ sudo apt-get install build-essential ninja-build pkg-config dpkg-dev patch curl 
 
 WSL 内部的 `df -h /` 与 Windows 宿主卷的剩余空间分别统计。动态 VHDX 可能需要另行压缩。先在 Windows PowerShell 用 `wsl.exe --help` 确认版本支持 `--compact`，用 `wsl.exe --list --verbose` 核对发行版名称。保存工作、退出该发行版里的会话后，才能在 Windows 侧运行 `wsl.exe --manage Ubuntu-24.04 --compact`。[微软 WSL 实现](https://github.com/microsoft/WSL/blob/99a666031543363a9147557cf961933567b3cf65/src/windows/service/exe/LxssUserSession.cpp#L1936-L1990)会在压缩前[终止目标发行版的运行实例](https://github.com/microsoft/WSL/blob/99a666031543363a9147557cf961933567b3cf65/src/windows/service/exe/LxssUserSession.cpp#L2632-L2641)。
 
-<a id="v75-local"></a>
 
-## V7.5 的本机原始记录
-
-[换机复测](V75-Summary.md#从仓库恢复)使用 Git 中的文件。2026 年 12 月 24 日开发机上 12 个 V7.5 临时目录已合并为 `run/archive-v75-20261224/experiments.tar.zst`。归档前占 328.02 MiB，压缩包和校验文件约 130.96 MiB。清理前已将解包内容与原目录逐文件比较，核对 3,250 个普通文件和两个符号链接。其他实验、手柄原始记录和离线基线原样保留。
-
-只在原开发机需要追查日志时执行下面的命令。解包到新目录，`dirs.txt` 列出各阶段原目录名。两个历史 `snapshot/actor.npy` 链接指向当时仓库内的 V7.5.1 第 3,500 批权重，`links.tsv` 记录原目标。
-
-~~~bash
-set -e
-a=run/archive-v75-20261224
-(cd "$a" && sha256sum --quiet -c SHA256SUMS)
-d=$(mktemp -d run/inspect75-XXXXXXXX)
-tar --zstd -xf "$a/experiments.tar.zst" -C "$d"
-(cd "$d" && sha256sum --quiet -c ../archive-v75-20261224/files.sha256)
-~~~
+开发机上的手柄原始记录、历史遥测和压缩包另有[恢复说明](archive/LocalData.md)。这些文件不随 Git 下载。

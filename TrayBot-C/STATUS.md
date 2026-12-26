@@ -2,7 +2,7 @@
 
 **2026 年 12 月 26 日，V7.6 已完成单种子仿真验收。** 比较道路表现时继续用 D250 的 V2.1 MPC + recovery。原生程序默认仍为 `classical`。下一轮算法尚未开训。
 
-[最新验收报告](docs/V76-Accept.md) · [冻结配置与逐场结果](reference/rl-v76/pure/accept/) · [历次交接](docs/archive/status/README.md) · [实验档案](docs/archive/README.md)
+[文档目录](docs/README.md) · [最新验收报告](docs/V76-Accept.md) · [冻结配置与逐场结果](reference/rl-v76/pure/accept/) · [历次交接](docs/archive/status/README.md) · [实验档案](docs/archive/README.md)
 
 ## 这次解决了什么
 
@@ -26,3 +26,4 @@ PYTHONPATH=build-rl:rl:tools python rl/v76_accept.py check reference/rl-v76/pure
 ## 文档维护
 
 - 2026-12-26　按实验阶段拆分历次交接，将中间实验移入 `docs/archive/`。保留当时的命令、失败记录和证据，当前进度只列最近的验收和续做入口。
+- 2026-12-26　重写首页和工程手册，分列驾驶、测试与训练环境。在 `run/docs-g9RROFAp` 核对 12° 混合路的四组成绩，V2.1 回放 16,000 帧一致。机械基线、V7.6 归档摘要及上面的 468 场复核均通过。
