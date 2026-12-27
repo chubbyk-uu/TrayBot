@@ -180,6 +180,10 @@ struct SacSample {
     void draw(const Input<tray> &x, const float *normal, float *scaled, float *record) const {
         // Both log standard deviations are even, including differential/roll.
         Actor<tray> net{head};
+        if (!tray && width == 10) {
+            net.options.stopMemory = true;
+            std::copy_n(record + 4, 3, net.stop.begin());
+        }
         auto a = net.forward(x), b = net.forward(mirror<tray>(x));
         for (int j = 0; j < 2; ++j) {
             float lo = std::lerp(bounds[j], bounds[j + 4], record[0]);
@@ -315,8 +319,10 @@ struct Worker {
             stats[0] = SacSample::moving(o);
             if (course.fixed) {
                 auto h = policy.chassis;
-                sac->draw<false>(h.sample(p, course.density, o, ref, {}, drive.options), noise,
-                                 scaled.data(), stats);
+                auto x = h.sample(p, course.density, o, ref, {}, drive.options);
+                if (drive.options.stopMemory)
+                    std::copy(h.stop.begin(), h.stop.end(), stats + 4);
+                sac->draw<false>(x, noise, scaled.data(), stats);
             } else {
                 // Fixture for checking the tray replay interface with a deterministic chassis.
                 auto preview = policy;
@@ -461,10 +467,14 @@ struct Worker {
         if (end <= 1) {
             auto next = policy.chassis;
             save(out + state, next.sample(p, course.density, env.observation(), ref, {}, drive.options));
+            if (sac && course.fixed && drive.options.stopMemory)
+                std::copy(next.stop.begin(), next.stop.end(), stats + 7);
         } else
             std::fill_n(out + state, state, 0.f);
         if (sac) {
             stats[1] = end <= 1 ? SacSample::moving(env.observation()) : 0.f;
+            if (course.fixed && drive.options.stopMemory && end > 1)
+                std::fill_n(stats + 7, 3, 0.f);
             if (!course.fixed) {
                 if (end <= 1) {
                     // Includes timeouts. No reset, no extra physics, no mutation of live histories.
@@ -619,7 +629,8 @@ struct Pool {
     }
     py::tuple sacSample(const Array &c, const Array &t, const Array &noise, const Array &head,
                         const std::array<float, 8> &bounds) {
-        require(c.size() == Actor<false>::size && (fixed || t.size() == Actor<true>::size),
+        const bool memory = c.size() == Actor<false>::stopSize;
+        require((c.size() == Actor<false>::size || memory) && (fixed || t.size() == Actor<true>::size),
                 "SAC requires single raw actors");
         require(head.ndim() == 1 && head.size() == (fixed ? c : t).size(), "log std shape");
         for (py::ssize_t i = 0; i < head.size(); ++i)
@@ -630,7 +641,7 @@ struct Pool {
         require(noise.ndim() == 3 && noise.shape(0) == int(workers.size()) && noise.shape(1) > 0 &&
                     noise.shape(1) <= 1024,
                 "SAC rollout shape");
-        int width = 4 + (fixed ? 0 : dim<true>);
+        int width = 4 + (fixed ? (memory ? 6 : 0) : dim<true>);
         Array extra({int(workers.size()), int(noise.shape(1)), width});
         SacSample sac{head.data(), bounds, extra.mutable_data(), width};
         auto rows = sample(c, t, noise, {}, nullptr, 1., 0.f, nullptr, &sac);

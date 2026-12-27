@@ -13,7 +13,7 @@ from v8_archive import read, save, seal, sha
 from v8_baseline import fixed30, tray_weights
 from v8_grade import panel
 from v76pure_eval import summary as fixed_summary
-from v76pure_sample import CHASSIS
+from v76pure_sample import CHASSIS, STOP_CHASSIS
 from v76tray_eval import cases
 from v76tray_eval import evaluate as free_eval
 from v76tray_eval import summarize as free_summary
@@ -68,7 +68,7 @@ def average(items, k):
 
 def evaluate_all(path, out, traces=None):
     w = np.load(path)
-    assert w.dtype == np.float32 and w.shape == (CHASSIS,) and np.isfinite(w).all()
+    assert w.dtype == np.float32 and w.shape in ((CHASSIS,), (STOP_CHASSIS,)) and np.isfinite(w).all()
     tray = tray_weights()[-1]
     out.mkdir()
     if traces:

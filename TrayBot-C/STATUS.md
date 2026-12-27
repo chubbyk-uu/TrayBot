@@ -1,8 +1,12 @@
 # TrayBot 当前进度
 
-**2026 年 12 月 27 日，V8-2R 已完成，在底盘对照处停下。** 修正版 SAC 的自由球道路 32/48，原版 30/48，PPO 29/48。12° 上坡停车新增倾角越界，不建议替换现有控制器。未重训 PPO，未训练新托盘，未启动 V8-3～5，未读取公开或盲测清单。默认控制器仍为 `classical`。
+**2026 年 12 月 27 日，V8-2R2 正在做固定球停车专项。** 修正版 SAC 的自由球道路 32/48，原版 30/48，PPO 29/48。12° 上坡停车新增倾角越界，不建议替换现有控制器。未重训 PPO，未训练新托盘，未启动 V8-3～5，未读取公开或盲测清单。默认控制器仍为 `classical`。
 
 [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
+
+## 12 月 27 日　R2-0 恢复与停车观测已核对
+
+[方案及判据](docs/V8-Stop.md)。D250 固定球，原 SAC 第 8050、6700 批分别加三个零初始化输入，350 场与原筛查逐字节相同。原生 124 项、接口自测、45 项相关测试通过，含双步长边界、镜像、真值隔离、截断及 CPU/GPU 断点恢复。执行 `cmake --build build-rl --target v76_native v76pure_native --parallel 6`、`cmake --build build --parallel`、`ctest --test-dir build --output-on-failure`、`PYTHONPATH=build-rl:rl:tools python -m unittest -v test_v8_stop test_v8 test_v8r test_v8_restore test_v8_select test_v8_eval test_v76pure`。现场 `run/v82r2-1q6zZ6wE`，邻坡基线在 `run/v82-margin-n7ABbtfs`。下一步重建 8050 的回放池并预热双 Q，尚未微调策略。
 
 ## 12 月 27 日　明确后续纯强化学习的选模规则
 

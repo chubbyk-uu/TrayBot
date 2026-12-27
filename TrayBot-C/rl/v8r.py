@@ -86,7 +86,7 @@ class SAC(sac.SAC):
     def backup(self, rows, eps):
         nxt = rows[..., sac.STATE : sac.A]
         ng = rows[..., sac.R + 3]
-        na, nlp, mu, ls = self.actor.draw(nxt[..., : sac.OBS], ng, self.b, eps[:-1])
+        na, nlp, mu, ls = self.actor.draw(nxt[..., : self.obs], ng, self.b, eps[:-1])
         # 将新动作与后两拍实际动作合并做一次前向。每条有效连接都有 s'ᵢ = sᵢ₊₁。
         s = torch.cat((nxt, rows[1:, :, : sac.STATE]))
         a = torch.cat((na, rows[1:, :, sac.A : sac.R]))

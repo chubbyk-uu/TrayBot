@@ -11,6 +11,8 @@ template <bool tray> constexpr int width = common + (tray ? 14 : 2);
 template <bool tray> constexpr int dim = width<tray> * lags.size() + context + (tray ? 0 : slow);
 template <bool tray> using Input = std::array<float, dim<tray>>;
 using Pair = std::array<double, 2>;
+// V8-2R2 appends three even, causal inputs to the chassis only.
+using StopInput = std::array<float, 3>;
 
 // A tagged suffix on a V checkpoint opts into new chassis dynamics. Previous
 // files must keep their historical input semantics, including during replay.
@@ -19,6 +21,7 @@ struct DriveOptions {
     static constexpr unsigned turnSlip = 2;
     static constexpr unsigned supported = shapedHeading | turnSlip;
     unsigned flags{};
+    bool stopMemory{};
     static DriveOptions parse(float mask) {
         require(mask >= 0 && mask <= supported && mask == std::floor(mask), "V7.6 drive flags");
         return {static_cast<unsigned>(mask)};
@@ -58,6 +61,8 @@ template <bool tray> struct History {
     bool parked{};
     double origin{}, heading{}, bias{}, filtered{}, cross{};
     MotionCommand previous{};
+    StopInput stop{};
+    double lastDist{}, localTravel{}, lowSpeed{}, lastCommon{};
     Input<tray> sample(const Params &p, bool density, const Observation &o, MotionCommand ref,
                        Pair feed = {}, DriveOptions options = {}) {
         const auto &s = o.sensors;
@@ -71,6 +76,22 @@ template <bool tray> struct History {
         previous = ref;
         const auto &cmd = o.reference;
         double dist = .5 * p.r * (w.angle[0] + w.angle[1]);
+        if (options.stopMemory) {
+            // Independent of the parking latch. Keep a fading local displacement
+            // during the transition, without integrating the approach to a stop.
+            const double gate = 1 / (1 + std::pow(o.forward_mps / .12, 4));
+            if (cmd.forward_mps || cmd.yaw_radps || v || y) {
+                localTravel = lowSpeed = 0;
+                stop = {};
+            } else {
+                localTravel = clip(.985 * localTravel + gate * (n ? dist - lastDist : 0.), .12);
+                lowSpeed = .9 * lowSpeed + .1 * gate * o.forward_mps;
+                stop = {float(localTravel / .04), float(lowSpeed / .04),
+                        float(last[0] - lastCommon)};
+            }
+            lastCommon = last[0];
+            lastDist = dist;
+        }
         if (cmd.forward_mps || cmd.yaw_radps) {
             parked = false;
             quiet = 0;
@@ -187,7 +208,15 @@ template <bool tray> struct Actor {
     const float *parkHead{};
     static constexpr int roadSize = (dim<false> + 1) * 128 + 129 * 64 + 65 * 2;
     static constexpr int splitSize = 2 * size;
+    static constexpr int stopSize = size + 256 * StopInput{}.size() + 1;
+    StopInput stop{};
     static Actor pure(const float *w, int n) requires (!tray) {
+        if (n == stopSize) {
+            require(w[n - 1] == 82.25f, "wrong stop-memory tag");
+            Actor net{w};
+            net.options = {DriveOptions::shapedHeading, true};
+            return net;
+        }
         require(n == size || n == size + roadSize, "pure chassis requires raw or residual weights");
         Actor net{w};
         net.options.flags = DriveOptions::shapedHeading;
@@ -245,7 +274,11 @@ template <bool tray> struct Actor {
         static_assert(!tray || dim<true> == 200);
         auto w = (tray && parkHead && x[199] > .5f) ? parkHead : weights;
         Eigen::Vector<float, dim<tray>> a = Eigen::Map<const Eigen::Vector<float, dim<tray>>>(x.data());
-        auto h = v7::layer<256>(w, a);
+        Eigen::Vector<float, 256> offset;
+        if (options.stopMemory)
+            offset = Eigen::Map<const Eigen::Matrix<float, 256, 3, Eigen::RowMajor>>(weights + size) *
+                     Eigen::Map<const Eigen::Vector3f>(stop.data());
+        auto h = v7::layer<256>(w, a, options.stopMemory ? &offset : nullptr);
         auto z = v7::layer<128>(w, h);
         return Eigen::Map<const Eigen::Matrix<float, 2, 128, Eigen::RowMajor>>(w) * z +
                Eigen::Map<const Eigen::Vector2f>(w + 256);
@@ -391,6 +424,7 @@ inline Pair adapt(Pair u, const Input<false> &x, const Params &p, const float *k
 }
 
 inline Pair driveMean(Actor<false> net, const Input<false> &x, const Params &p, History<false> &state) {
+    net.stop = state.stop;
     auto u = adapt(net.mean(x), x, p, net.adapter, net.transient, net.balance);
     if (net.kernel)
         u[0] += temporal(x, p, net.kernel, state.response);

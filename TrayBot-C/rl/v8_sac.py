@@ -241,9 +241,11 @@ class SAC:
     stat = STAT
     draws = 2
     alpha_shape = ()
+    policy_type = Policy
+    obs = OBS
 
     def __init__(self, norm=True, device="cuda", graph=True):
-        self.actor = Policy().to(device)
+        self.actor = self.policy_type().to(device)
         self.q = Twin(norm).to(device)
         self.target = deepcopy(self.q).requires_grad_(False)
         self.log_alpha = nn.Parameter(torch.full(self.alpha_shape, math.log(0.02), device=device))
@@ -297,7 +299,7 @@ class SAC:
         qnorm = nn.utils.clip_grad_norm_(self.params[1], 10.0)
         self.optim[1].step()
         self.q.requires_grad_(False)
-        pi, lp, mu, ls = self.actor.draw(s[:, :OBS], g, self.b, eps[-1])
+        pi, lp, mu, ls = self.actor.draw(s[:, :self.obs], g, self.b, eps[-1])
         p, q = self.q(s, pi)
         pg = (alpha * lp - torch.minimum(p, q)).mean()
         pg.backward()
@@ -360,9 +362,12 @@ class SAC:
         self.graph.replay()
         return self.gv.clone()
 
-    def update(self, replay, batch, updates, size):
+    def schedule(self, batch):
         self.lr.copy_(torch.from_numpy(rates(batch)))
         self.b.copy_(torch.from_numpy(bounds(batch)))
+
+    def update(self, replay, batch, updates, size):
+        self.schedule(batch)
         results = []
         for _ in range(updates):
             x = replay.draw(size)

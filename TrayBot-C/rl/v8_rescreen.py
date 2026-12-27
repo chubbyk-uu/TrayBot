@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from v8_archive import read, save, seal, sha
 from v8_grade import grade_row, grades, inputs, metrics, rollout
-from v76pure_sample import CHASSIS
+from v76pure_sample import CHASSIS, STOP_CHASSIS
 from v761_eval import evaluate, make_plan
 from v761b_eval import measure, roads
 
@@ -71,7 +71,7 @@ def screen(root, out, batches):
         for step in batches:
             filename = root / f"{step:05d}" / "ema.npy"
             w = np.load(filename)
-            assert w.shape == (CHASSIS,) and w.dtype == np.float32 and np.isfinite(w).all()
+            assert w.shape in ((CHASSIS,), (STOP_CHASSIS,)) and w.dtype == np.float32 and np.isfinite(w).all()
             flat = list(pool.map(partial(evaluate, pure=True), [(None, "ema", w, False, c) for c in plan]))
             tests = list(
                 pool.map(

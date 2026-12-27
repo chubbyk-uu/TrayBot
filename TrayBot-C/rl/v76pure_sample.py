@@ -8,6 +8,7 @@ import v76pure_native as native
 STATE = native.state
 FIELDS = list(native.fields)
 CHASSIS = (134 + 1) * 256 + 257 * 128 + 129 * 2
+STOP_CHASSIS = CHASSIS + 3 * 256 + 1
 TRAY = (200 + 1) * 256 + 257 * 128 + 129 * 2
 SPLIT_TRAY = 2 * TRAY
 ROAD = (134 + 1) * 128 + 129 * 64 + 65 * 2
