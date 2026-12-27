@@ -4,6 +4,10 @@
 
 [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　筛选程序核对完成
+
+`python rl/v8_rescreen.py run/v82r-gGs3ZU2x/sac run/v82-screen-PNRzLTSG/anchors --anchors` 两份已知对照各 175 场和原评测共同字段逐项相同。第 6,650 批 12° 上坡 20 场完赛但只有 9 场末拍锁存，停车位移中位数 684 mm。第 9,750 批的 8 场倾倒均触发 25 Hz 告警。新增抽检按批号顺序判断是否建议停训，未修改原训练器。65 项相关测试通过（`run/v82-screen-PNRzLTSG/units2.log`），未执行会读公开清单或留出集的测试。下一步用同一入口复跑其余 94 份，再执行 `rl/v8_select.py pack`。
+
 ## 12 月 27 日　开始复核 V8-2R 中间模型
 
 [筛选办法](docs/V8-Selection.md)已固定。单种子 2014000000，取第 5,000～9,750 批共 96 个 EMA，先用固定球 1 ms，候选再做双步长和自由球。已核对 `reference/rl-v8` 和 `reference/rl-v82r` 的 SHA256SUMS，`cmp` 确认 6,650、9,750 批与原归档一致。结果写入 `run/v82-screen-PNRzLTSG`。这是新增开发复核，原正式末批结果不变。不开训练，不使用公开或盲测清单。
