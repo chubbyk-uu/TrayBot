@@ -11,6 +11,7 @@
 | 用手柄、键盘或 ROS 2 驾驶，调视角 | [驾驶指南](Driving.md) · [车道与起点](V21.md#车道与难度) |
 | 确定下一步先查底盘还是云台，安排 PPO 和 SAC 对照 | [手柄驾驶优化计划](Drive-Plan.md) |
 | 用实录对照摇杆跟手性、坡肩和连续单轮冲击 | [三套控制器实测](Drive-Baseline.md) · [驾驶场课程与验收](Drive-Suite.md) · [分轴诊断](Drive-Audit.md) |
+| 查横坡和连续台阶上快速恢复何时介入、横滚力矩是否截限 | [横滚专项复核](Drive-Roll.md) |
 | 测一条路、查失败原因、重放或导出视频 | [测试与回放](Testing.md) · [路面参数](Roads.md) |
 | 比较同一路况下不同算法的表现 | [352 场公开清单](Course.md) · [六方对照](V4-E6.md) · [分项表](../reference/rl-e6/Tables.md) |
 | 复核学习策略和训练速度 | [训练环境](Training.md) · [采样与 GPU](TrainingSpeed.md) |
