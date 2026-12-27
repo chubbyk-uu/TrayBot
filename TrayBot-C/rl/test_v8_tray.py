@@ -39,6 +39,13 @@ class Tray(unittest.TestCase):
         )
         return rows, extra
 
+    def test_late_latch(self):
+        from v8_tray_eval import collapsed
+
+        self.assertFalse(collapsed(1500, {"complete": 69, "start": 0, "latched": 18}))
+        self.assertTrue(collapsed(1500, {"complete": 69, "start": 0, "latched": 0}))
+        self.assertTrue(collapsed(1000, {"complete": 0, "start": 18, "latched": 18}))
+
     def test_branch(self):
         rows, extra = self.rollout()
         x = inputs(rows)

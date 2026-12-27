@@ -18,6 +18,9 @@ def latch(job):
     m, x = simulate(drive, tray, half, short)
     # Each trace row is written after stepping. Row zero contains the decision at t=0.
     t = np.flatnonzero(x[:, 25])
+    if not len(t) and m["end"] == "time":
+        m, x = simulate(drive, tray, half, case)
+        t = np.flatnonzero(x[:, 25])
     return {
         "id": case[0],
         "half": half,
@@ -46,6 +49,7 @@ def check(drive, tray, half, out):
     park = [r for r in rows if r["group"] == "park"]
     report.update(
         start=sum(r["early"] for r in early),
+        latched=sum(r["ms"] is not None for r in early),
         fast_mae=float(np.mean([r["speed"] for r in fast]))
         if all(r["speed"] is not None for r in fast)
         else None,
@@ -69,6 +73,11 @@ def rank(r):
     )
 
 
+def collapsed(j, result):
+    # Missing the 180 ms promotion deadline is not loss of the latch.
+    return j >= 1000 and not (result["complete"] and result["latched"])
+
+
 def screen(out, j, drive, ema):
     result = check(drive, ema, False, out / f"eval-{j:04d}")
     path = out / "screens.jsonl"
@@ -85,7 +94,7 @@ def screen(out, j, drive, ema):
         dest.unlink(missing_ok=True)
         dest.hardlink_to(out / "resume.pt")
     print("screen", j, result, "best", best["batch"], flush=True)
-    collapse = j >= 1000 and not (result["complete"] and result["start"])
+    collapse = collapsed(j, result)
     return collapse or len([r for r in history if r["batch"] > max(1200, best["batch"])]) >= 3
 
 
