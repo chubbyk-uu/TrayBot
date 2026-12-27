@@ -1,0 +1,12 @@
+{
+  "best": 2000,
+  "batches": 3500,
+  "steps": 21504000,
+  "elapsed": 1666.057035065005,
+  "resumed_eval_s": 14.06880080100018,
+  "capture_s": 1040.783721834825,
+  "update_s": 391.9433002021615,
+  "drive_sha256": "7fd005dae2adc7816645469acf8bf3ea8fed79d257430c8738482ffaa26ddf0a",
+  "weights_sha256": "824d738fb7194628da64e694d7acaaf95d16d05d4ec1c6189b4d3e7a3632c835",
+  "peak_bytes": 1122920448
+}

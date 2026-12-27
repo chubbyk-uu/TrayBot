@@ -1,0 +1,2 @@
+arm	half	motion	complete	M3	slalom	brake	park	stand	restart	standard	sport	push	pad	pad-arena	road	road_complete	fast	drift_mm	pitch	roll	proceed	start	latched	fast_mae	worst_mm	worst_pitch	fixed_count	fixed_rms
+ema	True	69	69	30	26	13	18	24	6	20	0	2	1	0	32	41	True	0.29260975919741544	0.1303387784102142	0.11561852485277545	True	0	18	0.021794305954762637	7.1563195762418	0.1495708898694358	30	6.484544181254273
