@@ -240,6 +240,13 @@ void Classical::tray(const Observation &o) noexcept {
     double rollRate = info.rollRecovery ? clip(gx + o.yaw_radps * pitchTangent(o.pitch_rad), 1.) : 0.;
     // Isolate the normal target lead from roll-rate damping and wheel recovery.
     double lead = p.v22.has(V22::NoLead) ? 0. : 1.25 * rollRate * std::min(1., rollImpact / .7);
+    if (p.v22.has(V22::FadeLead) && lead != 0. && o.ball.axis_valid[1]) {
+        // Positive normal lead accelerates the ball toward +y through gravity.
+        // Preserve help toward the centre. Fade only on the endangered side.
+        const double ahead = o.ball.xy[1] + .15 * o.ball.velocity[1];
+        const double risk = std::copysign(1., lead) * ahead;
+        lead *= std::clamp((.100 - risk) / .050, 0., 1.);
+    }
     // Fused velocity has already observed the lateral impulse.
     double lateralGain = impulse ? (p.enhanced ? .40 : .85) : .60;
     V3 n = ry(-o.pitch_rad) * V3(correction.x() + axial + turnCorrection[0],

@@ -76,6 +76,7 @@ enum class ImpactFeedback { Off, Pitch, Weighted };
 struct V22 {
     enum Trial : unsigned {
         Pivot = 1, Reach = 2, NoLead = 4, SportTurn = 8, YawJerk = 16, Profile = 32,
+        FadeLead = 64,
     };
     unsigned mask{};
     bool has(Trial bit) const noexcept { return (mask & bit) != 0; }
