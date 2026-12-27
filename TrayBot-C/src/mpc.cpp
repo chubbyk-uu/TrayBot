@@ -31,7 +31,7 @@ struct Request {
     Observation obs;
     MpcBias::Values preference{};
     MotionCommand command;
-    double baseA{}, baseYawRate{}, priorA{}, heading{};
+    double baseA{}, baseYawRate{}, priorA{}, priorYawRate{}, heading{};
     std::array<double, 3> profile{};
     Vec2 previousCorrection{}, accel{};
     double lastYaw{}, lastV{}, path{}, tilt{}, tiltRate{}, integral{};
@@ -62,7 +62,8 @@ class Planner {
         const auto &D = p.lqr.D;
         const double C = D(1, 0) + p.r * D(0, 0), L = (D(1, 1) + p.r * D(0, 1)) / C;
         const double h = p.hO - p.r, hBall = 5. * p.surface / 7 + p.radius;
-        const double filter = 1 - std::exp(-dt / ControlGains::profileTime);
+        const double profileTime = p.v22.has(V22::Profile) ? .100 : ControlGains::profileTime;
+        const double filter = 1 - std::exp(-dt / profileTime);
         const double vmax = options.stress ? p.vStress : p.vNom;
         const double amax = options.stress || options.brake ? p.aStress : p.aNom;
         const double jerk = options.brake ? 8 : p.jerk;
@@ -83,6 +84,7 @@ class Planner {
             integral = scalar(r.integral);
         Row ax = scalar(r.accel[0]), ay = scalar(r.accel[1]), prevYaw = scalar(r.lastYaw),
             prevSpeed = scalar(r.lastV);
+        Row lastYawRate = scalar(r.priorYawRate);
         Row lastA = scalar(r.priorA),
             lastCorr[] = {scalar(r.previousCorrection[0]), scalar(r.previousCorrection[1])};
         Row additional = scalar(r.residualAccel);
@@ -156,6 +158,13 @@ class Planner {
                 limit(requestA, amax, .08, QP::Accel);
                 limit(requestYawRate, p.yawAccel, .16, QP::AngularAccel);
                 limit((requestA - lastA) / dt, jerk, .65, QP::Jerk);
+                if (p.v22.has(V22::YawJerk) && !p.sportDrive) {
+                    // Compare the first requested rate with the last applied
+                    // rate. One additional actuation tick is still in flight.
+                    limit((requestYawRate - lastYawRate) / dt, (k ? 1. : 2.) * p.yawJerk,
+                          p.yawJerk, QP::Jerk);
+                    lastYawRate = requestYawRate;
+                }
 
                 // Causal speed filter and feasible reference for the closed wheel loop.
                 Row old = lag[2], z = speed;
@@ -506,6 +515,7 @@ OuterMove Predictive::propose(const Observation &o, MotionCommand ref, double ba
     request.lastYaw = info.demandYaw;
     request.previousCorrection = tracking.correction;
     request.priorA = tracking.lastA;
+    request.priorYawRate = tracking.lastYawRate;
     request.sent = Clock::now();
     auto answer =
         current.exchange(request, o.ball.axis_valid[0] && o.ball.axis_valid[1] && !info.limited);

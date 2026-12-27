@@ -355,7 +355,7 @@ MotionCommand Classical::shape(const Observation &o) noexcept {
             const double accel = std::max(std::abs(info.accel[0]), std::abs(forward.rate));
             const double bound = p.yawNom / (1. + .25 * speed + .6 * std::min(1., accel / p.aNom));
             yaw = clip(yaw, std::min(bound, p.lateralAccel / std::max(.01, speed)));
-            yawAccel /= 1. + .6 * speed;
+            yawAccel /= 1. + (p.v22.has(V22::SportTurn) ? .4 : .6) * speed;
         }
         yaw = turn.advance(info.limited ? 0 : yaw, p.yawNom, yawAccel, p.yawJerk, dt, p.recovery);
         // After recovery, hand a settled command back to the automatic
@@ -381,8 +381,9 @@ void Classical::track(const Observation &o, MotionCommand reference) noexcept {
     const auto &D = p.lqr.D;
     double C = D(1, 0) + p.r * D(0, 0), L = (D(1, 1) + p.r * D(0, 1)) / C;
     double speed = v, prev = profile.back();
+    const double profileTime = p.v22.has(V22::Profile) ? .100 : ControlGains::profileTime;
     for (auto &z : profile) {
-        z += (speed - z) * (1 - std::exp(-dt / ControlGains::profileTime));
+        z += (speed - z) * (1 - std::exp(-dt / profileTime));
         speed = z;
     }
     double a = (speed - prev) / dt, lean = C * a / (p.ml * p.g);
