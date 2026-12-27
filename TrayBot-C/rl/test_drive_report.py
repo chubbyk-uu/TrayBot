@@ -2,6 +2,8 @@ import unittest
 from collections import Counter
 import numpy as np
 
+import drive_cross
+from drive_support import turns
 from drive_detail import terrain, series, latency
 from drive_match import actions
 from drive_matrix import family
@@ -35,6 +37,26 @@ class DriveReportTest(unittest.TestCase):
         for s in training_bank(10, fixed=False):
             self.assertEqual(s["knots"][-1][1:], [0,0])
             self.assertLess(s["knots"][-1][0], s["seconds"] * 1000)
+
+    def test_switch_supplement(self):
+        dev = drive_cross.development()
+        self.assertEqual(len(dev),72)
+        self.assertEqual(manifest(dev), (WEIGHTS/"switch.jsonl.gz").read_bytes())
+        seen, seeds = set(), set()
+        for b in range(4):
+            group = training_bank(11+12*b, fixed=False)
+            self.assertEqual(len(group), 48)
+            for s in group:
+                seen.add((s["task"],s["sport"]))
+                self.assertNotIn(s["seed"],seeds)
+                seeds.add(s["seed"])
+                t = np.array(s["knots"])[:,0]
+                self.assertTrue((np.diff(t)>0).all())
+                self.assertLess(t[-1],s["seconds"]*1000)
+        for s in dev:
+            self.assertIn((s["task"],s["sport"]), seen)
+            self.assertNotIn(s["seed"],seeds)
+        np.testing.assert_array_equal(turns(np.array([-12,1,-3,11,0,14,-10]),10),[3,6])
 
     def test_analog_and_countersteer(self):
         a = np.zeros((300,2))

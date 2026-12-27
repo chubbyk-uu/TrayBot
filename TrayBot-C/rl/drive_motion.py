@@ -268,13 +268,16 @@ def edge_timing(bank, *, fixed):
 
 
 def training_bank(bank, *, fixed, level=1.):
-    """循环使用基础、连续操纵、基础、横滚、连续操纵，每两轮加一组窄障碍时机练习。原训练不自动换课。"""
+    """循环使用基础、连续操纵、基础、横滚、连续操纵，每两轮加窄障碍时机和横坡切入各一组。原训练不自动换课。"""
     if not 0 <= bank < 100000:
         raise ValueError("course range")
-    cycle11, slot11 = divmod(bank, 11)
-    if slot11 == 10:
-        return edge_timing(cycle11, fixed=fixed)
-    cycle, slot = divmod(bank-cycle11, 5)
+    repeat, extra = divmod(bank, 12)
+    if extra == 10:
+        return edge_timing(repeat, fixed=fixed)
+    if extra == 11:
+        from drive_cross import exercise
+        return exercise(repeat, fixed=fixed)
+    cycle, slot = divmod(bank-2*repeat, 5)
     if slot in (0, 2):
         rows = plan(cycle*2 + slot//2, fixed=fixed, level=level)
         turning = False

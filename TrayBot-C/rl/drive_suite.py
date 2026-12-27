@@ -139,9 +139,9 @@ def development():
     return out
 
 
-def manifest():
+def manifest(specs=None):
     lines = []
-    for s in development():
+    for s in (development() if specs is None else specs):
         cmd, duration = inputs(s)
         record = dict(s, duration_us=duration, command_sha256=hashlib.sha256(cmd.astype("<f8")).hexdigest())
         lines.append(json.dumps(record, sort_keys=True, separators=(",", ":")))

@@ -50,14 +50,14 @@ def capture(d, end, fixed, half):
     return out
 
 
-def cases():
-    with gzip.open(WEIGHTS/"plan.jsonl.gz", "rt") as f:
+def cases(path=WEIGHTS/"plan.jsonl.gz"):
+    with gzip.open(path, "rt") as f:
         return [json.loads(line) for line in f]
 
 
-def run(out, workers):
+def run(out, workers, path):
     import hashlib
-    specs = cases()
+    specs = cases(path)
     for s in specs:
         cmd, us = inputs(s)
         if (hashlib.sha256(cmd.astype("<f8")).hexdigest() != s["command_sha256"]
@@ -97,5 +97,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--plan", type=Path, default=WEIGHTS/"plan.jsonl.gz")
     args = parser.parse_args()
-    run(args.out, args.workers)
+    run(args.out, args.workers, args.plan)
