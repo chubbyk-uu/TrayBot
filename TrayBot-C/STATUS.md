@@ -4,6 +4,10 @@
 
 [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　R2-2 主分支第 100 批早停
+
+第 8050 批恢复策略的新增列解冻。第 50 批 1 ms 初筛平地 69/69、驻车 18/18、水平盘道路 34/48，但 12° 上坡锁存从 16/20 降至 14/20。第 100 批 630 mm 固定质量随动盘出现 25 Hz 告警，共模幅值 2.24 rad/s，停车位移 P90 从 733 变成 1019 mm。保存断点 `$Z/primary/tune/latest.pt`，不再续训此分支。依次执行 `python rl/v8_stop_tune.py "$Z/primary" --limit 50`、`python rl/v8_stop_tune.py "$Z/primary" --limit 500`。自由球入口此前只接收原维数，已修正并验证两个步长的零新增权重轨迹等价。下一步复核两份权重，并用第 6700 批做唯一一次短对照，最多 500 批。
+
 ## 12 月 27 日　R2-1 双 Q 预热完成
 
 D250 固定球，8050 批 EMA。依次用 `python rl/v8_stop_train.py "$Z/primary"`、`python rl/v8_stop_probe.py "$Z/primary"`、`python rl/v8_stop_pairs.py "$Z/primary/q_pairs.npz"` 和 `python rl/v8_stop_q.py "$Z/primary"`。这里 `Z=run/v82r2-1q6zZ6wE`。921600 拍，预热 12000 步后上坡单拍方向 39/96，再用成对探索预热 1500 步后 50/96，仍然偏弱。修复重复写断点时报字段冲突，45 项测试通过。见 [R2-1](docs/V8-Stop.md)、`primary/ready.pt`、`primary/q-direction.tsv`。下一步只解冻停车输入和探索头，先跑 50 批查 25 Hz 振荡。

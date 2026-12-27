@@ -5,10 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch import nn
-
 import v8_sac as sac
 import v8r
+from torch import nn
 from v8_archive import read
 from v76pure_sample import CHASSIS, metrics
 
@@ -41,7 +40,7 @@ class StopLayer(nn.Module):
         nn.init.zeros_(self.extra.weight)
 
     def forward(self, x):
-        return self.base(x[..., :sac.OBS]) + self.extra(x[..., sac.OBS:])
+        return self.base(x[..., : sac.OBS]) + self.extra(x[..., sac.OBS :])
 
 
 class Policy(sac.Policy):
@@ -58,7 +57,7 @@ class Policy(sac.Policy):
         i = 0
         for layer in (self.net[0].base, self.net[2], self.net[4]):
             for p in layer.parameters():
-                p.copy_(torch.from_numpy(w[i:i+p.numel()]).view_as(p))
+                p.copy_(torch.from_numpy(w[i : i + p.numel()]).view_as(p))
                 i += p.numel()
         assert i == len(w)
         self.net[0].extra.weight.zero_()
@@ -85,26 +84,35 @@ class FineTune(v8r.SAC):
 
     def schedule(self, batch):
         # The clock here starts at unfreeze, not at the start of replay collection.
-        f = min(1., batch / 100) * (.35 + .65 * (1 + math.cos(math.pi * min(1., batch / 1500))) / 2)
+        f = min(1.0, batch / 100) * (
+            0.35 + 0.65 * (1 + math.cos(math.pi * min(1.0, batch / 1500))) / 2
+        )
         self.lr.copy_(torch.tensor([2e-5 * f, 1.2e-4, 5e-5]))
         self.b.copy_(torch.from_numpy(B))
 
     @torch.no_grad()
     def start(self, batch):
         self.actor.start(parent(batch))
-        self.log_alpha.copy_(torch.tensor([.001, .010]).log())
+        self.log_alpha.copy_(torch.tensor([0.001, 0.010]).log())
         self.schedule(0)
 
 
 def reward_bonus(m, stop):
     # Only after the raw command and the causal reference have both settled.
-    zero = ((m["raw_v"] == 0) & (m["raw_w"] == 0) & (m["mid_raw_v"] == 0)
-            & (m["mid_raw_w"] == 0) & (m["ref_v"] == 0) & (m["ref_w"] == 0)
-            & (m["mid_ref_v"] == 0) & (m["mid_ref_w"] == 0))
+    zero = (
+        (m["raw_v"] == 0)
+        & (m["raw_w"] == 0)
+        & (m["mid_raw_v"] == 0)
+        & (m["mid_raw_w"] == 0)
+        & (m["ref_v"] == 0)
+        & (m["ref_w"] == 0)
+        & (m["mid_ref_v"] == 0)
+        & (m["mid_ref_w"] == 0)
+    )
     # Avoid encouraging a violent brake. Penalize slow creep even before latch.
-    precision = .17 / (1 + (m["ev"] / .016) ** 2) + .12 / (1 + (stop[..., 0] / .35) ** 2)
-    smooth = .10 / (1 + (m["slew"] / .09) ** 2)
-    return zero * (precision + smooth) * (m["dt"] / .02)
+    precision = 0.17 / (1 + (m["ev"] / 0.016) ** 2) + 0.12 / (1 + (stop[..., 0] / 0.35) ** 2)
+    smooth = 0.10 / (1 + (m["slew"] / 0.09) ** 2)
+    return zero * (precision + smooth) * (m["dt"] / 0.02)
 
 
 def pack(rows, extra, batch):
@@ -118,8 +126,8 @@ def pack(rows, extra, batch):
     # for the fixed fixture); the actor never reads even one privileged column.
     for start, j in ((0, 4), (sac.STATE, 7)):
         k = start + sac.OBS
-        data[:, k+3:k+13] = data[:, k:k+10].copy()
-        data[:, k:k+3] = extra[..., j:j+3].reshape(-1, 3)
+        data[:, k + 3 : k + 13] = data[:, k : k + 10].copy()
+        data[:, k : k + 3] = extra[..., j : j + 3].reshape(-1, 3)
     return data
 
 
@@ -129,12 +137,23 @@ def snapshot(path, net, replay, ema, rng, phase, batch, **extra):
         raise ValueError("checkpoint must end on a course boundary")
     tmp = path.with_suffix(".tmp")
     cuda = net.lr.is_cuda
-    torch.save(dict(
-        phase=phase, batch=batch, net=net.checkpoint(), ema=torch.from_numpy(ema),
-        capacity=len(replay.data), cursor=replay.cursor, count=replay.count,
-        pool=replay.data[:replay.count].cpu().clone(), rng=rng.bit_generator.state,
-        cpu=torch.get_rng_state(), cuda=torch.cuda.get_rng_state() if cuda else None, **extra
-    ), tmp)
+    torch.save(
+        dict(
+            phase=phase,
+            batch=batch,
+            net=net.checkpoint(),
+            ema=torch.from_numpy(ema),
+            capacity=len(replay.data),
+            cursor=replay.cursor,
+            count=replay.count,
+            pool=replay.data[: replay.count].cpu().clone(),
+            rng=rng.bit_generator.state,
+            cpu=torch.get_rng_state(),
+            cuda=torch.cuda.get_rng_state() if cuda else None,
+            **extra,
+        ),
+        tmp,
+    )
     tmp.replace(path)
 
 
@@ -153,7 +172,7 @@ def restore(path, net, rng):
         opt.param_groups[0]["lr"] = net.lr[i]
     replay = v8r.Replay(d.pop("capacity"), device=net.lr.device)
     replay.count, replay.cursor = d.pop("count"), d.pop("cursor")
-    replay.data[:replay.count].copy_(d.pop("pool"))
+    replay.data[: replay.count].copy_(d.pop("pool"))
     rng.bit_generator.state = d.pop("rng")
     torch.set_rng_state(d.pop("cpu"))
     cuda = d.pop("cuda")
