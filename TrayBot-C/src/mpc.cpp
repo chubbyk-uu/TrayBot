@@ -103,6 +103,20 @@ class Planner {
             qp.limit(signal, cap, 1. / square(unit), group);
         };
         qp.clear();
+        if (!fixed && p.v22.has(V22::Reach)) {
+            // Knot interpolation is linear. Check the extrema and each segment
+            // slope, including the two ticks from last applied correction to
+            // delivery. These are soft necessary bounds before blend/fallback.
+            Row previous = scalar(r.previousCorrection[1]);
+            int tick = -2;
+            for (int knot : knots) {
+                const Row &roll = basis[knot][3];
+                limit(roll, .16, .005, QP::Angle);
+                limit((roll - previous) / (knot - tick), p.jointSpeed * dt, .005, QP::Rate);
+                previous = roll;
+                tick = knot;
+            }
+        }
         double goal = r.command.forward_mps, desiredYaw = r.command.yaw_radps;
         auto extrapolate = [](double x, double dx, double bound, double jerk) {
             double room = bound - std::copysign(1., dx) * x;
