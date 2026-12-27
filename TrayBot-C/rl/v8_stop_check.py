@@ -34,11 +34,11 @@ def nearby(w, half):
 
 
 def margin(results):
-    return dict(
-        near_alerts=sum(str(r["alarm25"]) == "True" for r in results),
-        near_complete=sum(r["end"] == "time" for r in results),
-        near_locked=sum(str(r["locked_final"]) == "1" for r in results),
-    )
+    return {
+        "near_alerts": sum(str(r["alarm25"]) == "True" for r in results),
+        "near_complete": sum(r["end"] == "time" for r in results),
+        "near_locked": sum(str(r["locked_final"]) == "1" for r in results),
+    }
 
 
 def check(dest, w, batch, full):

@@ -38,7 +38,7 @@ def measure(folder):
         np.testing.assert_allclose(mu, x["mean"][:, 0], atol=2e-5)
         output = 12 * torch.tanh(mu / 2)
 
-        def diff(columns):
+        def diff(columns, o=o, output=output):
             reduced = o.clone()
             reduced[:, columns] = 0
             return (output - 12 * torch.tanh(net(reduced)[:, 0] / 2)).numpy()
@@ -56,29 +56,29 @@ def measure(folder):
         windows = np.lib.stride_tricks.sliding_window_view(a, 20)
         k = np.argmax(np.abs(windows[:, ::2].mean(1) - windows[:, 1::2].mean(1))) + 800
 
-        def alt(y):
+        def alt(y, k=k):
             return float((y[k : k + 20 : 2].mean() - y[k + 1 : k + 20 : 2].mean()) / 2)
 
-        yield dict(
-            height=s["height"],
-            mode=s["mode"],
-            deck=s["deck"],
-            locked=r["locked_final"],
-            alarm=r["alarm25"],
-            drift_mm=r["distance_mm"],
-            speed=m["v"][late].mean(),
-            wheel=x["wheel"][late, 0].mean() * 12,
-            delta=change[late].mean(),
-            travel=effects[0][late].mean(),
-            slow=effects[1][late].mean(),
-            recent=effects[2][late].mean(),
-            peak_s=k * 0.02,
-            amplitude=alt(x["wheel"][:, 0] * 12),
-            delta25=alt(change),
-            travel25=alt(effects[0]),
-            slow25=alt(effects[1]),
-            recent25=alt(effects[2]),
-        )
+        yield {
+            "height": s["height"],
+            "mode": s["mode"],
+            "deck": s["deck"],
+            "locked": r["locked_final"],
+            "alarm": r["alarm25"],
+            "drift_mm": r["distance_mm"],
+            "speed": m["v"][late].mean(),
+            "wheel": x["wheel"][late, 0].mean() * 12,
+            "delta": change[late].mean(),
+            "travel": effects[0][late].mean(),
+            "slow": effects[1][late].mean(),
+            "recent": effects[2][late].mean(),
+            "peak_s": k * 0.02,
+            "amplitude": alt(x["wheel"][:, 0] * 12),
+            "delta25": alt(change),
+            "travel25": alt(effects[0]),
+            "slow25": alt(effects[1]),
+            "recent25": alt(effects[2]),
+        }
 
 
 def road_origin(folder):
@@ -105,17 +105,17 @@ def road_origin(folder):
         for (m, _), row in ((a, u), (b, v)):
             assert m["speed_mae"] == float(row["speed"])
         d = np.abs(b[1] - a[1])
-        yield dict(
-            half=half,
-            id=name,
-            old_mae=u["speed"],
-            new_mae=v["speed"],
-            first_ref_ms=np.flatnonzero(b[1][:, 8])[0] / k,
-            first_wheel_diff_ms=np.flatnonzero(d[:, 14] > 1e-6)[0] / k,
-            x_gap_2s_mm=1000 * d[2000 * k - 1, 10],
-            x_gap_4500ms_mm=1000 * d[4500 * k - 1, 10],
-            v_gap_5s_mps=d[5000 * k - 1, 6],
-        )
+        yield {
+            "half": half,
+            "id": name,
+            "old_mae": u["speed"],
+            "new_mae": v["speed"],
+            "first_ref_ms": np.flatnonzero(b[1][:, 8])[0] / k,
+            "first_wheel_diff_ms": np.flatnonzero(d[:, 14] > 1e-6)[0] / k,
+            "x_gap_2s_mm": 1000 * d[2000 * k - 1, 10],
+            "x_gap_4500ms_mm": 1000 * d[4500 * k - 1, 10],
+            "v_gap_5s_mps": d[5000 * k - 1, 6],
+        }
 
 
 if __name__ == "__main__":

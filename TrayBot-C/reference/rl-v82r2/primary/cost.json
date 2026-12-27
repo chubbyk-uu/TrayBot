@@ -1,0 +1,18 @@
+{
+  "start": 8050,
+  "seed": 2014805000,
+  "stop": {
+    "step": 100,
+    "reason": "alarm",
+    "best": null
+  },
+  "warm_steps": 921600,
+  "warm_sample_s": 42.0607154900008,
+  "warm_learn_s": 12.628628252999988,
+  "paired_sample_steps": 1088332,
+  "paired_fit_s": 11.086434266000651,
+  "tune_steps": 614400,
+  "sample_s": 27.14851536999049,
+  "learn_s": 8.91828222500044,
+  "screen_s": 16.03443564200097
+}

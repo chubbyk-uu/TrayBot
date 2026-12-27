@@ -150,7 +150,7 @@ def tune(folder, limit, smoke=False):
             else ("plateau" if plateau(reports) else "budget" if i == limit else "")
         )
         if reason:
-            (out / "stop.json").write_text(json.dumps(dict(step=i, reason=reason, best=best)))
+            (out / "stop.json").write_text(json.dumps({"step": i, "reason": reason, "best": best}))
             return
 
 

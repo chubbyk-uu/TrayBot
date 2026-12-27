@@ -35,16 +35,16 @@ def paired(net, start):
             pairs.append((p.cpu().numpy(), q.cpu().numpy(), ret, valid))
         a, b = pairs
         for i, s in enumerate(specs):
-            yield dict(
-                kind=s["kind"],
-                seed=s["seed"],
-                valid=int(a[3][i] and b[3][i]),
-                locked=int(z[i, 0, sac.TAG + 5]),
-                dr=b[2][i] - a[2][i],
-                dq=min(b[0][i], b[1][i]) - min(a[0][i], a[1][i]),
-                dq1=b[0][i] - a[0][i],
-                dq2=b[1][i] - a[1][i],
-            )
+            yield {
+                "kind": s["kind"],
+                "seed": s["seed"],
+                "valid": int(a[3][i] and b[3][i]),
+                "locked": int(z[i, 0, sac.TAG + 5]),
+                "dr": b[2][i] - a[2][i],
+                "dq": min(b[0][i], b[1][i]) - min(a[0][i], a[1][i]),
+                "dq1": b[0][i] - a[0][i],
+                "dq2": b[1][i] - a[1][i],
+            }
 
 
 if __name__ == "__main__":

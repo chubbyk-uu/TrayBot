@@ -43,24 +43,24 @@ def plan(start, bank):
         mode = (bank + slot) % 2
         h = (2 * bank + slot + bank // 5) % 5
         follow = (bank // 2 + slot) % 2
-        specs[i] = dict(
-            group="slope",
-            task="slope_stop",
-            fixed=True,
-            seconds=40,
-            seed=specs[i]["seed"],
-            height=630 + 100 * h,
-            mode=("fixed_mass", "linear_density")[mode],
-            kind="downhill" if slot == bank % 4 else "uphill",
-            grade=rng.uniform(5, 15) if slot % 2 else rng.uniform(9, 14),
-            speed=v,
-            tilt=rng.uniform(-1.5, 1.5),
-            start=v * rng.uniform(5.9, 6.65),
-            length=v * rng.uniform(3.25, 4.05),
-            deck="follow" if follow else "level",
-            follow=float(follow),
-            challenge={},
-        )
+        specs[i] = {
+            "group": "slope",
+            "task": "slope_stop",
+            "fixed": True,
+            "seconds": 40,
+            "seed": specs[i]["seed"],
+            "height": 630 + 100 * h,
+            "mode": ("fixed_mass", "linear_density")[mode],
+            "kind": "downhill" if slot == bank % 4 else "uphill",
+            "grade": rng.uniform(5, 15) if slot % 2 else rng.uniform(9, 14),
+            "speed": v,
+            "tilt": rng.uniform(-1.5, 1.5),
+            "start": v * rng.uniform(5.9, 6.65),
+            "length": v * rng.uniform(3.25, 4.05),
+            "deck": "follow" if follow else "level",
+            "follow": float(follow),
+            "challenge": {},
+        }
     assert len(specs) == 48 and sum(s["task"] == "slope_stop" for s in specs) == 6
     return specs
 
@@ -72,15 +72,15 @@ def collect(pool, net, rng, batch):
         raise FloatingPointError("nonfinite rollout")
     data = pack(rows, extra, batch)
     m = metrics(rows)
-    return data, dict(
-        batch=batch,
-        ends=int((m["end"] > 1).sum()),
-        sat=float(m["sat"].mean()),
-        hold=float(m["parked"].mean()),
-        reward=float(data[:, sac.R].mean()),
-        min_std=extra[..., 2:4].min().item(),
-        max_std=extra[..., 2:4].max().item(),
-    )
+    return data, {
+        "batch": batch,
+        "ends": int((m["end"] > 1).sum()),
+        "sat": float(m["sat"].mean()),
+        "hold": float(m["parked"].mean()),
+        "reward": float(data[:, sac.R].mean()),
+        "min_std": extra[..., 2:4].min().item(),
+        "max_std": extra[..., 2:4].max().item(),
+    }
 
 
 def q_step(net, rows, eps):
@@ -179,16 +179,16 @@ def validate(net, start, out):
             for i, s in enumerate(subset):
                 a, b = branches
                 results.append(
-                    dict(
-                        task=s["task"],
-                        kind=s["kind"],
-                        seed=s["seed"],
-                        tick=when,
-                        valid=int(a[2][i] and b[2][i]),
-                        q=float(a[0][i]),
-                        dq=b[0][i] - a[0][i],
-                        dr=b[1][i] - a[1][i],
-                    )
+                    {
+                        "task": s["task"],
+                        "kind": s["kind"],
+                        "seed": s["seed"],
+                        "tick": when,
+                        "valid": int(a[2][i] and b[2][i]),
+                        "q": float(a[0][i]),
+                        "dq": b[0][i] - a[0][i],
+                        "dr": b[1][i] - a[1][i],
+                    }
                 )
     save(out / "probe.tsv", results)
     assert np.isfinite([r["q"] for r in results]).all()
@@ -230,7 +230,7 @@ def warm(out, start):
         sample_s=sampled - t,
         learn_s=elapsed,
     )
-    print(dict(count=replay.count, sample_s=sampled - t, learn_s=elapsed), flush=True)
+    print({"count": replay.count, "sample_s": sampled - t, "learn_s": elapsed}, flush=True)
     validate(net, start, out)
 
 

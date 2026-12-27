@@ -45,17 +45,17 @@ def fit(path):
                     q = (d1[idx] + d2[idx]) * 0.5
                     r = dr[idx]
                     logs.append(
-                        dict(
-                            group=name,
-                            step=i,
-                            n=len(idx),
-                            agree=int((q * r > 0).sum()),
-                            strong=int(((q * r > 0) & (r.abs() > 0.1)).sum()),
-                            total=int((r.abs() > 0.1).sum()),
-                            mae=(q - r).abs().mean().item(),
-                            qabs=q.abs().mean().item(),
-                            corr=torch.corrcoef(torch.stack([q, r]))[0, 1].item(),
-                        )
+                        {
+                            "group": name,
+                            "step": i,
+                            "n": len(idx),
+                            "agree": int((q * r > 0).sum()),
+                            "strong": int(((q * r > 0) & (r.abs() > 0.1)).sum()),
+                            "total": int((r.abs() > 0.1).sum()),
+                            "mae": (q - r).abs().mean().item(),
+                            "qabs": q.abs().mean().item(),
+                            "corr": torch.corrcoef(torch.stack([q, r]))[0, 1].item(),
+                        }
                     )
         if i == 1500:
             break

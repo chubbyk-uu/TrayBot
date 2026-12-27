@@ -1,8 +1,14 @@
 # TrayBot 当前进度
 
-**2026 年 12 月 27 日，V8-2R2 正在做固定球停车专项。** 修正版 SAC 的自由球道路 32/48，原版 30/48，PPO 29/48。12° 上坡停车新增倾角越界，不建议替换现有控制器。未重训 PPO，未训练新托盘，未启动 V8-3～5，未读取公开或盲测清单。默认控制器仍为 `classical`。
+**2026 年 12 月 27 日，V8-2R2 已停止，两条微调分支均未采用。** 8050 和 6700 分支在第 100 和 150 批出现 12° 上坡停车振荡，保留原 SAC 开发基线。没有更改评分和默认控制器，没有重训 PPO、训练新托盘、启动 V8-3～5 或读取公开及盲测清单。
 
-[修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
+[停车微调](docs/V8-Stop.md) · [本轮证据](reference/rl-v82r2/README.md) · [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
+
+## 12 月 27 日　R2-3 双步长复核与归档
+
+D250，固定球 SAC 同一原始种子 2014000000。两分支各取第 50 批和触发早停的末批，共四份。固定球四种平地各 69/69、驻车 18/18、3 m/s 速度误差均低于 0.020 m/s，但 12° 上坡位移 P90 由 733 / 734 增至 1019 / 1020 mm，备选由 962 / 961 增至 2439 / 2447 mm。两分支末批分别出现 1 / 0、5 / 6 场 25 Hz 告警。8050 + 50 仅水平盘道路多过一场，接原 V7.6 托盘仍为 32 / 31，长驻车 13 / 13。详见[报告](docs/V8-Stop.md)。当前不再追加训练。
+
+现场 `Z=run/v82r2-1q6zZ6wE`。各权重依次执行 `rl/v8_eval.py eval`、`rl/v8_stop_check.py`、`rl/v8r_parking.py`，命令见[数据说明](reference/rl-v82r2/README.md)。执行 `python rl/v8_stop_effect.py "$Z"`，从 `run/v82-margin-n7ABbtfs/stops.tsv` 复制原始 400 场到 `$Z/parents.tsv`，再执行 `python rl/v8_stop_report.py "$Z" reference/rl-v82r2`。重复归档逐字节一致。用归档的 8050 + 100 权重重跑双步长坡停和邻近坡度共 240 场，结果逐字节相同，见 `$Z/replay-F63MzjJc`。90 项相关测试通过，日志 `$Z/verified.log`，未运行涉及公开或盲测清单的测试。复核先用 `(cd reference/rl-v82r2 && sha256sum --quiet -c SHA256SUMS)`，再按数据说明复现主分支振荡。
 
 ## 12 月 27 日　R2-2 备选分支也触发早停
 
