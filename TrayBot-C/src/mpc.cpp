@@ -550,6 +550,7 @@ void OuterServo::outer(const Observation &o) noexcept {
         };
         targetV *= 1 - rest;
         targetYaw *= 1 - rest;
+        current.targetYaw = targetYaw;
         MotionCommand cmd{
             advance(info.demandV, current.lastA, targetV, vmax, accel, jerk),
             advance(info.demandYaw, current.lastYawRate, targetYaw, p.yawNom, p.yawAccel, p.yawJerk)};

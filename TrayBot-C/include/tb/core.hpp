@@ -72,7 +72,16 @@ struct ControlGains {
     double response = .017, change = 1.05;
 };
 enum class ImpactFeedback { Off, Pitch, Weighted };
+// Independent V2.2 development trials. Production and archive replay default to V2.1.
+struct V22 {
+    enum Trial : unsigned {
+        Pivot = 1, Reach = 2, NoLead = 4, SportTurn = 8, YawJerk = 16, Profile = 32,
+    };
+    unsigned mask{};
+    bool has(Trial bit) const noexcept { return (mask & bit) != 0; }
+};
 struct Params {
+    V22 v22{};
     bool adaptive = false, recovery = false;
     Rates rate{};
     Motor wheel{}, gimbal{};

@@ -720,7 +720,8 @@ constexpr auto auditFields = std::to_array<const char *>(
      "mpc_vy",    "plan_rate_p", "plan_rate_r",   "soft",        "pitch_rate",
      "a_nom",     "lat_limit",   "impact_guard",
      "qp_near_p", "qp_near_r",   "qp_far_p",     "qp_far_r",
-     "edge_ball", "edge_p",      "edge_r",       "edge_speed"});
+     "edge_ball", "edge_p",      "edge_r",       "edge_speed",
+     "qp_delta_w", "target_w", "yaw_accel", "qp_delta_r", "corr_r", "solve_us", "qp_iterations"});
 static void recordAudit(double *out, const Frame &f, const Params &p, const Predictive *ctrl,
                         const Policy &policy, Four goal, bool wheelFast) {
     const auto &o = f.obs;
@@ -819,12 +820,20 @@ static void recordAudit(double *out, const Frame &f, const Params &p, const Pred
                                       double(std::abs(s.gimbal.angle[0]) > .95 * p.soft),
                                       double(std::abs(s.gimbal.angle[1]) > .95 * p.soft),
                                       double(std::max(std::abs(s.gimbal.rate[0]),
-                                                      std::abs(s.gimbal.rate[1])) > p.jointSpeed)});
+                                                      std::abs(s.gimbal.rate[1])) > p.jointSpeed),
+                                      ctrl ? ctrl->delivered().delta[1] : 0.,
+                                      ctrl ? ctrl->targetYaw() : 0.,
+                                      ctrl ? ctrl->yawAcceleration() : 0.,
+                                      ctrl ? ctrl->delivered().delta[3] : 0.,
+                                      ctrl ? ctrl->rollCorrection() : 0.,
+                                      pred.solveUs,
+                                      double(pred.iterations)});
     static_assert(row.size() == auditFields.size());
     std::copy(row.begin(), row.end(), out);
 }
 py::tuple driveTrace(const std::string &root, const std::string &spec, const Commands &commands,
-                     Us duration, bool mpc, const Array &drive, const Array &tray, bool audit) {
+                     Us duration, bool mpc, const Array &drive, const Array &tray, bool audit,
+                     unsigned v22) {
     auto s = Json::parse(spec);
     require(duration > 0 && duration <= 600000000 && commands.ndim() == 2 && commands.shape(1) == 2 &&
                 commands.shape(0) == (duration + 9999) / 10000,
@@ -851,6 +860,8 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
     auto p = assemble(std::move(nominal), d.envelopes, mpc).p;
     p.enhanced = p.adaptive = true;
     p.recovery = mpc;
+    require(v22 == 0, "unknown V2.2 trial");
+    p.v22.mask = v22;
     auto c = commands.unchecked<2>();
     for (py::ssize_t i = 0; i < c.shape(0); ++i)
         require(std::abs(c(i, 0)) <= p.vNom && std::abs(c(i, 1)) <= p.yawNom, "device limits");
@@ -990,7 +1001,8 @@ PYBIND11_MODULE(v76pure_native, m) {
     m.attr("drive_fields") = driveFields;
     m.attr("audit_fields") = auditFields;
     m.def("drive_trace", &driveTrace, py::arg("root"), py::arg("spec"), py::arg("commands"),
-          py::arg("duration"), py::arg("mpc"), py::arg("drive"), py::arg("tray"), py::arg("audit") = false);
+          py::arg("duration"), py::arg("mpc"), py::arg("drive"), py::arg("tray"), py::arg("audit") = false,
+          py::arg("v22") = 0);
     m.attr("tray_park_floor") = trayParkFloor;
     m.attr("tray_park_scale") = trayParkScale;
     m.attr("road_size") = Actor<false>::roadSize;

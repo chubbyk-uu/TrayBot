@@ -35,11 +35,14 @@ struct OuterServo : Classical {
     void reset(const Reset &) noexcept override;
     void outer(const Observation &) noexcept final;
     OuterMove delivered() const noexcept { return move; }
+    double targetYaw() const noexcept { return tracking.targetYaw; }
+    double yawAcceleration() const noexcept { return tracking.lastYawRate; }
+    double rollCorrection() const noexcept { return tracking.correction[1]; }
 
   protected:
     struct Tracking {
         MotionCommand command{};
-        double lastA{}, lastYawRate{}, blend{};
+        double lastA{}, lastYawRate{}, blend{}, targetYaw{};
         Vec2 correction{};
         bool drove{};
     } tracking;

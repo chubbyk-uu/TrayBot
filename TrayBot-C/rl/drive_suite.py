@@ -148,13 +148,13 @@ def manifest(specs=None):
     return gzip.compress(("\n".join(lines)+"\n").encode(), mtime=0)
 
 
-def trace(s, half, fixed, agent=None, *, audit=False):
+def trace(s, half, fixed, agent=None, *, audit=False, v22=0):
     commands, duration = inputs(s)
     drive, tray = (EMPTY, EMPTY) if agent is None else agent
     cfg = dict(s, half=half, fixed=fixed)
     cfg.pop("knots", None)
     end, data, *extra = native.drive_trace(".", json.dumps(cfg), commands, duration,
-                                           agent is None, drive, EMPTY if fixed else tray, audit)
+                                           agent is None, drive, EMPTY if fixed else tray, audit, v22)
     if not np.isfinite(data).all():
         raise FloatingPointError(s["id"])
     result = native.reasons[end], dict(zip(native.drive_fields, data.T, strict=True))
