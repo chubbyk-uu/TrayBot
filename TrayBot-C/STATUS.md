@@ -4,6 +4,10 @@
 
 [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　96 份 EMA 完成 1 ms 初筛
+
+D250 固定球，1 ms，每份 175 场。[初筛结果](docs/V8-Selection.md)和[原始权重及逐场表](reference/rl-v82screen/screen/)已归档。96 份解包后均与原始 EMA 逐字节一致。7 份达到初筛条件，只有第 6,650～6,750 批连续达标。没有一次上坡停车跑满且锁存 20/20，未触发早停。用 `python rl/v8_select.py pack run/v82r-gGs3ZU2x/sac run/v82-screen-PNRzLTSG/scan run/v82-screen-PNRzLTSG/report` 固定候选 6,700、8,050、5,950，下一步逐个用 `rl/v8_eval.py eval` 核对双步长和自由球。
+
 ## 12 月 27 日　筛选程序核对完成
 
 `python rl/v8_rescreen.py run/v82r-gGs3ZU2x/sac run/v82-screen-PNRzLTSG/anchors --anchors` 两份已知对照各 175 场和原评测共同字段逐项相同。第 6,650 批 12° 上坡 20 场完赛但只有 9 场末拍锁存，停车位移中位数 684 mm。第 9,750 批的 8 场倾倒均触发 25 Hz 告警。新增抽检按批号顺序判断是否建议停训，未修改原训练器。65 项相关测试通过（`run/v82-screen-PNRzLTSG/units2.log`），未执行会读公开清单或留出集的测试。下一步用同一入口复跑其余 94 份，再执行 `rl/v8_select.py pack`。
