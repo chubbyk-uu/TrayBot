@@ -3,7 +3,7 @@
 import math
 import random
 
-from drive_course import DESIGNS, limits, tick, traverse
+from drive_course import DESIGNS, approach, limits, plan, tick, traverse
 
 START = 2_110_000_000
 MOVES = ("trim", "counter", "sweep", "release")
@@ -163,9 +163,9 @@ def roll_plan(bank, *, fixed):
         for sport in (False, True):
             for side in (-1, 1):
                 moves = ("trim", "brake", "counter")
-                tasks = ["straight", moves[bank % 3]]
+                tasks = ["straight", "counter" if bank%2 == 0 else moves[(bank//2)%2]]
                 if kind == "bank_flip":
-                    tasks.append(moves[(bank+1) % 3])
+                    tasks.append("brake" if tasks[1] != "brake" else "trim")
                 for move in tasks:
                     out.append(roll_case(ROLL_START + 48*bank + len(out), kind, sport, side,
                                          rng.randint(5, 15), rng.randrange(34, 76, 2)/100,
@@ -178,14 +178,136 @@ def roll_plan(bank, *, fixed):
     return out
 
 
+def sustained(s, rng):
+    """高速走线时反复推杆、停留、回拨。保留掉头、收杆、急转原有的时刻。"""
+    V, W = limits(s["sport"])
+    a = W * (rng.uniform(.29, .395) if s["sport"] else rng.uniform(.53, .77))
+    # Smooth out-and-back steering strokes, with a pause after each pair.
+    span = rng.uniform(.78, 1.47)
+    shift = rng.uniform(0., 2*span)
+    k = s["knots"]
+    out, j = [], 0
+    t = 0
+    while t < s["seconds"]*1000:
+        while j+1 < len(k) and k[j+1][0] <= t:
+            j += 1
+        _, v, w = k[j]
+        x = ((t/1000 + shift) / span) % 2.65
+        # Keep major gestures and the nearly constant-radius U-turns intact.
+        if x < 2.:
+            gain = min(1., max(0., (v/V-.7)/.15), max(0., (.2-abs(w)/W)/.11))
+            w += s["side"] * a * math.sin(math.pi*x) * gain
+        pair = [v, max(-W, min(W, w))]
+        if not out or out[-1][1:] != pair:
+            out.append([t, *pair])
+        t += rng.choice((10, 20, 20))
+    if s["spawn"] in (5, 9, 10) and s["lane"] != "return":
+        # Avoid commanding a path out of the map at the outermost lanes.
+        # Complete pairs on a common clock, with zero signed area. We do not
+        # reject trajectories or read any response from the controlled cart.
+        out = []
+        step = 20
+        n = 2*round(1000*span/step)
+        for t in range(0, s["seconds"]*1000, step):
+            if not out:
+                j = 0
+            while j+1 < len(k) and k[j+1][0] <= t:
+                j += 1
+            _, v, w = k[j]
+            i = t//step % n
+            a0 = -a if t//(step*n) % 2 else a
+            if step*n <= t < step*n*(k[-1][0]//(step*n)):
+                w += s["side"]*a0*math.sin(2*math.pi*i/n)
+            pair = [v, max(-W,min(W,w))]
+            if not out or out[-1][1:] != pair:
+                out.append([t,*pair])
+    return dict(s, knots=out, sustained=True)
+
+
+def spin(s, rng):
+    v, w = limits(s["sport"])
+    turn = w * rng.uniform(.82, 1.) * rng.choice((-1, 1))
+    offset = rng.randrange(450, 1150, 10)
+    k = [[0, 0., 0.], [offset, 0., turn], [offset+2700, 0., -turn],
+         [offset+5350, 0., 0.], [offset+8000, v, 0.],
+         [offset+10800, .85*v, -.7*turn], [offset+12900, .85*v, .7*turn],
+         [offset+14800, 0., 0.]]
+    return dict(s, task="spin", knots=k, seconds=21)
+
+
+def edge_timing(bank, *, fixed):
+    """三条窄障碍车道上，先对准轮迹，再在接触前后变向，保留原有自由切入。"""
+    if not 0 <= bank < 20000:
+        raise ValueError("course range")
+    out = []
+    for lane in (6, 7, 8):
+        for sport in (False, True):
+            for task in MOVES:
+                for side in (-1, 1):
+                    seed = 2_109_000_000 + 48*bank + len(out)
+                    rng = random.Random(seed)
+                    rank = 1 + bank%3
+                    s = motion_case(seed, lane, sport, task, side, 0., rank, rng.choice(DESIGNS), fixed)
+                    v, w = limits(sport)
+                    v *= rng.uniform(.86,1.)
+                    # Open-loop arrival estimate from nominal acceleration. Never
+                    # trigger from live contact, height, or an actual wheel position.
+                    eta = .62 + v/(2*(1.05 if sport else .8)) + 4/v
+                    span, portion = {"trim": (.32,.17), "counter": (.31,.69),
+                                     "sweep": (.68,.48), "release": (.41,.46)}[task]
+                    start = eta - span + rng.uniform(-.16,.16)
+                    k = [[0,0.,0.],[400,v,0.]]
+                    for j in range(101):
+                        x = j/25
+                        steer = side*w*portion*math.sin(math.pi*x)*(1. if j < 50 else -.83)
+                        speed = 0. if task == "release" and 18 <= j < 51 else v
+                        k.append([tick(start+x*span),speed,steer if j<100 else 0.])
+                    k.append([tick(eta+6.5/v),0.,0.])
+                    out.append(dict(s, knots=k, seconds=math.ceil(k[-1][0]/1000)+4, aligned=True))
+    return out
+
+
 def training_bank(bank, *, fixed, level=1.):
-    """循环使用基础、连续操纵、基础、横滚、连续操纵。原训练不自动换课。"""
-    from drive_course import plan
+    """循环使用基础、连续操纵、基础、横滚、连续操纵，每两轮加一组窄障碍时机练习。原训练不自动换课。"""
     if not 0 <= bank < 100000:
         raise ValueError("course range")
-    cycle, slot = divmod(bank, 5)
+    cycle11, slot11 = divmod(bank, 11)
+    if slot11 == 10:
+        return edge_timing(cycle11, fixed=fixed)
+    cycle, slot = divmod(bank-cycle11, 5)
     if slot in (0, 2):
-        return plan(cycle*2 + slot//2, fixed=fixed, level=level)
+        rows = plan(cycle*2 + slot//2, fixed=fixed, level=level)
+        turning = False
+        continuous = 0
+        index = cycle*2 + slot//2
+        for i, s in enumerate(rows):
+            rng = random.Random(s["seed"])
+            if s["group"] == "flat" and s["task"] == "slalom":
+                # One out of two slaloms becomes a turn at rest and a moving reversal.
+                if not turning:
+                    rows[i] = spin(s, rng)
+                    turning = True
+            if s["task"] == "continuous":
+                if continuous < 2:
+                    task = MOVES[index%4]
+                    k, sec = gesture(rng, s["sport"], (-1)**(index//2 + continuous),
+                                     task, rng.uniform(-1.8, 1.8))
+                    rows[i] = dict(s, task=task, knots=k, seconds=sec)
+                continuous += 1
+            if s["group"] == "edge" and s["task"] != "straight" and cycle % 2:
+                k, sec = approach(rng, "diagonal", (-1)**(index//2), s["sport"], level)
+                rows[i] = dict(s, task="diagonal", knots=k, seconds=sec)
+            if s["group"] == "stress" and "spawn" in s:
+                rank = 4 + cycle%2
+                rows[i] = dict(s, station_order=[rank, *[v for v in s["station_order"] if v != rank]])
+            if s["task"] == "steep" and cycle % 2:
+                k, sec = approach(rng, "shoulder", (-1)**(cycle//2), s["sport"], 1.)
+                rows[i].update(knots=k, seconds=sec)
+        return rows
     if slot == 3:
         return roll_plan(cycle, fixed=fixed)
-    return motion_plan(cycle*2 + (slot == 4), fixed=fixed)
+    rows = motion_plan(cycle*2 + (slot == 4), fixed=fixed)
+    # Retain low-amplitude steering. Rotate high demand through all lanes.
+    return [sustained(s, random.Random(s["seed"] + 31))
+            if (i//4 + cycle + (slot==4)) % 4 != 0 else s
+            for i, s in enumerate(rows)]
