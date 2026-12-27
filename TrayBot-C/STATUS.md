@@ -4,6 +4,10 @@
 
 [复核报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　V8-2R-1 到达 1,850 批
+
+在 `run/v82r-gGs3ZU2x` 执行 `python rl/v8_train.py run/v82r-gGs3ZU2x/sac sac --revised`。D250 固定球，种子 2014000000，耗时 842.05 秒。1 ms 抽检实际驻车 18/18，3 m/s 十车 MAE 0.00952 m/s，水平盘道路 32/48、完赛 41/48。第 1,550 批高杆车滑行与第 1,850 批坡停退步见[短训复核](docs/V8-2R.md)。复测和新进程恢复均一致。下一步从同一断点续训，在原命令后加 `--continue-sac`，到 9,750 批停止训练。
+
 ## 12 月 27 日　V8-2R-0 已通过
 
 D250 固定球，复用原版第 1,850 批只做离线分析。Huber 使最大十条损失占比从 57.7% 降到 28.7%。20° 下坡混合三步估值的方向一致数 28/40，原单步 11/40。实测 54 项测试和 51 批预检通过，见[方法和边界](docs/V8-2R.md)。现场 `run/v82r-gGs3ZU2x` 保存 `tests.log`、`restore-old.log`、`smoke.log`。下一步 `python rl/v8_train.py run/v82r-gGs3ZU2x/sac sac --revised`，从零到 1,850 批再核对。
