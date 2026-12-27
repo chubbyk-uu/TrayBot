@@ -9,7 +9,7 @@
 | 换一台机器从头搭建，恢复数据或处理 WSL 问题 | [安装与恢复](Restore.md) · [Mesa 补丁](../tools/patches/README.md) |
 | 自己编译，跑机械校核和接口测试 | [工程手册](../README.md) |
 | 用手柄、键盘或 ROS 2 驾驶，调视角 | [驾驶指南](Driving.md) · [车道与起点](V21.md#车道与难度) |
-| 确定下一步先查底盘还是云台，安排 PPO 和 SAC 对照 | [手柄驾驶优化计划](Drive-Plan.md) |
+| 看 V2.1 优化顺序、强化学习何时值得重训、怎样判断进步 | [手柄驾驶优化计划](Drive-Plan.md) |
 | 用实录对照摇杆跟手性、坡肩和连续单轮冲击 | [三套控制器实测](Drive-Baseline.md) · [驾驶场课程与验收](Drive-Suite.md) · [分轴诊断](Drive-Audit.md) |
 | 查横坡和连续台阶上快速恢复何时介入、横滚力矩是否截限 | [横滚专项复核](Drive-Roll.md) |
 | 测一条路、查失败原因、重放或导出视频 | [测试与回放](Testing.md) · [路面参数](Roads.md) |
