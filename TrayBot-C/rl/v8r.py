@@ -2,9 +2,8 @@
 
 import numpy as np
 import torch
-from torch.nn import functional as F
-
 import v8_sac as sac
+from torch.nn import functional as F
 from v76pure_sample import inputs
 
 DELTA = 2.0

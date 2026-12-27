@@ -6,12 +6,11 @@ from pathlib import Path
 
 import numpy as np
 import torch
-
-import v8r
 import v8_course
 import v8_sac as sac
+import v8r
 from v7 import init
-from v8_grade import grades, inputs, metrics, Sampler
+from v8_grade import Sampler, grades, inputs, metrics
 from v76pure_reward import score
 
 
@@ -54,7 +53,7 @@ def probe(cases, at, net, w, use_ema):
         cost = net.entropy_cost(g, lp)
         r[:, 1:] -= cost[:, 1:].numpy()
     ret = np.cumsum(r * live * (sac.GAMMA ** np.arange(400)), axis=1)
-    result = dict(q=q)
+    result = {"q": q}
     for k in (1, 2, 3):
         tq = torch.minimum(*net.target(s[:, k], a[:, k])).numpy()
         tail = tq if use_ema else tq - cost[:, k].numpy()
@@ -65,17 +64,17 @@ def probe(cases, at, net, w, use_ema):
     for i, c in enumerate(cases):
         first = i * repeats * 2
         sub = slice(first, first + repeats * 2)
-        row = dict(
-            policy="ema" if use_ema else "raw",
-            degree=c["grade"],
-            height=c["height"],
-            mode=c["mode"],
-            t=at * 0.02,
-            valid=int(ok[first]),
-            failed=int(((m["end"][sub] > 1) & live[sub]).sum()),
-            std=float(extra[first, 0, 2]),
-            v0=float(m["v"][first, 0]),
-        )
+        row = {
+            "policy": "ema" if use_ema else "raw",
+            "degree": c["grade"],
+            "height": c["height"],
+            "mode": c["mode"],
+            "t": at * 0.02,
+            "valid": int(ok[first]),
+            "failed": int(((m["end"][sub] > 1) & live[sub]).sum()),
+            "std": float(extra[first, 0, 2]),
+            "v0": float(m["v"][first, 0]),
+        }
         for key, value in result.items():
             delta = paired(value, repeats)[i]
             row[key] = float(delta.mean()) if ok[first] else None
@@ -87,16 +86,22 @@ def probe(cases, at, net, w, use_ema):
         yield row
 
 
-def run(src, out):
+def load(src, snapshot=None):
     init(v8_course.SEED)
-    state = torch.load(src / "optimizer.pt", weights_only=True, map_location="cpu")
+    state = torch.load(snapshot or src / "optimizer.pt", weights_only=True, map_location="cpu")
     net = v8r.SAC(device="cpu") if state["log_alpha"].ndim else sac.SAC(device="cpu")
     for k in ("actor", "q", "target"):
         getattr(net, k).load_state_dict(state[k])
-    net.log_alpha.data.copy_(state["log_alpha"])
+    with torch.no_grad():
+        net.log_alpha.copy_(state["log_alpha"])
     net.b.copy_(state["bounds"])
     raw, spread = net.actor.native()
     np.testing.assert_array_equal(raw, np.load(src / "raw.npy"))
+    return net, raw, spread
+
+
+def run(src, out, snapshot=None):
+    net, raw, spread = load(src, snapshot)
     ema = np.load(src / "ema.npy")
     writer = None
     with out.open("x") as fp:
@@ -125,5 +130,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("src", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--snapshot", type=Path, help="归档的原始策略、温度与双 Q")
     args = p.parse_args()
-    run(args.src, args.out)
+    run(args.src, args.out, args.snapshot)
