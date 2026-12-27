@@ -376,15 +376,19 @@ struct Pool {
 // Fixed and free ball diagnostics. Keep original half-open scoring windows, even
 // for half steps. The manual trace has the same positions as v7_eval.cpp.
 py::tuple evaluate(const std::string &root, const std::string &spec, const Array &weights,
-                   const py::array_t<double, py::array::c_style> &commands, const Array *tray) {
+                   const py::array_t<double, py::array::c_style> &commands, const Array *tray,
+                   std::optional<unsigned> mpcMask = std::nullopt) {
     auto c = commands.unchecked<2>();
     const bool manual = c.shape(0) > 0;
     require(c.shape(1) == 2 && c.shape(0) <= 12800, "stick dimensions");
     require(weights.ndim() == 1, "chassis weights");
     auto s = Json::parse(spec);
-    const bool freeBall = tray != nullptr;
+    const bool freeBall = tray != nullptr || mpcMask.has_value();
     Actor<true> deck{nullptr};
-    if (freeBall) {
+    if (mpcMask) {
+        require((*mpcMask & ~63u) == 0 && !tray && s.value("profile", "level") == "level",
+                "invalid MPC regression");
+    } else if (freeBall) {
         require((weights.size() == Actor<false>::size || weights.size() == Actor<false>::stopSize) &&
                     tray->ndim() == 1 &&
                     (tray->size() == Actor<true>::size || tray->size() == Actor<true>::splitSize) &&
@@ -392,8 +396,11 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
                 "free ball requires two raw actors without external tray motion");
         deck = Actor<true>::pure(tray->data(), int(tray->size()));
     }
-    auto net = (freeBall || s.value("pure", false)) ? Actor<false>::pure(weights.data(), int(weights.size()))
-                                      : Actor<false>::parse(weights.data(), int(weights.size()));
+    Actor<false> net{nullptr};
+    if (!mpcMask)
+        net = (freeBall || s.value("pure", false))
+                  ? Actor<false>::pure(weights.data(), int(weights.size()))
+                  : Actor<false>::parse(weights.data(), int(weights.size()));
     auto profile = s.value("profile", "level");
     require(profile == "level" || profile == "pulse" || profile == "follow" || profile == "reverse",
             "deck profile");
@@ -437,8 +444,12 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
         }
         auto cfgNominal = d.config;
         cfgNominal.erase("challenge");
-        auto p = assemble(cfgNominal, d.envelopes, false).p;
+        auto p = assemble(cfgNominal, d.envelopes, mpcMask.has_value()).p;
         p.enhanced = p.adaptive = true;
+        if (mpcMask) {
+            p.recovery = true;
+            p.v22.mask = *mpcMask;
+        }
         sc.stage = !freeBall ? Stage::ChassisTraining
                              : (manual || fixture == "stand" ? Stage::Drive : Stage::M3);
         sc.duration = Us(ms) * 1000;
@@ -458,7 +469,13 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
         if (!manual && fixture == "road")
             score.road.emplace().road = road;
         env.sink = &score;
-        env.reset(p, sc);
+        std::optional<Predictive> ctrl;
+        if (mpcMask) {
+            ctrl.emplace(p, sc.stage,
+                         MpcSettings{.stress = sc.stress, .brake = sc.maneuver == Maneuver::Brake});
+            ctrl->reset(env.reset(p, sc).metadata);
+        } else
+            env.reset(p, sc);
         Policy policy{};
         MotionCommand ref{};
         Shaper speed{}, turn{};
@@ -482,14 +499,25 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
                 } else
                     ref = o.reference;
             }
-            if (n % (20 * samplesPerMs) == 0) {
-                auto dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
-                a = policy.decide(p, d.mode == "linear_density", o, ref, net, deck, {},
-                                  wave.goal(n * .001 / samplesPerMs, ref, dv));
+            if (ctrl) {
+                // Preserve the 1 kHz controller clock when recording both half steps.
+                auto due = p.rate.at(o.now_us);
+                if (due.actuator) {
+                    u = ctrl->update(o, due);
+                    a.goal[2] = ctrl->info.angles[0];
+                    a.goal[3] = ctrl->info.angles[1];
+                }
+                env.step(u, audit ? 1 : int(p.rate.motor / p.rate.dt), ctrl->info);
+            } else {
+                if (n % (20 * samplesPerMs) == 0) {
+                    auto dv = (ref.forward_mps - policy.chassis.previous.forward_mps) / .02;
+                    a = policy.decide(p, d.mode == "linear_density", o, ref, net, deck, {},
+                                      wave.goal(n * .001 / samplesPerMs, ref, dv));
+                }
+                if (n % (2 * samplesPerMs) == 0)
+                    u = v75::apply(servo, p, o, a.goal, v75::world);
+                env.step(u, audit ? 1 : int(1000 / p.rate.dt));
             }
-            if (n % (2 * samplesPerMs) == 0)
-                u = v75::apply(servo, p, o, a.goal, v75::world);
-            env.step(u, audit ? 1 : int(1000 / p.rate.dt));
             const auto &f = env.last();
             const auto &v = f.truth;
             for (auto q : {v.angle, v.ball, v.absolute})
@@ -596,6 +624,10 @@ void bindChassis(pybind11::module_ &m) {
         return evaluate(root, spec, weights, commands, &tray);
     });
     m.def("fixed_mpc", fixedMpc);
+    m.def("mpc_eval", [](const std::string &root, const std::string &spec,
+                         const Commands &commands, unsigned mask) {
+        return evaluate(root, spec, Array(0), commands, nullptr, mask);
+    });
     m.attr("road_extra") = extra;
     m.attr("state") = state;
     py::class_<Pool>(m, "ChassisPool")

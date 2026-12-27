@@ -15,6 +15,11 @@ class V22Test(unittest.TestCase):
     def test_delivered_and_applied(self):
         for half in (False, True):
             _, d, a = trace(self.case, half, False, audit=True)
+            from v22_timing import windows
+            timing = dict(windows(a))
+            self.assertEqual(len(timing["outer"]), len(a["t_us"][::5]))
+            self.assertEqual(len(timing["inner"])+len(timing["outer"]), len(a["t_us"]))
+            self.assertGreater(len(timing["solver"]), 0)
             outer = 20 if half else 10
             j = np.arange(0, len(a["t_us"]), 5)
             ok = a["qp_status"][j] == 2

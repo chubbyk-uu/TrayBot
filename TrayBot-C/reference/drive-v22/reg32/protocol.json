@@ -1,0 +1,23 @@
+{
+  "cases": 185,
+  "controller": "mpc21",
+  "dt_ms": [
+    1.0,
+    0.5
+  ],
+  "hardware": "d250",
+  "inputs": {
+    "boxes_mm.json": "0d10159af6afa576629b3a625c96e29df28a6495ee57c89949c29d2c2173064b",
+    "hardware.json": "5f08adf473a0931f37e7273f225552e7998ffc13052158979f4f460e2aee4a95",
+    "rl/manual.py": "6ca4c7943321957571ba1f01b3a0711f880b12df93351130ad12a75be933240b",
+    "rl/trial.hpp": "de561496ad4357e379cdc962e4328ca97b0ca1a114873dad8d93b293fc87d454",
+    "rl/v761.cpp": "01b4459ab9502be980b35cbd734a9e17d872b525beede3ca05db65ab909ef990",
+    "src/eval.cpp": "e7656e6ef2384bf755f5e05c4073f122aa739561d4f791bba84318d2e5b4eddb",
+    "traybot.json": "88cda026aa0923fae4956167244299a6ac9d57184d9c1c3b366a1268d29d357b"
+  },
+  "plan": "b450d25f0be2a083cd7ffe706ac4423bf2762a447cacd2bd55cf2e06d617f487",
+  "protocol": 1,
+  "reference": "11ae167fff44a621e473c84de6fc3f0afe686eed50dd7e3ba2b75af82ad501cb",
+  "stabilization": "recovery",
+  "weights": null
+}

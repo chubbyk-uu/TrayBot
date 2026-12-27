@@ -2,6 +2,7 @@
 #include "tb/session.hpp"
 #include "trial.hpp"
 #include "v76.hpp"
+#include <chrono>
 #include <thread>
 
 namespace traybot::pure {
@@ -721,9 +722,10 @@ constexpr auto auditFields = std::to_array<const char *>(
      "a_nom",     "lat_limit",   "impact_guard",
      "qp_near_p", "qp_near_r",   "qp_far_p",     "qp_far_r",
      "edge_ball", "edge_p",      "edge_r",       "edge_speed",
-     "qp_delta_w", "target_w", "yaw_accel", "qp_delta_r", "corr_r", "solve_us", "qp_iterations"});
+     "qp_delta_w", "target_w", "yaw_accel", "qp_delta_r", "corr_r", "solve_us", "qp_iterations",
+     "update_us"});
 static void recordAudit(double *out, const Frame &f, const Params &p, const Predictive *ctrl,
-                        const Policy &policy, Four goal, bool wheelFast) {
+                        const Policy &policy, Four goal, bool wheelFast, double updateUs) {
     const auto &o = f.obs;
     const auto &s = o.sensors;
     const auto &b = o.ball;
@@ -827,7 +829,8 @@ static void recordAudit(double *out, const Frame &f, const Params &p, const Pred
                                       ctrl ? ctrl->delivered().delta[3] : 0.,
                                       ctrl ? ctrl->rollCorrection() : 0.,
                                       pred.solveUs,
-                                      double(pred.iterations)});
+                                      double(pred.iterations),
+                                      updateUs});
     static_assert(row.size() == auditFields.size());
     std::copy(row.begin(), row.end(), out);
 }
@@ -915,8 +918,16 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
             }
             // wheels() sees the timer before tray() can refresh it on this tick.
             const bool wheelFast = audit && ctrl && o.now_us < ctrl->rollUntil;
+            double updateUs = 0.;
             if (mpc && tick.actuator) {
+                // Time the complete controller call, including the synchronous solve
+                // on outer ticks. Never charge simulation or trace copying to it.
+                using Clock = std::chrono::steady_clock;
+                const bool timed = audit && tick.inner;
+                const auto begin = timed ? Clock::now() : Clock::time_point{};
                 req = ctrl->update(o, tick);
+                if (timed)
+                    updateUs = std::chrono::duration<double, std::micro>(Clock::now() - begin).count();
                 info = ctrl->info;
             }
             if (!mpc && o.now_us % period == 0)
@@ -932,7 +943,8 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
             env.step(req, 1, info);
             const auto &f = env.last();
             if (audit && tick.inner) {
-                recordAudit(extra + ticks * auditFields.size(), f, p, ctrl.get(), policy, goal, wheelFast);
+                recordAudit(extra + ticks * auditFields.size(), f, p, ctrl.get(), policy, goal,
+                            wheelFast, updateUs);
                 ++ticks;
             }
             const auto &t = f.truth;
