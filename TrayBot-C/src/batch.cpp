@@ -111,7 +111,7 @@ Json replay(const Options &o) {
                 digest(o.run / "inputs.csv") == old.at("inputs_sha256").get<std::string>(),
             "missing or changed inputs");
     const auto controller = meta.at("trial").value("controller", "classical");
-    if (controller == "mpc" || controller == "mpc21" || old.contains("mpc_sha256"))
+    if (isMpc(controller) || old.contains("mpc_sha256"))
         require(old.contains("mpc_sha256") &&
                     digest(o.run / "mpc.csv") == old.at("mpc_sha256").get<std::string>(),
                 "missing or changed MPC log");
@@ -151,7 +151,7 @@ Json replay(const Options &o) {
         opts.budget = meta.at("trial").value("budget_us", 6000);
         opts.speed = 0;
         auto fresh = runCase(d, sc, o.out / "rerun", opts);
-        if (sensors >= 2 && (controller == "mpc" || controller == "mpc21"))
+        if (sensors >= 2 && isMpc(controller))
             checkPlans(o.run, o.out / "rerun");
         if (isStudent(controller))
             require(fresh.at("trial").at("actor_sha256") == meta.at("trial").at("actor_sha256"),

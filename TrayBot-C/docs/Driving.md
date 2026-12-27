@@ -8,7 +8,13 @@
 ./build-ui/traybot drive --controller mpc21 --terrain arena --input gamepad --drive-profile sport --spawn slope
 ~~~
 
-[驾驶场地图](V21.md#车道与难度)列出 11 个起点。按 Tab 或 Shift + Tab 切换，手柄用 RB 或 LB。按 R 或手柄 A 从当前起点重开。切换和重开都会结束本局，旧记录保留。没有指定驾驶时长时，碰框后会留在最后一帧，方便看清原因。
+试用 [V2.2 横滚方案 448](V22-WorldRoll.md) 时，下面的命令从场地中心进入运动档。窗口显示 `V2.2 / 448` 和 `SPORT`。这个选项只用于手动驾驶，保留原来的恢复模式，回放会自动恢复控制器版本。
+
+~~~bash
+./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input gamepad --drive-profile sport
+~~~
+
+[驾驶场地图](V21.md#车道与难度)列出 11 个起点。按 Tab 或 Shift + Tab 切换，手柄用 RB 或 LB。按 R 或手柄 A 从当前起点重开。切换和重开都会结束本局，旧记录保留。使用 448 或下文的学生模型且没有指定驾驶时长时，碰框后会留在最后一帧，方便看清原因。
 
 ## 窗口操作
 

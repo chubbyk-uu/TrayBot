@@ -87,11 +87,13 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                     d.config.value("hardware", "") == "d250" && p.wheel.limit == 8 &&
                     p.gimbal.limit == 4,
                 "student needs D250 drive with 8/4 Nm limits");
-    bool useMpc = (opts.controller == "mpc" || opts.controller == "mpc21") && sc.stage != Stage::M1 &&
+    if (opts.controller == "mpc22-448")
+        p.v22.mask = V22::WorldRoll | V22::FadeLead | V22::FullRollWn;
+    bool useMpc = isMpc(opts.controller) && sc.stage != Stage::M1 &&
                   sc.mode == Mode::ClosedLoop;
     // The student learned from the IMU-compensated optical filter in E6.
     // Keep the same estimator in drive mode without instantiating an MPC.
-    p.enhanced = (useMpc && opts.controller == "mpc21") || (student && !opts.legacyDaggerEstimator);
+    p.enhanced = (useMpc && opts.controller != "mpc") || (student && !opts.legacyDaggerEstimator);
     p.impactFeedback = opts.impactFeedback;
     p.configureStudy(opts.study);
     p.rollingYaw = opts.rollingYaw;
