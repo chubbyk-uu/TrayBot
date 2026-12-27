@@ -386,7 +386,7 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     const bool freeBall = tray != nullptr || mpcMask.has_value();
     Actor<true> deck{nullptr};
     if (mpcMask) {
-        require((*mpcMask & ~63u) == 0 && !tray && s.value("profile", "level") == "level",
+        require((*mpcMask & ~511u) == 0 && !tray && s.value("profile", "level") == "level",
                 "invalid MPC regression");
     } else if (freeBall) {
         require((weights.size() == Actor<false>::size || weights.size() == Actor<false>::stopSize) &&

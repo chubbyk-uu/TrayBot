@@ -76,7 +76,7 @@ enum class ImpactFeedback { Off, Pitch, Weighted };
 struct V22 {
     enum Trial : unsigned {
         Pivot = 1, Reach = 2, NoLead = 4, SportTurn = 8, YawJerk = 16, Profile = 32,
-        FadeLead = 64,
+        FadeLead = 64, WorldRoll = 128, CalmRoll = 256,
     };
     unsigned mask{};
     bool has(Trial bit) const noexcept { return (mask & bit) != 0; }
@@ -233,6 +233,7 @@ struct Classical : Controller {
     double shockLevel{}, lateralRisk{};
     double impactTorque(const Observation &, double pitchError, double rateError) noexcept;
     V2 target = V2::Zero(), rate = V2::Zero(), correction = V2::Zero();
+    double worldRollRef{}, worldRollRate{};
     Vec2 trayTrim{}; // Optional relative angle correction, before the joint trajectory limits.
     double pivotCorrection{};
     Us lateralUntil = -1;

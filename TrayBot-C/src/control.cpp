@@ -133,6 +133,7 @@ void Classical::reset(const Reset &) noexcept {
     target.setZero();
     rate.setZero();
     correction.setZero();
+    worldRollRef = worldRollRate = 0;
 }
 double Classical::nominalBlend() const noexcept {
     if (!p.recovery || loadMismatch)
@@ -239,6 +240,7 @@ void Classical::tray(const Observation &o) noexcept {
         rollImpact = 0;
     double rollRate = info.rollRecovery ? clip(gx + o.yaw_radps * pitchTangent(o.pitch_rad), 1.) : 0.;
     // Isolate the normal target lead from roll-rate damping and wheel recovery.
+    const bool worldRoll = p.v22.has(V22::WorldRoll) && mode != Mode::Level;
     double lead = p.v22.has(V22::NoLead) ? 0. : 1.25 * rollRate * std::min(1., rollImpact / .7);
     if (p.v22.has(V22::FadeLead) && lead != 0. && o.ball.axis_valid[1]) {
         // Positive normal lead accelerates the ball toward +y through gravity.
@@ -261,6 +263,18 @@ void Classical::tray(const Observation &o) noexcept {
     V2 ref = eigen(info.angles);
     double dt = seconds(p.rate.inner), a = p.jointAccel;
     for (int k = 0; k < 2; k++) {
+        if (k == 1 && worldRoll) {
+            // Shape only the world-frame desired roll angle; cancel -baseRoll directly
+            // without pushing terrain roll through the 20 rad/s^2 joint shaper.
+            double err = clip(target[1] + baseRoll, p.soft) - worldRollRef;
+            double braking = std::sqrt(2 * a * std::abs(err) + a * a * dt * dt * .25) - .5 * a * dt;
+            double goal = std::copysign(std::min({p.jointSpeed, braking, std::abs(err) / dt}), err);
+            worldRollRate += clip(goal - worldRollRate, a * dt);
+            worldRollRef = clip(worldRollRef + worldRollRate * dt, p.soft);
+            ref[1] = clip(worldRollRef - baseRoll, p.soft);
+            rate[1] = worldRollRate;
+            continue;
+        }
         double err = clip(target[k], p.soft) - ref[k];
         double braking = std::sqrt(2 * a * std::abs(err) + a * a * dt * dt * .25) - .5 * a * dt;
         double goal = std::copysign(std::min({p.jointSpeed, braking, std::abs(err) / dt}), err);
@@ -274,18 +288,27 @@ void Classical::tray(const Observation &o) noexcept {
         roll += baseRoll;
     V2 grav{std::sin(pitch) * std::cos(roll), std::cos(pitch) * std::sin(roll)};
     for (int k = 0; k < 2; k++) {
-        const double wn = k == 1 && impulse ? (p.enhanced ? 32. : 28.) : p.servoFrequency();
+        const double wn = (k == 1 && impulse && !p.v22.has(V22::CalmRoll))
+                              ? (p.enhanced ? 32. : 28.)
+                              : p.servoFrequency();
         constexpr double zeta = .85;
         // Differentiate only planned joint motion, never the quantized curtain feedback.
         double referenceRate = mode == Mode::Level ? 0 : jointFeedRate[k];
-        if (k == 1 && mode != Mode::Level && o.now_us < lateralUntil) {
-            // Inertial roll damping. Increase the body-rate cancellation
-            // for sustained rough travel, not an isolated wheel strike.
-            double rough = std::clamp((vibration - .5) / .15, 0., 1.);
-            referenceRate += .30 * rate[1] - (1.5 + .25 * rough) * o.sensors.body.gyro[0];
+        if (k == 1 && worldRoll) {
+            if (o.now_us < lateralUntil) {
+                double bankRate = o.sensors.body.gyro[0] + o.yaw_radps * pitchTangent(o.pitch_rad);
+                referenceRate += .5 * worldRollRate - bankRate;
+            }
+        } else {
+            if (k == 1 && mode != Mode::Level && o.now_us < lateralUntil) {
+                // Inertial roll damping. Increase the body-rate cancellation
+                // for sustained rough travel, not an isolated wheel strike.
+                double rough = std::clamp((vibration - .5) / .15, 0., 1.);
+                referenceRate += .30 * rate[1] - (1.5 + .25 * rough) * o.sensors.body.gyro[0];
+            }
+            if (k == 1 && info.rollRecovery)
+                referenceRate += .60 * rate[1] - 1.1 * rollRate;
         }
-        if (k == 1 && info.rollRecovery)
-            referenceRate += .60 * rate[1] - 1.1 * rollRate;
         if (k == 0 && mode != Mode::Level && o.now_us < loadUntil)
             referenceRate -= pitchRateGain * clip(o.pitch_rate - tiltRate, .45);
         if (k == 0 && info.loadResponse)
