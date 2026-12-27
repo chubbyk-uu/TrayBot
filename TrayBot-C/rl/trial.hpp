@@ -9,6 +9,17 @@
 namespace traybot::rl {
 namespace py = pybind11;
 using Array = py::array_t<float, py::array::c_style>;
+// The paired V2.2 experiments use the original 20-degree reference for
+// historical masks. Select the vehicle's pitch and roll travel independently.
+inline void setMpcTrial(Params &p, unsigned mask) {
+    constexpr unsigned roll = 512, pitch = 1024;
+    require(mask < 2 * pitch, "unknown V2.2 trial");
+    p.v22.mask = mask & ~(roll | pitch);
+    if (!(mask & pitch))
+        p.jointTargetLimit[0] = p.soft;
+    if (!(mask & roll))
+        p.jointTargetLimit[1] = p.soft;
+}
 struct Trial {
     Scenario sc;
     Design design;

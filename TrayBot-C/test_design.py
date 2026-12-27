@@ -56,6 +56,17 @@ class RevisionB(unittest.TestCase):
     def test_invalid(self):
         for h in (629,1031,float('nan')):
             with self.assertRaises(ValueError):assemble(self.c,h,'fixed_mass')
+    def test_joint_targets(self):
+        tray = self.c['tray']
+        self.assertEqual((tray['soft_deg'], tray['hard_deg']), (20, 30))
+        for key in ('pitch_target_deg', 'roll_target_deg'):
+            self.assertEqual(tray.pop(key), 25)
+            assemble(self.c, 830, 'fixed_mass')
+            for angle in (19, 30, 31, float('nan')):
+                tray[key] = angle
+                with self.assertRaises(ValueError):
+                    assemble(self.c, 830, 'fixed_mass')
+            del tray[key]
     def test_d250_continuous_ratings(self):
         for nm in (6,7,8):
             c=hardware(self.c,'d250',nm)

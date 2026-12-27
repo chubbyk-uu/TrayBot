@@ -36,6 +36,14 @@ class V22Test(unittest.TestCase):
             target = a["shape_w"][j]+np.clip(a["qp_delta_w"][j], -.08, .08)
             np.testing.assert_allclose(a["target_w"][j[selected]], target[selected], atol=1e-10)
 
+    def test_legacy_and_current_servo_targets(self):
+        shoulder = next(s for s in development() if s["id"] == "slope/standard-2--1-shoulder")
+        for mask, limit in ((448, 20), (448 | 512 | 1024, 25)):
+            _, d = trace(shoulder, False, False, v22=mask)
+            self.assertAlmostEqual(np.degrees(abs(d["goal_r"]).max()), limit, places=6)
+            self.assertLessEqual(np.degrees(abs(d["goal_p"]).max()), limit + 1e-6)
+            self.assertLess(np.degrees(abs(d["gr"]).max()), 30)
+
     def test_unknown_mask(self):
         with self.assertRaises((ValueError, RuntimeError)):
-            trace(self.case, False, False, v22=65536)
+            trace(self.case, False, False, v22=2048)

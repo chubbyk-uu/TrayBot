@@ -47,6 +47,9 @@ def assemble(c,h,mode):
     mast_top=o+bridge[2][2]-bridge[3][2]/2
     L=mast_top-top
     need(L>0 and 0<t['soft_deg']<t['hard_deg']<45,'invalid mast or limits')
+    for axis in ('pitch', 'roll'):
+        limit = t.get(axis + '_target_deg', t['soft_deg'])
+        need(t['soft_deg'] <= limit < t['hard_deg'], 'invalid joint target limit')
     mast=c['column_reference']; m=mast['kg']*(1 if mode=='fixed_mass' else L/mast['length_mm'])
     B['mast']=('F',m,np.array([0.,0.,top+L*.5-o]),np.array([*mast['section_mm'],L]))
     B['drive_pack']=('F',pack['mass'],np.array([0.,0.,bottom+ds[2]*.5-o]),ds)

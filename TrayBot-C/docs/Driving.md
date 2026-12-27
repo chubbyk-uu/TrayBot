@@ -14,6 +14,8 @@
 ./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input gamepad --drive-profile sport
 ~~~
 
+新驾驶记录使用[双轴 ±25° 关节目标](../reference/drive-v22-limit/README.md)，机械限位仍为 ±30°。V1、V2、V2.1、448 和沿用公共伺服的控制器一起生效。直接给力矩的策略没有这层目标，独立伺服的学习策略保留原有动作范围。回放读取录制时的参数，旧记录继续使用当时的 ±20°。
+
 [驾驶场地图](V21.md#车道与难度)列出 11 个起点。按 Tab 或 Shift + Tab 切换，手柄用 RB 或 LB。按 R 或手柄 A 从当前起点重开。切换和重开都会结束本局，旧记录保留。使用 448 或下文的学生模型且没有指定驾驶时长时，碰框后会留在最后一帧，方便看清原因。
 
 ## 窗口操作

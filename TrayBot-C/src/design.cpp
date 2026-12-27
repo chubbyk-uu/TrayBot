@@ -97,6 +97,13 @@ Design assemble(Json c, const Json &geom, bool computeLqr) {
     p.soft = positive(t, "soft_deg") * deg;
     p.hard = positive(t, "hard_deg") * deg;
     require(p.soft < p.hard && p.hard < 45 * deg && p.radius * 2 < p.clear, "invalid ball or limits");
+    // Old recordings used the nominal angle for both servo targets.
+    auto target = [&](const char *key) {
+        double a = t.contains(key) ? positive(t, key) * deg : p.soft;
+        require(a >= p.soft && a < p.hard, "invalid joint target limit");
+        return a;
+    };
+    p.jointTargetLimit = {target("pitch_target_deg"), target("roll_target_deg")};
     p.jointSpeed = positive(s, "axis_speed");
     p.jointAccel = positive(s, "axis_acceleration");
     p.bodyLimit = positive(s, "body_tilt_deg") * deg;

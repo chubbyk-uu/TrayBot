@@ -396,6 +396,74 @@ TEST(Road, CorrectHeadingOnlyAfterBankDisturbances) {
     EXPECT_DOUBLE_EQ(policy.course.error, 0.);
     EXPECT_DOUBLE_EQ(policy.recoverHeading(o, .125), .125);
 }
+TEST(Road, JointTravelPreservesNominalLimitsAndLegacyRecordings) {
+    auto config = readJson("traybot.json");
+    selectHardware(config, readJson("hardware.json"), "d250");
+    const auto boxes = readJson("boxes_mm.json");
+    const auto p = assemble(config, boxes).controllerParams();
+    EXPECT_DOUBLE_EQ(p.soft, 20 * deg);
+    EXPECT_DOUBLE_EQ(p.jointTargetLimit[0], 25 * deg);
+    EXPECT_DOUBLE_EQ(p.jointTargetLimit[1], 25 * deg);
+    EXPECT_DOUBLE_EQ(p.hard, 30 * deg);
+    config["tray"].erase("pitch_target_deg");
+    const auto rollOnly = assemble(config, boxes).controllerParams();
+    EXPECT_DOUBLE_EQ(rollOnly.jointTargetLimit[0], rollOnly.soft);
+    EXPECT_DOUBLE_EQ(rollOnly.jointTargetLimit[1], 25 * deg);
+    config["tray"].erase("roll_target_deg");
+    const auto legacy = assemble(config, boxes).controllerParams();
+    EXPECT_DOUBLE_EQ(legacy.jointTargetLimit[1], legacy.soft);
+    for (auto key : {"pitch_target_deg", "roll_target_deg"}) {
+        for (double invalid : {-1., 19., 30., 31.}) {
+            config["tray"][key] = invalid;
+            EXPECT_THROW(assemble(config, boxes), std::runtime_error);
+        }
+        config["tray"].erase(key);
+    }
+    for (auto params : {p, rollOnly, legacy}) {
+        for (bool world : {false, true}) {
+            params.v22.mask = world ? unsigned(V22::WorldRoll) : 0u;
+            for (double sign : {-1., 1.}) {
+                Classical c(params, Stage::Drive, Mode::ClosedLoop);
+                Observation obs;
+                c.bank = -sign * 28 * deg;
+                c.trayTrim = {sign * 35 * deg, sign * 35 * deg};
+                for (; obs.now_us < 1000000; obs.now_us += params.rate.inner) {
+                    c.tray(obs);
+                    EXPECT_LE(std::abs(c.info.angles[0]), params.jointTargetLimit[0]);
+                    EXPECT_LE(std::abs(c.info.angles[1]), params.jointTargetLimit[1]);
+                }
+                EXPECT_NEAR(c.info.angles[0], sign * params.jointTargetLimit[0], 1e-10);
+                EXPECT_NEAR(c.info.angles[1], sign * params.jointTargetLimit[1], 1e-10);
+                if (world)
+                    EXPECT_NEAR(c.worldRollRef, sign * params.soft, 1e-10);
+                c.reset({});
+                c.tray({});
+                EXPECT_DOUBLE_EQ(c.info.angles[1], 0.);
+            }
+        }
+    }
+}
+TEST(Road, OnlyOutwardFeedforwardFadesBeyondTheTarget) {
+    const auto p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).controllerParams();
+    for (int k : {0, 1}) {
+        for (double sign : {-1., 1.}) {
+            auto torque = [&](double angle, double feed) {
+                Classical c(p, Stage::Drive, Mode::ClosedLoop);
+                Observation o;
+                o.sensors.gimbal.angle[k] = sign * angle;
+                c.jointFeedRate[k] = sign * feed;
+                c.tray(o);
+                return sign * (k == 0 ? c.held.pitch : c.held.roll);
+            };
+            const double limit = p.jointTargetLimit[k], mid = .5 * (p.hard + limit);
+            const double full = torque(limit, 1) - torque(limit, 0);
+            EXPECT_GT(full, 0.);
+            EXPECT_NEAR(torque(mid, 1) - torque(mid, 0), .5 * full, 1e-10);
+            EXPECT_NEAR(torque(mid, -1) - torque(mid, 0), -full, 1e-10);
+            EXPECT_DOUBLE_EQ(torque(p.hard, 1), torque(p.hard, 0));
+        }
+    }
+}
 TEST(Road, FastRollCompensationRequiresAnOutwardShockAndExpires) {
     auto p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).p;
     p.adaptive = p.recovery = true;

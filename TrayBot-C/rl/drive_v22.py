@@ -78,6 +78,10 @@ def control(d, a, hz):
         out[src+"_world_r_deg"] = np.degrees(abs(roll).max())
         out[src+"_r_deg"] = np.degrees(abs(d[src+"_r"]).max())
     out["actual_world_r_deg"] = np.degrees(abs(d["wr"]).max())
+    # roll_deg is body roll. Measure joint overshoot separately from the goal.
+    out["goal_p_deg"] = np.degrees(abs(d["goal_p"]).max())
+    out["joint_r_deg"] = np.degrees(abs(d["gr"]).max())
+    out["joint_p_deg"] = np.degrees(abs(d["gp"]).max())
     out["by_max_mm"] = 1000*abs(d["by"]).max()
     out["by_speed_mps"] = abs(d["by"][hz//50:]-d["by"][:-hz//50]).max(initial=0.)*50
     out["over100_ms"] = np.sum(np.hypot(d["bx"], d["by"]) > .1)*1000/hz

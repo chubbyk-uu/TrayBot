@@ -386,7 +386,7 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
     const bool freeBall = tray != nullptr || mpcMask.has_value();
     Actor<true> deck{nullptr};
     if (mpcMask) {
-        require((*mpcMask & ~511u) == 0 && !tray && s.value("profile", "level") == "level",
+        require(!tray && s.value("profile", "level") == "level",
                 "invalid MPC regression");
     } else if (freeBall) {
         require((weights.size() == Actor<false>::size || weights.size() == Actor<false>::stopSize) &&
@@ -448,7 +448,7 @@ py::tuple evaluate(const std::string &root, const std::string &spec, const Array
         p.enhanced = p.adaptive = true;
         if (mpcMask) {
             p.recovery = true;
-            p.v22.mask = *mpcMask;
+            setMpcTrial(p, *mpcMask);
         }
         sc.stage = !freeBall ? Stage::ChassisTraining
                              : (manual || fixture == "stand" ? Stage::Drive : Stage::M3);

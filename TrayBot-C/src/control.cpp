@@ -263,6 +263,7 @@ void Classical::tray(const Observation &o) noexcept {
     V2 ref = eigen(info.angles);
     double dt = seconds(p.rate.inner), a = p.jointAccel;
     for (int k = 0; k < 2; k++) {
+        const double limit = p.jointTargetLimit[k];
         if (k == 1 && worldRoll) {
             // Shape only the world-frame desired roll angle; cancel -baseRoll directly
             // without pushing terrain roll through the 20 rad/s^2 joint shaper.
@@ -271,15 +272,15 @@ void Classical::tray(const Observation &o) noexcept {
             double goal = std::copysign(std::min({p.jointSpeed, braking, std::abs(err) / dt}), err);
             worldRollRate += clip(goal - worldRollRate, a * dt);
             worldRollRef = clip(worldRollRef + worldRollRate * dt, p.soft);
-            ref[1] = clip(worldRollRef - baseRoll, p.soft);
+            ref[1] = clip(worldRollRef - baseRoll, limit);
             rate[1] = worldRollRate;
             continue;
         }
-        double err = clip(target[k], p.soft) - ref[k];
+        double err = clip(target[k], limit) - ref[k];
         double braking = std::sqrt(2 * a * std::abs(err) + a * a * dt * dt * .25) - .5 * a * dt;
         double goal = std::copysign(std::min({p.jointSpeed, braking, std::abs(err) / dt}), err);
         rate[k] += clip(goal - rate[k], a * dt);
-        ref[k] = clip(ref[k] + rate[k] * dt, p.soft);
+        ref[k] = clip(ref[k] + rate[k] * dt, limit);
     }
     info.angles = pairOf(ref);
     V2 result;
@@ -313,6 +314,11 @@ void Classical::tray(const Observation &o) noexcept {
             referenceRate -= pitchRateGain * clip(o.pitch_rate - tiltRate, .45);
         if (k == 0 && info.loadResponse)
             referenceRate += ((p.enhanced ? .9 : .6) * blend) * rate[0];
+        // The body-rate feedforward can keep driving outward even after the
+        // position target stops. Fade only that component across the reserve.
+        const double limit = p.jointTargetLimit[k];
+        if (limit > p.soft && std::abs(angles[k]) > limit && angles[k] * referenceRate > 0)
+            referenceRate *= std::max(0., (p.hard - std::abs(angles[k])) / (p.hard - limit));
         result[k] =
             p.jointI[k] * (wn * wn * (ref[k] - angles[k]) + 2 * zeta * wn * (referenceRate - vel[k])) -
             p.offsetMass * p.g * grav[k];

@@ -132,6 +132,7 @@ struct Params {
     double servoFrequency() const noexcept { return enhanced ? 39. : 20.; }
     double soft{}, hard{}, jointSpeed{}, jointAccel{}, ml{}, inertia{}, mass{}, wheelI{}, ballMass{},
         offsetMass{};
+    Vec2 jointTargetLimit{}; // Servo travel only. Keep the nominal design and warning thresholds.
     double bodyLimit{}, bodyRate{}, bodyAccel{}, axleAccel{}, ballForce{};
     Us latency{};
     Vec2 jointI{};

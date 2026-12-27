@@ -31,6 +31,8 @@
     "deck_thickness": 0.012,
     "rim_height": 0.012,
     "soft_deg": 20,
+    "pitch_target_deg": 25,
+    "roll_target_deg": 25,
     "hard_deg": 30,
     "pitch_to_surface_mm": 90
   },
