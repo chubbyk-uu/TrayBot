@@ -64,7 +64,7 @@ def start_safe(r):
     return r["held"] and r["end"] == "time" and max(r["first_s_mm"], r["pre_mm"]) < 10
 
 
-def check(drive, tray, half, out):
+def check(drive, tray, half, out, *, protocol=PROTOCOL):
     out.mkdir()
     jobs = [(None, "ema", drive, tray, half, c) for c in cases()]
     with ThreadPoolExecutor(20) as pool:
@@ -94,7 +94,7 @@ def check(drive, tray, half, out):
     park = [r for r in rows if r["group"] == "park"]
     arena = next(r for r in rows if r["group"] == "pad-arena")
     report.update(
-        protocol=PROTOCOL,
+        protocol=protocol,
         start_safe=sum(map(start_safe, early)),
         last_lock_ms=max((r["ms"] for r in early if r["held"]), default=None),
         first_s_mm=max(r["first_s_mm"] for r in early),
@@ -164,14 +164,13 @@ def collapsed(j, result):
 
 
 def screen(out, j, drive, ema, protocol=PROTOCOL):
-    result = check(drive, ema, False, out / f"eval-{j:04d}")
+    result = check(drive, ema, False, out / f"eval-{j:04d}", protocol=protocol)
     path = out / "screens.jsonl"
     history = (
         [json.loads(s) for s in path.read_text().splitlines() if json.loads(s)["batch"] < j]
         if path.exists()
         else []
     )
-    result["protocol"] = protocol
     history.append(dict(batch=j, **result))
     best = select(history)
     path.write_text("".join(json.dumps(r, allow_nan=False, default=float) + "\n" for r in history))
@@ -192,9 +191,12 @@ def main():
     out = a.out
     out.mkdir()
     drive = parent(8050)
+    protocol = PROTOCOL
     if a.train:
         rows = [json.loads(s) for s in (a.train / "screens.jsonl").read_text().splitlines()]
-        batch = select(rows)["batch"]
+        best = select(rows)
+        batch = best["batch"]
+        protocol = best.get("protocol", 1)
         tray = np.load(a.train / f"ema-{batch:04d}.npy")
     else:
         batch = 0
@@ -203,7 +205,7 @@ def main():
     summary = []
     for half in (False, True):
         folder = out / str(int(half))
-        s = check(drive, tray, half, folder)
+        s = check(drive, tray, half, folder, protocol=protocol)
         print(s, flush=True)
         summary.append(dict(batch=batch, **s))
         if a.train and not half:

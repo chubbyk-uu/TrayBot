@@ -105,8 +105,13 @@ class Selection(unittest.TestCase):
                     (out / "next").write_text(str(j))
                     (out / "next").replace(out / "resume.pt")
                     row = record() if j == 1500 else record(start=11 if j == 2000 else 3, park=13)
-                    with patch("v8_tray_eval.check", return_value=row), patch("builtins.print"):
+                    row["protocol"] = version
+                    with (
+                        patch("v8_tray_eval.check", return_value=row) as check,
+                        patch("builtins.print"),
+                    ):
                         stopped = screen(out, j, None, None, version)
+                    self.assertEqual(check.call_args.kwargs["protocol"], version)
                     self.assertEqual(stopped, j == 3000 and version == PROTOCOL)
                 self.assertEqual(int((out / "best.pt").read_text()), best)
                 history = [json.loads(s) for s in (out / "screens.jsonl").read_text().splitlines()]

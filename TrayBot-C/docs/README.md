@@ -31,7 +31,7 @@
 | V6、V6.1 | 让神经网络接替 MPC，能省多少计算 | [第一轮](V6.md) · [扩大训练后的复测](V61.md) |
 | V7～V7.5 | 只保留电机伺服，能从零学会开车吗 | [实验方案](V7-Plan.md) · [最初三颗种子](V7-7.md) · [世界系云台和地形训练](V75-Summary.md) |
 | V7.6 | 分开训练底盘和托盘，能兼顾行驶和停车吗 | [训练方案](V76-Pure.md) · [底盘](V76-Joint.md) · [自由球](V76-Free.md) · [驻车](V76-Tray-Split.md) · [最终验收](V76-Accept.md) |
-| V8-0～4 | 同一套课程里，SAC 能比 PPO 更快学会跟速和坡停吗 | [方案](V8-Plan.md) · [原版对照](V8-Chassis.md) · [修正版 SAC 的跟速与坡停](V8-2R.md) · [96 个检查点和早停复盘](V8-Selection.md) · [停车微调与振荡](V8-Stop.md) · [长期信用分配验证](V8-R3.md) · [双分支 SAC 托盘](V8-Tray.md) · [逐场数据](../reference/rl-v82r/) |
+| V8-0～4 | 同一套课程里，SAC 能比 PPO 更快学会跟速和坡停吗 | [方案](V8-Plan.md) · [原版对照](V8-Chassis.md) · [修正版 SAC 的跟速与坡停](V8-2R.md) · [96 个检查点和早停复盘](V8-Selection.md) · [停车微调与振荡](V8-Stop.md) · [长期信用分配验证](V8-R3.md) · [双分支 SAC 托盘](V8-Tray.md) · [驻车和运动档怎么评](V8-Tray-Review.md) · [逐场数据](../reference/rl-v82r/) |
 
 ## 查早期记录
 
