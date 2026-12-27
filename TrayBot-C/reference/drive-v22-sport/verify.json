@@ -1,0 +1,21 @@
+{
+  "duration_s": 64.27199999999999,
+  "first_difference": null,
+  "frames": 64272,
+  "metrics_delta": {
+    "ball_peak_mm": 0.0,
+    "ball_rms_mm": 0.0,
+    "flipped": false,
+    "peak_Nm": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "speed_mae": 0.0,
+    "yaw_mae": 0.0
+  },
+  "pass": true,
+  "source": "run/drive448-8368tzUF/live",
+  "type": "reintegration"
+}
