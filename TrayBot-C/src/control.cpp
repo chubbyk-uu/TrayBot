@@ -288,7 +288,7 @@ void Classical::tray(const Observation &o) noexcept {
         roll += baseRoll;
     V2 grav{std::sin(pitch) * std::cos(roll), std::cos(pitch) * std::sin(roll)};
     for (int k = 0; k < 2; k++) {
-        const double wn = (k == 1 && impulse && !p.v22.has(V22::CalmRoll))
+        const double wn = (k == 1 && impulse && !p.v22.has(V22::FullRollWn))
                               ? (p.enhanced ? 32. : 28.)
                               : p.servoFrequency();
         constexpr double zeta = .85;
