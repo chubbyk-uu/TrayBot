@@ -29,16 +29,16 @@ class Replay(sac.Replay):
     def sequence(self, idx):
         # 未写满时也只读已写入的行。池尾的新旧拼接、换道和换批由 links 截断。
         slots = (idx[None, :] + torch.arange(HORIZON, device=idx.device)[:, None]) % self.count
-        return self.data.index_select(0, slots.flatten()).view(HORIZON, -1, WIDTH)
+        return self.data.index_select(0, slots.flatten()).view(HORIZON, -1, self.width)
 
     def draw(self, size):
         return self.sequence(torch.randint(self.count, (size,), device=self.data.device))
 
 
-def links(rows):
-    tag = rows[..., sac.TAG : sac.TAG + 4]
+def links(rows, reward=sac.R):
+    tag = rows[..., reward + 4 : reward + 8]
     same = (tag[:-1, :, :3] == tag[1:, :, :3]).all(-1)
-    return same & (tag[1:, :, 3] == tag[:-1, :, 3] + 1) & (rows[:-1, :, sac.R + 1] == 0)
+    return same & (tag[1:, :, 3] == tag[:-1, :, 3] + 1) & (rows[:-1, :, reward + 1] == 0)
 
 
 def retrace(one, actual, ratio_log, valid):
@@ -56,6 +56,7 @@ def robust(q1, q2, y):
 
 
 class SAC(sac.SAC):
+    raw_offset = RAW
     alpha_shape = (2,)
     draws = HORIZON + 1
     stat = sac.STAT + (
@@ -84,18 +85,20 @@ class SAC(sac.SAC):
 
     @torch.no_grad()
     def backup(self, rows, eps):
-        nxt = rows[..., sac.STATE : sac.A]
-        ng = rows[..., sac.R + 3]
+        action = 2 * self.state_size
+        reward = action + 2
+        nxt = rows[..., self.state_size : action]
+        ng = rows[..., reward + 3]
         na, nlp, mu, ls = self.actor.draw(nxt[..., : self.obs], ng, self.b, eps[:-1])
         # 将新动作与后两拍实际动作合并做一次前向。每条有效连接都有 s'ᵢ = sᵢ₊₁。
-        s = torch.cat((nxt, rows[1:, :, : sac.STATE]))
-        a = torch.cat((na, rows[1:, :, sac.A : sac.R]))
+        s = torch.cat((nxt, rows[1:, :, : self.state_size]))
+        a = torch.cat((na, rows[1:, :, action : reward]))
         q = torch.minimum(*self.target(s, a)).reshape(s.shape[:2])
         one = sac.bootstrap(
-            rows[..., sac.R], rows[..., sac.R + 1], q[:HORIZON], self.entropy_cost(ng, nlp), 1.0
+            rows[..., reward], rows[..., reward + 1], q[:HORIZON], self.entropy_cost(ng, nlp), 1.0
         )
-        lp = sac.log_prob(rows[1:, :, RAW : RAW + 2], mu[:-1], ls[:-1])
-        return retrace(one, q[HORIZON:], lp - rows[1:, :, -1], links(rows))
+        lp = sac.log_prob(rows[1:, :, self.raw_offset : self.raw_offset + 2], mu[:-1], ls[:-1])
+        return retrace(one, q[HORIZON:], lp - rows[1:, :, -1], links(rows, reward))
 
     def target_loss(self, rows, eps):
         y, c1, c2 = self.backup(rows, eps)

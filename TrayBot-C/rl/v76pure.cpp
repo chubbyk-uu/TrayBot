@@ -167,6 +167,7 @@ struct SacSample {
     std::array<float, 8> bounds;
     float *extra;
     int width;
+    bool split;
 
     static float moving(const Observation &o) {
         if (o.reference.forward_mps || o.reference.yaw_radps)
@@ -180,6 +181,9 @@ struct SacSample {
     void draw(const Input<tray> &x, const float *normal, float *scaled, float *record) const {
         // Both log standard deviations are even, including differential/roll.
         Actor<tray> net{head};
+        if constexpr (tray)
+            if (split)
+                net.parkHead = head + Actor<true>::size;
         if (!tray && width == 10) {
             net.options.stopMemory = true;
             std::copy_n(record + 4, 3, net.stop.begin());
@@ -324,10 +328,11 @@ struct Worker {
                     std::copy(h.stop.begin(), h.stop.end(), stats + 4);
                 sac->draw<false>(x, noise, scaled.data(), stats);
             } else {
-                // Fixture for checking the tray replay interface with a deterministic chassis.
+                // Preview the current latch with the deterministic wheel feed, before drawing noise.
                 auto preview = policy;
-                auto d = preview.decide(p, course.density, o, ref, drive, tray);
-                sac->draw<true>(d.tray, noise, scaled.data(), stats);
+                auto d = preview.decide(p, course.density, o, ref, drive, {nullptr});
+                auto x = preview.tray.sample(p, course.density, o, ref, d.feed);
+                sac->draw<true>(x, noise, scaled.data(), stats);
             }
             noise = scaled.data();
         } else if (splitSigma) {
@@ -479,8 +484,9 @@ struct Worker {
                 if (end <= 1) {
                     // Includes timeouts. No reset, no extra physics, no mutation of live histories.
                     auto preview = policy;
-                    auto d = preview.decide(p, course.density, env.observation(), ref, drive, tray);
-                    std::copy(d.tray.begin(), d.tray.end(), stats + 4);
+                    auto d = preview.decide(p, course.density, env.observation(), ref, drive, {nullptr});
+                    auto x = preview.tray.sample(p, course.density, env.observation(), ref, d.feed);
+                    std::copy(x.begin(), x.end(), stats + 4);
                 } else
                     std::fill_n(stats + 4, dim<true>, 0.f);
             }
@@ -630,8 +636,10 @@ struct Pool {
     py::tuple sacSample(const Array &c, const Array &t, const Array &noise, const Array &head,
                         const std::array<float, 8> &bounds) {
         const bool memory = c.size() == Actor<false>::stopSize;
-        require((c.size() == Actor<false>::size || memory) && (fixed || t.size() == Actor<true>::size),
-                "SAC requires single raw actors");
+        const bool split = !fixed && t.size() == Actor<true>::splitSize;
+        require((c.size() == Actor<false>::size || memory) &&
+                    (fixed || split || t.size() == Actor<true>::size),
+                "SAC requires a raw chassis and raw or split tray");
         require(head.ndim() == 1 && head.size() == (fixed ? c : t).size(), "log std shape");
         for (py::ssize_t i = 0; i < head.size(); ++i)
             require(std::isfinite(head.data()[i]), "nonfinite log std head");
@@ -643,7 +651,7 @@ struct Pool {
                 "SAC rollout shape");
         int width = 4 + (fixed ? (memory ? 6 : 0) : dim<true>);
         Array extra({int(workers.size()), int(noise.shape(1)), width});
-        SacSample sac{head.data(), bounds, extra.mutable_data(), width};
+        SacSample sac{head.data(), bounds, extra.mutable_data(), width, split};
         auto rows = sample(c, t, noise, {}, nullptr, 1., 0.f, nullptr, &sac);
         return py::make_tuple(rows, extra);
     }

@@ -243,10 +243,12 @@ class SAC:
     alpha_shape = ()
     policy_type = Policy
     obs = OBS
+    critic_type = Twin
+    state_size = STATE
 
     def __init__(self, norm=True, device="cuda", graph=True):
         self.actor = self.policy_type().to(device)
-        self.q = Twin(norm).to(device)
+        self.q = self.critic_type(norm, self.state_size).to(device)
         self.target = deepcopy(self.q).requires_grad_(False)
         self.log_alpha = nn.Parameter(torch.full(self.alpha_shape, math.log(0.02), device=device))
         self.lr = torch.tensor(rates(1), device=device)
@@ -287,11 +289,16 @@ class SAC:
     def loss(self, q1, q2, y):
         return 0.5 * ((q1 - y).square() + (q2 - y).square()).mean()
 
+    def policy_loss(self, state, g, mu, ls, objective):
+        return objective.mean()
+
     def step(self, x, eps):
         for opt in self.optim:
             opt.zero_grad(set_to_none=True)
         x, y, aux = self.target_loss(x, eps)
-        s, a, g = x[:, :STATE], x[:, A:R], x[:, R + 2]
+        action = 2 * self.state_size
+        tag = action + 6
+        s, a, g = x[:, :self.state_size], x[:, action:action + 2], x[:, action + 4]
         alpha = self.temperature(g)
         q1, q2 = self.q(s, a)
         loss = self.loss(q1, q2, y)
@@ -301,7 +308,7 @@ class SAC:
         self.q.requires_grad_(False)
         pi, lp, mu, ls = self.actor.draw(s[:, :self.obs], g, self.b, eps[-1])
         p, q = self.q(s, pi)
-        pg = (alpha * lp - torch.minimum(p, q)).mean()
+        pg = self.policy_loss(s[:, :self.obs], g, mu, ls, alpha * lp - torch.minimum(p, q))
         pg.backward()
         self.q.requires_grad_(True)
         pnorm = nn.utils.clip_grad_norm_(self.params[0], 1.0)
@@ -332,8 +339,8 @@ class SAC:
                     qnorm,
                     mu.abs().mean(),
                     *ls.exp().mean(0).unbind(),
-                    x[:, TAG].mean(),
-                    x[:, TAG + 5].mean(),
+                    x[:, tag].mean(),
+                    x[:, tag + 5].mean(),
                     -(quiet * lp).sum() / quiet.sum().clamp_min(1),
                     -(drive * lp).sum() / drive.sum().clamp_min(1),
                     (pi.abs() > 0.95).float().mean(),

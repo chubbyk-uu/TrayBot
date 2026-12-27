@@ -19,11 +19,11 @@ def cap(batch):
     return .04 * math.pow(.015 / .04, (batch - 1) / (TOTAL - 1))
 
 
-def plan(bank, stream=0):
+def plan(bank, stream=0, *, base=BASE):
     if not (0 <= bank < TOTAL // 50 and 0 <= stream <= 9):
         raise ValueError("invalid bank or stream")
     cycle, offset = divmod(bank, 5)
-    seed = BASE + stream * 100_000 + 48 * bank
+    seed = base + stream * 100_000 + 48 * bank
     level = min(1., bank / RAMP)
     rng = random.Random(seed)
     rows = []

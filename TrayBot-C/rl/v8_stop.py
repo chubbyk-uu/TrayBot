@@ -157,7 +157,7 @@ def snapshot(path, net, replay, ema, rng, phase, batch, **extra):
     tmp.replace(path)
 
 
-def restore(path, net, rng):
+def restore(path, net, rng, replay_type=v8r.Replay):
     d = torch.load(path, map_location="cpu", weights_only=True)
     s = d.pop("net")
     for name in ("actor", "q", "target"):
@@ -170,7 +170,7 @@ def restore(path, net, rng):
     for i, (opt, st) in enumerate(zip(net.optim, s["optim"], strict=True)):
         opt.load_state_dict(st)
         opt.param_groups[0]["lr"] = net.lr[i]
-    replay = v8r.Replay(d.pop("capacity"), device=net.lr.device)
+    replay = replay_type(d.pop("capacity"), device=net.lr.device)
     replay.count, replay.cursor = d.pop("count"), d.pop("cursor")
     replay.data[: replay.count].copy_(d.pop("pool"))
     rng.bit_generator.state = d.pop("rng")

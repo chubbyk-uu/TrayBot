@@ -1,0 +1,19 @@
+id	half	ms	early	before_peak_rad	end
+park/630-fixed_mass	False		False	0.06565323321462362	time
+park/630-linear_density	False		False	0.06661161358360645	time
+park/680-fixed_mass	False		False	0.0661794392531272	time
+park/680-linear_density	False		False	0.06800747338852438	time
+park/730-fixed_mass	False		False	0.0664774570278326	time
+park/730-linear_density	False		False	0.06906724110270744	time
+park/780-fixed_mass	False		False	0.06667271149045297	time
+park/780-linear_density	False		False	0.06930373683649853	time
+park/830-fixed_mass	False		False	0.06704431600809954	time
+park/830-linear_density	False		False	0.06863185550552091	time
+park/880-fixed_mass	False		False	0.0673563171932142	time
+park/880-linear_density	False		False	0.06843692787773384	time
+park/930-fixed_mass	False		False	0.06739658498468398	time
+park/930-linear_density	False		False	0.06835350554207634	time
+park/980-fixed_mass	False		False	0.06745667986601636	time
+park/980-linear_density	False		False	0.06826702355864124	time
+park/1030-fixed_mass	False		False	0.0675554941292706	time
+park/1030-linear_density	False		False	0.06841418248314758	time
