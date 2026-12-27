@@ -1,0 +1,21 @@
+{
+  "duration_s": 48.022,
+  "first_difference": null,
+  "frames": 48022,
+  "metrics_delta": {
+    "ball_peak_mm": 0.0,
+    "ball_rms_mm": 0.0,
+    "flipped": false,
+    "peak_Nm": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "speed_mae": 0.0,
+    "yaw_mae": 0.0
+  },
+  "pass": true,
+  "source": "run/pad-steps-Nxt6w6ks/record",
+  "type": "reintegration"
+}

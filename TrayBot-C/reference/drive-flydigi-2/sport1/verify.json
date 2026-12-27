@@ -1,0 +1,21 @@
+{
+  "duration_s": 53.513999999999996,
+  "first_difference": null,
+  "frames": 53514,
+  "metrics_delta": {
+    "ball_peak_mm": 0.0,
+    "ball_rms_mm": 0.0,
+    "flipped": false,
+    "peak_Nm": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "speed_mae": 0.0,
+    "yaw_mae": 0.0
+  },
+  "pass": true,
+  "source": "run/pad-sport-bQcXwtZm/record",
+  "type": "reintegration"
+}

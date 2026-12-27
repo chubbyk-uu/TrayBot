@@ -1,0 +1,324 @@
+{
+  "arena": {
+    "cols": 1201,
+    "dx_m": 0.05,
+    "dy_m": 0.05,
+    "extent_m": 60,
+    "grip": [
+      0.8,
+      0.25,
+      1.1
+    ],
+    "kind": "arena",
+    "rows": 1081,
+    "seed": 0,
+    "spawn": "center",
+    "track": 0.42
+  },
+  "attitude_error_rms_deg": 0.10937596923420836,
+  "ball_peak_mm": 138.93020771668844,
+  "ball_rms_mm": 23.45109119660867,
+  "ball_zone_fraction": [
+    0.42748421011337334,
+    0.1916519555921698,
+    0.189070652387117,
+    0.13793103448275862,
+    0.05386214742458122
+  ],
+  "coalesced_snapshots": 119807,
+  "command_drops": 0,
+  "compute_rtf": 10.819533325449365,
+  "contact_slip_rms_mps": 0.01763000088088479,
+  "cost": {
+    "falls": 0,
+    "negative_J": [
+      -620.8365166421333,
+      -607.2588680590267,
+      -0.9766813109589005,
+      -8.779287592649784
+    ],
+    "position2": 0.0700943460692122,
+    "positive_J": [
+      758.0597958099895,
+      709.8522108374295,
+      1.4335891760890103,
+      4.009088618328424
+    ],
+    "relative_speed2": 2.4799846646246486,
+    "saturation_s": [
+      0.048000000000000036,
+      0.048000000000000036,
+      0.0,
+      0.0
+    ],
+    "slew2": 20998789.716382552,
+    "speed_error2": 13.790157255473135,
+    "tilt2": 0.7880737881192712,
+    "torque2": 347.42183116726187,
+    "touches": 0,
+    "yaw_error2": 4.759857393249469
+  },
+  "counts": {
+    "arrival": 25491,
+    "drop": 0,
+    "duplicate": 0,
+    "imu": 63728,
+    "inner": 63728,
+    "invalid": 0,
+    "ir": 25492,
+    "late": 0,
+    "motor": 127456,
+    "outer": 12746,
+    "pending": 1,
+    "physics": 127455
+  },
+  "cpu_percent": 25.089619932948697,
+  "degraded_s": 0.01,
+  "duration_s": 127.455,
+  "end": "takeover",
+  "estimate_rms_mm": [
+    0.5616587265500116,
+    0.46023080332235483
+  ],
+  "estimate_speed_rms": [
+    0.005910139467582869,
+    0.006435959894517386
+  ],
+  "failure_s": 127.455,
+  "first_budget_exceed_s": 0.0,
+  "first_saturation_s": 9.42,
+  "first_violation": "takeover",
+  "first_violation_s": 127.455,
+  "fps": 60.00853584559682,
+  "frame_drops": 0,
+  "graphics": {
+    "fps": 60.00853584559682,
+    "frames": 7669,
+    "gallium": [
+      "/home/jerry/opt/agv-mesa-25.2.8/install/lib/libgallium-25.2.8.so"
+    ],
+    "gallium_sha256": "f2c80fbfb37a73aab1e4b94cf95bc862f271cd30055573c6196b9073cc4d6d66",
+    "gamepad_camera": {
+      "lt_frames": 0,
+      "orbit_frames": 404,
+      "r3_presses": 0,
+      "rt_frames": 0,
+      "tilt_frames": 282,
+      "y_presses": 0
+    },
+    "max_clock_skew_s": 5.573539586999999,
+    "max_frame_gap_s": 0.018520222,
+    "min_rolling_fps": 59,
+    "p99_ms": 17.387884,
+    "panel_us": 610.6555765319414,
+    "peak_rss_kib": 397980,
+    "pipeline": "instanced",
+    "present_us": 2161.590964276396,
+    "renderer": "D3D12 (NVIDIA GeForce RTX 5080)",
+    "scene_us": 217.76648422425097,
+    "vendor": "Microsoft Corporation",
+    "version": "4.6 (Compatibility Profile) Mesa 25.2.8",
+    "warm_min_rss_kib": 359144
+  },
+  "guarded_s": 0.0,
+  "input_count": 7648,
+  "inputs_sha256": "a203a0dafc2b8b04b8230f4b2906c6a028a78514044430320637aef3734f8f08",
+  "last2_max_Nm": 0.0,
+  "last2_max_pitch_deg": 0.0,
+  "last2_max_speed": 0.0,
+  "limited_s": 1.04,
+  "log_capacity": 16384,
+  "log_drops": 0,
+  "log_flush_s": 0.07360752799999659,
+  "log_frames": 127455,
+  "loss_fraction": 0.0,
+  "max_slip_mps": 1.3610442972768606,
+  "max_tilt_deg": 16.158320016771487,
+  "max_travel_m": 33.5760328926874,
+  "max_tray_gyro_fk_error": 1.222052495270366e-14,
+  "min_reserve_Nm": [
+    0.0,
+    0.0,
+    3.121344321389838,
+    2.046880494922438
+  ],
+  "model_sha256": "af3c15a85e2f8c4d83986e7ab2ceda7cc1731f45ad5c53fb7689e602f23b413f",
+  "mpc": {
+    "fallback": 117,
+    "iterations_max": 8.0,
+    "iterations_mean": 2.9873417721518987,
+    "max_residual": 9.817890650792403e-07,
+    "slack_max": [
+      0.0,
+      0.6270369012172807,
+      0.09767533539674689,
+      1.7363677098366166,
+      0.11080646775297398,
+      2.7444886496046372,
+      1.138116632199075,
+      85.91885089596889
+    ],
+    "status": {
+      "invalid": 0,
+      "no_measurement": 105,
+      "no_solution": 0,
+      "solved": 12628,
+      "stale": 12,
+      "timeout": 0,
+      "waiting": 1
+    }
+  },
+  "mpc_sha256": "e4aa49d54ba34f701d33d1f17ab65feec74f914c5d80a86ab4f0e5bb6b1fa842",
+  "net_wheel_brake_peak_W": 244.20352588549764,
+  "over_budget_s": {
+    "axle_m_s2": 29.761999999999997,
+    "ball_axis_m": 0.0,
+    "ball_force_N": 0.76,
+    "body_rad_s": 2.949,
+    "body_rad_s2": 63.393,
+    "joint_rad": 0.095,
+    "joint_rad_s": 0.216,
+    "joint_rad_s2": 19.653,
+    "lean_rad": 4.833,
+    "pivot_m_s2": 24.919
+  },
+  "pass": false,
+  "peak": {
+    "axle_m_s2": 56.99655697240537,
+    "ball_axis_m": 0.13892442423053822,
+    "ball_force_N": 7.230046678612175,
+    "body_rad_s": 1.4536778637976915,
+    "body_rad_s2": 193.54554993322188,
+    "joint_rad": 0.3758401762499466,
+    "joint_rad_s": 2.949191535931484,
+    "joint_rad_s2": 309.1440419056138,
+    "lean_rad": 0.2820158858835678,
+    "pivot_m_s2": 78.64784623274227
+  },
+  "peak_Nm": [
+    8.0,
+    8.0,
+    0.878655678610162,
+    1.9531195050775618
+  ],
+  "pivot_limit_m_s2": 3.845,
+  "raw_rms_mm": [
+    0.697675251597288,
+    0.7101449714374986
+  ],
+  "raw_sample_count": [
+    25490,
+    25490
+  ],
+  "realtime_minus_monotonic_s": -5.573539335999996,
+  "replay_sha256": "23ab05e4806e95a20286dd52b43b97ac1c2647d11eab4fcf845e0e4d397b173b",
+  "request_peak_Nm": [
+    11.347080503494759,
+    11.041938662313566,
+    0.878655678610162,
+    1.9531195050775618
+  ],
+  "rms_Nm": [
+    1.1676153467914803,
+    1.123240714149973,
+    0.11693944506508969,
+    0.2952440249653857
+  ],
+  "rtf": 0.999999127073062,
+  "saturation_fraction": 0.00037660350712016003,
+  "settled_s": 2.5669999999999997,
+  "sleep_s": 115.67502831399862,
+  "speed_mae": 1.8952013026008458,
+  "steps_s": 999.9991270730621,
+  "stop_mae": null,
+  "timings_us": {
+    "control": {
+      "calls": 127455,
+      "max": 86.556,
+      "p50": 0.911,
+      "p95": 17.506,
+      "p99": 21.044
+    },
+    "estimate": {
+      "calls": 127455,
+      "max": 49.915,
+      "p50": 0.844,
+      "p95": 1.822,
+      "p99": 2.41
+    },
+    "mpc": {
+      "calls": 12640,
+      "max": 302.738,
+      "p50": 104.742,
+      "p95": 133.364,
+      "p99": 155.857
+    },
+    "physics": {
+      "calls": 127455,
+      "max": 489.68,
+      "p50": 81.834,
+      "p95": 122.189,
+      "p99": 141.832
+    },
+    "sense": {
+      "calls": 127455,
+      "max": 93.365,
+      "p50": 0.132,
+      "p95": 1.536,
+      "p99": 1.854
+    },
+    "step": {
+      "calls": 127455,
+      "max": 526.1370000000001,
+      "p50": 88.589,
+      "p95": 131.776,
+      "p99": 153.66899999999998
+    }
+  },
+  "trial": {
+    "K": [
+      -6.177987326554989,
+      -69.42465968967751,
+      -11.886275465053936,
+      -14.314380559238444
+    ],
+    "async_mpc": true,
+    "budget_us": 6000,
+    "continuous_Nm": [
+      8.0,
+      8.0,
+      4.0,
+      4.0
+    ],
+    "controller": "mpc21",
+    "delay_us": 5000,
+    "drop": 0.0,
+    "duration_us": 600000000,
+    "edge": 0.0,
+    "gain": "recomputed",
+    "hardware": "d250",
+    "jitter_us": 0,
+    "logging": true,
+    "maneuver": "straight",
+    "margin_m": 0.025,
+    "mode": "closed_loop",
+    "offset_m": [
+      0.0,
+      0.0
+    ],
+    "seed": 0,
+    "sensor_version": 2,
+    "speed": 0.0,
+    "stabilization": "recovery",
+    "stage": "drive",
+    "stress": false,
+    "tilt_deg": 0.0,
+    "tilt_rad": 0.0,
+    "yaw": 0.0
+  },
+  "valid": true,
+  "wall_s": 127.45511125899999,
+  "wheel_brake_peak_W": 124.9812012952774,
+  "wheel_drive_peak_W": 202.5044437940735,
+  "yaw_mae": 0.40103707992458104
+}

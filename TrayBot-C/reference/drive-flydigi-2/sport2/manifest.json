@@ -1,0 +1,1141 @@
+{
+  "boxes": {
+    "boxes": [
+      [
+        "bridge",
+        "F",
+        0.52,
+        [
+          0,
+          0,
+          -92
+        ],
+        [
+          104,
+          132,
+          16
+        ]
+      ],
+      [
+        "fork_left",
+        "F",
+        0.18,
+        [
+          0,
+          61,
+          -34.5
+        ],
+        [
+          38,
+          10,
+          99
+        ]
+      ],
+      [
+        "M1",
+        "F",
+        0.26,
+        [
+          0,
+          81,
+          0
+        ],
+        [
+          42,
+          30,
+          42
+        ]
+      ],
+      [
+        "rail_left",
+        "P",
+        0.07,
+        [
+          0,
+          45,
+          0
+        ],
+        [
+          84,
+          10,
+          18
+        ]
+      ],
+      [
+        "rail_aft",
+        "P",
+        0.08,
+        [
+          -47,
+          0,
+          0
+        ],
+        [
+          10,
+          100,
+          18
+        ]
+      ],
+      [
+        "M2",
+        "P",
+        0.25,
+        [
+          -67,
+          0,
+          0
+        ],
+        [
+          30,
+          42,
+          42
+        ]
+      ],
+      [
+        "stub_left",
+        "P",
+        0,
+        [
+          0,
+          53,
+          0
+        ],
+        [
+          10,
+          6,
+          10
+        ]
+      ],
+      [
+        "stub_aft",
+        "T",
+        0,
+        [
+          -29,
+          0,
+          0
+        ],
+        [
+          26,
+          10,
+          10
+        ]
+      ],
+      [
+        "fork_right",
+        "F",
+        0.18,
+        [
+          0,
+          -61,
+          -34.5
+        ],
+        [
+          38,
+          10,
+          99
+        ]
+      ],
+      [
+        "P_balance",
+        "F",
+        0.26,
+        [
+          0,
+          -81,
+          0
+        ],
+        [
+          42,
+          30,
+          42
+        ]
+      ],
+      [
+        "rail_right",
+        "P",
+        0.07,
+        [
+          0,
+          -45,
+          0
+        ],
+        [
+          84,
+          10,
+          18
+        ]
+      ],
+      [
+        "rail_fore",
+        "P",
+        0.08,
+        [
+          47,
+          0,
+          0
+        ],
+        [
+          10,
+          100,
+          18
+        ]
+      ],
+      [
+        "R_balance",
+        "P",
+        0.25,
+        [
+          67,
+          0,
+          0
+        ],
+        [
+          30,
+          42,
+          42
+        ]
+      ],
+      [
+        "stub_right",
+        "P",
+        0,
+        [
+          0,
+          -53,
+          0
+        ],
+        [
+          10,
+          6,
+          10
+        ]
+      ],
+      [
+        "stub_fore",
+        "T",
+        0,
+        [
+          29,
+          0,
+          0
+        ],
+        [
+          26,
+          10,
+          10
+        ]
+      ],
+      [
+        "hub",
+        "T",
+        0.09,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          32,
+          32,
+          24
+        ]
+      ],
+      [
+        "stem",
+        "T",
+        0.1,
+        [
+          0,
+          0,
+          41
+        ],
+        [
+          24,
+          24,
+          58
+        ]
+      ],
+      [
+        "flange",
+        "T",
+        0.11,
+        [
+          0,
+          0,
+          74
+        ],
+        [
+          48,
+          48,
+          8
+        ]
+      ],
+      [
+        "deck",
+        "T",
+        0.78,
+        [
+          0,
+          0,
+          84
+        ],
+        [
+          424,
+          424,
+          12
+        ]
+      ],
+      [
+        "edge_left",
+        "T",
+        0.055,
+        [
+          0,
+          206,
+          96
+        ],
+        [
+          400,
+          12,
+          12
+        ]
+      ],
+      [
+        "edge_fore",
+        "T",
+        0.055,
+        [
+          206,
+          0,
+          96
+        ],
+        [
+          12,
+          424,
+          12
+        ]
+      ],
+      [
+        "edge_right",
+        "T",
+        0.055,
+        [
+          0,
+          -206,
+          96
+        ],
+        [
+          400,
+          12,
+          12
+        ]
+      ],
+      [
+        "edge_aft",
+        "T",
+        0.055,
+        [
+          -206,
+          0,
+          96
+        ],
+        [
+          12,
+          424,
+          12
+        ]
+      ]
+    ],
+    "columns": [
+      "name",
+      "group",
+      "mass_kg",
+      "center_mm",
+      "size_xyz_mm"
+    ],
+    "frame": "O at gimbal axes, neutral, +X forward +Y left +Z up. F fixed, P pitch, T tray. Dimensions are FULL lengths.",
+    "mating_faces_only": [
+      [
+        "fork_left",
+        "stub_left"
+      ],
+      [
+        "fork_right",
+        "stub_right"
+      ],
+      [
+        "rail_fore",
+        "stub_fore"
+      ],
+      [
+        "rail_aft",
+        "stub_aft"
+      ]
+    ]
+  },
+  "build": "Release  -O3 -DNDEBUG",
+  "cli": [
+    "/home/jerry/robot_ws/TrayBot/TrayBot-C/build-ui/traybot",
+    "drive",
+    "--hardware",
+    "d250",
+    "--height-mm",
+    "830",
+    "--mode",
+    "fixed_mass",
+    "--controller",
+    "mpc21",
+    "--stabilization",
+    "recovery",
+    "--terrain",
+    "arena",
+    "--spawn",
+    "center",
+    "--drive-profile",
+    "sport",
+    "--input",
+    "gamepad",
+    "--speed",
+    "1",
+    "--out",
+    "run/pad-sport-7zdsuLtf/record"
+  ],
+  "compiler": "13.3.0",
+  "config": {
+    "axis": "X forward, Y left, Z up. Neutral world ground z=0. COM coordinates in upright world.",
+    "axle_case": {
+      "mass": 2.9,
+      "size_mm": [
+        110,
+        340,
+        65
+      ]
+    },
+    "ball_mass": 0.1,
+    "ball_radius": 0.025,
+    "column_reference": {
+      "kg": 2.2,
+      "length_mm": 330,
+      "section_mm": [
+        100,
+        120
+      ]
+    },
+    "compare_mm": [
+      630,
+      730,
+      830,
+      930,
+      1030
+    ],
+    "drive_pack": {
+      "bottom_mm": 165,
+      "mass": 4.6,
+      "size_mm": [
+        230,
+        330,
+        190
+      ]
+    },
+    "drive_profile": "sport",
+    "g": 9.81,
+    "hardware": "d250",
+    "ir": {
+      "beam_z_above_deck": 0.01,
+      "count_per_axis": 160,
+      "first": -0.19875,
+      "latency": 0.005,
+      "pitch": 0.0025,
+      "rate_hz": 200
+    },
+    "joint_order": [
+      "pitch_y",
+      "roll_x"
+    ],
+    "mast_mass_mode": "fixed_mass",
+    "motion": {
+      "a_nominal": 0.8,
+      "a_stress": 2.0,
+      "jerk_nominal": 2.0,
+      "v_nominal": 1.2,
+      "v_stress": 3.0,
+      "yaw_rate_nominal": 0.6
+    },
+    "physics_dt": 0.001,
+    "range_mm": [
+      630,
+      1030
+    ],
+    "rates_hz": {
+      "balance": 500,
+      "ball_control": 100,
+      "display": 60,
+      "encoder": 500,
+      "imu": 500,
+      "ir": 200,
+      "motion": 100,
+      "motor": 1000,
+      "physics": 1000,
+      "tray": 500
+    },
+    "reflected_inertia_per_wheel": 0.001875,
+    "revision": "TB01-B",
+    "road": {
+      "cols": 1201,
+      "dx_m": 0.05,
+      "dy_m": 0.05,
+      "extent_m": 60,
+      "grip": [
+        0.8,
+        0.25,
+        1.1
+      ],
+      "kind": "arena",
+      "rows": 1081,
+      "seed": 0,
+      "spawn": "center",
+      "track": 0.42
+    },
+    "sizing_only": {
+      "axis_acceleration": 20.0,
+      "axis_speed": 2.0,
+      "axle_accel_norm": 2.0,
+      "ball_force_cap": 2.0,
+      "body_alpha_norm": 2.0,
+      "body_speed_norm": 1.0,
+      "body_tilt_deg": 10.0,
+      "joint_drag_allowance": 0.08,
+      "reserve": 1.2,
+      "rolling_coefficient": 0.02
+    },
+    "sliding_mu": {
+      "ball_deck": 0.6,
+      "wheel_floor": 0.8
+    },
+    "sport_drive": {
+      "a_max": 1.05,
+      "jerk": 3.6,
+      "lateral_accel": 1.9,
+      "v_max": 1.9,
+      "yaw_accel": 5.0,
+      "yaw_jerk": 32.0,
+      "yaw_rate": 2.0
+    },
+    "sweep": {
+      "min_clearance_mm": 3.0,
+      "step_deg": 0.5
+    },
+    "track": 0.42,
+    "tray": {
+      "clear": 0.4,
+      "deck_thickness": 0.012,
+      "hard_deg": 30,
+      "outer": 0.424,
+      "pitch_to_surface_mm": 90,
+      "rim_height": 0.012,
+      "soft_deg": 20
+    },
+    "tray_height_mm": 830.0,
+    "tray_motor_each": {
+      "armature": 0.0002,
+      "continuous": 4.0,
+      "knee_rpm": 40,
+      "no_load_rpm": 60,
+      "peak": 6.0,
+      "peak_duration": 0.3
+    },
+    "units": "SI except fields suffixed _mm, _deg, _rpm, _hz. Envelope file boxes_mm.json in mm and kg.",
+    "wheel_mass": 1.25,
+    "wheel_motor": {
+      "continuous": 8,
+      "knee_rpm": 320,
+      "no_load_rpm": 420,
+      "peak": 8,
+      "peak_duration": 0.0
+    },
+    "wheel_radius": 0.125,
+    "wheel_width": 0.055
+  },
+  "derived": {
+    "H_mm": 830.0,
+    "J": 1.9034555000000002,
+    "O_z_mm": 740.0000000000001,
+    "assembly_zero": {
+      "geometry": {
+        "M1": {
+          "center_O_m": [
+            0.0,
+            0.081,
+            0.0
+          ],
+          "group": "F",
+          "kg": 0.26,
+          "size_xyz_m": [
+            0.042,
+            0.03,
+            0.042
+          ]
+        },
+        "M2": {
+          "center_O_m": [
+            -0.067,
+            0.0,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.25,
+          "size_xyz_m": [
+            0.03,
+            0.042,
+            0.042
+          ]
+        },
+        "P_balance": {
+          "center_O_m": [
+            0.0,
+            -0.081,
+            0.0
+          ],
+          "group": "F",
+          "kg": 0.26,
+          "size_xyz_m": [
+            0.042,
+            0.03,
+            0.042
+          ]
+        },
+        "R_balance": {
+          "center_O_m": [
+            0.067,
+            0.0,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.25,
+          "size_xyz_m": [
+            0.03,
+            0.042,
+            0.042
+          ]
+        },
+        "axle_case": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            -0.6075000000000002
+          ],
+          "group": "F",
+          "kg": 2.9,
+          "size_xyz_m": [
+            0.11,
+            0.34,
+            0.065
+          ]
+        },
+        "bridge": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            -0.092
+          ],
+          "group": "F",
+          "kg": 0.52,
+          "size_xyz_m": [
+            0.10400000000000001,
+            0.132,
+            0.016
+          ]
+        },
+        "deck": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            0.084
+          ],
+          "group": "T",
+          "kg": 0.78,
+          "size_xyz_m": [
+            0.424,
+            0.424,
+            0.012
+          ]
+        },
+        "drive_pack": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            -0.4800000000000001
+          ],
+          "group": "F",
+          "kg": 4.6,
+          "size_xyz_m": [
+            0.23,
+            0.33,
+            0.19
+          ]
+        },
+        "edge_aft": {
+          "center_O_m": [
+            -0.20600000000000002,
+            0.0,
+            0.096
+          ],
+          "group": "T",
+          "kg": 0.055,
+          "size_xyz_m": [
+            0.012,
+            0.424,
+            0.012
+          ]
+        },
+        "edge_fore": {
+          "center_O_m": [
+            0.20600000000000002,
+            0.0,
+            0.096
+          ],
+          "group": "T",
+          "kg": 0.055,
+          "size_xyz_m": [
+            0.012,
+            0.424,
+            0.012
+          ]
+        },
+        "edge_left": {
+          "center_O_m": [
+            0.0,
+            0.20600000000000002,
+            0.096
+          ],
+          "group": "T",
+          "kg": 0.055,
+          "size_xyz_m": [
+            0.4,
+            0.012,
+            0.012
+          ]
+        },
+        "edge_right": {
+          "center_O_m": [
+            0.0,
+            -0.20600000000000002,
+            0.096
+          ],
+          "group": "T",
+          "kg": 0.055,
+          "size_xyz_m": [
+            0.4,
+            0.012,
+            0.012
+          ]
+        },
+        "flange": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            0.074
+          ],
+          "group": "T",
+          "kg": 0.11,
+          "size_xyz_m": [
+            0.048,
+            0.048,
+            0.008
+          ]
+        },
+        "fork_left": {
+          "center_O_m": [
+            0.0,
+            0.061,
+            -0.0345
+          ],
+          "group": "F",
+          "kg": 0.18,
+          "size_xyz_m": [
+            0.038,
+            0.01,
+            0.099
+          ]
+        },
+        "fork_right": {
+          "center_O_m": [
+            0.0,
+            -0.061,
+            -0.0345
+          ],
+          "group": "F",
+          "kg": 0.18,
+          "size_xyz_m": [
+            0.038,
+            0.01,
+            0.099
+          ]
+        },
+        "hub": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "group": "T",
+          "kg": 0.09,
+          "size_xyz_m": [
+            0.032,
+            0.032,
+            0.024
+          ]
+        },
+        "mast": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            -0.24250000000000005
+          ],
+          "group": "F",
+          "kg": 2.2,
+          "size_xyz_m": [
+            0.1,
+            0.12,
+            0.28500000000000014
+          ]
+        },
+        "rail_aft": {
+          "center_O_m": [
+            -0.047,
+            0.0,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.08,
+          "size_xyz_m": [
+            0.01,
+            0.1,
+            0.018000000000000002
+          ]
+        },
+        "rail_fore": {
+          "center_O_m": [
+            0.047,
+            0.0,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.08,
+          "size_xyz_m": [
+            0.01,
+            0.1,
+            0.018000000000000002
+          ]
+        },
+        "rail_left": {
+          "center_O_m": [
+            0.0,
+            0.045,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.07,
+          "size_xyz_m": [
+            0.084,
+            0.01,
+            0.018000000000000002
+          ]
+        },
+        "rail_right": {
+          "center_O_m": [
+            0.0,
+            -0.045,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.07,
+          "size_xyz_m": [
+            0.084,
+            0.01,
+            0.018000000000000002
+          ]
+        },
+        "stem": {
+          "center_O_m": [
+            0.0,
+            0.0,
+            0.041
+          ],
+          "group": "T",
+          "kg": 0.1,
+          "size_xyz_m": [
+            0.024,
+            0.024,
+            0.058
+          ]
+        },
+        "stub_aft": {
+          "center_O_m": [
+            -0.029,
+            0.0,
+            0.0
+          ],
+          "group": "T",
+          "kg": 0.0,
+          "size_xyz_m": [
+            0.026000000000000002,
+            0.01,
+            0.01
+          ]
+        },
+        "stub_fore": {
+          "center_O_m": [
+            0.029,
+            0.0,
+            0.0
+          ],
+          "group": "T",
+          "kg": 0.0,
+          "size_xyz_m": [
+            0.026000000000000002,
+            0.01,
+            0.01
+          ]
+        },
+        "stub_left": {
+          "center_O_m": [
+            0.0,
+            0.053,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.0,
+          "size_xyz_m": [
+            0.01,
+            0.006,
+            0.01
+          ]
+        },
+        "stub_right": {
+          "center_O_m": [
+            0.0,
+            -0.053,
+            0.0
+          ],
+          "group": "P",
+          "kg": 0.0,
+          "size_xyz_m": [
+            0.01,
+            0.006,
+            0.01
+          ]
+        },
+        "wheel_L": {
+          "center_O_m": [
+            0.0,
+            0.21,
+            -0.6150000000000001
+          ],
+          "group": "W",
+          "kg": 1.25,
+          "size_xyz_m": [
+            0.25,
+            0.055,
+            0.25
+          ]
+        },
+        "wheel_R": {
+          "center_O_m": [
+            0.0,
+            -0.21,
+            -0.6150000000000001
+          ],
+          "group": "W",
+          "kg": 1.25,
+          "size_xyz_m": [
+            0.25,
+            0.055,
+            0.25
+          ]
+        }
+      }
+    },
+    "cg_z_mm": 360.8462025316456,
+    "cylinder_y_I": 0.009765625,
+    "groups": {
+      "F": {
+        "I_C_kgm2": [
+          0.496126520891892,
+          0.44388082089189207,
+          0.1034942733333333
+        ],
+        "kg": 11.099999999999998,
+        "z_O_m": -0.4111270270270272
+      },
+      "P": {
+        "I_C_kgm2": [
+          0.0005731,
+          0.0028006933333333344,
+          0.003210593333333334
+        ],
+        "kg": 0.8,
+        "z_O_m": 0.0
+      },
+      "T": {
+        "I_C_kgm2": [
+          0.01886190174358974,
+          0.018680621743589743,
+          0.03589125333333334
+        ],
+        "kg": 1.3000000000000005,
+        "z_O_m": 0.07606153846153844
+      }
+    },
+    "loaded_kg": 15.799999999999999,
+    "lqr": {
+      "K": [
+        -6.177987326554989,
+        -69.42465968967751,
+        -11.886275465053936,
+        -14.314380559238444
+      ],
+      "residual": 9.994996995247364e-15,
+      "spectral_radius": 0.9982798925046537
+    },
+    "mast_kg": 2.2,
+    "mast_mm": 285.0000000000001,
+    "ml": 3.7263699999999993,
+    "mode": "fixed_mass",
+    "motor": {
+      "gimbal": {
+        "M1_Nm": 3.07991357592617,
+        "M2_Nm": 2.99099061592617,
+        "aO": 3.845
+      }
+    },
+    "sphere_I": 2.5000000000000008e-05
+  },
+  "executable_sha256": "543efda5311728cd688f680536ce209dc8cc40528267a046f4a361efa581b220",
+  "header": 4002000,
+  "initial": {
+    "qpos": [
+      0.0,
+      0.0,
+      0.125,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.8550000000000001,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "qvel": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "library": "/home/jerry/robot_ws/TrayBot/TrayBot-C/.deps/mujoco-4.2.0/lib/libmujoco.so.4.2.0",
+  "library_sha256": "d55214a5b76432cae05afad400989abff5f0e1bf4d95d3aa4ba156b71ceca9a8",
+  "loaded": {
+    "O_m": 0.7400000000000001,
+    "cg_m": 0.3608462025316455,
+    "joints": [
+      {
+        "axis": "+Y",
+        "dof": 6,
+        "motor": 0,
+        "name": "left",
+        "qpos": 7
+      },
+      {
+        "axis": "+Y",
+        "dof": 7,
+        "motor": 1,
+        "name": "right",
+        "qpos": 8
+      },
+      {
+        "axis": "+Y",
+        "dof": 8,
+        "motor": 2,
+        "name": "pitch",
+        "qpos": 9
+      },
+      {
+        "axis": "+X",
+        "dof": 9,
+        "motor": 3,
+        "name": "roll",
+        "qpos": 10
+      }
+    ],
+    "mass": 15.799999999999999,
+    "nq": 18,
+    "nu": 4,
+    "nv": 16
+  },
+  "model_sha256": "af3c15a85e2f8c4d83986e7ab2ceda7cc1731f45ad5c53fb7689e602f23b413f",
+  "schema": 2,
+  "sdk": "4.2.0",
+  "trial": {
+    "K": [
+      -6.177987326554989,
+      -69.42465968967751,
+      -11.886275465053936,
+      -14.314380559238444
+    ],
+    "async_mpc": true,
+    "budget_us": 6000,
+    "continuous_Nm": [
+      8.0,
+      8.0,
+      4.0,
+      4.0
+    ],
+    "controller": "mpc21",
+    "delay_us": 5000,
+    "drop": 0.0,
+    "duration_us": 600000000,
+    "edge": 0.0,
+    "gain": "recomputed",
+    "hardware": "d250",
+    "jitter_us": 0,
+    "logging": true,
+    "maneuver": "straight",
+    "margin_m": 0.025,
+    "mode": "closed_loop",
+    "offset_m": [
+      0.0,
+      0.0
+    ],
+    "seed": 0,
+    "sensor_version": 2,
+    "speed": 0.0,
+    "stabilization": "recovery",
+    "stage": "drive",
+    "stress": false,
+    "tilt_deg": 0.0,
+    "tilt_rad": 0.0,
+    "yaw": 0.0
+  }
+}
