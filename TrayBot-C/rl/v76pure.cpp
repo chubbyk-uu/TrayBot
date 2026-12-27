@@ -700,8 +700,119 @@ constexpr auto driveFields = std::to_array<const char *>(
      "xl", "yl", "xr", "yr", "hl", "hr", "demand_v", "demand_w", "recovery", "pitch_recovery",
      "roll_recovery"});
 using Commands = py::array_t<double, py::array::c_style>;
+// Optional, read-only observer. One row per inner tick. f.obs is the actual input
+// at f.t, not env.observation() (which already belongs to the next physics tick).
+constexpr auto auditFields = std::to_array<const char *>(
+    {"t_us",      "est_v",       "est_w",         "gx",          "bank",
+     "est_pitch", "imu_age",     "ir_age",        "ir_ok",       "meas_bx",
+     "meas_by",   "est_vx",      "est_vy",        "imu_fy",      "tray_fy",
+     "enc_l",     "enc_r",       "wheel_l",       "wheel_r",     "world_p",
+     "world_r",   "feed_c",      "feed_d",        "parked",      "req_l",
+     "req_r",     "req_p",       "req_roll",      "lim_l",       "lim_r",
+     "lim_p",     "lim_roll",    "limited",       "guarded",     "degraded",
+     "braking",   "steering",    "heading",       "cross_track", "lateral",
+     "spin",      "unloading",   "trim_l",        "trim_r",      "drop_l",
+     "drop_r",    "load",        "load_response", "wheel_fast",  "fast",
+     "recoil",    "roll_impact", "vibration",     "spin_yaw",    "bias",
+     "shape_v",   "shape_w",     "profile_v",     "axle_v",      "desired_pitch",
+     "wheel_ff",  "qp_status",   "qp_sample",     "qp_blend",    "qp_near_x",
+     "qp_near_y", "qp_far_x",    "qp_far_y",      "extra_accel", "load_mismatch",
+     "mpc_vy",    "plan_rate_p", "plan_rate_r",   "soft",        "pitch_rate",
+     "a_nom",     "lat_limit",   "impact_guard"});
+static void recordAudit(double *out, const Frame &f, const Params &p, const Predictive *ctrl,
+                        const Policy &policy, Four goal, bool wheelFast) {
+    const auto &o = f.obs;
+    const auto &s = o.sensors;
+    const auto &b = o.ball;
+    const auto &q = o.world_from_body;
+    const auto &i = f.info;
+    const auto &pred = i.prediction;
+    double bank = std::atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[1] * q[1] + q[2] * q[2]));
+    const bool lateral = ctrl && f.t < ctrl->lateralUntil;
+    auto age = [&](Stamp a) { return a.valid ? double(f.t - a.sample_us) : -1.; };
+    auto row = std::to_array<double>({double(f.t),
+                                      o.forward_mps,
+                                      o.yaw_radps,
+                                      s.body.gyro[0],
+                                      bank,
+                                      o.pitch_rad,
+                                      age(s.body.time),
+                                      age(b.last_measurement),
+                                      double(b.axis_valid[0] && b.axis_valid[1]),
+                                      b.xy[0],
+                                      b.xy[1],
+                                      b.velocity[0],
+                                      b.velocity[1],
+                                      s.body.specific_force[1],
+                                      s.tray.specific_force[1],
+                                      s.wheels.rate[0],
+                                      s.wheels.rate[1],
+                                      goal[0],
+                                      goal[1],
+                                      goal[2],
+                                      goal[3],
+                                      policy.chassis.last[0],
+                                      policy.chassis.last[1],
+                                      double(policy.tray.parked),
+                                      f.request.left,
+                                      f.request.right,
+                                      f.request.pitch,
+                                      f.request.roll,
+                                      f.limited.left,
+                                      f.limited.right,
+                                      f.limited.pitch,
+                                      f.limited.roll,
+                                      double(i.limited),
+                                      double(i.guarded),
+                                      double(i.degraded),
+                                      double(i.brakingRecovery),
+                                      double(i.steeringRecovery),
+                                      ctrl ? ctrl->course.error : 0.,
+                                      ctrl ? ctrl->course.crossTrack : 0.,
+                                      double(lateral),
+                                      double(ctrl && f.t < ctrl->spinUntil),
+                                      i.unloading,
+                                      i.spinTrim[0],
+                                      i.spinTrim[1],
+                                      i.descentDrive[0],
+                                      i.descentDrive[1],
+                                      i.load,
+                                      double(i.loadResponse),
+                                      double(wheelFast),
+                                      double(i.rollRecovery),
+                                      double(i.pitchRecovery),
+                                      ctrl ? ctrl->rollImpact : 0.,
+                                      ctrl ? ctrl->vibration : 0.,
+                                      double(ctrl && f.t < ctrl->steeringUntil),
+                                      ctrl ? ctrl->yawIntegral : 0.,
+                                      ctrl ? ctrl->forward.value : 0.,
+                                      ctrl ? ctrl->turn.value : 0.,
+                                      ctrl ? ctrl->profile.back() : 0.,
+                                      ctrl ? ctrl->axleSpeed : 0.,
+                                      i.desiredPitch,
+                                      ctrl ? ctrl->wheelFF : 0.,
+                                      double(pred.status),
+                                      double(pred.sample),
+                                      pred.blend,
+                                      pred.near[5],
+                                      pred.near[6],
+                                      pred.far[5],
+                                      pred.far[6],
+                                      ctrl ? ctrl->extraAccel : 0.,
+                                      double(ctrl && ctrl->loadMismatch),
+                                      ctrl ? ctrl->compensate(o).ball.velocity[1] : 0.,
+                                      ctrl ? ctrl->rate[0] : 0.,
+                                      ctrl ? ctrl->rate[1] : 0.,
+                                      p.soft,
+                                      o.pitch_rate,
+                                      p.aNom,
+                                      p.lateralAccel,
+                                      double(p.impactGuard)});
+    static_assert(row.size() == auditFields.size());
+    std::copy(row.begin(), row.end(), out);
+}
 py::tuple driveTrace(const std::string &root, const std::string &spec, const Commands &commands,
-                     Us duration, bool mpc, const Array &drive, const Array &tray) {
+                     Us duration, bool mpc, const Array &drive, const Array &tray, bool audit) {
     auto s = Json::parse(spec);
     require(duration > 0 && duration <= 600000000 && commands.ndim() == 2 && commands.shape(1) == 2 &&
                 commands.shape(0) == (duration + 9999) / 10000,
@@ -734,6 +845,9 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
     require(duration % p.rate.dt == 0, "incomplete physics tick");
     int n = int(duration / p.rate.dt);
     Commands table({n, int(driveFields.size())});
+    Commands detail({audit ? int((duration + p.rate.inner - 1) / p.rate.inner) : 0, int(auditFields.size())});
+    double *extra = detail.mutable_data();
+    int ticks = 0;
     double *out = table.mutable_data();
     int used = 0;
     End end{};
@@ -776,6 +890,8 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
                 ref = {speed.advance(raw.forward_mps, p.vNom, p.aNom, p.jerk, .01, true),
                        turn.advance(raw.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
             }
+            // wheels() sees the timer before tray() can refresh it on this tick.
+            const bool wheelFast = audit && ctrl && o.now_us < ctrl->rollUntil;
             if (mpc && tick.actuator) {
                 req = ctrl->update(o, tick);
                 info = ctrl->info;
@@ -792,6 +908,10 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
             }
             env.step(req, 1, info);
             const auto &f = env.last();
+            if (audit && tick.inner) {
+                recordAudit(extra + ticks * auditFields.size(), f, p, ctrl.get(), policy, goal, wheelFast);
+                ++ticks;
+            }
             const auto &t = f.truth;
             const bool nativeTray = mpc && !course.fixed;
             const auto &r = course.road;
@@ -849,12 +969,16 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
         end = env.end;
     }
     require(end != End::Numeric && used > 0 && used <= n, "invalid manual trace");
+    if (audit)
+        return py::make_tuple(int(end), table[py::slice(0, used, 1)], detail[py::slice(0, ticks, 1)]);
     return py::make_tuple(int(end), table[py::slice(0, used, 1)]);
 }
 
 PYBIND11_MODULE(v76pure_native, m) {
     m.attr("drive_fields") = driveFields;
-    m.def("drive_trace", &driveTrace);
+    m.attr("audit_fields") = auditFields;
+    m.def("drive_trace", &driveTrace, py::arg("root"), py::arg("spec"), py::arg("commands"),
+          py::arg("duration"), py::arg("mpc"), py::arg("drive"), py::arg("tray"), py::arg("audit") = false);
     m.attr("tray_park_floor") = trayParkFloor;
     m.attr("tray_park_scale") = trayParkScale;
     m.attr("road_size") = Actor<false>::roadSize;
