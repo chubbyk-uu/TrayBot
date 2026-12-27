@@ -1,5 +1,9 @@
 # TrayBot 当前进度
 
+**12 月 27 日，19° 角度保护短测，暂不改默认值。** D250、448、双轴目标 ±25°、原始输入、双步长。仅在临时编译副本里把 `Classical::shape` 的角度触发从 19° 换成分轴目标的 95%（23.75°），另测去掉角度触发。其他保护不变，448 未开可选 `impactGuard`。[42 次回放](reference/drive-v22-edge.tsv)中的 `exclusive_ms` 为仅角度触发的外环时间，峰值单位 mm。现场 `run/edge19-wik2EyI2/`，`PYTHONPATH=build-rl:rl:tools python run/edge19-wik2EyI2/check.py base` 可复核默认值。实录另用 [replay.cpp](reference/drive-v22-limit/replay.cpp) 沿用原 MPC 提交时序，64.272 s 后假设保持末指令 1 s。
+
+提高阈值后，飞智最新实录 1 ms 从 54.414 s 碰框变为跑满，峰值 118.39 mm，半步长仍碰框。1 ms 的 record/sport2 恢复跑满，但 switch/1-5-inside--1 新增碰框。半步长新增的两次倾角越界原先都已碰框。record/standard 在 84.31 s 已触发球偏保护，84.45 s 才越过 19°，放宽后改为碰框。switch/1-2-shoulder--1 仅角度触发 850 ms，放宽后仍倾角越界。下次优先分开验证角度触发的参考减速与暂停 MPC 提交，不直接全局抬高保护阈值。
+
 **12 月 27 日，双轴关节目标改为 ±25°，机械限位保留 ±30°。** [实录、间隙和完整回归](reference/drive-v22-limit/README.md)。公共伺服在实角越过 25° 后衰减向外的速度前馈，保留向内回正。原有 12 次机械触限复测降到 0 次。D250 830 mm 固定质量、种子 0、448 运动档从相同坡肩状态开始，1 ms 原碰框时刻球距 179.9 → 103.9 mm，球横速 0.921 → 0.608 m/s。整局重放从 32.810 s 开始分开，54.414 / 54.7865 s 碰框，1 ms 比原局更早失败。后续优先查前一处坡肩的球外滚与车身横滚，保留相同入坡状态和整局两种对照。
 
 开发回归 185 场双步长无得失，平地 69/69、驻车 18/18、道路 36/48。800 场驾驶仿真，1 ms / 0.5 ms 跑满数 V2.1 净增 12 / 11，448 净增 6 / 4。448 两档各多 6 场跑满且球距峰值 ≤100 mm。新配置共 3,200 次回放无机械触限，1 ms 的 448 在 record/sport2 新增碰框。 原生、桌面、训练构建 CTest 分别通过 127、131、161 项，硬件校核 77 组。旧记录 64,272 帧逐字节复现。未再开窗或重新实驾。现场 `run/v22-limit-a7Ij20KA/`。复测用 `PYTHONPATH=build-rl:rl:tools python rl/drive_v22.py "$(mktemp -d run/servo-XXXXXXXX)/drive" --suite full --arms 0 448 1536 1984 --workers 18`，按 0 对 1536、448 对 1984 分别比较。
