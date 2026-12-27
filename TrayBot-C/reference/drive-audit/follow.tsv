@@ -1,0 +1,8 @@
+record	dt_ms	arm	recorded_window_end_s	end	last_s	peak_mm
+sport1	1	accel	53.514	rim	53.537	180.87
+sport1	1	servo	53.514	rim	53.522	180.728
+step	1	accel	48.022	rim	48.078	247.786
+step	1	servo	48.022	rim	48.059	223.25
+sport2	0.5	accel	64.1495	time	66.1495	122.135
+sport2	0.5	servo	64.1495	time	66.1495	119.217
+step	0.5	accel	37.768	time	39.768	162.36
