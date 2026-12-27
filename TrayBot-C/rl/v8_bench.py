@@ -18,6 +18,18 @@ PROBE = SEED + 100_000
 CANDIDATES = [(6, 1024), (24, 1024), (48, 512), (48, 1024), (96, 512)]
 
 
+def window_return(reward, end, cost, one_step, horizon):
+    """超时用复位前的下一状态估值，失败只计当拍奖励。两者都不接下一局。"""
+    if not 1 <= horizon <= reward.shape[1]:
+        raise ValueError("invalid diagnostic horizon")
+    n = reward.shape[1] - horizon + 1
+    ret = one_step[:, horizon - 1 :]
+    for j in range(horizon - 2, -1, -1):
+        live = reward[:, j : j + n] + sac.GAMMA * (ret - cost[:, j + 1 : j + n + 1])
+        ret = torch.where(end[:, j : j + n] == 0, live, one_step[:, j : j + n])
+    return ret
+
+
 @torch.no_grad()
 def prediction(model, rows, extra, eps, horizon=16):
     # Conditioned on a genuine on-policy continuation. Bootstrap the frozen
@@ -38,9 +50,7 @@ def prediction(model, rows, extra, eps, horizon=16):
     shape = rows.shape[:2]
     n = shape[1] - horizon + 1
     r, done, old = [z.reshape(shape) for z in (data[:, sac.R], end, logp)]
-    ret = y.reshape(shape)[:, horizon - 1 :]
-    for j in range(horizon - 2, -1, -1):
-        ret = sac.bootstrap(r[:, j : j + n], done[:, j : j + n], ret, old[:, j + 1 : j + 1 + n], alpha)
+    ret = window_return(r, done, alpha * old, y.reshape(shape), horizon)
     diff = q1.reshape(shape)[:, :n] - ret
     errors = torch.stack([q1.abs(), td, (q1 - q2).abs(), y.abs()]).float()
     pct = torch.quantile(errors, torch.tensor([0.5, 0.9, 0.99], device=device), dim=1)

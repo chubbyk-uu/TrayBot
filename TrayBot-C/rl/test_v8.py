@@ -19,6 +19,28 @@ class Interface(unittest.TestCase):
         torch.set_num_threads(1)
         self.rng = np.random.default_rng(776)
 
+    def test_window_return(self):
+        from v8_bench import window_return
+
+        r = torch.arange(1, 8).float().expand(2, -1).clone()
+        end = torch.tensor([[0, 1, 0, 2, 1, 0, 0], [2, 0, 1, 0, 0, 1, 2]])
+        cost = r * 0.3
+        y = sac.bootstrap(r, end, r * 5, cost, 1.0)
+        for h in (1, 2, 4, 7):
+            v = window_return(r, end, cost, y, h)
+            for k in range(2):
+                for t in range(8 - h):
+                    u = 0.0
+                    for j in range(t, t + h):
+                        stop = end[k, j] != 0 or j == t + h - 1
+                        val = y[k, j] if stop else r[k, j]
+                        u += sac.GAMMA ** (j - t) * (val - (cost[k, j] if j > t else 0))
+                        if stop:
+                            break
+                    torch.testing.assert_close(v[k, t], u)
+        self.assertEqual(float(v[1, 0]), 1.0)
+        self.assertAlmostEqual(float(v[0, 0]), float(1 + sac.GAMMA * (y[0, 1] - cost[0, 1])), places=5)
+
     def test_squash(self):
         u = torch.tensor([[0.0, 0.0], [10.0, -10.0], [-20.0, 20.0], [20.0, 10.0]], requires_grad=True)
         mu, ls = torch.zeros_like(u), torch.zeros_like(u)
