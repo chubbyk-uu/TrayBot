@@ -3,6 +3,7 @@ from collections import Counter
 import numpy as np
 
 import drive_cross
+from drive_stats import passages
 from drive_support import turns
 from drive_detail import terrain, series, latency
 from drive_match import actions
@@ -73,6 +74,20 @@ class DriveReportTest(unittest.TestCase):
         d = {k:a[:,0] for k in ("v","ref_v","demand_v")}
         d.update({k:a[:,1] for k in ("yaw","ref_w","demand_w")})
         self.assertEqual(latency(d)["car_1mps"], 180)
+
+    def test_series_separates_rebound_and_flight(self):
+        x = np.arange(60)/10
+        z = np.zeros_like(x)
+        load = np.ones_like(x)
+        load[20:30] = 0
+        d = dict(x=x, y=z, v=z, xl=x, xr=x, yl=z+.2, yr=z-.2, pitch=z, roll=z,
+                 nl=load, nr=z+1, hl=z+.01, hr=z, bx=z, by=z.copy())
+        d["by"][42] = -.11
+        a = list(passages(d,dict(length=4,cycles=4,start=0),""))
+        self.assertEqual([w["section"] for w in a],[1,2,3,4,"after"])
+        self.assertEqual([w["contact_ms"] for w in a[:4]], [50,50,0,50])
+        self.assertEqual(a[2]["one_air_ms"],50)
+        self.assertEqual([w["peak_mm"] for w in a], [0,0,0,0,110])
 
     def test_airborne_pass_is_not_contact(self):
         x = np.arange(0,4,.1)
