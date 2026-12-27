@@ -4,6 +4,10 @@
 
 [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　R2-1 双 Q 预热完成
+
+D250 固定球，8050 批 EMA。依次用 `python rl/v8_stop_train.py "$Z/primary"`、`python rl/v8_stop_probe.py "$Z/primary"`、`python rl/v8_stop_pairs.py "$Z/primary/q_pairs.npz"` 和 `python rl/v8_stop_q.py "$Z/primary"`。这里 `Z=run/v82r2-1q6zZ6wE`。921600 拍，预热 12000 步后上坡单拍方向 39/96，再用成对探索预热 1500 步后 50/96，仍然偏弱。修复重复写断点时报字段冲突，45 项测试通过。见 [R2-1](docs/V8-Stop.md)、`primary/ready.pt`、`primary/q-direction.tsv`。下一步只解冻停车输入和探索头，先跑 50 批查 25 Hz 振荡。
+
 ## 12 月 27 日　R2-0 恢复与停车观测已核对
 
 [方案及判据](docs/V8-Stop.md)。D250 固定球，原 SAC 第 8050、6700 批分别加三个零初始化输入，350 场与原筛查逐字节相同。原生 124 项、接口自测、45 项相关测试通过，含双步长边界、镜像、真值隔离、截断及 CPU/GPU 断点恢复。执行 `cmake --build build-rl --target v76_native v76pure_native --parallel 6`、`cmake --build build --parallel`、`ctest --test-dir build --output-on-failure`、`PYTHONPATH=build-rl:rl:tools python -m unittest -v test_v8_stop test_v8 test_v8r test_v8_restore test_v8_select test_v8_eval test_v76pure`。现场 `run/v82r2-1q6zZ6wE`，邻坡基线在 `run/v82-margin-n7ABbtfs`。下一步重建 8050 的回放池并预热双 Q，尚未微调策略。

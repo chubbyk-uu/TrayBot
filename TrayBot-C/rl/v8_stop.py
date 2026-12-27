@@ -151,8 +151,8 @@ def restore(path, net, rng):
     for i, (opt, st) in enumerate(zip(net.optim, s["optim"], strict=True)):
         opt.load_state_dict(st)
         opt.param_groups[0]["lr"] = net.lr[i]
-    replay = v8r.Replay(d["capacity"], device=net.lr.device)
-    replay.count, replay.cursor = d["count"], d["cursor"]
+    replay = v8r.Replay(d.pop("capacity"), device=net.lr.device)
+    replay.count, replay.cursor = d.pop("count"), d.pop("cursor")
     replay.data[:replay.count].copy_(d.pop("pool"))
     rng.bit_generator.state = d.pop("rng")
     torch.set_rng_state(d.pop("cpu"))

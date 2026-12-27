@@ -67,11 +67,11 @@ def surface(s, group, slot, bank, level, rng):
             s["length"] = rng.uniform(0.10, 0.15 + 0.25 * level)
 
 
-def plan(bank, *, smoke=False):
+def plan(bank, *, smoke=False, seed_base=BASE):
     if not 0 <= bank < TOTAL // BANK:
         raise ValueError("course index")
     level = schedule(bank * BANK + 1)[1]
-    base = BASE + int(smoke) * 100_000 + bank * LANES
+    base = seed_base + int(smoke) * 100_000 + bank * LANES
     specs = []
     for group, count in QUOTA.items():
         for j in range(count):
