@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from v8_archive import read, save, seal, sha
 from v8_stop import parent
-from v8_tray_eval import rank
+from v8_tray_eval import select
 from v76tray_eval import cases
 from v76tray_idle import analyze
 
@@ -94,7 +94,7 @@ def archive(root, out):
 
     updates = load("updates.jsonl")
     screens = load("screens.jsonl")
-    best = max(screens, key=rank)["batch"]
+    best = select(screens)["batch"]
     end = load("done.json")[0]
     assert updates[-1]["batch"] == end["batch"] == screens[-1]["batch"]
     assert sha(train / f"ema-{best:04d}.npy") == sha(root / "new/tray.npy")
@@ -115,6 +115,8 @@ def archive(root, out):
         r["latched"] = sum(bool(item["ms"]) for item in locks)
         assert r["start"] == sum(item["early"] == "True" for item in locks)
         save(checks / f"{j:04d}-latch.tsv", locks)
+        if (folder / "stops.tsv").exists():
+            shutil.copyfile(folder / "stops.tsv", checks / f"{j:04d}-stops.tsv")
         shutil.copyfile(folder / "free.tsv.gz", checks / f"{j:04d}-free.tsv.gz")
         extra = root / f"half-{j}"
         if extra.exists():

@@ -3,51 +3,107 @@
 import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 from v8_archive import read, save, seal, sha
 from v8_baseline import fixed30, tray_weights
 from v8_stop import parent
-from v76tray_eval import cases, evaluate, simulate, summarize
+from v76tray_eval import cases, evaluate, summarize
+
+PROTOCOL = 2
+BASIC = {"motion": 69, "stand": 24, "park": 18, "standard": 20, "restart": 6, "push": 2, "pad": 1}
 
 
-def latch(job):
-    drive, tray, half, case = job
-    short = (case[0], dict(case[1], ms=400), None)
-    m, x = simulate(drive, tray, half, short)
-    # Each trace row is written after stepping. Row zero contains the decision at t=0.
-    t = np.flatnonzero(x[:, 25])
-    if not len(t) and m["end"] == "time":
-        m, x = simulate(drive, tray, half, case)
+def parking(case, x):
+    # One row per ms at both step sizes. The latch in row k belongs to t=k ms.
+    name, _, cmd = case
+    if name.startswith("park/"):
         t = np.flatnonzero(x[:, 25])
-    return {
-        "id": case[0],
-        "half": half,
-        "ms": int(t[0]) if len(t) else None,
-        "early": bool(len(t) and t[0] <= 180),
-        "before_peak_rad": float(np.abs(x[:180, 22:24]).max()),
-        "end": m["end"],
-    }
+        ms = int(t[0]) if len(t) else None
+        dist = 1000 * np.linalg.norm(x[:, 10:12], axis=1)
+        return {
+            "ms": ms,
+            "early": ms is not None and ms <= 180,
+            "held": ms is not None and bool(x[ms:, 25].all()),
+            "before_peak_rad": float(np.abs(x[:180, 22:24]).max()),
+            "pre_mm": float(dist[:ms].max(initial=0)),
+            "first_s_mm": float(dist[:1000].max()),
+            "peak_mm": float(dist.max()),
+        }
+    if not name.startswith("restart/"):
+        return None
+    # Commands arrive every 10 ms. A run cut short still owes all three stops.
+    moving = np.any(cmd != 0, axis=1)
+    edges = 10 * np.flatnonzero(np.diff(moving, prepend=False, append=False))
+    stops = []
+    for i, (start, stop) in enumerate(edges.reshape(-1, 2)):
+        until = edges[2 * i + 2] if 2 * i + 2 < len(edges) else 10 * len(cmd)
+        a = x[stop:until]
+        t = np.flatnonzero(a[:, 25])
+        ms = int(t[0]) if len(t) else None
+        unlocked = np.flatnonzero(x[start:stop, 25] == 0)
+        stops.append(
+            {
+                "cycle": i + 1,
+                "stop_ms": int(stop),
+                "lock_ms": ms,
+                "unlock_ms": int(unlocked[0]) if len(unlocked) else None,
+                "held": ms is not None and len(x) >= until and bool(a[ms:, 25].all()),
+                "last24_mm": float(1000 * np.linalg.norm(a[-1, 10:12] - a[-24000, 10:12]))
+                if len(a) >= 24000
+                else None,
+            }
+        )
+    return stops
+
+
+def start_safe(r):
+    # Keep the existing 10 mm parking budget even if the vehicle later rolls back.
+    return r["held"] and r["end"] == "time" and max(r["first_s_mm"], r["pre_mm"]) < 10
 
 
 def check(drive, tray, half, out):
     out.mkdir()
-    specs = list(cases())
+    jobs = [(None, "ema", drive, tray, half, c) for c in cases()]
     with ThreadPoolExecutor(20) as pool:
-        early = list(
-            pool.map(latch, [(drive, tray, half, c) for c in specs if c[0].startswith("park/")])
-        )
-        rows = list(pool.map(evaluate, [(None, "ema", drive, tray, half, c) for c in specs]))
-    assert len(early) == 18 and len(rows) == 193
+        results = list(pool.map(partial(evaluate, trace_summary=parking), jobs))
+    rows = [r for r, _ in results]
+    early = [
+        dict(id=r["id"], half=half, end=r["end"], **detail)
+        for r, detail in results
+        if r["group"] == "park"
+    ]
+    stops = [
+        dict(id=r["id"], half=half, end=r["end"], **item)
+        for r, detail in results
+        if r["group"] == "restart"
+        for item in detail
+    ]
+    assert len(early) == len(stops) == 18 and len(rows) == 193
+    save(out / "stops.tsv", stops)
     save(out / "latch.tsv", early)
     save(out / "free.tsv.gz", rows)
     report = summarize(rows, False)
+    # V7.6 "proceed" only checks the flat course and one 830 mm car.
+    report["flat_ok"] = report.pop("proceed")
     fixed = set(fixed30(half))
     shared = [r for r in rows if r["id"] in fixed and r["end"] == "time"]
     fast = [r for r in rows if r["group"] == "M3" and r["target"] == 3]
     park = [r for r in rows if r["group"] == "park"]
+    arena = next(r for r in rows if r["group"] == "pad-arena")
     report.update(
+        protocol=PROTOCOL,
+        start_safe=sum(map(start_safe, early)),
+        last_lock_ms=max((r["ms"] for r in early if r["held"]), default=None),
+        first_s_mm=max(r["first_s_mm"] for r in early),
+        peak_mm=max(r["peak_mm"] for r in early),
+        relocked=sum(
+            r["held"] and r["unlock_ms"] is not None and r["unlock_ms"] < 20 for r in stops
+        ),
+        arena_complete=arena["end"] == "time",
+        sport_complete=sum(r["end"] == "time" for r in rows if r["group"] == "sport"),
         start=sum(r["early"] for r in early),
         latched=sum(r["ms"] is not None for r in early),
         fast_mae=float(np.mean([r["speed"] for r in fast]))
@@ -58,11 +114,16 @@ def check(drive, tray, half, out):
         fixed_count=len(shared),
         fixed_rms=float(np.mean([r["rms"] for r in shared])) if len(shared) == 30 else None,
     )
+    report["basic_ok"] = basic_ok(report)
     save(out / "summary.tsv", [report])
     return report
 
 
-def rank(r):
+def basic_ok(r):
+    return all(r[k] == n for k, n in BASIC.items()) and r["start_safe"] == r["relocked"] == 18
+
+
+def legacy_rank(r):
     return (
         r["start"],
         sum(r[k] for k in ("motion", "park", "stand", "standard")),
@@ -73,12 +134,36 @@ def rank(r):
     )
 
 
+def rank(r):
+    # Sport is a separate stress test. A failed standard replay must stay visible.
+    return (
+        basic_ok(r),
+        sum(r[k] for k in BASIC),
+        r["start_safe"] + r["relocked"],
+        r["arena_complete"],
+        r["pad-arena"],
+        r["road_complete"],
+        r["road"],
+        r["fixed_count"],
+        -r["fixed_rms"] if r["fixed_rms"] is not None else -float("inf"),
+    )
+
+
+def select(rows):
+    versions = {r.get("protocol", 1) for r in rows}
+    if versions == {1}:
+        return max(rows, key=legacy_rank)
+    if versions != {PROTOCOL}:
+        raise ValueError(f"不能混用选模规则 {versions}")
+    return max(rows, key=rank)
+
+
 def collapsed(j, result):
-    # Missing the 180 ms promotion deadline is not loss of the latch.
+    # Missing the earliest possible latch is not loss of the latch.
     return j >= 1000 and not (result["complete"] and result["latched"])
 
 
-def screen(out, j, drive, ema):
+def screen(out, j, drive, ema, protocol=PROTOCOL):
     result = check(drive, ema, False, out / f"eval-{j:04d}")
     path = out / "screens.jsonl"
     history = (
@@ -86,9 +171,10 @@ def screen(out, j, drive, ema):
         if path.exists()
         else []
     )
+    result["protocol"] = protocol
     history.append(dict(batch=j, **result))
+    best = select(history)
     path.write_text("".join(json.dumps(r, allow_nan=False, default=float) + "\n" for r in history))
-    best = max(history, key=rank)
     if j == best["batch"]:
         dest = out / "best.pt"
         dest.unlink(missing_ok=True)
@@ -108,7 +194,7 @@ def main():
     drive = parent(8050)
     if a.train:
         rows = [json.loads(s) for s in (a.train / "screens.jsonl").read_text().splitlines()]
-        batch = max(rows, key=rank)["batch"]
+        batch = select(rows)["batch"]
         tray = np.load(a.train / f"ema-{batch:04d}.npy")
     else:
         batch = 0

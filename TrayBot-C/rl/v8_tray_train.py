@@ -11,6 +11,7 @@ import v8_sac as sac
 import v8_tray as tr
 from v7 import init
 from v8_stop import parent, restore, snapshot
+from v8_tray_eval import PROTOCOL, screen
 from v76pure_sample import Sampler, inputs, metrics
 from v76tray_joint import plan
 
@@ -31,7 +32,9 @@ def run(out, smoke=False, resume=False):
     net = tr.SAC()
     first, prior = 1, 0.0
     nxt = live = None
+    protocol = PROTOCOL
     if resume:
+        protocol = json.loads((out / "config.json").read_text()).get("protocol", 1)
         replay, ema, d = restore(out / "resume.pt", net, rng, tr.Replay)
         assert d["phase"] == "tray" and d["seed"] == seed and not smoke
         first, prior = d["batch"] + 1, d["elapsed"]
@@ -44,6 +47,7 @@ def run(out, smoke=False, resume=False):
             out / "config.json",
             {
                 "seed": seed,
+                "protocol": protocol,
                 "smoke": smoke,
                 "device": torch.cuda.get_device_name(),
                 "torch": str(torch.__version__),
@@ -121,11 +125,12 @@ def run(out, smoke=False, resume=False):
             print(
                 j, row["elapsed"], row["fail"], row["latched"], row["ball_mm"], row["q"], flush=True
             )
-            if not smoke and (j % 500 == 0 or j == tr.TOTAL):
-                from v8_tray_eval import screen
-
-                if screen(out, j, drive, ema):
-                    break
+            if (
+                not smoke
+                and (j % 500 == 0 or j == tr.TOTAL)
+                and screen(out, j, drive, ema, protocol)
+            ):
+                break
     np.save(out / "last.npy", ema)
     record(
         out / "done.json",

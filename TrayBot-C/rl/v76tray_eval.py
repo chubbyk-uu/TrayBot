@@ -49,7 +49,7 @@ def simulate(w, tray, half, case, audit=False):
     return m, x
 
 
-def evaluate(job):
+def evaluate(job, *, trace_summary=None):
     path, arm, w, tray, half, case = job
     name, spec, cmd = case
     group = name.split("/")[0]
@@ -100,6 +100,8 @@ def evaluate(job):
         key = f"{int(half)}-{name.replace('/', '_')}"
         np.savez_compressed(path/f"{key}.npz", trace=x[::10, :26].astype("f"),
                             last=x[-500:, :26].astype("f"))
+    if trace_summary is not None:
+        return r, trace_summary(case, x)
     return r
 
 
