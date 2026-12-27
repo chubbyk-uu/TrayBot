@@ -35,7 +35,7 @@ struct Request {
     std::array<double, 3> profile{};
     Vec2 previousCorrection{}, accel{};
     double lastYaw{}, lastV{}, path{}, tilt{}, tiltRate{}, integral{};
-    double load{}, residualAccel{}, bank{};
+    double load{}, residualAccel{}, bank{}, supportVy{};
     bool loadActive{};
     Clock::time_point sent;
 };
@@ -110,6 +110,11 @@ class Planner {
             double maxRate = std::sqrt(std::max(0., room) * 2 * jerk + half * half) - half;
             return x + dt * clip(dx, maxRate);
         };
+        // compensate() subtracts the pivot velocity. Restore only its finite
+        // displacement in y. The stabilized velocity cost and fallback stay unchanged.
+        constexpr double supportTime = .120;
+        const double retention = std::exp(-dt / supportTime);
+        double travel = r.supportVy * supportTime * (1 - retention);
         for (int k = 0; k < QP::horizon; k++) {
             // Local bounded extrapolation of already issued motion commands.
             if (k) {
@@ -260,6 +265,10 @@ class Planner {
                     roll += -p.yawVelocityGain() * w * v0 + p.yawPositionGain() * w * w * b1 -
                             (p.yawPositionGain() * b0[N]) * yawAcceleration;
                 ball[axis] += dt * vel[axis] + .5 * dt * dt * roll;
+                if (axis == 1 && travel != 0.) {
+                    ball[axis][N] += travel;
+                    travel *= retention;
+                }
                 vel[axis] += dt * roll;
                 const double tail = k + 1 == QP::horizon ? 14 : 1;
                 cost(ball[axis], p.enhanced ? .0045 : .009, tail);
@@ -461,6 +470,10 @@ OuterMove Predictive::propose(const Observation &o, MotionCommand ref, double ba
     request.preference = bias.applied;
     request.obs = o;
     request.bank = bank;
+    if (p.v22.has(V22::Pivot) && p.enhanced && o.now_us < lateralUntil && stage != Stage::M2) {
+        const double rate = o.sensors.body.gyro[0] + o.yaw_radps * std::tan(clip(o.pitch_rad, 85 * deg));
+        request.supportVy = (5. / 7) * (p.hO - p.r) * rate;
+    }
     request.loadActive = o.now_us < loadUntil;
     request.load = clip(loadTorque, p.loadLimit() + 1.);
     request.residualAccel = clip(extraAccel, 1.3);
