@@ -15,10 +15,12 @@ void Road::configure(double wheelTrack) {
     }
     bool incline = kind == "uphill" || kind == "downhill";
     bool local = kind == "step" || kind == "groove" || kind == "pit";
-    require(local || incline || mixed() || kind == "flat" || kind == "wave",
-            "expected flat, uphill, downhill, wave, step, groove, pit, rough or route");
+    const bool series = kind == "repeat_step" || kind == "repeat_pit" ||
+                        kind == "alternate_step" || kind == "alternate_pit" || kind == "bank_flip";
+    require(series || local || incline || mixed() || kind == "flat" || kind == "wave",
+            "unknown road type");
     require(side == "both" || side == "left" || side == "right", "invalid wheel side");
-    require(local || side == "both", "side is for obstacles");
+    require(series || local || side == "both", "side is for obstacles");
     require(!sharp || kind == "step" || kind == "groove", "--sharp requires step or groove");
     require(grade > 0 && grade <= 30 && amplitude > 0 && amplitude <= .18,
             "road angle or height out of range");
@@ -34,7 +36,14 @@ void Road::configure(double wheelTrack) {
                  : mixed()          ? 6.
                                     : .24;
     if (dx == 0)
-        dx = local || mixed() ? .01 : .04;
+        dx = series || local || mixed() ? .01 : .04;
+    if (series) {
+        require(side != "both" && cycles >= 2 && length / cycles >= .32 && dx <= .01,
+                "expected a leading side, at least two features spaced >= 320 mm, dx <= 10 mm");
+        if (dy == 0)
+            dy = .03;
+        require(dy <= .05, "lateral series need dy <= 50 mm");
+    }
     bool detailed = kind == "pit" || side != "both" || mixed();
     if (halfWidth == 0)
         halfWidth = detailed ? 1.5 : 2.;
@@ -192,6 +201,27 @@ double Road::height(double x, double y) const {
     }
     if (x >= end())
         return 0;
+    if (kind == "bank_flip") {
+        // Smoothly exchange the high and low wheels. At the two nominal
+        // tracks the heights are +amplitude and -amplitude, then reversed.
+        double across = std::clamp(2 * y / track, -1., 1.);
+        return (side == "left" ? 1 : -1) * amplitude * across * std::sin(pi * s * cycles / length);
+    }
+    if (kind == "repeat_step" || kind == "repeat_pit" || kind == "alternate_step" ||
+        kind == "alternate_pit") {
+        const double gap = length / cycles;
+        const int index = int(s / gap);
+        const double center = (index + .5) * gap;
+        const double first = side == "left" ? 1 : -1;
+        const double sign = kind.starts_with("alternate") && index % 2 ? -first : first;
+        const double v = std::abs(y - sign * .5 * track);
+        if (kind.ends_with("pit")) {
+            double r = std::hypot((s - center) / .14, v / .17);
+            return r < 1 ? -.5 * amplitude * (1 + std::cos(pi * r)) : 0.;
+        }
+        double edge = std::clamp((.125 - std::abs(s - center)) / .04, 0., 1.);
+        return amplitude * edge * std::clamp((.17 - v) / .05, 0., 1.);
+    }
     if (kind == "route") {
         // Mirror the ramp about a flat tangent at the crest. The surface
         // returns to zero and carries exactly the same obstacles as rough.

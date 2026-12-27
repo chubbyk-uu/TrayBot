@@ -786,3 +786,35 @@ TEST(Road, HardwareTrackDoesNotMoveObstacleForScoring) {
     score.observe(f, p);
     EXPECT_NEAR(score.closest[0], .03, 1e-12);
 }
+
+TEST(Road, ConsecutiveLeftAndRightSupport) {
+    auto d = assemble(readJson("traybot.json"), readJson("boxes_mm.json"));
+    for (auto kind : {"repeat_step", "alternate_step", "repeat_pit", "alternate_pit", "bank_flip"}) {
+        Road r;
+        r.kind = kind;
+        r.start = 3.;
+        r.length = 1.6;
+        r.cycles = 4;
+        r.side = "left";
+        r.configure(.42);
+        auto mirror = Road::load(r.config());
+        mirror.side = "right";
+        d.config["road"] = r.config();
+        Model model(d, Fixture::Free);
+        auto data = model.data();
+        model.reset(data.get(), d.p);
+        double ray[] = {0., 0., -1.};
+        for (int i = 0; i < 4; ++i) {
+            double x = 3.2 + .4 * i;
+            double y = r.kind.starts_with("repeat") || i % 2 == 0 ? .21 : -.21;
+            EXPECT_NEAR(r.height(x, y), r.kind.ends_with("pit") ? -.01 : .01, 1e-10);
+            EXPECT_NEAR(r.height(x, -y), r.kind == "bank_flip" ? -.01 : 0., 1e-10);
+            for (double v : {y, -y}) {
+                EXPECT_NEAR(r.height(x, v), mirror.height(x, -v), 1e-10);
+                double point[] = {x, v, 2.};
+                double z = 2. - mj_rayHfield(model.m.get(), data.get(), model.floor, point, ray, nullptr);
+                EXPECT_NEAR(z, r.height(x, v), 2e-7);
+            }
+        }
+    }
+}

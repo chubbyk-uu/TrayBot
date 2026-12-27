@@ -111,7 +111,11 @@ struct Course {
             road.spawn = s.at("spawn");
             road.stations = s.at("station_order").get<decltype(road.stations)>();
         } else if (road.kind != "flat") {
-            road.speed = sc.speed;
+            road.speed = s.value("road_speed", sc.speed);
+            if (s.contains("road_speed")) {
+                road.cycles = s.at("cycles");
+                road.halfWidth = 3.;
+            }
             road.grade = s.value("grade", 4.);
             road.sharp = s.value("sharp", false);
             road.side = s.value("side", road.side);
@@ -687,7 +691,170 @@ struct Pool {
         return out;
     }
 };
+// Offline manual-drive comparison. The controllers only receive Observation.
+// Commands have already passed the device map and change on the 100 Hz clock.
+constexpr auto driveFields = std::to_array<const char *>(
+    {"raw_v", "raw_w", "ref_v", "ref_w", "v", "yaw", "x", "y", "pitch", "roll", "lean", "bx", "by",
+     "gp", "gr", "wp", "wr", "target_p", "target_r", "goal_p", "goal_r", "rate_p", "rate_r",
+     "tau_l", "tau_r", "tau_p", "tau_roll", "sat_l", "sat_r", "sat_p", "sat_roll", "nl", "nr",
+     "xl", "yl", "xr", "yr", "hl", "hr", "demand_v", "demand_w", "recovery", "pitch_recovery",
+     "roll_recovery"});
+using Commands = py::array_t<double, py::array::c_style>;
+py::tuple driveTrace(const std::string &root, const std::string &spec, const Commands &commands,
+                     Us duration, bool mpc, const Array &drive, const Array &tray) {
+    auto s = Json::parse(spec);
+    require(duration > 0 && duration <= 600000000 && commands.ndim() == 2 && commands.shape(1) == 2 &&
+                commands.shape(0) == (duration + 9999) / 10000,
+            "command length");
+    require(!s.contains("knots") && s.at("source") == "command" && !s.contains("wave") &&
+                !s.contains("follow") && !s.contains("friction") && !s.contains("occlusion") &&
+                s.at("speed") == 0.,
+            "manual SI commands only");
+    // Course::physical validates the training horizon. A recording may be longer
+    // and end in the middle of a policy hold, so set the exact duration below.
+    s["seconds"] = std::min(128., std::ceil(seconds(duration)));
+    auto cfg = readJson(fs::path(root) / "traybot.json");
+    selectHardware(cfg, readJson(fs::path(root) / "hardware.json"), "d250");
+    Course course;
+    auto d = course.physical(cfg, readJson(fs::path(root) / "boxes_mm.json"), s);
+    require(drive.ndim() == 1 && tray.ndim() == 1 && drive.size() == (mpc ? 0 : Actor<false>::size) &&
+                (mpc || course.fixed ? tray.size() == 0 : tray.size() == Actor<true>::splitSize),
+            "expected pure chassis and split tray");
+    for (auto ptr : {&drive, &tray})
+        for (py::ssize_t i = 0; i < ptr->size(); ++i)
+            require(std::isfinite(ptr->data()[i]), "nonfinite weights");
+    auto nominal = d.config;
+    nominal.erase("challenge");
+    auto p = assemble(std::move(nominal), d.envelopes, mpc).p;
+    p.enhanced = p.adaptive = true;
+    p.recovery = mpc;
+    auto c = commands.unchecked<2>();
+    for (py::ssize_t i = 0; i < c.shape(0); ++i)
+        require(std::abs(c(i, 0)) <= p.vNom && std::abs(c(i, 1)) <= p.yawNom, "device limits");
+    require(duration % p.rate.dt == 0, "incomplete physics tick");
+    int n = int(duration / p.rate.dt);
+    Commands table({n, int(driveFields.size())});
+    double *out = table.mutable_data();
+    int used = 0;
+    End end{};
+    {
+        py::gil_scoped_release unlock;
+        Model model(d, course.fixed ? Fixture::FixedBall : Fixture::Free);
+        model.pulse = course.push;
+        Environment env(model, false, PhysicsStep::ReuseForward);
+        auto sc = course.sc;
+        sc.duration = duration;
+        if (!course.fixed)
+            sc.stage = Stage::Drive;
+        auto initial = env.reset(p, sc);
+        std::unique_ptr<Predictive> ctrl;
+        Actor<false> net{nullptr};
+        Actor<true> deck{nullptr};
+        if (mpc) {
+            ctrl = std::make_unique<Predictive>(p, Stage::Drive, MpcSettings{});
+            ctrl->reset(initial.metadata);
+        } else {
+            net = Actor<false>::pure(drive.data(), int(drive.size()));
+            if (!course.fixed)
+                deck = Actor<true>::pure(tray.data(), int(tray.size()));
+        }
+        Policy policy{};
+        Shaper speed{}, turn{};
+        MotionCommand ref{}, raw{};
+        Four goal{};
+        v75::Tracking joint{};
+        MotorCommand req{}, hold{};
+        ControlInfo info{};
+        while (env.end == End::None) {
+            require(used < n, "run exceeded command horizon");
+            const auto &o = env.observation();
+            auto tick = p.rate.at(o.now_us);
+            if (tick.outer) {
+                auto i = o.now_us / 10000;
+                raw = {c(i, 0), c(i, 1)};
+                env.setReference(raw);
+                ref = {speed.advance(raw.forward_mps, p.vNom, p.aNom, p.jerk, .01, true),
+                       turn.advance(raw.yaw_radps, p.yawNom, p.yawAccel, p.yawJerk, .01, true)};
+            }
+            if (mpc && tick.actuator) {
+                req = ctrl->update(o, tick);
+                info = ctrl->info;
+            }
+            if (!mpc && o.now_us % period == 0)
+                goal = policy.decide(p, course.density, o, ref, net, deck, {}, {}).goal;
+            if (!mpc || course.fixed) {
+                if (o.now_us % 2000 == 0)
+                    hold = v75::apply(servo, p, o, goal, v75::world, &joint);
+                if (!mpc)
+                    req = hold;
+                req.pitch = hold.pitch;
+                req.roll = hold.roll;
+            }
+            env.step(req, 1, info);
+            const auto &f = env.last();
+            const auto &t = f.truth;
+            const bool nativeTray = mpc && !course.fixed;
+            const auto &r = course.road;
+            auto row = std::to_array<double>({
+                raw.forward_mps,
+                raw.yaw_radps,
+                ref.forward_mps,
+                ref.yaw_radps,
+                t.forward,
+                t.yaw,
+                t.x,
+                t.y,
+                t.pitch,
+                t.roll,
+                t.lean,
+                t.ball[0],
+                t.ball[1],
+                t.angle[0],
+                t.angle[1],
+                t.absolute[0],
+                t.absolute[1],
+                nativeTray ? info.trayTarget[0] : joint.goal[2],
+                nativeTray ? info.trayTarget[1] : joint.goal[3],
+                nativeTray ? info.angles[0] : joint.goal[2],
+                nativeTray ? info.angles[1] : joint.goal[3],
+                f.rates[2],
+                f.rates[3],
+                f.applied.left,
+                f.applied.right,
+                f.applied.pitch,
+                f.applied.roll,
+                double(f.saturated(0)),
+                double(f.saturated(1)),
+                double(f.saturated(2)),
+                double(f.saturated(3)),
+                t.normal[0],
+                t.normal[1],
+                t.wheelX[0],
+                t.wheelY[0],
+                t.wheelX[1],
+                t.wheelY[1],
+                r.height(t.wheelX[0], t.wheelY[0]),
+                r.height(t.wheelX[1], t.wheelY[1]),
+                mpc ? info.demandV : ref.forward_mps,
+                mpc ? info.demandYaw : ref.yaw_radps,
+                double(info.steeringRecovery || info.brakingRecovery || info.pitchRecovery ||
+                       info.rollRecovery),
+                double(info.pitchRecovery),
+                double(info.rollRecovery),
+            });
+            static_assert(row.size() == driveFields.size());
+            out = std::copy(row.begin(), row.end(), out);
+            ++used;
+        }
+        end = env.end;
+    }
+    require(end != End::Numeric && used > 0 && used <= n, "invalid manual trace");
+    return py::make_tuple(int(end), table[py::slice(0, used, 1)]);
+}
+
 PYBIND11_MODULE(v76pure_native, m) {
+    m.attr("drive_fields") = driveFields;
+    m.def("drive_trace", &driveTrace);
     m.attr("tray_park_floor") = trayParkFloor;
     m.attr("tray_park_scale") = trayParkScale;
     m.attr("road_size") = Actor<false>::roadSize;
