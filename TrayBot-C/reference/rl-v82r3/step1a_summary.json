@@ -1,0 +1,18 @@
+{
+  "start": 8050,
+  "banks": 12,
+  "batches_per_bank": 8,
+  "chunk": 256,
+  "total_transitions": 1179648,
+  "elapsed_s": 55.180641290000494,
+  "buckets": {
+    "driving": 537050,
+    "flat_park": 232880,
+    "unlatched_creep": 56784,
+    "latched_slip": 127976,
+    "slope_settled": 224739,
+    "slope_push": 219
+  },
+  "unlatched_creep_scenarios": 215,
+  "unlatched_creep_episodes": 324
+}

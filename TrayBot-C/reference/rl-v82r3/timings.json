@@ -1,0 +1,37 @@
+[
+  {
+    "variant": "retrace_3",
+    "prior": 234.28524780273438,
+    "steps": 10000,
+    "paired_steps": 0,
+    "elapsed_s": 40.429838788997586
+  },
+  {
+    "variant": "retrace_16",
+    "prior": 234.28524780273438,
+    "steps": 10000,
+    "paired_steps": 0,
+    "elapsed_s": 39.287526242998865
+  },
+  {
+    "variant": "retrace_32",
+    "prior": 234.28524780273438,
+    "steps": 10000,
+    "paired_steps": 0,
+    "elapsed_s": 42.03264675199898
+  },
+  {
+    "variant": "nstep_32",
+    "prior": 234.28524780273438,
+    "steps": 10000,
+    "paired_steps": 0,
+    "elapsed_s": 39.994099834002554
+  },
+  {
+    "variant": "paired_diag",
+    "prior": 234.28524780273438,
+    "steps": 10000,
+    "paired_steps": 1500,
+    "elapsed_s": 53.09492982700249
+  }
+]
