@@ -4,6 +4,12 @@
 
 [修正版复核](docs/V8-2R.md) · [原版报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　中间模型复核结束，未放行新底盘
+
+[报告与曲线](docs/V8-Selection.md) · [归档及复测命令](reference/rl-v82screen/README.md)。D250，原 V8-2R 种子 2014000000。96 份固定球 EMA 中，12° 上坡停车最好也只跑满并锁存 18/20，按事前条件回放没有触发早停。第 6,700 批接上旧托盘后自由球道路 33 / 31，驻车 11 / 11。第 8,050 批道路 32 / 31，驻车 14 / 13。第 5,950 批道路 31 / 31，驻车 0 / 0。每项依次是 1 / 0.5 ms。未重训，未启用新权重，正式等耗时与末批对照不变。下一步建议分别定位零指令下锁存前慢溜、锁存后振荡。
+
+输出在 `run/v82-screen-PNRzLTSG`。前两次嵌套调用在第一份全量表写出前收到 SIGTERM，原因未确定，未采用中断数据。直接分进程执行 `rl/v8_eval.py eval`，完整结果在 `verified/`。用 `rl/v8_candidates.py` 核对并汇总，6,700 批独立复跑逐字节相同。67 项相关测试通过，日志 `units-final.log`。未使用公开或盲测清单。复核先执行 `(cd reference/rl-v82screen && sha256sum --quiet -c SHA256SUMS)`，再执行 `PYTHONPATH=build-rl:rl:tools python reference/rl-v82screen/audit.py`。
+
 ## 12 月 27 日　96 份 EMA 完成 1 ms 初筛
 
 D250 固定球，1 ms，每份 175 场。[初筛结果](docs/V8-Selection.md)和[原始权重及逐场表](reference/rl-v82screen/screen/)已归档。96 份解包后均与原始 EMA 逐字节一致。7 份达到初筛条件，只有第 6,650～6,750 批连续达标。没有一次上坡停车跑满且锁存 20/20，未触发早停。用 `python rl/v8_select.py pack run/v82r-gGs3ZU2x/sac run/v82-screen-PNRzLTSG/scan run/v82-screen-PNRzLTSG/report` 固定候选 6,700、8,050、5,950，下一步逐个用 `rl/v8_eval.py eval` 核对双步长和自由球。

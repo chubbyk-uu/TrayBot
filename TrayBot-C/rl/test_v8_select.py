@@ -3,6 +3,7 @@
 import unittest
 
 import numpy as np
+from v8_candidates import free_parking, pairs
 from v8_rescreen import DIRECTIONS, alternating
 from v8_select import Monitor, rank, score, shortlist, stop_stats
 
@@ -16,6 +17,45 @@ def sample(n, locks=20, mm=100.0, eligible=True, road=33):
 
 
 class Screening(unittest.TestCase):
+    def test_worst_park_is_not_always_the_nominal_vehicle(self):
+        park = [
+            {
+                "id": str(i),
+                "half": "True",
+                "group": "park",
+                "pitch": "0.14",
+                "net_mm": str(i),
+                "end": "time",
+            }
+            for i in range(18)
+        ]
+        park.append(dict(park[-1], half="False", net_mm="200"))
+        result = free_parking(park, "True")
+        self.assertEqual(result["free_park_complete"], 18)
+        self.assertEqual(result["free_max_mm"], "17")
+
+    def test_equal_road_totals_can_hide_regressions(self):
+        rows = [
+            {
+                "half": "False",
+                "group": "road",
+                "id": f"road/{i}",
+                "seed": str(i),
+                "passed": str(i != 0),
+                "speed": "1.0" if i > 1 else "5.0",
+                "yaw": "0",
+                "stop": "0",
+                "rms": "10",
+                "peak": "15",
+                "end": "time",
+            }
+            for i in range(48)
+        ]
+        other = [dict(r, passed=str(r["seed"] != "1")) for r in reversed(rows)]
+        r = pairs({"free": rows}, {"free": other}, "False", "hybrid")
+        self.assertEqual((r["gained"], r["lost"], r["shared"]), ("0", "1", 46))
+        self.assertEqual(r["current_speed"], 1.0)
+
     def test_oscillation(self):
         flip = np.tile([1.0, -1.0], 10)
         self.assertTrue(alternating(np.r_[5.0, 0.0, flip + 4.0])["alarm25"])
