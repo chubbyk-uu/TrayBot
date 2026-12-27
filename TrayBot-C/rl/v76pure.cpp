@@ -860,7 +860,7 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
     auto p = assemble(std::move(nominal), d.envelopes, mpc).p;
     p.enhanced = p.adaptive = true;
     p.recovery = mpc;
-    require(!v22 || (mpc && v22 <= 3), "unknown V2.2 trial");
+    require(!v22 || (mpc && v22 <= 7), "unknown V2.2 trial");
     p.v22.mask = v22;
     auto c = commands.unchecked<2>();
     for (py::ssize_t i = 0; i < c.shape(0); ++i)
