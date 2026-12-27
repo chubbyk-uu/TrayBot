@@ -42,6 +42,12 @@ def response(d):
                 continue
             i = first(event[:(start+3)*HZ], start*HZ, 25)
             row[phase+"_"+name] = "" if i is None else 2*(i-start*HZ)+shift
+    for label, event in (("pitch_1deg", d["pitch"] > 1/DEG), ("forward_005", d["v"] > .05)):
+        i = first(event[:3*HZ], HZ, 25)
+        row[label] = "" if i is None else 2*(i+1-HZ)
+    row["min_start_v"] = d["v"][HZ:3*HZ].min()
+    row["min_brake_v"] = d["v"][5*HZ:8*HZ].min()
+    row["brake_max_m"] = d["x"][5*HZ:8*HZ].max()-d["x"][5*HZ-1]
     return row
 
 

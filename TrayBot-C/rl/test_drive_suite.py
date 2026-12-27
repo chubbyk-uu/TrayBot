@@ -116,3 +116,71 @@ class DriveSuiteTest(unittest.TestCase):
         self.assertEqual(forecast(d, 0, 199)["far_n"], 0)
         f = forecast(d, 0, 200)
         self.assertEqual((f["near_n"], f["far_n"], f["near_x_mm"], f["far_y_mm"]), (1, 1, 0, 0))
+
+    def test_support_and_velocity_windows(self):
+        from drive_windows import markers, windows, velocity
+        n = 510
+        d = {k: np.zeros(n) for k in (
+            "hl hr nl nr xl xr x y v yaw raw_w bx by roll wr sat_roll plan_rate_r fast "
+            "tray_fy tau_roll tau_p").split()}
+        d["nl"][:] = d["nr"][:] = 1
+        d["nl"][30:34] = d["nl"][50:55] = 0
+        d["xl"][:] = d["xr"][:] = np.arange(n)/10
+        d["hl"][20:22] = .015
+        d["hr"][23:30] = .015
+        d["by"] = np.arange(n)*.002
+        s = dict(group="roll", start=2., length=1., cycles=2)
+        hit = list(markers(s,d))
+        self.assertIn(("pass1",20),hit)
+        self.assertIn(("pass2",25),hit)
+        self.assertIn(("exit",30),hit)
+        self.assertIn(("switch",23),hit)
+        self.assertIn(("landL",55),hit)
+        self.assertNotIn(("landL",34),hit)
+        np.testing.assert_allclose(velocity(d["by"])[10:], 1.)
+        w = next(r for r in windows(s,d) if r["event"] == "exit")
+        self.assertEqual((w["early_ms"], w["late_ms"]), (200,758))
+        self.assertAlmostEqual(w["early_peak"],260.)
+
+    def test_pre_peak_alarms(self):
+        from drive_phases import alarms
+        d = {k: np.zeros(501) for k in ("bx by est_vy meas_by ir_ok fast lateral gx "
+                                        "est_v est_w demand_w bank").split()}
+        d["by"][100:150] = .12
+        d["by"][400:] = -.11
+        d["ir_ok"][300:] = 1
+        d["meas_by"][290] = -.15
+        d["meas_by"][300] = .11
+        d["est_vy"][350] = -.8
+        d["fast"][310:315] = 1
+        a = alarms(d,1.)
+        self.assertEqual((a["cross_ms"],a["first_projection_ms"],a["fast_seen_ms"]),
+                         (802,102,182))
+        self.assertEqual(alarms(d,.6)["cross_ms"],"")
+
+    def test_axle_heading(self):
+        from drive_phases import heading
+        yaw = np.linspace(-np.pi,np.pi,19)
+        pitch, roll = .32, -.28
+        x, y = np.sin(pitch)*np.sin(roll), np.cos(roll)
+        dx = x*np.cos(yaw)-y*np.sin(yaw)
+        dy = x*np.sin(yaw)+y*np.cos(yaw)
+        h = heading(dx,dy,pitch,roll)
+        np.testing.assert_allclose(np.exp(1j*h),np.exp(1j*yaw),atol=1e-12)
+
+    def test_reversal_must_persist_before_release(self):
+        from drive_reversals import changes
+        d = {k:np.ones(500) for k in ("v raw_v raw_w ref_w shape_w demand_w yaw").split()}
+        d["limited"] = np.zeros(500)
+        d["raw_w"][100:300] = -1
+        d["raw_w"][300:] = 0
+        d["ref_w"][125:] = -1
+        d["shape_w"][150:] = -1
+        d["demand_w"][155:] = -1
+        d["yaw"][280:] = -1
+        r, = changes(d,True)
+        self.assertEqual((r["ref_w_ms"],r["shape_w_ms"],r["demand_w_ms"],r["yaw_ms"]),
+                         (50,100,110,""))
+        d["yaw"][175:] = -1
+        r, = changes(d,True)
+        self.assertEqual(r["yaw_ms"],152)

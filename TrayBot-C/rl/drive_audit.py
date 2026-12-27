@@ -12,6 +12,10 @@ from drive_run import cases, capture
 from drive_suite import WEIGHTS, inputs, native, trace
 from v8_archive import read, save
 
+# Keep the bulk 2 ms archive compact. Extra QP and protection fields are
+# evaluated at full precision on the targeted replay in drive_phases.py.
+FIELDS = native.audit_fields[:native.audit_fields.index("impact_guard")+1]
+
 
 def baseline():
     for tag, manifest in (("main", "plan"), ("switch", "switch")):
@@ -41,7 +45,7 @@ def validate(row, end, d):
 
 def load(root, row):
     data = np.load(root / "traces" / (row["name"] + ".npy"), mmap_mode="r", allow_pickle=False)
-    return dict(zip((*native.drive_fields, *native.audit_fields), data, strict=True))
+    return dict(zip((*native.drive_fields, *FIELDS), data, strict=True))
 
 
 def replay(root, workers):
@@ -62,7 +66,7 @@ def replay(root, workers):
             raise ValueError("inner clock " + row["name"])
         # Omit only an incomplete final interval from the diagnostic file.
         # Official scores above include the terminal physics frame.
-        series = [v[step-1::step] for v in d.values()] + [v[:n] for v in a.values()]
+        series = [d[k][step-1::step] for k in native.drive_fields] + [a[k][:n] for k in FIELDS]
         np.save(root / "traces" / row["name"], np.stack(series, dtype="<f4"))
         return row
 

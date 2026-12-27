@@ -718,7 +718,9 @@ constexpr auto auditFields = std::to_array<const char *>(
      "wheel_ff",  "qp_status",   "qp_sample",     "qp_blend",    "qp_near_x",
      "qp_near_y", "qp_far_x",    "qp_far_y",      "extra_accel", "load_mismatch",
      "mpc_vy",    "plan_rate_p", "plan_rate_r",   "soft",        "pitch_rate",
-     "a_nom",     "lat_limit",   "impact_guard"});
+     "a_nom",     "lat_limit",   "impact_guard",
+     "qp_near_p", "qp_near_r",   "qp_far_p",     "qp_far_r",
+     "edge_ball", "edge_p",      "edge_r",       "edge_speed"});
 static void recordAudit(double *out, const Frame &f, const Params &p, const Predictive *ctrl,
                         const Policy &policy, Four goal, bool wheelFast) {
     const auto &o = f.obs;
@@ -807,7 +809,17 @@ static void recordAudit(double *out, const Frame &f, const Params &p, const Pred
                                       o.pitch_rate,
                                       p.aNom,
                                       p.lateralAccel,
-                                      double(p.impactGuard)});
+                                      double(p.impactGuard),
+                                      pred.near[3],
+                                      pred.near[4],
+                                      pred.far[3],
+                                      pred.far[4],
+                                      double(std::max(std::abs(b.xy[0]), std::abs(b.xy[1])) >
+                                             .12 * p.trayScale()),
+                                      double(std::abs(s.gimbal.angle[0]) > .95 * p.soft),
+                                      double(std::abs(s.gimbal.angle[1]) > .95 * p.soft),
+                                      double(std::max(std::abs(s.gimbal.rate[0]),
+                                                      std::abs(s.gimbal.rate[1])) > p.jointSpeed)});
     static_assert(row.size() == auditFields.size());
     std::copy(row.begin(), row.end(), out);
 }
