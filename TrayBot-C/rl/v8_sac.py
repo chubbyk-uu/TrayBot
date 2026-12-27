@@ -146,8 +146,10 @@ def pack(rows, extra, batch):
 
 
 class Replay:
+    width = WIDTH
+
     def __init__(self, capacity=2_000_000, device="cuda"):
-        self.data = torch.empty((capacity, WIDTH), dtype=torch.float32, device=device)
+        self.data = torch.empty((capacity, self.width), dtype=torch.float32, device=device)
         self.count = self.cursor = 0
         self.buffers = []
         self.turn = 0
@@ -236,11 +238,15 @@ STAT = (
 class SAC:
     """Twin Q, reparameterized actor and scalar log temperature. One step of each per draw."""
 
+    stat = STAT
+    draws = 2
+    alpha_shape = ()
+
     def __init__(self, norm=True, device="cuda", graph=True):
         self.actor = Policy().to(device)
         self.q = Twin(norm).to(device)
         self.target = deepcopy(self.q).requires_grad_(False)
-        self.log_alpha = nn.Parameter(torch.tensor(math.log(0.02), device=device))
+        self.log_alpha = nn.Parameter(torch.full(self.alpha_shape, math.log(0.02), device=device))
         self.lr = torch.tensor(rates(1), device=device)
         self.params = [list(self.actor.parameters()), list(self.q.parameters()), [self.log_alpha]]
         self.optim = [
@@ -256,23 +262,42 @@ class SAC:
         self.capture = graph and device == "cuda"
         self.b = torch.tensor(bounds(1), device=device)
 
+    def temperature(self, g):
+        return self.log_alpha.detach().exp()
+
+    def entropy_cost(self, g, lp):
+        return self.temperature(g) * lp
+
+    def dual(self, g, error):
+        return -(self.log_alpha * error).mean()
+
+    def diagnostics(self, g, error, aux, qnorm, pnorm):
+        return ()
+
+    @torch.no_grad()
+    def target_loss(self, x, eps):
+        nxt, ng = x[:, STATE:A], x[:, R + 3]
+        na, nlp, _, _ = self.actor.draw(nxt[:, :OBS], ng, self.b, eps[0])
+        q1, q2 = self.target(nxt, na)
+        y = bootstrap(x[:, R], x[:, R + 1], torch.minimum(q1, q2), nlp, self.temperature(ng))
+        return x, y, ()
+
+    def loss(self, q1, q2, y):
+        return 0.5 * ((q1 - y).square() + (q2 - y).square()).mean()
+
     def step(self, x, eps):
         for opt in self.optim:
             opt.zero_grad(set_to_none=True)
-        s, nxt = x[:, :STATE], x[:, STATE:A]
-        a, r, end, g, ng = x[:, A:R], x[:, R], x[:, R + 1], x[:, R + 2], x[:, R + 3]
-        alpha = self.log_alpha.detach().exp()
-        with torch.no_grad():
-            na, nlp, _, _ = self.actor.draw(nxt[:, :OBS], ng, self.b, eps[0])
-            q1, q2 = self.target(nxt, na)
-            y = bootstrap(r, end, torch.minimum(q1, q2), nlp, alpha)
+        x, y, aux = self.target_loss(x, eps)
+        s, a, g = x[:, :STATE], x[:, A:R], x[:, R + 2]
+        alpha = self.temperature(g)
         q1, q2 = self.q(s, a)
-        loss = 0.5 * ((q1 - y).square() + (q2 - y).square()).mean()
+        loss = self.loss(q1, q2, y)
         loss.backward()
         qnorm = nn.utils.clip_grad_norm_(self.params[1], 10.0)
         self.optim[1].step()
         self.q.requires_grad_(False)
-        pi, lp, mu, ls = self.actor.draw(s[:, :OBS], g, self.b, eps[1])
+        pi, lp, mu, ls = self.actor.draw(s[:, :OBS], g, self.b, eps[-1])
         p, q = self.q(s, pi)
         pg = (alpha * lp - torch.minimum(p, q)).mean()
         pg.backward()
@@ -280,7 +305,8 @@ class SAC:
         pnorm = nn.utils.clip_grad_norm_(self.params[0], 1.0)
         self.optim[0].step()
         target = entropy_target(g, self.b)
-        temp = -(self.log_alpha * (lp.detach() + target)).mean()
+        error = lp.detach() + target
+        temp = self.dual(g, error)
         temp.backward()
         self.optim[2].step()
         with torch.no_grad():
@@ -292,7 +318,7 @@ class SAC:
                 (
                     loss,
                     pg,
-                    alpha,
+                    alpha.mean(),
                     -lp.mean(),
                     target.mean(),
                     q1.mean(),
@@ -310,7 +336,8 @@ class SAC:
                     -(drive * lp).sum() / drive.sum().clamp_min(1),
                     (pi.abs() > 0.95).float().mean(),
                     y.abs().max(),
-                    self.log_alpha.grad.abs(),
+                    self.log_alpha.grad.abs().mean(),
+                    *self.diagnostics(g, error, aux, qnorm, pnorm),
                 )
             )
 
@@ -339,13 +366,13 @@ class SAC:
         results = []
         for _ in range(updates):
             x = replay.draw(size)
-            eps = torch.randn((2, size, 2), device=x.device)
+            eps = torch.randn((self.draws, size, 2), device=x.device)
             results.append(self.learn(x, eps))
         trace = torch.stack(results)
         if not torch.isfinite(trace).all().item():
             raise FloatingPointError("nonfinite SAC loss, gradient or prediction")
         vals = trace.mean(0).tolist()
-        report = dict(zip(STAT, vals, strict=True))
+        report = dict(zip(self.stat, vals, strict=True))
         for key in ("q_abs_max", "td_max", "target_max"):
             report[key] = trace[:, STAT.index(key)].max().item()
         report["old_batches"] = batch - report["old_batches"]

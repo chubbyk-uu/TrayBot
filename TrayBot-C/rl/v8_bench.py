@@ -40,17 +40,19 @@ def prediction(model, rows, extra, eps, horizon=16):
     q1, q2 = model.q(s, a)
     nxt = data[:, sac.STATE : sac.A]
     pi, lp, _, _ = model.actor.draw(nxt[:, : sac.OBS], data[:, sac.R + 3], model.b, eps)
-    alpha = model.log_alpha.exp()
+    next_cost = model.entropy_cost(data[:, sac.R + 3], lp)
     t1, t2 = model.target(nxt, pi)
-    y = sac.bootstrap(data[:, sac.R], end, torch.minimum(t1, t2), lp, alpha)
+    y = sac.bootstrap(data[:, sac.R], end, torch.minimum(t1, t2), next_cost, 1.0)
     td = (q1 - y).abs()
     h = torch.as_tensor(inputs(rows)["action"][..., :2].reshape(-1, 2), device=device)
     mu, ls = model.actor.parameters_at(s[:, : sac.OBS], data[:, sac.R + 2], model.b)
     logp = sac.log_prob(h, mu, ls)
     shape = rows.shape[:2]
     n = shape[1] - horizon + 1
-    r, done, old = [z.reshape(shape) for z in (data[:, sac.R], end, logp)]
-    ret = window_return(r, done, alpha * old, y.reshape(shape), horizon)
+    r, done, old = [
+        z.reshape(shape) for z in (data[:, sac.R], end, model.entropy_cost(data[:, sac.R + 2], logp))
+    ]
+    ret = window_return(r, done, old, y.reshape(shape), horizon)
     diff = q1.reshape(shape)[:, :n] - ret
     errors = torch.stack([q1.abs(), td, (q1 - q2).abs(), y.abs()]).float()
     pct = torch.quantile(errors, torch.tensor([0.5, 0.9, 0.99], device=device), dim=1)
@@ -65,13 +67,13 @@ def prediction(model, rows, extra, eps, horizon=16):
     return out
 
 
-def graph_check(data):
+def graph_check(data, algorithm=sac):
     states, reports = [], []
     for capture in (False, True):
         init(PROBE)
-        model = sac.SAC(graph=capture)
+        model = algorithm.SAC(graph=capture)
         torch.manual_seed(PROBE)
-        replay = sac.Replay(20_000)
+        replay = algorithm.Replay(20_000)
         replay.add(data)
         # Exercise changed learning rates and scheduled std bounds inside the same graph.
         stats = [model.update(replay, b, 4, 512) for b in (1, 2, 9750)]

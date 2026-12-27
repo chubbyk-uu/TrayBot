@@ -13,6 +13,7 @@ import numpy as np
 import torch
 import v8_course as course
 import v8_sac as sac
+import v8r
 from v7 import init
 from v8_bench import prediction
 from v8_screen import check, severe
@@ -30,7 +31,7 @@ STEPS = course.LANES * course.HORIZON
 clock = time.monotonic
 
 
-def settings(method, smoke):
+def settings(method, smoke, revised=False):
     cfg = dict(
         method=method,
         smoke=smoke,
@@ -68,6 +69,17 @@ def settings(method, smoke):
         )
     else:
         cfg.update(lr=[2e-4, 2.5e-5], lam=0.95, epochs=4, minis=4, group_kl=0.005)
+    if revised:
+        if method != "sac":
+            raise ValueError("V8-2R only supports SAC")
+        cfg.update(
+            revised=True,
+            horizon_q=v8r.HORIZON,
+            retrace_lambda=v8r.LAMBDA,
+            huber=v8r.DELTA,
+            q_scale=v8r.SCALE,
+            temperature="quiet_drive_centered",
+        )
     return cfg
 
 
@@ -103,9 +115,10 @@ class PPO:
 
 
 class Uniform:
-    def __init__(self):
-        self.net = sac.SAC(norm=True)
-        self.replay = sac.Replay()
+    def __init__(self, revised=False):
+        self.algorithm = v8r if revised else sac
+        self.net = self.algorithm.SAC(norm=True)
+        self.replay = self.algorithm.Replay()
         self.weights = self.net.actor.native()
         self.raw = self.weights[0]
 
@@ -115,7 +128,7 @@ class Uniform:
         return rows
 
     def train(self, rows, batch, specs):
-        data = sac.pack(rows, self.extra, batch)
+        data = self.algorithm.pack(rows, self.extra, batch)
         if batch <= 51:
             np.testing.assert_array_equal(data[:, sac.R], score(rows).flatten())
         t = clock()
@@ -125,7 +138,7 @@ class Uniform:
         if batch > WARM:
             log = self.net.update(self.replay, batch, UPDATES, SIZE)
         else:
-            log = dict.fromkeys(sac.STAT, "")
+            log = dict.fromkeys(self.net.stat, "")
         t = clock()
         self.weights = self.net.actor.native()
         self.raw = self.weights[0]
@@ -226,14 +239,14 @@ def diagnose(model, batch, rows, specs, fp):
         append(fp, dict(batch=batch, group=group, **v))
 
 
-def run(out, method, smoke, resume):
+def run(out, method, smoke, resume, revised=False):
     start = clock()
-    cfg = settings(method, smoke)
+    cfg = settings(method, smoke, revised)
     seed = cfg["seed"]
     init(seed)
     torch.cuda.reset_peak_memory_stats()
     rng = np.random.default_rng(seed)
-    model = Uniform() if method == "sac" else PPO()
+    model = Uniform(revised) if method == "sac" else PPO()
     first, elapsed, eval_s = 1, 0.0, 0.0
     end_at = 51 if smoke else (SHORT if method == "sac" and not resume else course.TOTAL)
     if resume:
@@ -413,10 +426,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
     ap.add_argument("method", choices=("sac", "ppo"))
+    ap.add_argument("--revised", action="store_true", help="使用 V8-2R 的 SAC 训练配方")
     which = ap.add_mutually_exclusive_group()
     which.add_argument("--smoke", action="store_true")
     which.add_argument("--continue-sac", action="store_true")
     a = ap.parse_args()
+    if a.revised and a.method != "sac":
+        ap.error("--revised requires sac")
     if a.continue_sac:
         if a.method != "sac" or not (a.out / "resume.pt").exists():
             ap.error("requires the actual SAC 1850-batch checkpoint")
@@ -434,7 +450,7 @@ def main():
             stdout=gpu,
         )
         try:
-            run(a.out, a.method, a.smoke, a.continue_sac)
+            run(a.out, a.method, a.smoke, a.continue_sac, a.revised)
         finally:
             p.terminate()
             p.wait()

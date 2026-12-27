@@ -1,0 +1,78 @@
+{
+  "method": "sac",
+  "smoke": true,
+  "seed": 2014100000,
+  "lanes": 48,
+  "horizon": 128,
+  "quota": {
+    "park": 10,
+    "script": 8,
+    "manual": 6,
+    "slope": 10,
+    "edge": 10,
+    "disturbance": 4
+  },
+  "bank": 50,
+  "full_at": 1501,
+  "batches": 51,
+  "dt_ms": 1,
+  "physics": "ReuseForward",
+  "gamma": 0.99,
+  "ema": 0.015625,
+  "checks": [
+    51
+  ],
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "torch": "2.16.0+cu132",
+  "regularizer": "LayerNorm",
+  "hidden": [
+    512,
+    256,
+    128
+  ],
+  "tau": 0.005,
+  "replay": 2000000,
+  "sampling": "uniform",
+  "warm": 8,
+  "updates": 48,
+  "size": 1024,
+  "lr": [
+    9.999999747378752e-05,
+    0.0003000000142492354,
+    9.999999747378752e-05
+  ],
+  "final_lr": [
+    1.9999999494757503e-05,
+    6.000000212225132e-05,
+    1.9999999494757503e-05
+  ],
+  "h_fraction": 0.65,
+  "init_fraction": 0.68,
+  "alpha": 0.02,
+  "bounds": [
+    [
+      0.006,
+      0.008,
+      0.016,
+      0.024
+    ],
+    [
+      0.032,
+      0.05,
+      0.24,
+      0.36
+    ],
+    [
+      0.012,
+      0.02,
+      0.075,
+      0.105
+    ]
+  ],
+  "revised": true,
+  "horizon_q": 3,
+  "retrace_lambda": 0.9,
+  "huber": 2.0,
+  "q_scale": 0.125,
+  "temperature": "quiet_drive_centered"
+}

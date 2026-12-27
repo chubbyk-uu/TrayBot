@@ -4,6 +4,10 @@
 
 [复核报告](docs/V8-Chassis.md) · [训练权重与逐场数据](reference/rl-v8/README.md) · [V8 方案](docs/V8-Plan.md) · [最近一次完整验收 V7.6](docs/V76-Accept.md) · [文档目录](docs/README.md) · [历次交接](docs/archive/status/README.md)
 
+## 12 月 27 日　V8-2R-0 已通过
+
+D250 固定球，复用原版第 1,850 批只做离线分析。Huber 使最大十条损失占比从 57.7% 降到 28.7%。20° 下坡混合三步估值的方向一致数 28/40，原单步 11/40。实测 54 项测试和 51 批预检通过，见[方法和边界](docs/V8-2R.md)。现场 `run/v82r-gGs3ZU2x` 保存 `tests.log`、`restore-old.log`、`smoke.log`。下一步 `python rl/v8_train.py run/v82r-gGs3ZU2x/sac sac --revised`，从零到 1,850 批再核对。
+
 ## 12 月 27 日　V8-2R 诊断边界
 
 在 `run/v82r-gGs3ZU2x` 复算旧坡道探针，与 `run/v82-audit-koBhqZ6a/summary.txt` 逐字节相同。旧 V8 归档和复查数据的 SHA-256 全部通过。已修正 `rl/v8_bench.py` 的 16 步超时边界，`python -m unittest -v test_v8` 六项通过，见 `test-boundary.log`。原版单步训练及其成绩不变。下一步按[同课程复核方案](docs/V8-2R.md)做旧经验离线检查。

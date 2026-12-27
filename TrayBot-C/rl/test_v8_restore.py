@@ -36,7 +36,7 @@ def verify(root):
     gen = np.random.default_rng(course.SEED)
     states = []
     for graph in (True, False):
-        model = train.Uniform()
+        model = train.Uniform(json.loads((root / "config.json").read_text()).get("revised", False))
         model.net.capture = graph
         ema = model.restore(src, gen)
         np.testing.assert_array_equal(ema, np.load(root / "01850/ema.npy"))
