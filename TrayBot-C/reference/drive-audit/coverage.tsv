@@ -1,0 +1,7 @@
+course	batch	slots	flat_sport_knots	arena_knots	arena_sport	all_nonflat_sport	arena_v_max	arena_yaw_max	center	slope	cross	wave	mixed	grip	step	groove	pit	ripple	gravel
+rl-v76/pure/joint	9750	9360	650	65	0	0	1.1921	0.2398	0	7	7	7	7	7	6	6	6	6	6
+rl-v76/pure/tray-flat	3200	3072	462	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+rl-v76/pure/tray-split	3600	3456	518	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+rl-v82r/sac	8050	7728	458	53	0	0	1.1914	0.2388	0	6	6	6	5	5	5	5	5	5	5
+rl-v84/run	1700	1632	123	34	0	0	1.0697	0.2266	0	4	4	4	4	3	3	3	3	3	3
+rl-v84/turn	2100	384	28	88	0	0	1.1922	0.5964	0	81	1	0	0	1	1	1	1	1	1
