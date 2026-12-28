@@ -54,8 +54,9 @@ def terms(m, free=False):
         motion = 0.08 * (1.0 - kernel(m["joint_rate"], 0.035)) + 0.05 * (
             1.0 - kernel(m["tray_slew"], 0.004)
         )
-        # Preserve gradient across 0.5–0.9 m/s high-speed center crossings and outward rolls,
-        # with explicit lateral (roll-axis) asymmetry and ZERO penalty on rapid recentering.
+        # Preserve gradient across 0.5–0.9 m/s high-speed center crossings and outward rolls:
+        # lateral by_danger_speed does not penalize recentering from |by| >= 40 mm, while
+        # omnidirectional ball_speed mildly dampens any >0.50 m/s peak speed.
         outward = m["outward"]
         bspd_hi = np.maximum(m["ball_speed_peak"] - 0.50, 0.0)
         by_excess = np.maximum(m["by_peak"] - 0.025, 0.0)

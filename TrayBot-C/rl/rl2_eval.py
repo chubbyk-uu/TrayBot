@@ -1,4 +1,4 @@
-"""RL-2R 全量双步长验收：800 场驾驶场（728 主清单 + 72 横坡换边）+ 185 场老回归，对标 mpc22-448 与旧 RL。"""
+"""RL-2R 全量双步长验收：800 场驾驶场（728 主清单 + 72 横坡换边）+ 189 场老回归（原 185 场 + 4 场运动档）。"""
 
 import argparse
 import csv
@@ -36,7 +36,7 @@ def eval_800(drive, tray, half, workers=16):
     return rows
 
 
-def eval_185(drive, tray, half, workers=16):
+def eval_189(drive, tray, half, workers=16):
     sub = [
         c
         for c in legacy_cases()
@@ -84,7 +84,7 @@ def summarize_800(rows, label, dt):
                 sw_live=sw_s["live"], sw_line=sw_s["line"], roll180_live=roll_s["live"], roll180_line=roll_s["line"])
 
 
-def summarize_185(rows, label, dt):
+def summarize_189(rows, label, dt):
     def cnt(grp):
         sub = [r for r in rows if r["group"] == grp]
         return sum(r["passed"] for r in sub), len(sub)
@@ -105,7 +105,7 @@ def summarize_185(rows, label, dt):
     road_c = sum(r["end"] == "time" for r in road_sub)
     road_rms = float(np.mean([r["rms"] for r in road_sub if r["end"] == "time"]))
     print(
-        f"{label:12s} {dt:5s} | LEGACY185 flat={flat_p}/69 park={park_p}/18(mm={park_mm:.2f},p={park_pit:.3f},r={park_rol:.3f}) "
+        f"{label:12s} {dt:5s} | LEGACY189 flat={flat_p}/69 park={park_p}/18(mm={park_mm:.2f},p={park_pit:.3f},r={park_rol:.3f}) "
         f"stand={stand_p}/24 rst={rst_p}/6 std={std_p}/20 spt={spt_p}/4 road={road_p}/48(comp={road_c},rms={road_rms:.2f}mm)"
     )
     return dict(arm=label, dt=dt, flat=flat_p, park=park_p, park_mm=round(park_mm, 2),
@@ -118,31 +118,35 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("out", type=Path)
     p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--chassis", type=Path, default=Path("reference/rl1-chassis/ema.npy"))
+    p.add_argument("--tray", type=Path, default=Path("reference/rl2-tray/ema-0200.npy"))
+    p.add_argument("--extra-tray", type=Path, default=None, help="可选对照托盘权重（如末批）")
+    p.add_argument("--skip-baseline", action="store_true", help="跳过 r4+1700 基线对照")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
 
-    w_r4 = np.load("reference/rl1-chassis/ema.npy").astype(np.float32)
-    t_1700 = policies()["sac"][1].astype(np.float32)
-    t_200 = np.load("run/rl2r-tray-r4/ema-0200.npy").astype(np.float32)
-    t_800 = np.load("run/rl2r-tray-r4/ema-0800.npy").astype(np.float32)
+    w_r4 = np.load(a.chassis).astype(np.float32)
+    t_main = np.load(a.tray).astype(np.float32)
 
-    arms = [
-        ("r4+rl2r-200", w_r4, t_200, (False, True)),
-        ("r4+rl2r-800", w_r4, t_800, (False, True)),
-        ("r4+1700", w_r4, t_1700, (False, True)),
-    ]
-    sum800, sum185 = [], []
+    arms = [("r4+rl2r-200", w_r4, t_main, (False, True))]
+    if a.extra_tray is not None:
+        arms.append((f"r4+{a.extra_tray.stem}", w_r4, np.load(a.extra_tray).astype(np.float32), (False, True)))
+    if not a.skip_baseline:
+        t_1700 = policies()["sac"][1].astype(np.float32)
+        arms.append(("r4+1700", w_r4, t_1700, (False, True)))
+
+    sum800, sum189 = [], []
     for label, d, t, halves in arms:
         for half in halves:
             dt = "0.5ms" if half else "1.0ms"
             r8 = eval_800(d, t, half, a.workers)
             save(a.out / f"arena800_{label}_{dt}.tsv.gz", r8)
             sum800.append(summarize_800(r8, label, dt))
-            r1 = eval_185(d, t, half, a.workers)
-            save(a.out / f"legacy185_{label}_{dt}.tsv.gz", r1)
-            sum185.append(summarize_185(r1, label, dt))
+            r1 = eval_189(d, t, half, a.workers)
+            save(a.out / f"legacy189_{label}_{dt}.tsv.gz", r1)
+            sum189.append(summarize_189(r1, label, dt))
     save(a.out / "summary_800.tsv", sum800)
-    save(a.out / "summary_185.tsv", sum185)
+    save(a.out / "summary_189.tsv", sum189)
 
 
 if __name__ == "__main__":
