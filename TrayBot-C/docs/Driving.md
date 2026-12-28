@@ -51,9 +51,9 @@
 
 若已配置相邻的 `gamepad` 项目，先用 `gamepad start` 和 `gamepad status` 核对连接。若同时有多个虚拟手柄，可在启动命令前加 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/0x028e` 只选 Xbox，或加 `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x37d7/0x2502` 只选本机实测的飞智设备。其他设备请核对自己的 ID。
 
-## RL-2R 纯 SAC 手柄试驾
+## RL-2R3 纯 SAC 手柄试驾
 
-想直接体验本轮定型的纯强化学习整车（[RL-1 底盘 `r4-200`](RL1-Chassis.md) + [RL-2R 双分支 SAC 托盘 `ema-0200`](RL2-Tray.md)），用 `--controller sac-drive`。窗口显示 `RL2R / SAC`，仅供 D250 的 `drive` 与回放复核使用，脱离 Python 独立运行。策略以 50 Hz 输出底盘与世界系云台目标，经 500 Hz 独立伺服与公共 8 / 4 N·m 限幅驱动，启动时自动校验两份归档权重的 SHA-256，并在 `manifest.json` 记录校验和，支持 `replay --verify` 逐字节复现。
+想直接体验本轮定型的纯强化学习整车（[RL-1 底盘 `r4-200`](RL1-Chassis.md) + [RL-2R3 纯托盘 CBF 双分支 SAC 托盘 `ema-rl2r3-0700`](RL2-Tray.md)），用 `--controller sac-drive`。窗口显示 `RL2R3 / SAC`，仅供 D250 的 `drive` 与回放复核使用，脱离 Python 独立运行。策略以 50 Hz 输出底盘与世界系云台目标，经 500 Hz 独立伺服与公共 8 / 4 N·m 限幅驱动，启动时自动校验两份归档权重的 SHA-256，并在 `manifest.json` 记录校验和，支持 `replay --verify` 逐字节复现。
 
 ~~~bash
 ./build-ui/traybot drive --hardware d250 --controller sac-drive --terrain arena --input gamepad --drive-profile sport

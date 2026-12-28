@@ -227,7 +227,7 @@ std::string algorithmLabel(const std::string &controller, const std::string &mod
     if (mode != "closed_loop")
         return mode;
     if (controller == "sac-drive")
-        return "RL2R   /   SAC";
+        return "RL2R3  /   SAC";
     if (controller == "ppo41-quiet")
         return "V4.1   /   PPO Quiet";
     if (controller == "ppo41")

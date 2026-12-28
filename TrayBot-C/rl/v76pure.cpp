@@ -20,7 +20,8 @@ constexpr auto fields = std::to_array<const char *>(
      "park_dx",   "park_dy",      "raw_ev",      "raw_ew",     "mid_raw_v",  "mid_raw_w", "mid_ref_v",
      "mid_ref_w", "heading",      "air_ms_l",    "air_ms_r",   "contact_l",  "contact_r", "inner_ms",
      "ball_rms",  "outward",      "roll_rate",   "tray_sat",   "roll_sat",   "ball_speed_rms",
-     "ball_speed_peak", "by_peak", "by_outward", "by_danger_speed", "by_pred_peak"});
+     "ball_speed_peak", "by_peak", "by_outward", "by_danger_speed", "by_pred_peak", "r_stop_peak",
+     "by_stop_peak"});
 constexpr int privileged = 38;
 constexpr int state = dim<false> + privileged;
 constexpr int action = 4 + 4 + 2 + 4; // means, samples, effective wheel increments, targets
@@ -420,6 +421,7 @@ struct Worker {
         double ev = 0, ew = 0, sat = 0, traySat = 0, rollSat = 0, peak = 0, wp = 0, tp = 0, rate = 0;
         double ballSq = 0, outward = 0, ballSpeedSq = 0, ballSpeedPeak = 0;
         double byPeak = 0, byOutward = 0, byDangerSpeed = 0, byPredPeak = 0;
+        double rStopPeak = 0, byStopPeak = 0;
         bool push = false, landed = false, front = false, rear = false;
         std::array<bool, 2> hit{}, air{}, contact{};
         Vec2 airMs{};
@@ -465,6 +467,12 @@ struct Worker {
                 if (ay < .04 || yProd > 0.)
                     byDangerSpeed += std::abs(vy);
                 byPredPeak = std::max(byPredPeak, std::abs(t.ball[1] + .14 * vy));
+                // Physics stopping-envelope CBF: 40 ms latency lead + quadratic v*|v|/(2*2.5 m/s^2).
+                double vx = t.velocity[0];
+                double xStop = t.ball[0] + .04 * vx + .20 * vx * std::abs(vx);
+                double yStop = t.ball[1] + .04 * vy + .20 * vy * std::abs(vy);
+                rStopPeak = std::max(rStopPeak, std::hypot(xStop, yStop));
+                byStopPeak = std::max(byStopPeak, std::abs(yStop));
                 auto a = values(f.applied);
                 wp = std::max({wp, std::abs(a[0]), std::abs(a[1])});
                 tp = std::max({tp, std::abs(a[2]), std::abs(a[3])});
@@ -599,7 +607,9 @@ struct Worker {
             byPeak,
             byOutward / samples,
             byDangerSpeed / samples,
-            byPredPeak};
+            byPredPeak,
+            rStopPeak,
+            byStopPeak};
         std::copy(metrics.begin(), metrics.end(), row);
     }
 };

@@ -9,8 +9,8 @@
 #include <vector>
 
 namespace traybot {
-// Standalone native adapter for the frozen RL-1/RL-2R pure-SAC vehicle
-// (r4-200 chassis + RL-2R-200 split tray, 50 Hz policy + 500 Hz v7::Servo).
+// Standalone native adapter for the frozen RL-1/RL-2R3 pure-SAC vehicle
+// (r4-200 chassis + RL-2R3-700 split tray, 50 Hz policy + 500 Hz v7::Servo).
 class SacDrive final : public Controller {
     Params p;
     bool linear{};
@@ -60,11 +60,11 @@ class SacDrive final : public Controller {
 
   public:
     static constexpr const char *chassisFile = "reference/rl1-chassis/ema.npy";
-    static constexpr const char *trayFile = "reference/rl2-tray/ema-0200.npy";
+    static constexpr const char *trayFile = "reference/rl2-tray/ema-rl2r3-0700.npy";
     static constexpr const char *chassisSha =
         "47183d68f471cf8578cf5122aeb153742e5ff04a8c6aaecd4fe7072e4c2b60fa";
     static constexpr const char *traySha =
-        "a2c6dc9e8f31afca5ecce7750dd0ec1b998ea24e24966f8dbb95ad2789e66daf";
+        "b657adf4661c6e8b81ff3daf6fce701a086295f5b9e2fcee6c19a51107cabc48";
 
     SacDrive(const Params &params, bool linearDensity, double rawAccel)
         : p(params), linear(linearDensity), aNom(rawAccel),

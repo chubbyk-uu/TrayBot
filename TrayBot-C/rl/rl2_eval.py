@@ -119,7 +119,7 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--chassis", type=Path, default=Path("reference/rl1-chassis/ema.npy"))
-    p.add_argument("--tray", type=Path, default=Path("reference/rl2-tray/ema-0200.npy"))
+    p.add_argument("--tray", type=Path, default=Path("reference/rl2-tray/ema-rl2r3-0700.npy"))
     p.add_argument("--extra-tray", type=Path, default=None, help="可选对照托盘权重（如末批）")
     p.add_argument("--skip-baseline", action="store_true", help="跳过 r4+1700 基线对照")
     a = p.parse_args()
@@ -128,7 +128,7 @@ def main():
     w_r4 = np.load(a.chassis).astype(np.float32)
     t_main = np.load(a.tray).astype(np.float32)
 
-    arms = [("r4+rl2r-200", w_r4, t_main, (False, True))]
+    arms = [(f"r4+{a.tray.stem}", w_r4, t_main, (False, True))]
     if a.extra_tray is not None:
         arms.append((f"r4+{a.extra_tray.stem}", w_r4, np.load(a.extra_tray).astype(np.float32), (False, True)))
     if not a.skip_baseline:
