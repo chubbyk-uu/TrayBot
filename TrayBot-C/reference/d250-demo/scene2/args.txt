@@ -1,0 +1,1 @@
+--hardware d250 --drive-profile sport --seed 7756 --headless --duration-s 11 --terrain bank_flip --target-mps 1.9 --road-start-m 4.0 --relief-mm 15 --length-m 2.72 --cycles 4 --side left --grade-deg 4

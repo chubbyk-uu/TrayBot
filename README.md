@@ -6,7 +6,9 @@ TrayBot 用 MuJoCo 模拟这辆车。控制器根据车上的传感器和两组�
 
 [安装和试驾](#安装和试驾) · [各版做了什么](#各版做了什么) · [两轮车里程碑](TrayBot-C/docs/D250-Milestone.md) · [公开路测](TrayBot-C/Roadmap.md) · [文档目录](TrayBot-C/docs/README.md)
 
-![V2 驶过 8° 坡道和连续颠簸，右侧显示球距、车速、姿态和力矩](TrayBot-C/docs/route.png)
+[![同一时刻，左侧是 V2.2 MPC，右侧是分层 SAC。两车驶过左右交替的单轮台阶。](TrayBot-C/docs/d250-drive.jpg)](https://github.com/chubbyk-uu/TrayBot/releases/download/v3.0.0/TrayBot-D250-MPC-vs-SAC.mp4)
+
+[看 38 秒同场视频](https://github.com/chubbyk-uu/TrayBot/releases/download/v3.0.0/TrayBot-D250-MPC-vs-SAC.mp4) · [下载 v3.0.0 权重和逐场数据](https://github.com/chubbyk-uu/TrayBot/releases/tag/v3.0.0) · [自己跑这四组动作](TrayBot-C/reference/d250-demo/README.md)
 
 ## 先试哪一台
 
