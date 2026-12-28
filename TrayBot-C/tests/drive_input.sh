@@ -49,6 +49,15 @@ if cmp -s "$root/mpc22-448/replay.bin" "$root/mpc22-fast/replay.bin"; then
 fi
 "$exe" replay --verify --run "$root/mpc22-fast" --out "$root/verify-fast"
 cmp "$root/mpc22-fast/replay.bin" "$root/verify-fast/rerun/replay.bin"
+"$exe" drive --headless --inputs "$root" --controller sac-drive --duration-s 7 \
+    --terrain arena --spawn cross --drive-profile sport --out "$root/sac-drive"
+grep -q '"controller": "sac-drive"' "$root/sac-drive/manifest.json"
+grep -q '"actor_hz": 50' "$root/sac-drive/manifest.json"
+grep -q '47183d68f471cf8578cf5122aeb153742e5ff04a8c6aaecd4fe7072e4c2b60fa' "$root/sac-drive/manifest.json"
+grep -q 'a2c6dc9e8f31afca5ecce7750dd0ec1b998ea24e24966f8dbb95ad2789e66daf' "$root/sac-drive/manifest.json"
+grep -q '"end": "time"' "$root/sac-drive/metrics.json"
+"$exe" replay --verify --run "$root/sac-drive" --out "$root/verify-sac"
+cmp "$root/sac-drive/replay.bin" "$root/verify-sac/rerun/replay.bin"
 # A long uninterrupted command can take both the tray and the ball into free fall.
 printf 't_us,wall_us,action,forward,yaw,rate\n0,0,0,1.2,0,0\n' > "$root/inputs.csv"
 status=0

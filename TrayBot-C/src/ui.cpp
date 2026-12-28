@@ -226,6 +226,8 @@ struct View {
 std::string algorithmLabel(const std::string &controller, const std::string &mode) {
     if (mode != "closed_loop")
         return mode;
+    if (controller == "sac-drive")
+        return "RL2R   /   SAC";
     if (controller == "ppo41-quiet")
         return "V4.1   /   PPO Quiet";
     if (controller == "ppo41")
@@ -612,7 +614,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         save(dir / "metrics.json", score.dump(2));
         // In an open-ended experimental test drive keep the failed frame visible.
         // Metrics and the replay above already contain the original failure.
-        if (drive && (isStudent(opts.controller) || isMpc22(opts.controller)) &&
+        if (drive && (isStudent(opts.controller) || isSacDrive(opts.controller) || isMpc22(opts.controller)) &&
             !bench && !opts.duration &&
             score.at("end") != "time" && score.at("end") != "numeric") {
             v.badge = "END   /   A or R";

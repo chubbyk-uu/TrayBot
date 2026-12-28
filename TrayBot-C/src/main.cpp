@@ -30,9 +30,10 @@ Options:
   --hardware base|d220|d250|d280  default d250; base uses the original traybot.json
   --wheel-nm 6|7|8                 D250 continuous rating per wheel, no peak boost
   --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
-  --controller classical|mpc|mpc21|mpc22-448|mpc22-fast|dagger|dagger41|dagger41-quiet|ppo41|ppo41-quiet (student models: D250 drive only)  --mpc-budget-us N  --margin-mm MM
-  drive --controller mpc22-448          experimental world roll with recovery
+  --controller classical|mpc|mpc21|mpc22-448|mpc22-fast|sac-drive|dagger|dagger41|dagger41-quiet|ppo41|ppo41-quiet (learned models: D250 drive only)  --mpc-budget-us N  --margin-mm MM
+  drive --controller mpc22-448          V2.2 primary world roll with recovery
   drive --controller mpc22-fast         448 with 100 ms speed filter and MPC during angle warnings
+  drive --controller sac-drive          pure SAC dual-branch vehicle (r4-200 chassis + RL-2R-200 tray)
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
@@ -236,7 +237,8 @@ Options parse(int argc, char **argv, Json &c) {
             o.stage = next();
         } else if (a == "--controller") {
             o.controller = next();
-            require(o.controller == "classical" || isMpc(o.controller) || isStudent(o.controller),
+            require(o.controller == "classical" || isMpc(o.controller) || isStudent(o.controller) ||
+                        isSacDrive(o.controller),
                     "unknown controller");
         } else if (a == "--stabilization") {
             auto value = next();
@@ -301,6 +303,7 @@ Options parse(int argc, char **argv, Json &c) {
             throw std::invalid_argument("unknown argument " + a);
     }
     require(!isStudent(o.controller) || o.command == "drive", "student is available for drive only");
+    require(!isSacDrive(o.controller) || o.command == "drive", "sac-drive is available for drive only");
     if (!hardwareSelected && o.command != "replay")
         selectHardware(c, readJson("hardware.json"), "d250");
     if (wheelNm) {

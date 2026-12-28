@@ -1,5 +1,6 @@
 #include "tb/run.hpp"
 #include "dagger.hpp"
+#include "sac_drive.hpp"
 #include "tb/mpc.hpp"
 #include "tb/pacing.hpp"
 #include <ctime>
@@ -81,12 +82,13 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         p.lqr.K = assemble(base, d.envelopes).p.lqr.K;
     }
     const bool student = isStudent(opts.controller);
+    const bool sacDrive = isSacDrive(opts.controller);
     const bool quiet = student && opts.controller.ends_with("-quiet");
-    if (student)
+    if (student || sacDrive)
         require(sc.stage == Stage::Drive && sc.mode == Mode::ClosedLoop &&
                     d.config.value("hardware", "") == "d250" && p.wheel.limit == 8 &&
                     p.gimbal.limit == 4,
-                "student needs D250 drive with 8/4 Nm limits");
+                "learned drive policy needs D250 drive with 8/4 Nm limits");
     if (isMpc22(opts.controller)) {
         p.v22.mask = V22::WorldRoll | V22::FadeLead | V22::FullRollWn;
         if (opts.controller == "mpc22-fast")
@@ -96,7 +98,10 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                   sc.mode == Mode::ClosedLoop;
     // The student learned from the IMU-compensated optical filter in E6.
     // Keep the same estimator in drive mode without instantiating an MPC.
-    p.enhanced = (useMpc && opts.controller != "mpc") || (student && !opts.legacyDaggerEstimator);
+    p.enhanced = (useMpc && opts.controller != "mpc") || (student && !opts.legacyDaggerEstimator) ||
+                 sacDrive;
+    if (sacDrive)
+        p.adaptive = true;
     p.impactFeedback = opts.impactFeedback;
     p.configureStudy(opts.study);
     p.rollingYaw = opts.rollingYaw;
@@ -156,7 +161,7 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     }
     meta["trial"] = {{"stage", stageName(sc.stage)},
                      {"stabilization", opts.stabilization},
-                     {"controller", (useMpc || student) ? opts.controller : "classical"},
+                     {"controller", (useMpc || student || sacDrive) ? opts.controller : "classical"},
                      {"maneuver", maneuverName(sc.maneuver)},
                      {"budget_us", cfg.budget},
                      {"margin_m", cfg.margin},
@@ -188,6 +193,13 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
         }
         if (p.enhanced)
             meta["trial"]["ball_estimator"] = "imu_compensated";
+        meta["trial"]["command_profile"] = "jerk_limited";
+    }
+    if (sacDrive) {
+        meta["trial"]["chassis_sha256"] = SacDrive::chassisSha;
+        meta["trial"]["tray_sha256"] = SacDrive::traySha;
+        meta["trial"]["actor_hz"] = 50;
+        meta["trial"]["ball_estimator"] = "imu_compensated";
         meta["trial"]["command_profile"] = "jerk_limited";
     }
     {
@@ -241,6 +253,10 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
     if (student)
         algorithm =
             std::make_unique<StudentDrive>(p, d.mode == "linear_density", opts.controller, quiet);
+    else if (sacDrive)
+        algorithm = std::make_unique<SacDrive>(
+            p, d.mode == "linear_density",
+            p.sportDrive ? d.config.at("sport_drive").at("a_max").get<double>() : p.aNom);
     else if (useMpc)
         algorithm = std::make_unique<Predictive>(p, sc.stage, cfg);
     else

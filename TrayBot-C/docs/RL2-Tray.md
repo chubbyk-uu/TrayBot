@@ -50,12 +50,38 @@
 - **纯 SAC 整车 `r4-200 + RL-2R-200` 的优势**：800 场跑满双步长均超过 `mpc22-448`（`757/761` vs `756/752`），倾倒仅 `4/2` 场（远低于 `448` 的 `20/21`），跟手性与严格通过大幅领先（`659/658` vs `392/391`），自由球老开发道路达 `34/35`（逼近 `448` 的 `36/36`），无须在线求解 QP。
 - **仍落后于 `mpc22-448` 之处**：800 场守线（≤100 mm）仍差 `28/26` 场（`703/702` vs `731/728`），球距 RMS 仍高约 `4.2 mm`（`11.28` vs `7.13 mm`），盘面球速 RMS 仍高约 `0.010 m/s`（`0.062` vs `0.052 m/s`），横滚力矩仍有 `330/357` 场出现短时饱和（`448` 为 `0`）；另待回本地接实体飞智手柄实驾对比手感。
 
-## 四、复现命令
+## 四、公开 `d250-1` 352 场回归与原生试驾入口
+
+### 1. 公开 `d250-1` 352 场回归（D250 自由球，1 ms）
+
+与 [Roadmap.md](../Roadmap.md) 同批公开 352 场清单（常规 156、挑战 156、边界 40，三组分列不合总分），归档于 [public352_r4+rl2r-200_1.0ms.tsv.gz](../reference/rl2-tray/public352_r4+rl2r-200_1.0ms.tsv.gz)：
+
+| 分组 | 通过 | 完赛 | 倾倒 | 碰框 / 落球 | 通过场球距 RMS (mm) | 完赛场球距 RMS (mm) | 主要未过原因 | 旧 `V7.6 组合` 通过 |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| 常规 `/156` | **147** | **156** | **0** | **0** | 5.25 | 5.35 | `speed_mae` 5、`yaw_mae` 2、`speed+yaw` 2 | 145 |
+| 挑战 `/156` | **89** | **156** | **0** | **0** | 6.36 | 8.03 | `speed_mae` 43、`speed+yaw` 11、`yaw_mae` 8、球超限 4 | 96 |
+| 边界 `/40` | **10** | **32** | 6 | 2 | 6.99 | 9.91 | `speed_mae` 13、`tilt` 6、`yaw_mae` 4、`rim` 2 | 10 |
+
+- **结论**：常规与挑战全部 **312 场 100% 完赛、零倾倒、零碰框**；常规组反超旧 `V7.6 组合`（`147` vs `145`），边界组持平（`10/40`）；挑战组通过数比旧 `V7.6 组合` 少 7 场（`89` vs `96`），未过项几乎全部是 `speed_mae` / `yaw_mae` 跟踪超限（`r4-200` 底盘为换取驾驶场稳定性和摆盘抗扰付出的已知跟速代价）。
+
+### 2. 原生 `--controller sac-drive` 试驾入口
+
+已在原生无窗口（`build`）与桌面版（`build-ui`）接入独立 C++20 控制器 `--controller sac-drive`（[sac_drive.hpp](../src/sac_drive.hpp)），脱离 Python 运行，启动时校验 `reference/rl1-chassis/ema.npy` 与 `reference/rl2-tray/ema-0200.npy` 的 SHA-256，并在 `manifest.json` 写入校验和与 `actor_hz: 50`，支持 `replay --verify` 逐字节复现，桌面 HUD 显示 `RL2R / SAC` 与碰框停帧。
+
+在平地运动档（含延迟起步+转向）、平地标准档转向及 5 秒驾驶场 `slope` 运动档（5,000 帧）上，原生 `--controller sac-drive` 与离线 `v76pure_native.drive_trace` 逐拍比对四路实发力矩最大误差 `≤ 5.0e-12 N·m`、球心坐标最大误差 `≤ 5.0e-11 mm`（CSV 浮点打印精度极限，完全等价）。
+
+```bash
+./build-ui/traybot drive --hardware d250 --controller sac-drive --terrain arena --input gamepad --drive-profile sport
+```
+
+## 五、复现命令
 
 ```bash
 cd TrayBot-C
 (cd reference/rl1-chassis && sha256sum --quiet -c SHA256SUMS)
 (cd reference/rl2-tray && sha256sum --quiet -c SHA256SUMS)
+cmake --build build --parallel && ctest --test-dir build --output-on-failure
+cmake --build build-ui --parallel && ctest --test-dir build-ui --output-on-failure
 PYTHONPATH=build-rl:rl:tools python -m unittest -v test_v76pure test_drive_v22 test_v8 test_v8_r3
 PYTHONPATH=build-rl:rl:tools python rl/rl2_tray_tune.py "$(mktemp -d run/rl2r-repro-XXXXXXXX)" --total 1200 --warm-per-bank 4 --preheat 8000 --check-every 200
 PYTHONPATH=build-rl:rl:tools python rl/rl2_eval.py "$(mktemp -d run/rl2r-eval-XXXXXXXX)" --workers 16

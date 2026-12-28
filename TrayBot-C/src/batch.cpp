@@ -156,6 +156,10 @@ Json replay(const Options &o) {
         if (isStudent(controller))
             require(fresh.at("trial").at("actor_sha256") == meta.at("trial").at("actor_sha256"),
                     "student checkpoint changed");
+        if (isSacDrive(controller))
+            require(fresh.at("trial").at("chassis_sha256") == meta.at("trial").at("chassis_sha256") &&
+                        fresh.at("trial").at("tray_sha256") == meta.at("trial").at("tray_sha256"),
+                    "SAC checkpoint changed");
         if (isStudent(controller) && controller.ends_with("-quiet"))
             require(fresh.at("trial").at("rest_feedback") == meta.at("trial").at("rest_feedback"),
                     "student rest feedback changed");

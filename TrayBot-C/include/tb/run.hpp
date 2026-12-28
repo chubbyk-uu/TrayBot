@@ -22,6 +22,7 @@ inline bool isStudent(const std::string &name) {
     return name == "dagger" || name == "dagger41" || name == "dagger41-quiet" || name == "ppo41" ||
            name == "ppo41-quiet";
 }
+inline bool isSacDrive(std::string_view name) { return name == "sac-drive"; }
 inline const char *modeName(Mode m) {
     return m == Mode::Level ? "level" : m == Mode::Feedforward ? "feedforward" : "closed_loop";
 }

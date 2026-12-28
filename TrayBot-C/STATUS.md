@@ -1,5 +1,11 @@
 # TrayBot 当前进度
 
+**12 月 28 日，两轮倒立摆代际收尾完成：补齐 `r4-200 + RL-2R-200` 公开 `d250-1` 352 场回归并接入原生 `--controller sac-drive` 试驾与回放入口。** [RL-2 报告](docs/RL2-Tray.md) · [原生试驾说明](docs/Driving.md) · [路线图总表](Roadmap.md) · [原生控制器](src/sac_drive.hpp) · [公开 352 场归档](reference/rl2-tray/public352_r4+rl2r-200_1.0ms.tsv.gz)。未改动默认控制器或任何历史清单；因远程登录仍未做实体飞智手柄实驾。
+
+- **公开 `d250-1` 352 场回归（D250 自由球，1 ms，独立归档于 `reference/rl2-tray/public352_r4+rl2r-200_1.0ms.tsv.gz`）**：常规 **`147/156`**（`156/156` 完赛，0 倾倒 0 碰框，通过 RMS `5.25 mm`；旧 `V7.6 组合` `145`）、挑战 **`89/156`**（**`156/156` 完赛，0 倾倒 0 碰框**，通过 RMS `6.36 mm` / 完赛 `8.03 mm`；旧 `V7.6 组合` `96`，未过主因为 `r4-200` 的 `speed_mae` 43 场 / `speed+yaw` 11 场 / `yaw_mae` 8 场）、边界 **`10/40`**（`32/40` 完赛，6 倾倒 2 碰框，持平旧 `V7.6 组合` `10`）。
+- **原生 `--controller sac-drive` 接入与逐拍一致性**：在 [sac_drive.hpp](src/sac_drive.hpp)、[run.cpp](src/run.cpp)、[batch.cpp](src/batch.cpp)、[main.cpp](src/main.cpp)、[ui.cpp](src/ui.cpp) 与 [drive_input.sh](tests/drive_input.sh) 接入独立 C++20 控制器（零 Python 依赖，启动及 `replay --verify` 强制校验两份权重 SHA-256，HUD 显示 `RL2R / SAC` 与碰框停帧）。排查并修正 `sport_drive.a_max` 在 `computeLqr=true` 下的缩减差异后，原生 `sac-drive` 与离线 `v76pure_native.drive_trace` 在平地运动/标准档及 5 s 驾驶场 `slope` 运动档（5,000 帧）上四路实发力矩误差 `≤ 5.0e-12 N·m`、球心误差 `≤ 5.0e-11 mm`（逐拍等价）。
+- **验证与下一步**：`build` 129/129、`build-ui` 133/133 CTest 全部通过（含 `DriveInput` 驾驶场 `cross` 7 s + `replay --verify` `cmp replay.bin`），`(cd reference/rl2-tray && sha256sum --quiet -c SHA256SUMS)` 通过。复核启动命令：`./build-ui/traybot drive --hardware d250 --controller sac-drive --terrain arena --input gamepad --drive-profile sport`；待回本地用实体飞智手柄对比 `mpc22-448` 与 `sac-drive` 实驾手感。
+
 **12 月 28 日，RL-2R 双分支 SAC 自由球整车（`r4-200 + RL-2R-200`，纯 SAC）完成 800 场驾驶场 + 185 场老回归双步长全量验收并归档定型。** [RL-2 报告与复现](docs/RL2-Tray.md) · [冻结托盘与校验](reference/rl2-tray/) · [冻结底盘](reference/rl1-chassis/) · [分支微调](rl/rl2_tray_tune.py) · [全量评测](rl/rl2_eval.py)。31 项 RL 单测与双归档 SHA-256 全部通过；未改动默认控制器或公开/盲测清单；因远程登录尚未做实体飞智手柄实驾。
 
 - **方案与排错**：在 [v76pure.cpp](rl/v76pure.cpp) 和 [rl1_reward.py](rl/rl1_reward.py) 补入横向球距峰 `by_peak`、横向外滚速 `by_outward`、穿心/外滚危险速率 `by_danger_speed`（严格不罚大偏距快速回中）。首轮从零训练（`512k` 回放池 + 50 批换组）因池内仅留 1.7 组产生跨组遗忘；`RL-2R` 改为 **`2M` 大回放池 + 每 10 批换组**（全部 16 组混合课程同时常驻），从纯 SAC `1700` 分支续训（种子 `2143000000`），第 800 批平稳早停，相邻检查点 `150 / 200 / 250` 稳定一致。
