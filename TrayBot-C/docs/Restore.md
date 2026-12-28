@@ -63,6 +63,8 @@ python3 tools/reproduce.py verify all --jobs 4 --out run/check-all
 
 ## 验收报告与样本
 
+D250 的[托盘与底盘权重](../reference/rl2-tray/README.md)随仓库提供。另需分发源码时，在 `TrayBot-C/` 执行 `bash tools/archive.sh ../TrayBot-source.zip`，输出路径须尚不存在。压缩包包含原生控制器依赖的 `rl/` 头文件、训练源码、模型、文档和校验表，不含 `run/`、构建缓存与外部依赖。
+
 - 原始 Rev C、V1 平地版和 V2 平地版的源码分别在 `archive/rev-c`、`archive/v1-flat`、`archive/v2-flat` 标签下。可用 `git ls-tree -r --name-only archive/v1-flat` 查看，或在仓库根目录用 `git archive --format=zip --output=../TrayBot-V1-source.zip archive/v1-flat` 单独导出文件。
 - Git 中的 `v2.0.0` 标记原验收快照。使用手柄运动档和右摇杆镜头控制时请构建主分支，见[窗口操作](Driving.md#窗口操作)。校验历史 `run/validated/recovery/frozen.sha256` 时使用该标签或原始源码包。日常在主分支用 `sha256sum -c reference/baseline.sha256` 核对机械基线。
 - [原始 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 含源码 ZIP、证据 ZIP 与两包的 SHA-256。证据包独立解压后双击 `打开报告.html` 即可浏览 23 个报告页、球距查询、6 组交互曲线和 6 段视频。只看报告无需构建。
@@ -112,6 +114,8 @@ sudo apt-get install build-essential ninja-build pkg-config dpkg-dev patch curl 
 脚本从 Launchpad 取回 Ubuntu 版本 `25.2.8-0ubuntu0.24.04.2` 和锁定的开发包，逐件校验后在临时目录打补丁、编译。安装在用户目录，保留运行库、日志与收据。默认驱动优先 NVIDIA，其他适配器可设置 `MESA_D3D12_DEFAULT_ADAPTER_NAME`。可用 `TRAYBOT_MESA=system` 显式选择系统 GL。进程拒绝常见软件渲染器。补丁与构建参数来源见[第三方说明](../tools/patches/README.md)。
 
 ## 控制磁盘占用
+
+D250 里程碑整理后，部分历史训练断点、回放池和遥测已打包。查旧路径先看[本地数据与解包方法](archive/LocalData.md)。
 
 保留源码、`results/`、当前使用的构建及依赖和需要的实验。`run/` 是项目的实验输出区，清理前先辨别自己新做的实验和可重新下载的报告。`logs/` 是恢复日志。`.deps/` 中有原生运行库，移走后须重新构建。优先用 `du -h --max-depth=1 run | sort -h` 定位用量，再针对已归档的具体批次处理。不要把私有 Mesa 或其他共享工具链放进实验目录。
 
