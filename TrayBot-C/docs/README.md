@@ -44,4 +44,4 @@
 
 ## 下一轮实验
 
-V2.2 手柄驾驶优化已定版收口（主版 `mpc22-448`，可选 `mpc22-fast`），转入[驾驶计划第 3–4 节](Drive-Plan.md)的强化学习驾驶场单线优化。重点回放仍在[V8 方案](V8-Plan.md)中，其他候选方法和[统一验收](FutureAlgorithms.md#统一验收)另列。
+V2.2 手柄驾驶优化（主版 `mpc22-448`，可选 `mpc22-fast`）与纯 SAC 驾驶场单线整车（[RL-0](RL0-Chassis.md) · [RL-1 底盘 `r4-200`](RL1-Chassis.md) · [RL-2R 托盘](RL2-Tray.md)）均已完成双步长全量开发验收。下一步待本地实体手柄试驾后，再按[驾驶计划](Drive-Plan.md)推进同底盘算法对照、多种子扩展与[统一验收](FutureAlgorithms.md#统一验收)。
