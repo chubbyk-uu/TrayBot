@@ -54,10 +54,13 @@ def terms(m, free=False):
         motion = 0.08 * (1.0 - kernel(m["joint_rate"], 0.035)) + 0.05 * (
             1.0 - kernel(m["tray_slew"], 0.004)
         )
-        # Preserve gradient across 0.5–0.9 m/s high-speed center crossings and outward rolls.
+        # Preserve gradient across 0.5–0.9 m/s high-speed center crossings and outward rolls,
+        # with explicit lateral (roll-axis) asymmetry and ZERO penalty on rapid recentering.
         outward = m["outward"]
-        bspd_rms = m["ball_speed_rms"]
-        bspd_hi = np.maximum(m["ball_speed_peak"] - 0.35, 0.0)
+        bspd_hi = np.maximum(m["ball_speed_peak"] - 0.50, 0.0)
+        by_excess = np.maximum(m["by_peak"] - 0.025, 0.0)
+        by_out = m["by_outward"]
+        by_cross = np.maximum(m["by_danger_speed"] - 0.25, 0.0)
         # Allow brief <=5 ms (25% duty) gimbal rescue torques; penalize sustained clipping.
         sustained_tray_sat = np.maximum(m["tray_sat"] - 0.25, 0.0) / 0.75
         roll_sat = m["roll_sat"]
@@ -65,8 +68,11 @@ def terms(m, free=False):
             ball=0.16 * kernel(r, 0.012)
             + 0.48 * kernel(r, 0.060)
             + 0.25 * exp(m["ball_peak"], 0.12),
-            outward=-0.06 * (1.0 - kernel(outward, 0.22)) - 0.08 * (1.0 - exp(outward, 0.65)),
-            ball_speed=-0.06 * (1.0 - exp(bspd_rms, 0.55)) - 0.04 * (1.0 - exp(bspd_hi, 0.45)),
+            outward=-0.06 * (1.0 - kernel(outward, 0.22)) - 0.06 * (1.0 - exp(outward, 0.65)),
+            ball_speed=-0.04 * (1.0 - exp(bspd_hi, 0.45)),
+            lat_roll=-0.05 * (1.0 - kernel(by_excess, 0.055))
+            - 0.08 * (1.0 - exp(by_out, 0.50))
+            - 0.06 * (1.0 - exp(by_cross, 0.45)),
             excess=-0.06 * (1.0 - kernel(excess, 0.065)),
             gimbal_sat=-0.08 * (sustained_tray_sat ** 2) - 0.04 * (roll_sat ** 2),
             tray=0.05 * kernel(m["tray_slew"], 0.04) + locked * (0.13 - settled * motion),

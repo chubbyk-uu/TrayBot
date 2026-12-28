@@ -20,7 +20,7 @@ constexpr auto fields = std::to_array<const char *>(
      "park_dx",   "park_dy",      "raw_ev",      "raw_ew",     "mid_raw_v",  "mid_raw_w", "mid_ref_v",
      "mid_ref_w", "heading",      "air_ms_l",    "air_ms_r",   "contact_l",  "contact_r", "inner_ms",
      "ball_rms",  "outward",      "roll_rate",   "tray_sat",   "roll_sat",   "ball_speed_rms",
-     "ball_speed_peak"});
+     "ball_speed_peak", "by_peak", "by_outward", "by_danger_speed"});
 constexpr int privileged = 38;
 constexpr int state = dim<false> + privileged;
 constexpr int action = 4 + 4 + 2 + 4; // means, samples, effective wheel increments, targets
@@ -419,6 +419,7 @@ struct Worker {
         auto start = o.now_us;
         double ev = 0, ew = 0, sat = 0, traySat = 0, rollSat = 0, peak = 0, wp = 0, tp = 0, rate = 0;
         double ballSq = 0, outward = 0, ballSpeedSq = 0, ballSpeedPeak = 0;
+        double byPeak = 0, byOutward = 0, byDangerSpeed = 0;
         bool push = false, landed = false, front = false, rear = false;
         std::array<bool, 2> hit{}, air{}, contact{};
         Vec2 airMs{};
@@ -454,6 +455,15 @@ struct Worker {
                 ballSpeedPeak = std::max(ballSpeedPeak, bspd);
                 double radial = t.ball[0] * t.velocity[0] + t.ball[1] * t.velocity[1];
                 outward += std::max(0., radial) / std::max(radius, .005);
+                double ay = std::abs(t.ball[1]);
+                double vy = t.velocity[1];
+                double yProd = t.ball[1] * vy;
+                byPeak = std::max(byPeak, ay);
+                byOutward += std::max(0., yProd) / std::max(ay, .005);
+                // Penalize high lateral speed when crossing center (<40mm) or moving outward;
+                // never penalize rapid recentering from a large lateral offset.
+                if (ay < .04 || yProd > 0.)
+                    byDangerSpeed += std::abs(vy);
                 auto a = values(f.applied);
                 wp = std::max({wp, std::abs(a[0]), std::abs(a[1])});
                 tp = std::max({tp, std::abs(a[2]), std::abs(a[3])});
@@ -584,7 +594,10 @@ struct Worker {
             traySat / samples,
             rollSat / samples,
             std::sqrt(ballSpeedSq / samples),
-            ballSpeedPeak};
+            ballSpeedPeak,
+            byPeak,
+            byOutward / samples,
+            byDangerSpeed / samples};
         std::copy(metrics.begin(), metrics.end(), row);
     }
 };
