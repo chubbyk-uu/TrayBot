@@ -32,7 +32,7 @@ cmp "$root/lag/replay.bin" "$root/lag-verify/rerun/replay.bin"
 # Same sport input on the cross-slope lane. Verify that replay selects the
 # experimental controller and that it actually changes the closed loop.
 printf 't_us,wall_us,action,forward,yaw,rate\n0,0,0,1.9,0,0\n' > "$root/inputs.csv"
-for policy in mpc21 mpc22-448; do
+for policy in mpc21 mpc22-448 mpc22-fast; do
     "$exe" drive --headless --inputs "$root" --controller "$policy" --duration-s 7 \
         --terrain arena --spawn cross --drive-profile sport --out "$root/$policy"
 done
@@ -43,6 +43,12 @@ if cmp -s "$root/mpc21/replay.bin" "$root/mpc22-448/replay.bin"; then
 fi
 "$exe" replay --verify --run "$root/mpc22-448" --out "$root/verify448"
 cmp "$root/mpc22-448/replay.bin" "$root/verify448/rerun/replay.bin"
+if cmp -s "$root/mpc22-448/replay.bin" "$root/mpc22-fast/replay.bin"; then
+    echo "Fast profile did not change the drive"
+    exit 1
+fi
+"$exe" replay --verify --run "$root/mpc22-fast" --out "$root/verify-fast"
+cmp "$root/mpc22-fast/replay.bin" "$root/verify-fast/rerun/replay.bin"
 # A long uninterrupted command can take both the tray and the ball into free fall.
 printf 't_us,wall_us,action,forward,yaw,rate\n0,0,0,1.2,0,0\n' > "$root/inputs.csv"
 status=0

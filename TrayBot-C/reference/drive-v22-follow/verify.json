@@ -1,0 +1,41 @@
+{
+  "gui": {
+    "renderer": "D3D12 (NVIDIA GeForce RTX 5080)",
+    "frames": 308,
+    "fps": 58.0368700094934,
+    "min_rolling_fps": 48,
+    "p99_ms": 39.409106
+  },
+  "rtf": 0.9999819419260999,
+  "replay": {
+    "duration_s": 5.0,
+    "first_difference": null,
+    "frames": 5000,
+    "metrics_delta": {
+      "ball_peak_mm": 0.0,
+      "ball_rms_mm": 0.0,
+      "flipped": false,
+      "peak_Nm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "speed_mae": 0.0,
+      "stop_mae": 0.0
+    },
+    "pass": true,
+    "source": "run/v22-drive-QICxmYQE/gui",
+    "type": "reintegration"
+  },
+  "fast": {
+    "1000": {
+      "hash": "ce601938ec8b46ba8558f4e2321093940bf745ac7ece9f121b6ca6c6674ecc86",
+      "end": "rim"
+    },
+    "500": {
+      "hash": "79fe94f5eb261a8f9727364c14d0d8614baebbb6e285fe9493a9fdac83433468",
+      "end": "tilt"
+    }
+  }
+}

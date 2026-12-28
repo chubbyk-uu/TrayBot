@@ -87,8 +87,11 @@ Json runCase(const Design &d, Scenario sc, const fs::path &dir, const Options &o
                     d.config.value("hardware", "") == "d250" && p.wheel.limit == 8 &&
                     p.gimbal.limit == 4,
                 "student needs D250 drive with 8/4 Nm limits");
-    if (opts.controller == "mpc22-448")
+    if (isMpc22(opts.controller)) {
         p.v22.mask = V22::WorldRoll | V22::FadeLead | V22::FullRollWn;
+        if (opts.controller == "mpc22-fast")
+            p.v22.mask |= V22::Profile | V22::AngleKeepMpc;
+    }
     bool useMpc = isMpc(opts.controller) && sc.stage != Stage::M1 &&
                   sc.mode == Mode::ClosedLoop;
     // The student learned from the IMU-compensated optical filter in E6.

@@ -236,7 +236,8 @@ std::string algorithmLabel(const std::string &controller, const std::string &mod
         return "V4.1   /   DAgger";
     if (controller == "dagger")
         return "V4   /   DAgger";
-    return controller == "mpc22-448" ? "V2.2   /   448"
+    return controller == "mpc22-fast" ? "V2.2   /   FAST"
+           : controller == "mpc22-448" ? "V2.2   /   448"
            : controller == "mpc21" ? "V2.1   /   MPC"
            : controller == "mpc" ? "V2   /   MPC"
                                  : "V1   /   LQR";
@@ -611,7 +612,7 @@ Json desktop(const Design &original, const Options &opts, bool bench) {
         save(dir / "metrics.json", score.dump(2));
         // In an open-ended experimental test drive keep the failed frame visible.
         // Metrics and the replay above already contain the original failure.
-        if (drive && (isStudent(opts.controller) || opts.controller == "mpc22-448") &&
+        if (drive && (isStudent(opts.controller) || isMpc22(opts.controller)) &&
             !bench && !opts.duration &&
             score.at("end") != "time" && score.at("end") != "numeric") {
             v.badge = "END   /   A or R";

@@ -12,8 +12,11 @@ inline void perturb(Scenario &sc, Design &variant) {
     variant.config["ir"]["latency"] = seconds(variant.p.latency);
 }
 
+inline bool isMpc22(std::string_view name) {
+    return name == "mpc22-448" || name == "mpc22-fast";
+}
 inline bool isMpc(std::string_view name) {
-    return name == "mpc" || name == "mpc21" || name == "mpc22-448";
+    return name == "mpc" || name == "mpc21" || isMpc22(name);
 }
 inline bool isStudent(const std::string &name) {
     return name == "dagger" || name == "dagger41" || name == "dagger41-quiet" || name == "ppo41" ||

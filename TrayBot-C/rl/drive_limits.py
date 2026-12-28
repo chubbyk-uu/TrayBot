@@ -222,9 +222,16 @@ def compare(out, dest, base, masks):
         scores.extend(rows)
         pairs.extend(trials)
         reports.extend(summary(rows, trials))
-    save(dest/"response.tsv", [response(out, r) for r in scores if r["group"] == "response"])
-    save(dest/"scores.tsv.gz", scores)
-    save(dest/"paired.tsv.gz", pairs)
+    if any("reused" in r for r in scores):
+        # Store the exception rows. Other cases already exist in the profile table.
+        replayed = [r for r in scores if r["v22"] != str(base) and not r.get("reused")]
+        keys = {(r["id"], r["dt"], r["v22"]) for r in replayed}
+        save(dest/"recomputed.tsv.gz", replayed)
+        save(dest/"paired.tsv.gz", [p for p in pairs if (p["id"], p["dt"], p["trial"]) in keys])
+    else:
+        save(dest/"response.tsv", [response(out, r) for r in scores if r["group"] == "response"])
+        save(dest/"scores.tsv.gz", scores)
+        save(dest/"paired.tsv.gz", pairs)
     save(dest/"summary.tsv", reports)
     save(dest/"changes.tsv", [p for p in pairs if p["a_end"] != p["b_end"]])
     print(len(pairs), "paired")

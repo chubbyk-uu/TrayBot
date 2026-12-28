@@ -30,8 +30,9 @@ Options:
   --hardware base|d220|d250|d280  default d250; base uses the original traybot.json
   --wheel-nm 6|7|8                 D250 continuous rating per wheel, no peak boost
   --headless  --height-mm H  --mode fixed_mass|linear_density  --dt-ms 1|0.5
-  --controller classical|mpc|mpc21|mpc22-448|dagger|dagger41|dagger41-quiet|ppo41|ppo41-quiet (student models: D250 drive only)  --mpc-budget-us N  --margin-mm MM
+  --controller classical|mpc|mpc21|mpc22-448|mpc22-fast|dagger|dagger41|dagger41-quiet|ppo41|ppo41-quiet (student models: D250 drive only)  --mpc-budget-us N  --margin-mm MM
   drive --controller mpc22-448          experimental world roll with recovery
+  drive --controller mpc22-fast         448 with 100 ms speed filter and MPC during angle warnings
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
@@ -374,9 +375,9 @@ Options parse(int argc, char **argv, Json &c) {
     require(!c.value("impact_guard", false) || (o.command == "drive" && o.controller == "mpc21" &&
                                                 c.value("drive_profile", "standard") == "sport"),
             "--impact-guard requires drive --controller mpc21 --drive-profile sport");
-    require(o.controller != "mpc22-448" || (o.command == "drive" && o.stabilization == "recovery" &&
-                                           o.mode == Mode::ClosedLoop),
-            "mpc22-448 requires drive with recovery");
+    require(!isMpc22(o.controller) || (o.command == "drive" && o.stabilization == "recovery" &&
+                                       o.mode == Mode::ClosedLoop),
+            "V2.2 requires drive with recovery");
     require(o.duration == 0 || o.command == "drive", "--duration-s is for drive");
     if (o.duration > 0) {
         const auto dt = std::llround(c.at("physics_dt").get<double>() * 1e6);

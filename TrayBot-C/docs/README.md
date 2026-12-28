@@ -9,7 +9,7 @@
 | 换一台机器从头搭建，恢复数据或处理 WSL 问题 | [安装与恢复](Restore.md) · [Mesa 补丁](../tools/patches/README.md) |
 | 自己编译，跑机械校核和接口测试 | [工程手册](../README.md) |
 | 用手柄、键盘或 ROS 2 驾驶，调视角 | [驾驶指南](Driving.md) · [车道与起点](V21.md#车道与难度) |
-| 看 MPC 主控审查、横向预测和跟手性对照 | [V2.2](V22.md) |
+| 看 MPC 主控审查、横向预测和跟手性对照 | [V2.2](V22.md) · [448 与 FAST](V22-Fast.md) |
 | 看 V2.1 优化顺序、强化学习何时值得重训、怎样判断进步 | [手柄驾驶优化计划](Drive-Plan.md) |
 | 用实录对照摇杆跟手性、坡肩和连续单轮冲击 | [三套控制器实测](Drive-Baseline.md) · [驾驶场课程与验收](Drive-Suite.md) · [分轴诊断](Drive-Audit.md) |
 | 看手柄慢在哪、车身回正时为何仍甩球、哪些保护介入了 | [V2.1 控制机制诊断](Drive-Mechanisms.md) |
