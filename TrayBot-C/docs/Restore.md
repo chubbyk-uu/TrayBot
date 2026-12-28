@@ -32,7 +32,7 @@ bash restore.sh --apt --gui
 
 ## 在新机器上复测 D250
 
-当前代码、机械参数和试验清单都在 Git 里。用 `--controller mpc21` 选择 V2.1，省略车型参数就是 D250，每轮 8 N·m。要重现第一轮底盘对照，加 `--wheel-nm 6`。要换回最早的 220 mm 轮径，用 `--hardware base`。
+[里程碑数据](D250-Milestone.md#复核数据)可直接复算。[试驾](Driving.md)用 `mpc22-448` 或 `sac-drive`。下面的自动道路试验保留原版基线。用 `--controller mpc21` 选择 V2.1，省略车型参数就是 D250，每轮 8 N·m。要重现第一轮底盘对照，加 `--wheel-nm 6`。要换回最早的 220 mm 轮径，用 `--hardware base`。
 
 - [传感器修复后的复测](ReviewFixes.md)使用当前默认时钟。旧记录回放时自动选择原时序。手动复跑旧清单时加 `--legacy-sensors`。
 - [V2.2 轮端与托盘联动复测](WheelAllocation.md#在另一台机器上复测)会先重建 D250 的 V2.1 对照，再运行原清单和两批随机工况。所需代码、种子和[对照结果](../reference/d250-wheel-study.json)均在仓库中，无需下载历史报告包。

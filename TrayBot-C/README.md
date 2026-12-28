@@ -4,12 +4,16 @@
 
 ## 先认清版本
 
+[两轮 D250 里程碑](docs/D250-Milestone.md)汇总了 800 场驾驶和实际采用的模型。[各版成绩](Roadmap.md)另外列出公开路测。
+
 | 想跑的配置 | 参数 |
 |---|---|
 | D250，轮径 250 mm，离地 100 mm，每轮最大连续扭矩 8 N·m | 默认，或写 `--hardware d250` |
 | D250，每轮上限改为 6 或 7 N·m | `--wheel-nm 6` 或 `--wheel-nm 7` |
 | 原车，轮径 220 mm，离地 80 mm，每轮上限 4 N·m | `--hardware base` |
 | V1 经典反馈、V2 预测控制、V2.1 带托盘惯性测量的预测控制 | `--controller classical`、`--controller mpc`、`--controller mpc21` |
+| V2.2 手动驾驶，常用版和快响应版 | `drive --controller mpc22-448`、`drive --controller mpc22-fast` |
+| 纯 SAC，r4-200 底盘和 RL-2R3-700 托盘 | `drive --hardware d250 --controller sac-drive` |
 
 默认底盘是 D250，省略控制器时运行 V1。两轴云台的连续扭矩上限各为 4 N·m。路测通常用 `--hardware d250 --controller mpc21 --stabilization recovery`。`--target-mps` 改变目标车速，`--speed` 只改变仿真运行倍率。旧回放会读取原车型与传感器时序。要复现原车数据，先看[版本与参数](docs/Restore.md#在新机器上复测-d250)。
 

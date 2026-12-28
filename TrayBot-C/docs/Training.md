@@ -1,10 +1,15 @@
 # 训练环境与模型复核
 
-查看结果、运行原生仿真和用手柄试驾都可以跳过训练环境。想先看数据，直接打开 [V4 六方对照表](../reference/rl-e6/Tables.md)、[V7.6 同场验收](V76-Accept.md)或 [V8 中间模型复核](V8-Selection.md)。只核对 V7.6 验收归档的文件完整性，在 `TrayBot-C/` 下执行这一条即可。
+[试驾](Driving.md)和[复算里程碑结果](D250-Milestone.md#复核数据)都可以跳过训练环境。从 `TrayBot-C/` 运行下列命令即可核对当前模型、历史 PPO 验收和驾驶场数据。
 
 ~~~bash
+(cd reference/rl1-chassis && sha256sum --quiet -c SHA256SUMS)
+(cd reference/rl2-tray && sha256sum --quiet -c SHA256SUMS)
 (cd reference/rl-v76/pure/accept && sha256sum --quiet -c SHA256SUMS)
+python3 tools/d250_summary.py
 ~~~
+
+要重新仿真，先编译下方的训练扩展，再按[RL-2R3 的复测步骤](RL2-Tray.md#复测与复训)运行。需要追溯模型时，先查[归档文件说明](../reference/rl2-tray/README.md)和[V8 底盘选模](V8-Selection.md)。
 
 ## 选模与微调
 

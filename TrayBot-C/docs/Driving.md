@@ -1,14 +1,18 @@
 # 自己开车
 
-先[编译桌面版](../README.md#桌面版)。进入 `TrayBot-C/`，从下面三种方式里选一种。第一次建议用标准档，在场地中心试一下起步、转弯和停车。
+先[编译桌面版](../README.md#桌面版)，再进入 `TrayBot-C/`。建议从场地中心用标准档熟悉方向和刹车。下列三条任选一条。换车时保留同一档位和起点，便于感受差异。
 
 ~~~bash
-./build-ui/traybot drive --controller mpc21 --terrain arena --input keyboard
-./build-ui/traybot drive --controller mpc21 --terrain arena --input gamepad
-./build-ui/traybot drive --controller mpc21 --terrain arena --input gamepad --drive-profile sport --spawn slope
+./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input keyboard
+./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input gamepad
+./build-ui/traybot drive --hardware d250 --controller sac-drive --terrain arena --input gamepad
 ~~~
 
-日常手柄试驾推荐使用已定版的 [V2.2 主版本 `mpc22-448`](V22-WorldRoll.md)（含双轴 ±25° 行程，抗冲击与稳球最均衡）。下面的命令从场地中心进入运动档，窗口显示 `V2.2 / 448` 和 `SPORT`。这个选项只用于手动驾驶，保留原来的恢复模式，回放会自动恢复控制器版本。
+[800 场仿真](D250-Milestone.md)中，V2.2 的 `mpc22-448` 更接近目标转向，球更靠近盘心。纯强化学习的 `sac-drive` 在横坡换边时更少提前结束。两套都能直接跑原生程序。要比较旧版，可把控制器名换成 `mpc21`。
+
+## 运动档和起点
+
+下面的命令从场地中心进入运动档，窗口显示 `V2.2 / 448` 和 `SPORT`。在末尾追加 `--spawn slope` 可以从坡道起点出发。
 
 ~~~bash
 ./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input gamepad --drive-profile sport
@@ -53,7 +57,7 @@
 
 ## RL-2R3 纯 SAC 手柄试驾
 
-想直接体验本轮定型的纯强化学习整车（[RL-1 底盘 `r4-200`](RL1-Chassis.md) + [RL-2R3 纯托盘 CBF 双分支 SAC 托盘 `ema-rl2r3-0700`](RL2-Tray.md)），用 `--controller sac-drive`。窗口显示 `RL2R3 / SAC`，仅供 D250 的 `drive` 与回放复核使用，脱离 Python 独立运行。策略以 50 Hz 输出底盘与世界系云台目标，经 500 Hz 独立伺服与公共 8 / 4 N·m 限幅驱动，启动时自动校验两份归档权重的 SHA-256，并在 `manifest.json` 记录校验和，支持 `replay --verify` 逐字节复现。
+`sac-drive` 使用 [RL-1 底盘](RL1-Chassis.md)和 [RL-2R3 托盘](RL2-Tray.md)。窗口显示 `RL2R3 / SAC`，仅供 D250 的 `drive` 与回放复核使用，脱离 Python 独立运行。策略以 50 Hz 输出底盘与世界系云台目标，经 500 Hz 独立伺服与公共 8 / 4 N·m 限幅驱动，启动时自动校验两份归档权重的 SHA-256，并在 `manifest.json` 记录校验和，支持 `replay --verify` 逐字节复现。
 
 ~~~bash
 ./build-ui/traybot drive --hardware d250 --controller sac-drive --terrain arena --input gamepad --drive-profile sport

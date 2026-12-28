@@ -1,159 +1,88 @@
 # TrayBot
 
-一辆两轮自平衡车，头顶一只托盘，盘里放着一颗能自由滚动的小球。起步时车身要前倾，过弯时球会往外滚，托盘一动又会反过来影响车身。**车能不能跟上速度和转向指令，同时把球稳在盘心附近？**
+一辆两轮自平衡车，头顶一只托盘，盘里有颗能自由滚动的小球。车要前倾才能加速，转弯时球会往外滚，托盘猛地一动又会把车身推歪。**怎样才能让车跟手、车身不倒、球也不碰框？**
 
-TrayBot 用 MuJoCo 模拟这辆车。控制器通过两组红外光幕估计球在哪里。我们让经典反馈、模型预测控制（MPC）和强化学习在同一台车上跑同一条路，从平地起步一路测到单轮撞上台阶。
+TrayBot 用 MuJoCo 模拟这辆车。控制器根据车上的传感器和两组红外光幕判断车和球的状态。我们让经典反馈、模型预测控制（MPC）和强化学习在同一辆车上过坡、转弯、急停，也用手柄连续驾驶。
 
-[快速上手](#先看车跑一趟) · [各版算法](#从-v1-到-v76) · [公开路测](#352-场公开路测) · [独立盲测](#换一批没见过的路) · [文档目录](TrayBot-C/docs/README.md)
+[安装和试驾](#安装和试驾) · [各版做了什么](#各版做了什么) · [两轮车里程碑](TrayBot-C/docs/D250-Milestone.md) · [公开路测](TrayBot-C/Roadmap.md) · [文档目录](TrayBot-C/docs/README.md)
 
 ![V2 驶过 8° 坡道和连续颠簸，右侧显示球距、车速、姿态和力矩](TrayBot-C/docs/route.png)
 
-**第一次试驾推荐 V2.1。** 在下表的 156 场常规测试中，它的平均球距最小。想看神经网络直接开车，可以试 V4.1。想知道完全从零学起能做到哪一步，可以看 [V7.6 的行驶和驻车对照](TrayBot-C/docs/V76-Accept.md)。下面的成绩都来自仿真，手柄实录指人在模拟器里驾驶时留下的输入。
+## 先试哪一台
 
-## 先看车跑一趟
+想看球能多稳，先开 **V2.2 MPC**。想连续打方向、斜着跨过左右高低交替的横坡，再换 **分层 SAC**。两套控制器都能直接试驾，不用自己训练。
 
-在 Ubuntu 24.04 x86_64 上安装好 Git，打开终端。Windows 用户可以在 WSL2 里用同版本的 Ubuntu。下面的脚本会用 `sudo apt-get` 安装依赖，下载 MuJoCo 4.2.0，编译并测试无窗口版和桌面版。桌面版需要支持硬件加速的图形环境。
+| D250 驾驶场，1 ms 仿真 | V2.2 MPC | 分层 SAC |
+|---|---:|---:|
+| 命令行名称 | `mpc22-448` | `sac-drive` |
+| 跑完全程 | 756/800 | **773/800** |
+| 其中横坡换边跑完 | 47/72 | **69/72** |
+| 跑完且球离盘心最远不超过 100 mm | 731/800 | **734/800** |
+| 两车都跑完的 742 场，平均球距 RMS | **7.05 mm** | 9.63 mm |
+
+SAC 的优势集中在横坡换边。看两车都跑完的场次，SAC 更紧跟前进和倒车指令，MPC 转向更准，球更靠近盘心。[完整对照](TrayBot-C/docs/D250-Milestone.md)还列出了碰框、倾角越界、球速和半步长复测。
+
+**这些是仿真成绩。** 手柄实录来自人操作仿真车。回放同一段摇杆输入时，两台车可能走到不同的坡肩。驾驶场 800 场和[公开道路 352 场](TrayBot-C/Roadmap.md#各版本在同一批道路上跑得怎样)分别统计，公开路测的 MPC 基准用 V2.1。
+
+## 安装和试驾
+
+使用 Ubuntu 24.04 x86_64，或 Windows 上的 WSL2 和同版本 Ubuntu。安装 Git 后在终端运行下面的命令。脚本会用 `sudo apt-get` 安装依赖，下载 MuJoCo 4.2.0，编译并测试无窗口版和桌面版。桌面版需要硬件图形加速。
 
 ~~~bash
 git clone https://github.com/chubbyk-uu/TrayBot.git
 cd TrayBot
 bash restore.sh --apt --gui
 cd TrayBot-C
+~~~
+
+### 自己开车
+
+在 `TrayBot-C/` 下任选一条。退出窗口后再换另一台，起点、输入方式和档位保持一致。
+
+~~~bash
+./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input keyboard
+./build-ui/traybot drive --hardware d250 --controller sac-drive --terrain arena --input keyboard
+~~~
+
+- **键盘**用 W / S 前进和倒车，A / D 转向，Tab 或 Shift + Tab 换车道，R 重开。
+- **手柄**把 `keyboard` 换成 `gamepad`。左摇杆开车，右摇杆调视角，LB / RB 换车道。默认标准档，想试运动档就在命令末尾加 `--drive-profile sport`。
+- **看清小球**可按数字 5 切到机头特写。空格暂停，句号单步，F1 看键位，Esc 退出。[驾驶指南](TrayBot-C/docs/Driving.md)还介绍了 ROS 2 键盘、录制和手柄连接。
+
+### 让车自己跑
+
+第一条在窗口里看车自动上下坡，第二条在终端跑一段 12° 混合路。只需要无窗口版时，在仓库根目录执行 `bash restore.sh --apt`，然后进入 `TrayBot-C/` 运行第二条。
+
+~~~bash
 ./build-ui/traybot demo --controller mpc21 --terrain route --grade-deg 8
-~~~
-
-车会自动起步、上下坡并停车。按空格暂停，按数字 1～6 换视角，按 F1 看操作说明，Esc 退出。想自己开，在 `TrayBot-C/` 运行下面的命令，用 W / S 前进和倒车，A / D 转向。接了手柄就把 `keyboard` 换成 `gamepad`。
-
-~~~bash
-./build-ui/traybot drive --controller mpc21 --terrain arena --input keyboard
-~~~
-
-### 换个控制器试驾
-
-保持上面的驾驶场和输入方式不变，替换 `--controller` 后面的参数即可。省略这个参数会运行 V1。V4 系列限 D250 的 `drive` 模式，其他研究策略用各版报告里的评测脚本运行。
-
-| 想试什么 | 参数 |
-|---|---|
-| 经典反馈、预测控制、带冲击恢复的预测控制 | `classical`、`mpc`、`mpc21` |
-| 直接跟着专家学开车的神经网络 | `dagger`、`dagger41` |
-| 在模仿学习基础上再做强化学习 | `ppo41` |
-| 比较停车后托盘还会不会晃 | `dagger41-quiet`、`ppo41-quiet` |
-
-手柄左摇杆开车，右摇杆调视角，LT / RT 调远近。按 LB / RB 可以直接换到坡道或障碍车道。键盘用 Shift + Tab / Tab。[驾驶指南](TrayBot-C/docs/Driving.md)里还有运动档、ROS 2 键盘和手柄连接说明。
-
-### 不开窗口也能测试
-
-在仓库根目录用 `bash restore.sh --apt` 构建，再进 `TrayBot-C/` 跑下面这条混合路。终端会给出结果和记录目录，里面的 `metrics.json` 记录了球距、速度误差和通过情况。
-
-~~~bash
 ./build/traybot road --headless --controller mpc21 --terrain route --grade-deg 12 \
   --relief-mm 20 --length-m 6 --target-mps 1.2
 ~~~
 
-## 从 V1 到 V7.6
+默认车辆为 D250，轮径 250 mm，离地 100 mm，左右轮各限 8 N·m，云台每轴限 4 N·m。省略 `--controller` 仍运行 V1。上面的两套试驾控制器用于 `drive`，自动路测用 `mpc21`。运行结束后可在输出目录查看 `metrics.json`，或[重放同一局](TrayBot-C/docs/Testing.md)。
 
-车身靠左右轮保持平衡，托盘可以前后、左右倾斜。控制器根据小球挡住的光束估计球的位置和速度。光幕有采样间隔和延迟，控制器也看不到前面的路面高程。遇到单轮撞台阶，它得从车身和轮子的反应判断发生了什么。
+## 各版做了什么
 
-现在默认用 [D250 底盘](TrayBot-C/docs/Chassis.md)，轮径 250 mm，离地间隙 100 mm。每轮连续扭矩上限 8 N·m，托盘两轴各 4 N·m。立柱可以换高度和质量分布。[机构动画](TrayBot-C/TrayBot-Axes.gif)展示了车身和托盘怎样运动，[扭矩试验](TrayBot-C/docs/Torque.md)解释了为什么轮子更有力，球有时反而滚得更远。
-
-### V1～V2.2　先让车站稳，再让托盘提前动起来
-
-- **[V1 经典反馈](TrayBot-C/TrayBot-Design.md)** 根据车身倾角和轮速调整左右轮，用估计出的球位和球速控制托盘。它给后续实验留下了一套能独立运行的基础控制器。
-- **[V2 模型预测控制](TrayBot-C/docs/MPC.md)** 保留每秒运行 500 次的平衡和云台控制，每 10 毫秒预测未来 40 步，协调车身加速和托盘倾斜。
-- **[V2.1](TrayBot-C/docs/V21.md)** 加入托盘自身的惯性测量。当前路测搭配冲击恢复，单轮受撞后还要把偏掉的车头拉回来。
-- **[V2.2](TrayBot-C/docs/WheelAllocation.md)** 试了重新分配两轮力矩，以及根据轮矩变化提前调盘。在早期 2,619 场清单上，单独调整轮矩让通过数从 2,383 增至 2,399，但标准混合路上球偏得更远。这些选项保留供对照，默认关闭。
-
-### V3～V4.1　从帮 MPC 纠偏，到神经网络独立驾驶
-
-**[V3](TrayBot-C/docs/V3-C2.md)** 保留 MPC，让强化学习算法 PPO 训练一个小网络，给四个电机的力矩加一点修正。什么时候介入很关键。同一份权重，持续介入时通过了 119 场公开挑战。[V3-D](TrayBot-C/docs/V3-D.md) 改为在轮速或车身角速度突变时介入，通过数提高到 137 场。另抽 120 场再测，它与 V2.1 都过了 101 场。
-
-**[V4](TrayBot-C/docs/V4-Plan.md)** 让网络先模仿 V2.1，再自己开。学生走偏时，专家根据学生当时看到的情况给出纠错示范，这一步叫 DAgger。训练好以后，学生独立输出四路力矩。接下来从同一份学生模型出发，用 PPO 继续训练，分别验收两份模型。
-
-**[V4.1](TrayBot-C/docs/V41-Dual.md)** 源于一次[手柄试驾](TrayBot-C/docs/ManualDrive.md)。在脚本测试里开得不错的车，换成人连续打方向后，托盘出现了明显摆动。修正球状态估计后，我们又加入连续变向、反复启停和长驻车测试。
-
-后来我们发现，即便车停住了，托盘仍在小范围晃动。对同一条飞智手柄实录的最后 24 秒做统计，[停稳后减弱球位和球速反馈](TrayBot-C/docs/V41-Idle.md)让横滚角均方根从 0.314° 降至 0.046°，球距均方根只从 1.40 mm 增至 1.46 mm。下图截取最后 12 秒，橙线是原版，蓝线是驻车修正版。
-
-![V4.1 对同一段手柄输入的响应，停车后云台俯仰和横滚的波动都减小了](TrayBot-C/reference/rl-v41/idle/rest.png)
-
-### V5～V6.1　让学习策略负责哪一层
-
-**[V5](TrayBot-C/docs/V5.md)** 让网络给 MPC 调整加速度和托盘目标角。两种介入方式各训练三次，在 96 场开发测试里，六份模型与 V2.1 都通过了相同的 69 场。持续介入还会让车在停车时慢慢移动。这一版止于开发验证，没有跑公开 352 场。
-
-**[V6](TrayBot-C/docs/V6.md)** 把 MPC 换成学习策略，底层仍负责平衡、转向和云台控制。**[V6.1](TrayBot-C/docs/V61.md)** 增加动作历史、负载和车身倾侧估计，也用连续驾驶指令训练。在该轮独立挑战组，50 Hz 学习外环与 V2.1 都过了 92/104 场。只比较双方都通过的场次，球距 RMS 均值分别为 6.67 和 4.53 mm。
-
-### V7～V7.6　不用专家示范，从零学习平衡和稳球
-
-[最初的 V7](TrayBot-C/docs/V7-7.md) 只给网络保留单电机伺服。它要自己学会站立、起步、转弯和接球。三次训练各自通过了 30 场平地整车测试中的 20 场，难点集中在高速转弯。后面几轮做了这些尝试。
-
-| 版本 | 改了什么 | 仿真里看到了什么 |
+| 版本 | 试过的办法 | 得到的结果 |
 |---|---|---|
-| [7.1](TrayBot-C/docs/archive/v7/V71.md)～[7.2](TrayBot-C/docs/archive/v7/V72.md) | 从随机权重训练整个网络，再分开学习两轮一起加速和差动转向 | 7.1 的平地整车测试为 0/30。7.2 的十场低速测试全部通过，高速仍会倒 |
-| [7.3](TrayBot-C/docs/archive/v7/V73.md)～[7.4](TrayBot-C/docs/archive/v7/V74.md) | 按各轮实测转速给增量，改进速度观测，增加高速转弯练习 | 7.3 的高速转弯有八场碰框。7.4 的平地整车测试提高到 25/30，急停和双向 S 弯全过 |
-| [7.5](TrayBot-C/docs/V75-Summary.md) | 让云台相对世界水平面调角度，再对照多种过障策略 | 7.5.3 经驻车标定后通过平地 69 场。7.5-F 在 48 场开发道路中跑完 41 场，通过 32 场 |
-| [7.6](TrayBot-C/docs/V76-Pure.md) | 先固定小球训练底盘，冻结底盘后放开小球，再让托盘根据本拍轮速增量学接球 | 保留 2a 行驶策略，停稳后换用 Split 驻车分支。128 秒驻车从 5/18 提到 18/18，无需训练后校零 |
+| [V1](TrayBot-C/docs/Validation.md) | 经典反馈控制车身和托盘 | 车能独立保持平衡，给后续版本提供了对照 |
+| [V2](TrayBot-C/docs/MPC.md) | 用 MPC 预测未来 40 步 | 在同一组常规路面上，球距 RMS 从 5.25 降到 4.36 mm |
+| [V2.1](TrayBot-C/docs/V21.md) | 加入托盘惯性测量和冲击恢复 | 常规球距降到 2.71 mm，保留作道路基准 |
+| [V2.2](TrayBot-C/docs/V22-WorldRoll.md) | 车身横滚时，让托盘单独保持世界系姿态 | 448 用于日常驾驶，[FAST](TrayBot-C/docs/V22-Fast.md) 可更快起停 |
+| [V3-D](TrayBot-C/docs/V3-D.md) | 用 PPO 给 MPC 补一点力矩 | 同一份策略只在需要时介入，公开挑战从 119 场提高到 137 场 |
+| [V4](TrayBot-C/docs/V4-E6.md) · [V4.1](TrayBot-C/docs/V41-Dual.md) | 学专家开车，再比较模仿学习和 PPO 微调 | DAgger 在挑战组过了 138/156。手柄试驾又暴露出停车微抖 |
+| [V5](TrayBot-C/docs/V5.md) | 让强化学习调整 MPC 的目标 | 6 份模型和 V2.1 通过了相同的 69/96 场开发测试 |
+| [V6](TrayBot-C/docs/V6.md) · [V6.1](TrayBot-C/docs/V61.md) | 用神经网络接替 MPC 外环，保留底层平衡 | 省去在线求解，V6.1 通过 134/156 场公开挑战 |
+| [V7](TrayBot-C/docs/V7-7.md) · [V7.5](TrayBot-C/docs/V75-Summary.md) | PPO 从零学平衡、跟速和稳球 | 改用世界系云台后，平地和高速转弯明显改善 |
+| [V7.6](TrayBot-C/docs/V76-Accept.md) | 分开练底盘和托盘，停车后切换分支 | 18 种构型都能长时间停稳，上下坡仍有跟速偏差 |
+| [V8](TrayBot-C/docs/V8-Chassis.md) | 同课程、同预算比较 PPO 和 SAC | 首轮 SAC 上坡更准，PPO 下坡更准。后续单独检查了坡停和手柄驾驶 |
+| [RL-1 底盘](TrayBot-C/docs/RL1-Chassis.md) · [RL-2R3 托盘](TrayBot-C/docs/RL2-Tray.md) | SAC 练连续操纵，用球速估算还要滚多远 | 横坡换边时更早刹球，开放 `sac-drive` 试驾 |
 
-## 352 场公开路测
+[路线图](TrayBot-C/Roadmap.md)放完整的公开成绩和同批盲测对照。[实验档案](TrayBot-C/docs/archive/README.md)保留中间模型、没采用的方案和失败原因。各轮盲测的路线不同，只在同一批内比较。
 
-所有参评策略都跑了[同一份清单](TrayBot-C/docs/Course.md)，使用 D250 和 1 ms 积分步长。测试包含上下坡、起伏路、台阶、沟槽、凹坑、外力冲击、低摩擦和未知载荷。车没倒、球没碰框也可能失分，还要检查球偏了多远、车速和转向是否跟上、停车后有没有滑动。
+## 从哪里继续
 
-**先看通过数，再看球离盘心多远。** 最后一列取全部 156 场常规路测，每场先算球距均方根（RMS），再取平均，越小越好。这一组所有策略都跑满了全程，计入了跑完却没达标的场次。
-
-| 版本 | 代表策略 | 常规 /156 | 挑战 /156 | 边界 /40 | 常规球距 RMS（mm） |
-|---|---|---:|---:|---:|---:|
-| V1 | 经典反馈 | 154 | 132 | 28 | 5.25 |
-| V2 | 线性 MPC | 154 | 128 | 27 | 4.36 |
-| V2.1 | MPC 与冲击恢复 | 154 | 134 | 26 | 2.71 |
-| V3-D | 有条件地修正力矩 | 154 | 137 | 26 | 2.75 |
-| V4 | DAgger 模仿学习 | 154 | 138 | 24 | 3.00 |
-| V4 | DAgger 后用 PPO 微调 | 154 | 134 | 24 | 3.02 |
-| V4.1 | D1 quiet | 154 | 129 | 22 | 3.19 |
-| V4.1 | P1 quiet | 154 | 133 | 23 | 3.24 |
-| V6 | episode50 | 154 | 135 | 28 | 3.74 |
-| V6.1 | rl50 | 154 | 134 | 27 | 4.12 |
-| V7 初版 | 三次训练的范围 | 152～153 | 97～103 | 13～15 | 5.43～6.37 |
-| V7.6 | 2a 行驶与 Split 驻车 | 145 | 96 | 10 | 10.15 |
-
-- **稳球精度。** V1、V2、V2.1 的常规通过数完全相同，球距却从 5.25 mm 降到 4.36 mm，再降到 2.71 mm。
-- **挑战路况。** V4 DAgger 在公开挑战组比 V2.1 多过 4 场。换到[当时的独立挑战组](TrayBot-C/docs/V4-E6.md)，两者都过了 90/104 场。PPO 微调后挑战组少过 1 场，但边界组提前终止从 8 次降到了 5 次。
-- **计算开销。** 在[同一轮单核测试](TrayBot-C/docs/V4-E6.md#计算量和训练投入)中，99% 的决策拍能在 13.07 µs 内完成 V4 DAgger 的控制计算。V2.1 对应为 141.62 µs。两者的决策频率分别是 200 Hz 和 100 Hz。
-
-<details>
-<summary>查看逐场数据和统计口径</summary>
-
-每个版本都用公开清单里的工况编号对齐。表中 V4.1 取原生试驾用的第一颗训练种子，D1 和 P1 分别是模仿学习与 PPO 微调，两者均启用驻车降增益。V7 初版每列独立列出三颗种子的最小值和最大值。各版报告里还会比较共同通过的子集，那些均值与这里的全组均值可能不同。
-
-逐场表见 [V1～V4](TrayBot-C/reference/rl-e6/public/scores.tsv)、[V4.1](TrayBot-C/reference/rl-v41-dual/public-full.tsv.gz)、[V6](TrayBot-C/reference/rl-v6/public-full.tsv.gz)、[V6.1](TrayBot-C/reference/rl-v61/eval/public-full.tsv.gz)、[V7](TrayBot-C/reference/rl-v7/final/public-full.tsv.gz) 和 [V7.6](TrayBot-C/reference/rl-v76/pure/accept/public-full.tsv.gz)。取各策略的 `regular/` 行，对 `ball_rms_mm` 做算术平均即可复核最后一列。V2.2、V5 和 V7.5 上文引用的是各自的实验清单，不能放进这张表排名。
-
-</details>
-
-## 换一批没见过的路
-
-每轮独立验收都重新抽取道路。这里单看 [V7.6 的 240 场盲测](TrayBot-C/docs/V76-Accept.md)，只比较这次在同一批道路上测过的配置。V7.6 使用一组固定训练种子，尚未验证重新训练后的波动。
-
-| 控制器 | 常规 | 挑战 | 边界 |
-|---|---:|---:|---:|
-| V2.1 模型预测控制 | 102/104 | 86/104 | 19/32 |
-| V7.6 原版 2a | 96/104 | 61/104 | 9/32 |
-| V7.6 完整 Split | 97/104 | 60/104 | 7/32 |
-| V7.6 组合，2a 行驶与 Split 驻车 | 96/104 | 62/104 | 9/32 |
-
-**V7.6 能长时间停稳，但上下坡跟速仍有偏差。** 组合策略在 1 ms 和 0.5 ms 两种步长下都通过了平地 69 场和 18 种构型的长驻车测试。到了盲测挑战组，39 场跑完却没通过，其中 36 场速度误差超标。上坡平均慢 0.169 m/s，下坡平均快 0.141 m/s。
-
-在 V2.1 和组合策略共同通过的 61 场挑战中，球距 RMS 均值分别是 3.82 和 10.64 mm。
-
-## 同一套训练课程，PPO 和 SAC 谁更合适？
-
-[V8 底盘对照](TrayBot-C/docs/V8-Chassis.md)让 PPO 和 SAC 在同一套课程里各跑 5,990.4 万步。接入同一套 V7.6 托盘，PPO、原 SAC 和[修正版 SAC](TrayBot-C/docs/V8-2R.md)分别通过 29、30、32 场开发道路，共 48 场。修正版上下坡跟速更准，但 12° 上坡停车有 8/20 场倾角越界。每组只训一颗种子。这里的开发道路与上面的公开路测和盲测分开看。
-
-## 接着看
-
-| 我想做什么 | 从这里开始 |
-|---|---|
-| 调镜头、换起点、用手柄或 ROS 2 键盘 | [驾驶指南](TrayBot-C/docs/Driving.md) |
-| 手动编译、换机，排查 WSL 显示问题 | [工程手册](TrayBot-C/README.md) · [环境与恢复](TrayBot-C/docs/Restore.md) |
-| 看车怎么装，小球怎么测 | [机械与传感器](TrayBot-C/TrayBot-Design.md) · [机构动画](TrayBot-C/TrayBot-Axes.gif) |
-| 换路况、跑验收、重放一局 | [测试与回放](TrayBot-C/docs/Testing.md) · [352 场公开测试](TrayBot-C/docs/Course.md) |
-| 比较各版算法，复核学习策略 | [路线图](TrayBot-C/Roadmap.md) · [训练环境与模型复核](TrayBot-C/docs/Training.md) |
-| 找某份报告、历史命令或最近进展 | [文档目录](TrayBot-C/docs/README.md) · [当前进度](TrayBot-C/STATUS.md) |
+- [机构动画](TrayBot-C/TrayBot-Axes.gif) · [车和托盘的设计](TrayBot-C/TrayBot-Design.md) · [传感器与运行时序](TrayBot-C/Runtime.md)
+- [工程手册](TrayBot-C/README.md) · [换机与恢复](TrayBot-C/docs/Restore.md) · [训练和复核](TrayBot-C/docs/Training.md)
+- [当前进度](TrayBot-C/STATUS.md) · [文档目录](TrayBot-C/docs/README.md) · [历次交接](TrayBot-C/docs/archive/status/README.md)
 
 只想看早期 V1、V2 的视频和曲线，可以下载[离线报告](https://github.com/chubbyk-uu/TrayBot/releases/download/v2.0.0/TrayBot-V1-V2-Final-Evidence.zip)（约 508 MiB），解压后打开 `打开报告.html`。
