@@ -1,5 +1,7 @@
 # TrayBot 当前进度
 
+**12 月 28 日，448 双轴 25° 单独缩短纵向滤波。** D250、830 mm 固定质量、原始摇杆和开发种子不变。800 场双步长复现现版 1984 的归档字段。只把 120 ms 改成 100 ms（2016），运动档起步提前 64 / 60 ms、松杆提前 66 / 72 ms。严格通过 392 → 429、391 → 428，跑满 756 → 750、752 → 753。0703 同侧连续台阶反打两次新增碰框，0567 交替台阶反打两次跑满。标准档长实录 1 ms 仅关节角触发的减速达 25.02 s。保留两项结果，继续拆开减速与暂停 MPC。[逐场配对与共同窗口](reference/drive-v22-follow/profile/)。现场 `run/v22-drive-QICxmYQE/`。复核用 `export PYTHONPATH=build-rl:rl:tools; W=$(mktemp -d run/follow-XXXXXXXX); python rl/drive_limits.py "$W" 1984 2016; python rl/drive_limits.py "$W" 1984 2016 --compare "$W/profile"`。
+
 **12 月 27 日，19° 角度保护短测，暂不改默认值。** D250、448、双轴目标 ±25°、原始输入、双步长。仅在临时编译副本里把 `Classical::shape` 的角度触发从 19° 换成分轴目标的 95%（23.75°），另测去掉角度触发。其他保护不变，448 未开可选 `impactGuard`。[42 次回放](reference/drive-v22-edge.tsv)中的 `exclusive_ms` 为仅角度触发的外环时间，峰值单位 mm。现场 `run/edge19-wik2EyI2/`，`PYTHONPATH=build-rl:rl:tools python run/edge19-wik2EyI2/check.py base` 可复核默认值。实录另用 [replay.cpp](reference/drive-v22-limit/replay.cpp) 沿用原 MPC 提交时序，64.272 s 后假设保持末指令 1 s。
 
 提高阈值后，飞智最新实录 1 ms 从 54.414 s 碰框变为跑满，峰值 118.39 mm，半步长仍碰框。1 ms 的 record/sport2 恢复跑满，但 switch/1-5-inside--1 新增碰框。半步长新增的两次倾角越界原先都已碰框。record/standard 在 84.31 s 已触发球偏保护，84.45 s 才越过 19°，放宽后改为碰框。switch/1-2-shoulder--1 仅角度触发 850 ms，放宽后仍倾角越界。下次优先分开验证角度触发的参考减速与暂停 MPC 提交，不直接全局抬高保护阈值。

@@ -1,0 +1,9 @@
+id	v22	dt	start_ms	stop_ms	yaw_ms
+response/standard	1984	1.0	1748	1926	474
+response/standard	1984	0.5	1750	1920	480
+response/sport	1984	1.0	1498	2250	460
+response/sport	1984	0.5	1498	2258	462
+response/standard	2016	1.0	1694	1856	480
+response/standard	2016	0.5	1694	1842	476
+response/sport	2016	1.0	1434	2184	460
+response/sport	2016	0.5	1438	2186	462
