@@ -472,7 +472,7 @@ def run(out: Path, init_tray_path: Path, total: int, warm_per_bank: int, preheat
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("out", type=Path)
-    p.add_argument("--init", type=Path, default=Path("run/rl2r-tray-r4/ema-0150.npy"))
+    p.add_argument("--init", type=Path, default=Path("reference/rl2-tray/ema-0150.npy"))
     p.add_argument("--total", type=int, default=800)
     p.add_argument("--warm-per-bank", type=int, default=6)
     p.add_argument("--preheat", type=int, default=12000)
