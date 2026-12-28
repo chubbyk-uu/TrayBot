@@ -19,7 +19,8 @@ constexpr auto fields = std::to_array<const char *>(
      "front",     "rear",         "touchdown",   "tilt_rate",  "tray_slew",  "park_x",    "park_y",
      "park_dx",   "park_dy",      "raw_ev",      "raw_ew",     "mid_raw_v",  "mid_raw_w", "mid_ref_v",
      "mid_ref_w", "heading",      "air_ms_l",    "air_ms_r",   "contact_l",  "contact_r", "inner_ms",
-     "ball_rms",  "outward"});
+     "ball_rms",  "outward",      "roll_rate",   "tray_sat",   "roll_sat",   "ball_speed_rms",
+     "ball_speed_peak"});
 constexpr int privileged = 38;
 constexpr int state = dim<false> + privileged;
 constexpr int action = 4 + 4 + 2 + 4; // means, samples, effective wheel increments, targets
@@ -45,6 +46,7 @@ struct Course {
     std::vector<std::array<double, 3>> knots;
     std::vector<double> friction;
     std::array<double, 4> wave{};
+    std::array<double, 5> swing{}; // [amp_p, amp_r, freq_p, freq_r, phase_r]
     double follow{}, mu{}, payload{};
     bool fixed{}, density{};
     int limit{};
@@ -104,8 +106,10 @@ struct Course {
             }
         }
         wave = s.value("wave", wave);
+        swing = s.value("swing", swing);
         follow = s.value("follow", 0.);
-        require(fixed || (!follow && !s.contains("wave")), "free tray needs policy");
+        require(fixed || (!follow && !s.contains("wave") && !s.contains("swing")),
+                "free tray needs policy");
         road.kind = s.at("kind");
         if (road.arena()) {
             road.seed = s.at("seed");
@@ -160,8 +164,15 @@ struct Course {
         double f = 0;
         if (time > wave[0] && time < wave[0] + wave[1])
             f = std::pow(std::sin(std::numbers::pi * (time - wave[0]) / wave[1]), 2);
-        return {wave[2] * f + follow * std::atan(dv / 9.81),
-                wave[3] * f - follow * std::atan(ref.forward_mps * ref.yaw_radps / 9.81)};
+        const double ramp = std::min(1., time / .4);
+        const double sp =
+            swing[0] != 0. ? ramp * swing[0] * std::sin(2. * std::numbers::pi * swing[2] * time) : 0.;
+        const double sr =
+            swing[1] != 0.
+                ? ramp * swing[1] * std::sin(2. * std::numbers::pi * swing[3] * time + swing[4])
+                : 0.;
+        return {wave[2] * f + sp + follow * std::atan(dv / 9.81),
+                wave[3] * f + sr - follow * std::atan(ref.forward_mps * ref.yaw_radps / 9.81)};
     }
 };
 
@@ -406,8 +417,8 @@ struct Worker {
         }
         bool missing = !(o.ball.axis_valid[0] && o.ball.axis_valid[1]);
         auto start = o.now_us;
-        double ev = 0, ew = 0, sat = 0, peak = 0, wp = 0, tp = 0, rate = 0;
-        double ballSq = 0, outward = 0;
+        double ev = 0, ew = 0, sat = 0, traySat = 0, rollSat = 0, peak = 0, wp = 0, tp = 0, rate = 0;
+        double ballSq = 0, outward = 0, ballSpeedSq = 0, ballSpeedPeak = 0;
         bool push = false, landed = false, front = false, rear = false;
         std::array<bool, 2> hit{}, air{}, contact{};
         Vec2 airMs{};
@@ -430,12 +441,17 @@ struct Worker {
                 rawEv += std::abs(t.forward - raw.forward_mps);
                 rawEw += std::abs(t.yaw - raw.yaw_radps);
                 sat += f.saturated(0) || f.saturated(1);
+                traySat += f.saturated(2) || f.saturated(3);
+                rollSat += f.saturated(3);
                 rate += t.jointRate;
                 // Both position and velocity are relative to the moving tray.
                 // Accumulate before any reset, including a short terminal hold.
                 double radius = std::hypot(t.ball[0], t.ball[1]);
                 peak = std::max(peak, radius);
                 ballSq += radius * radius;
+                double bspd = std::hypot(t.velocity[0], t.velocity[1]);
+                ballSpeedSq += bspd * bspd;
+                ballSpeedPeak = std::max(ballSpeedPeak, bspd);
                 double radial = t.ball[0] * t.velocity[0] + t.ball[1] * t.velocity[1];
                 outward += std::max(0., radial) / std::max(radius, .005);
                 auto a = values(f.applied);
@@ -563,7 +579,12 @@ struct Worker {
             double(contact[1]),
             innerMs,
             std::sqrt(ballSq / samples),
-            outward / samples};
+            outward / samples,
+            s.body.gyro[0],
+            traySat / samples,
+            rollSat / samples,
+            std::sqrt(ballSpeedSq / samples),
+            ballSpeedPeak};
         std::copy(metrics.begin(), metrics.end(), row);
     }
 };
