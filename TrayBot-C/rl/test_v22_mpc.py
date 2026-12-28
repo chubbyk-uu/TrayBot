@@ -46,4 +46,6 @@ class V22Test(unittest.TestCase):
 
     def test_unknown_mask(self):
         with self.assertRaises((ValueError, RuntimeError)):
-            trace(self.case, False, False, v22=2048)
+            trace(self.case, False, False, v22=32768)
+        with self.assertRaises((ValueError, RuntimeError)):
+            trace(self.case, False, False, v22=8192 | 16384)

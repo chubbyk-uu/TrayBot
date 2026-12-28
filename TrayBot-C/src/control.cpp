@@ -129,7 +129,7 @@ void Classical::reset(const Reset &) noexcept {
     profile = {};
     forward = {};
     turn = {};
-    slowing = false;
+    slowing = pauseMpc = false;
     target.setZero();
     rate.setZero();
     correction.setZero();
@@ -347,19 +347,34 @@ double Shaper::advance(double desired, double speed, double accel, double jerk, 
     value += rate * dt;
     return value;
 }
+bool Classical::angleEdge(const Observation &o) const noexcept {
+    const auto &gimbal = o.sensors.gimbal;
+    for (int k = 0; k < 2; ++k) {
+        const double q = gimbal.angle[k], dq = gimbal.rate[k];
+        const bool ahead = p.v22.has(V22::AngleAhead);
+        const double limit = ahead || p.v22.has(V22::AngleTarget) ? p.jointTargetLimit[k] : p.soft;
+        const double travel = ahead && q * dq > 0 ? .08 * std::abs(dq) : 0.;
+        if (std::abs(q) + travel > .95 * limit)
+            return true;
+    }
+    return false;
+}
 MotionCommand Classical::shape(const Observation &o) noexcept {
     double dt = seconds(p.rate.outer);
     double v = o.reference.forward_mps, yaw = o.reference.yaw_radps;
     bool blind = !o.ball.axis_valid[0] || !o.ball.axis_valid[1];
-    bool edge = eigen(o.ball.xy).cwiseAbs().maxCoeff() > .12 * p.trayScale() ||
-                eigen(o.sensors.gimbal.angle).cwiseAbs().maxCoeff() > .95 * p.soft ||
-                eigen(o.sensors.gimbal.rate).cwiseAbs().maxCoeff() > p.jointSpeed;
+    const bool angle = angleEdge(o);
+    const bool edge = eigen(o.ball.xy).cwiseAbs().maxCoeff() > .12 * p.trayScale() ||
+                      eigen(o.sensors.gimbal.rate).cwiseAbs().maxCoeff() > p.jointSpeed;
     // Do not keep driving into a large uncommanded turn. Use the normal
     // bounded deceleration, leaving the scoring reference untouched.
     if (o.now_us < course.activeUntil && std::abs(course.error) > .5)
         course.brakingUntil = o.now_us + 2000000;
     info.brakingRecovery = o.now_us <= course.brakingUntil && std::abs(course.error) > .075;
-    info.limited = (blind && o.now_us > 50000) || edge || info.brakingRecovery;
+    // Only an angle-only warning can be decoupled from braking or QP dispatch.
+    const bool stop = (blind && o.now_us > 50000) || edge || info.brakingRecovery;
+    info.limited = stop || (angle && !p.v22.has(V22::AngleKeepCommand));
+    pauseMpc = stop || (angle && !p.v22.has(V22::AngleKeepMpc));
     if (info.limited)
         slowing = true;
     info.guarded = false;

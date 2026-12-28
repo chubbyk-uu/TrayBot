@@ -518,7 +518,7 @@ OuterMove Predictive::propose(const Observation &o, MotionCommand ref, double ba
     request.priorYawRate = tracking.lastYawRate;
     request.sent = Clock::now();
     auto answer =
-        current.exchange(request, o.ball.axis_valid[0] && o.ball.axis_valid[1] && !info.limited);
+        current.exchange(request, o.ball.axis_valid[0] && o.ball.axis_valid[1] && !pauseMpc);
     auto &report = info.prediction;
     report = answer.trace;
     return {answer.delta, report.status == SolveStatus::Solved};

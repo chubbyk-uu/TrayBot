@@ -171,7 +171,7 @@ def compare(rows):
 
 def run(out, masks, workers, baseline=None):
     masks = list(dict.fromkeys([0, *masks]))
-    check(all(0 <= m <= 2047 for m in masks), "无效 V2.2 试验位")
+    check(all(0 <= m < 32768 and (m & 24576) != 24576 for m in masks), "无效 V2.2 试验位")
     archive = {(r["half"], r["id"]): r for r in read(REFERENCE)}
     check(len(archive) == 234, "原生 V2.1 对照表不全")
     tasks = plan()

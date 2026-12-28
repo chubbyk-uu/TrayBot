@@ -13,7 +13,9 @@ using Array = py::array_t<float, py::array::c_style>;
 // historical masks. Select the vehicle's pitch and roll travel independently.
 inline void setMpcTrial(Params &p, unsigned mask) {
     constexpr unsigned roll = 512, pitch = 1024;
-    require(mask < 2 * pitch, "unknown V2.2 trial");
+    require(mask < 2 * V22::AngleTarget &&
+                !((mask & V22::AngleAhead) && (mask & V22::AngleTarget)),
+            "unknown or conflicting V2.2 trial");
     p.v22.mask = mask & ~(roll | pitch);
     if (!(mask & pitch))
         p.jointTargetLimit[0] = p.soft;

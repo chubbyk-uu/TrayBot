@@ -247,6 +247,66 @@ TEST(Road, NoFalseTurnWhenMpcEntersSafetyBraking) {
     }
     EXPECT_FALSE(policy.slowing);
 }
+TEST(Road, DriveAngleAlarmDoesNotOverrideOtherStops) {
+    auto p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).p;
+    p.recovery = p.enhanced = true;
+    for (unsigned mask : {0u, unsigned(V22::AngleKeepMpc), unsigned(V22::AngleKeepCommand),
+                          V22::AngleKeepCommand | V22::AngleKeepMpc}) {
+        p.v22.mask = mask;
+        Predictive policy(p, Stage::Drive, {});
+        for (int cause = 0; cause < 5; ++cause) {
+            policy.reset({});
+            Observation o{};
+            o.reference = {1., .5};
+            o.ball.axis_valid = {true, true};
+            o.now_us = 100000;
+            o.sensors.gimbal.angle[1] = 21 * deg;
+            if (cause == 1)
+                o.ball.axis_valid[1] = false;
+            if (cause == 2)
+                o.ball.xy[0] = .13 * p.trayScale();
+            if (cause == 3)
+                o.sensors.gimbal.rate[0] = -1.1 * p.jointSpeed;
+            if (cause == 4) {
+                policy.course.activeUntil = 200000;
+                policy.course.error = .6;
+            }
+            policy.outer(o);
+            const bool stop = cause || !p.v22.has(V22::AngleKeepCommand);
+            EXPECT_EQ(policy.info.limited, stop);
+            EXPECT_EQ(policy.forward.value == 0, stop);
+            EXPECT_EQ(policy.turn.value == 0, stop);
+            EXPECT_EQ(policy.info.prediction.submitted, !cause && p.v22.has(V22::AngleKeepMpc));
+            EXPECT_DOUBLE_EQ(o.reference.forward_mps, 1.);
+        }
+    }
+}
+
+TEST(Road, JointLookaheadDistinguishesOutwardAndReturningMotion) {
+    auto p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).p;
+    p.v22.mask = V22::AngleAhead;
+    Classical policy(p, Stage::Drive, Mode::ClosedLoop);
+    for (int k : {0, 1})
+        for (int sign : {-1, 1}) {
+            Observation o{};
+            o.sensors.gimbal.angle[k] = sign * 21 * deg;
+            EXPECT_FALSE(policy.angleEdge(o));
+            o.sensors.gimbal.rate[k] = sign * 40 * deg;
+            EXPECT_TRUE(policy.angleEdge(o));
+            o.sensors.gimbal.rate[k] *= -1;
+            EXPECT_FALSE(policy.angleEdge(o));
+            o.sensors.gimbal.angle[k] = sign * 24 * deg;
+            EXPECT_TRUE(policy.angleEdge(o));
+        }
+    policy.p.v22.mask = V22::AngleTarget;
+    Observation o{};
+    o.sensors.gimbal.angle[0] = 21 * deg;
+    o.sensors.gimbal.rate[0] = 40 * deg;
+    EXPECT_FALSE(policy.angleEdge(o));
+    policy.p.jointTargetLimit[0] = 20 * deg;
+    EXPECT_TRUE(policy.angleEdge(o));
+}
+
 TEST(Road, ShortSafetyBrakesReleaseTheAutomaticProfile) {
     auto p = assemble(readJson("traybot.json"), readJson("boxes_mm.json")).p;
     p.adaptive = p.recovery = true;

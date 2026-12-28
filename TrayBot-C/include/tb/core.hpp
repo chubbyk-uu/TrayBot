@@ -77,6 +77,8 @@ struct V22 {
     enum Trial : unsigned {
         Pivot = 1, Reach = 2, NoLead = 4, SportTurn = 8, YawJerk = 16, Profile = 32,
         FadeLead = 64, WorldRoll = 128, FullRollWn = 256,
+        // 512 and 1024 are reserved for replaying historical servo travel.
+        AngleKeepMpc = 2048, AngleKeepCommand = 4096, AngleAhead = 8192, AngleTarget = 16384,
     };
     unsigned mask{};
     bool has(Trial bit) const noexcept { return (mask & bit) != 0; }
@@ -256,7 +258,8 @@ struct Classical : Controller {
     } course;
     std::array<double, 3> profile{};
     Shaper forward{}, turn{};
-    bool slowing = false;
+    bool slowing = false, pauseMpc = false;
+    bool angleEdge(const Observation &) const noexcept;
     MotionCommand shape(const Observation &) noexcept;
     void track(const Observation &, MotionCommand) noexcept;
     void observeBank(const Observation &) noexcept;
