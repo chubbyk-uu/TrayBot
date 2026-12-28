@@ -57,7 +57,7 @@ D250，`d=run/v76-tray-joint-3rzai5Q5`。[复现与预算](../v76/V76-Tray-Joint
 
 ## 2026-12-26 · V7.6 纯 PPO 自由球收口，保留 2a 作动态对照
 
-[结果与完整命令](../../V76-Free.md) · [同场表](../../../reference/rl-v76/pure/free-results/) · [冻结组](../../../reference/rl-v76/pure/tray-frozen/) · [联合组](../../../reference/rl-v76/pure/tray-joint/)。D250，8/4 N·m，1 ms / 0.5 ms，`d=run/v76-road-tray-D2DvE3Ua`，`p=reference/rl-v76/pure`。在 2b 末批基础上运行 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和同样的 joint 组。种子 1664000000，流 0，每组 2,450 批，含 50 批价值预热。并行训练各耗 1,240.47、1,340.17 秒。按末批 EMA 关探索复测，不做事后校零或检查点回选。
+[结果与完整命令](../v76/V76-Free.md) · [同场表](../../../reference/rl-v76/pure/free-results/) · [冻结组](../../../reference/rl-v76/pure/tray-frozen/) · [联合组](../../../reference/rl-v76/pure/tray-joint/)。D250，8/4 N·m，1 ms / 0.5 ms，`d=run/v76-road-tray-D2DvE3Ua`，`p=reference/rl-v76/pure`。在 2b 末批基础上运行 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和同样的 joint 组。种子 1664000000，流 0，每组 2,450 批，含 50 批价值预热。并行训练各耗 1,240.47、1,340.17 秒。按末批 EMA 关探索复测，不做事后校零或检查点回选。
 
 - V2.1 开发道路 36/48。2a、2b 均 31/48。固定 30 场主步长球距 RMS 依次为 3.38、9.20、10.85 mm。2a 的驻车仍为 5/18。
 - A 道路 32 / 31，唯一净增的混合路 035 在半步长速度 MAE 为 0.100038 m/s。平地 60/69，驻车 14/18，站立抗扰 0/24，全部站满但球距 RMS 超 10 mm。B 道路 30 / 30，丢沟槽 005，平地 64/69，站立抗扰 24/24，驻车 0/18，全部净位移超 10 mm。两组都完赛 41/48、标准档 20/20，运动档 0/4 和 1/4。3 m/s 急停主步长球距峰值 124.59、111.70 mm。
@@ -66,35 +66,35 @@ D250，`d=run/v76-tray-joint-3rzai5Q5`。[复现与预算](../v76/V76-Tray-Joint
 
 ## 2026-12-26 · Pure 3 中途制动退步
 
-D250，同一正式训练的第 1,000 批，1 ms 关闭探索。[逐场与轨迹](../../../reference/rl-v76/pure/free-mid/)，[复现与回算](../../V76-Free.md)。A 冻结、B 联合分别通过平地 56/69、60/69，失分都涉及球距峰值。3 m/s 急停峰值 145.55 / 129.52 mm，2b 为 87.15 mm。相同 2a 输入下制动倾角幅值减小。回算原奖励确认制动段有扣分，原分段轨迹和同输入表逐字节不变。训练 48 项与工具 53 项单测通过。
+D250，同一正式训练的第 1,000 批，1 ms 关闭探索。[逐场与轨迹](../../../reference/rl-v76/pure/free-mid/)，[复现与回算](../v76/V76-Free.md)。A 冻结、B 联合分别通过平地 56/69、60/69，失分都涉及球距峰值。3 m/s 急停峰值 145.55 / 129.52 mm，2b 为 87.15 mm。相同 2a 输入下制动倾角幅值减小。回算原奖励确认制动段有扣分，原分段轨迹和同输入表逐字节不变。训练 48 项与工具 53 项单测通过。
 
 不改训练，不按中途结果换权重。下一条复现命令为 `python rl/v76free_eval.py "$d/frozen-final" --source "$d/frozen/batch-2450"`，联合另带 `--joint`。
 
 ## 2026-12-26 · Pure 3 分支一致性与 2b 逐场差距
 
-D250，`d=run/v76-road-tray-D2DvE3Ua`。种子 1664000000、流 0，按[等预算分支](../../V76-Free.md)启动 frozen 和 joint。前 50 批分组价值误差、第 1 与第 51 批采样哈希完全一致。加入归档前配置与权重校验、两组完整课程核对及固定球诊断列。短测文件交换检验能拒绝采样哈希或预热记录差异。复验 2b 归档 772 行，训练 48 项和工具 53 项单测通过。
+D250，`d=run/v76-road-tray-D2DvE3Ua`。种子 1664000000、流 0，按[等预算分支](../v76/V76-Free.md)启动 frozen 和 joint。前 50 批分组价值误差、第 1 与第 51 批采样哈希完全一致。加入归档前配置与权重校验、两组完整课程核对及固定球诊断列。短测文件交换检验能拒绝采样哈希或预热记录差异。复验 2b 归档 772 行，训练 48 项和工具 53 项单测通过。
 
 `python rl/v76free_compare.py "$p/free-mpc.tsv" "$d/compare-test" 2a=$p/tray-flat 2a-R=$p/tray-flat-r 2b=$p/tray-road` 核对双步长。V2.1 与 2b 都跑完相同的 41 场。五场差距里四场在速度，一场在球距峰值。三场速度误差在固定球时就已超限。两组训练中，下一步 `python rl/v76free_eval.py "$d/joint-final" --source "$d/joint/batch-2450" --joint`，冻结组不带 `--joint`。
 
 ## 2026-12-26 · Pure 3 对照入口与配对短测
 
-D250，`d=run/v76-road-tray-D2DvE3Ua`。按 [复现命令](../../V76-Free.md) 运行 `python -u rl/v76free_train.py "$d/pair-joint" --branch joint --smoke` 及 frozen 组。短测种子 1654100000、流 9。两组初始权重、采样第 1 和 51 批、解冻首步后的托盘 EMA 完全相同。联合组起始概率比最大误差 0.000120，小于 0.0002，5 个入口单测通过。下一步用 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和 joint 组各 2,450 批，按末批关闭探索双步长复测。正式成绩待测。
+D250，`d=run/v76-road-tray-D2DvE3Ua`。按 [复现命令](../v76/V76-Free.md) 运行 `python -u rl/v76free_train.py "$d/pair-joint" --branch joint --smoke` 及 frozen 组。短测种子 1654100000、流 9。两组初始权重、采样第 1 和 51 批、解冻首步后的托盘 EMA 完全相同。联合组起始概率比最大误差 0.000120，小于 0.0002，5 个入口单测通过。下一步用 `python -u rl/v76free_train.py "$d/frozen" --branch frozen` 和 joint 组各 2,450 批，按末批关闭探索双步长复测。正式成绩待测。
 
 ## 2026-12-26 · Pure 2b 双步长 31/48，制动精度下降
 
-[结果与复现](../../V76-Free.md) · [归档](../../../reference/rl-v76/pure/tray-road/)。D250，`d=run/v76-road-tray-D2DvE3Ua`，种子 1663000000，`python -u rl/v76free_train.py "$d/road"` 实跑 1,700 批，612.79 秒。运行报告所列原生双步长、分段回算、同输入诊断、归档和复测，训练单测 47 项、工具 53 项、SHA-256 及独立进程复跑 772 行一致。
+[结果与复现](../v76/V76-Free.md) · [归档](../../../reference/rl-v76/pure/tray-road/)。D250，`d=run/v76-road-tray-D2DvE3Ua`，种子 1663000000，`python -u rl/v76free_train.py "$d/road"` 实跑 1,700 批，612.79 秒。运行报告所列原生双步长、分段回算、同输入诊断、归档和复测，训练单测 47 项、工具 53 项、SHA-256 及独立进程复跑 772 行一致。
 
 两档均平地 69/69、标准档 20/20、站立 24/24、运动档 0/4。驻车 4/18，830 mm 俯仰 0.367° / 0.368°，超出 0.20°。道路与 2a 逐场通过和完赛相同，31/48、41/48。固定 30 场球距 RMS 从 9.20 / 9.18 涨至 10.85 / 10.83 mm，增量集中于制动。2b 不替代 2a。下一步按同起点等预算做冻结与联合训练对照。未做额外种子、公开、盲测或实驾。复现用 `python rl/v76free_eval.py "$d/check" --source reference/rl-v76/pure/tray-road`。
 
 ## 2026-12-26 · 复核自由球同场评分
 
-D250，两档步长，`d=run/v76-road-tray-D2DvE3Ua`。[复现命令](../../V76-Free.md#同场对照)。执行 `python rl/v76free_eval.py "$d/mpc.tsv" --mpc --workers 6` 重跑 V2.1，234 场与前次同场记录一致。V7.5-F 的 96 场原生复跑通过，原版 2a 对 F 配对表逐字节一致。用新评测入口复跑原版 1 ms 的 193 场，与原评分一致。12 项相关测试、53 项工具测试通过，增加底盘配对防错后专项 4 项通过。
+D250，两档步长，`d=run/v76-road-tray-D2DvE3Ua`。[复现命令](../v76/V76-Free.md#同场对照)。执行 `python rl/v76free_eval.py "$d/mpc.tsv" --mpc --workers 6` 重跑 V2.1，234 场与前次同场记录一致。V7.5-F 的 96 场原生复跑通过，原版 2a 对 F 配对表逐字节一致。用新评测入口复跑原版 1 ms 的 193 场，与原评分一致。12 项相关测试、53 项工具测试通过，增加底盘配对防错后专项 4 项通过。
 
 2b 第 500 批只做过程检查，平地 69/69、道路 30/48、驻车 4/18，未回选。下一步等末批 1,700，复测两档并保留第一处退步。
 
 ## 2026-12-26 · Pure 2b 续训接口和短测通过
 
-[方案和命令](../../V76-Free.md)。D250 自由球，目录 `d=run/v76-road-tray-D2DvE3Ua`。双步长复现原 2a 的 1,158 行成绩一致，托盘初始文件与原版末批 EMA 逐字节相同，冻结联合课程底盘。执行 `python rl/v76free_probe.py "$d/probe.tsv"`、`python -u rl/v76free_train.py "$d/preflight" --smoke`。独立流 9，51 批最大起始概率比误差 4.96e-5，目标 <2e-4。探索标准差、峰值学习率均从原计划减半后，首个解冻批接受 13 步，最大分组 KL 0.004244，低于 0.01。强化学习 46 项、工具 53 项通过，改学习率后专项 3 项重测通过。
+[方案和命令](../v76/V76-Free.md)。D250 自由球，目录 `d=run/v76-road-tray-D2DvE3Ua`。双步长复现原 2a 的 1,158 行成绩一致，托盘初始文件与原版末批 EMA 逐字节相同，冻结联合课程底盘。执行 `python rl/v76free_probe.py "$d/probe.tsv"`、`python -u rl/v76free_train.py "$d/preflight" --smoke`。独立流 9，51 批最大起始概率比误差 4.96e-5，目标 <2e-4。探索标准差、峰值学习率均从原计划减半后，首个解冻批接受 13 步，最大分组 KL 0.004244，低于 0.01。强化学习 46 项、工具 53 项通过，改学习率后专项 3 项重测通过。
 
 下一条为 `python -u rl/v76free_train.py "$d/road" > "$d/road.log" 2>&1`。正式流 0，1,700 批只训练托盘。驻车问题仍保留，待末批复测。
 

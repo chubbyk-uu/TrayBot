@@ -4,6 +4,23 @@
 
 [当前进度](../../STATUS.md) · [开发机数据恢复](LocalData.md) · [原车平地验收](v1-flat.md) · [原车 MPC 验收](v2-flat.md) · [V4 六方对照](../V4-E6.md) · [V7.5 小结](../V75-Summary.md) · [V7.6 验收](../V76-Accept.md)
 
+## 两轮车最后一轮驾驶场试验
+
+看最终版本先读[里程碑](../D250-Milestone.md)。下面按问题找当时的记录，文中保留的“当前”和“下一步”只对应该轮试验。
+
+| 问题 | 试验记录 |
+|---|---|
+| 摇杆实录为什么会丢场 | [三车对照](drive/Drive-Baseline.md) · [课程漏项与分轴分析](drive/Drive-Audit.md) |
+| 横坡与单轮冲击时，球为什么会甩到另一侧 | [横滚](drive/Drive-Roll.md) · [控制机制](drive/Drive-Mechanisms.md) · [回摆与反打](drive/Drive-Lookahead.md) |
+| MPC 改过哪些地方 | [前七次对照](drive/V22.md) · [448](../V22-WorldRoll.md) · [FAST](../V22-Fast.md) |
+| 学习策略怎么选底盘和托盘 | [同扰动选底盘](drive/RL0-Chassis.md) · [底盘微调](../RL1-Chassis.md) · [旧托盘到 RL-2R2](drive/RL2R.md) · [RL-2R3](../RL2-Tray.md) |
+
+## V8 同课程比较与坡停诊断
+
+- [训练设计](../V8-Plan.md) · [接口、训练课程与回放参数](v8/SAC-Design.md) · [预检、短训与计时](v8/Chassis-Checks.md)
+- [底盘对照](../V8-Chassis.md) · [修正版 SAC](../V8-2R.md) · [中间检查点](../V8-Selection.md) · [停车微调](../V8-Stop.md) · [长时回报诊断](v8/V8-R3.md)
+- [首轮托盘](../V8-Tray.md) · [驻车选模](v8/V8-Tray-Review.md) · [第一次飞智复核](v8/V8-Pad.md)
+
 ## 代码审核
 
 [2026 年 12 月 21 日原始审核](ReviewReport.md) · [第一轮修复与整车复测](../ReviewFixes.md) · [按原问题编号查处理结果](../AuditFollowup.md)
@@ -59,6 +76,7 @@
 
 ## V7.6 分开训练底盘和托盘
 
+- [分层方案](v76/V76-Plan.md) · [纯 PPO 自检](v76/V76-Pure-Checks.md) · [自由球续训和联合微调](v76/V76-Free.md)
 - [V7.6-0 固定球模型与双策略接口](v76/V76-0.md)
 - [V7.6-1a 固定球练底盘](v76/V761.md)
 - [V7.6-1b 底盘上路](v76/V761B.md)

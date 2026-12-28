@@ -92,39 +92,39 @@ D250 固定球。按上次命令在 `run/v76pure-kwf82uIM` 复测 1a，双步长
 
 ## 2026-12-25 · V7.6 Pure 1a 入口集成
 
-D250 固定球。按[复测步骤](../../V76-Pure-Checks.md#复测)在 `run/v76pure-NpFzFqDa` 复现 check，四张表逐字节相同。运行 `python rl/v76pure_train.py "$d/integrated" --smoke`，流 9、种子 1650100000，51 批完成换场，驻车 KL 最大 0.00488，旧 R 高速 MAE 复现为 0.01460 m/s。[集成证据](../../../reference/rl-v76/pure/integration/)。更新循环 3 项、采样 15 项及 Python 53 项通过。下一步在相同环境独立执行 `python rl/v76pure_train.py "$d/flat"`，流 0、种子 1660000000，预算 6,500 批。长训成绩待测。
+D250 固定球。按[复测步骤](../v76/V76-Pure-Checks.md#复测)在 `run/v76pure-NpFzFqDa` 复现 check，四张表逐字节相同。运行 `python rl/v76pure_train.py "$d/integrated" --smoke`，流 9、种子 1650100000，51 批完成换场，驻车 KL 最大 0.00488，旧 R 高速 MAE 复现为 0.01460 m/s。[集成证据](../../../reference/rl-v76/pure/integration/)。更新循环 3 项、采样 15 项及 Python 53 项通过。下一步在相同环境独立执行 `python rl/v76pure_train.py "$d/flat"`，流 0、种子 1660000000，预算 6,500 批。长训成绩待测。
 
 ## 2026-12-24 · V7.6 Pure 1a 下次开工顺序
 
 已写入[正式训练主循环约定](../../V76-Pure.md#正式训练主循环约定)。本次只更新文档。正式训练入口、跨批集成验证和 1a 长训尚未执行。
 
-1. 在 `traybot` 环境按[复测步骤](../../V76-Pure-Checks.md#复测)新建输出目录，运行 `CUBLAS_WORKSPACE_CONFIG=:4096:8 python rl/v76pure_check.py "$d/check"`，核对[探索压力测试](../../../reference/rl-v76/pure/preflight/stress.tsv)与[单批更新](../../../reference/rl-v76/pure/preflight/step.tsv)。
+1. 在 `traybot` 环境按[复测步骤](../v76/V76-Pure-Checks.md#复测)新建输出目录，运行 `CUBLAS_WORKSPACE_CONFIG=:4096:8 python rl/v76pure_check.py "$d/check"`，核对[探索压力测试](../../../reference/rl-v76/pure/preflight/stress.tsv)与[单批更新](../../../reference/rl-v76/pure/preflight/step.tsv)。
 2. 接入正式训练主循环，先短测第 50 到 51 批换场、分路停更、有限超限时的 Adam 恢复、非有限异常停机及原始权重与 EMA 复测。验证后单独提交。
 3. 另建目录，从随机初始化启动 D250 固定球 1a，流 0，48 路 × 128 拍，共 6,500 批。第 1,501 批起满难度，每 500 批对照两套权重的 18 构型驻车、反相急停、高速跟踪与分组 KL，重点看第 2,500 至 4,500 批。
 
 ## 2026-12-24 · 纯 PPO 开训前修订完成，停在 1a 之前
 
-D250，1a 从随机权重开始，今天未正式训练。下一步先在 traybot 环境按[复测命令](../../V76-Pure-Checks.md#复测)换空目录复现 `python rl/v76pure_check.py "$d/check"`，核对 [stress.tsv](../../../reference/rl-v76/pure/preflight/stress.tsv)。正式 1a 训练入口尚需接入这次自检用的标准差、分组 KL 与覆盖统计，按[方案](../../V76-Pure.md)用流 0，48 路 × 128 拍，6,500 批。不要直接运行旧 1a 脚本或加载 R 权重。手柄保留原始请求，跟踪奖励用因果整形参考。
+D250，1a 从随机权重开始，今天未正式训练。下一步先在 traybot 环境按[复测命令](../v76/V76-Pure-Checks.md#复测)换空目录复现 `python rl/v76pure_check.py "$d/check"`，核对 [stress.tsv](../../../reference/rl-v76/pure/preflight/stress.tsv)。正式 1a 训练入口尚需接入这次自检用的标准差、分组 KL 与覆盖统计，按[方案](../../V76-Pure.md)用流 0，48 路 × 128 拍，6,500 批。不要直接运行旧 1a 脚本或加载 R 权重。手柄保留原始请求，跟踪奖励用因果整形参考。
 
-课程流 9，执行 `python rl/v76pure_audit.py run/v76pure-TksO410h/final --cold-start`。2a 最低难度的 36 路扰动任务中，超出 0.4 m/s 的请求从 31 路降到 0，首发实际受推从 0 路升到 12 路。旧底盘和零输出托盘 240 路均在 16 秒内碰框，尚未验证学习后的稳球表现。[对照记录](../../V76-Pure-Checks.md#自由球起步课程)。四套满难度清单共 960 路未变。训练侧 15 项、Python 53 项和受影响的 PureCourseV76 复测通过。
+课程流 9，执行 `python rl/v76pure_audit.py run/v76pure-TksO410h/final --cold-start`。2a 最低难度的 36 路扰动任务中，超出 0.4 m/s 的请求从 31 路降到 0，首发实际受推从 0 路升到 12 路。旧底盘和零输出托盘 240 路均在 16 秒内碰框，尚未验证学习后的稳球表现。[对照记录](../v76/V76-Pure-Checks.md#自由球起步课程)。四套满难度清单共 960 路未变。训练侧 15 项、Python 53 项和受影响的 PureCourseV76 复测通过。
 
 ## 2026-12-24 · 纯 PPO 自由球奖励与受推驻车
 
-D250，旧 R 和零输出托盘只做轨迹回算。两档步长加速及正反推六局均碰框，检查到首次终止。新增窗口 RMS、向外滚速、35 mm 以上平滑峰值代价，受推保留回位目标。随机初始种子 1650100000，执行 `python rl/v76pure_check.py run/v76pure-TksO410h/ball`，五阶段单步预检通过。原生 CTest 124/124，训练版 156/156，训练侧 13 项、Python 53 项、接口自测通过。脚本和手柄回放 54 条与原表逐字节相同，未做实体手柄测试。[奖励与证据](../../V76-Pure-Checks.md#自由球奖励复核)。下一步检查 2a 最低难度。
+D250，旧 R 和零输出托盘只做轨迹回算。两档步长加速及正反推六局均碰框，检查到首次终止。新增窗口 RMS、向外滚速、35 mm 以上平滑峰值代价，受推保留回位目标。随机初始种子 1650100000，执行 `python rl/v76pure_check.py run/v76pure-TksO410h/ball`，五阶段单步预检通过。原生 CTest 124/124，训练版 156/156，训练侧 13 项、Python 53 项、接口自测通过。脚本和手柄回放 54 条与原表逐字节相同，未做实体手柄测试。[奖励与证据](../v76/V76-Pure-Checks.md#自由球奖励复核)。下一步检查 2a 最低难度。
 
 ## 2026-12-24 · 纯 PPO 驻车探索与更新复核
 
-D250，随机初始权重种子 1650100000，课程流 9。在 traybot 环境按[复测命令](../../V76-Pure-Checks.md#复测)执行 `python rl/v76pure_check.py run/v76pure-TksO410h/base`，旧单批表逐字节相同。修订后换用 `run/v76pure-TksO410h/wheel`。再起步恢复驾驶探索，纯驻车和受推驻车轮端标准差下界 0.010。三档压力下最终最大 KL 0.00488，低于 0.005。[实测表](../../../reference/rl-v76/pure/preflight/stress.tsv)。训练侧 11 项和 Python 53 项通过。未正式训练。下一步核对自由球奖励和低速课程。
+D250，随机初始权重种子 1650100000，课程流 9。在 traybot 环境按[复测命令](../v76/V76-Pure-Checks.md#复测)执行 `python rl/v76pure_check.py run/v76pure-TksO410h/base`，旧单批表逐字节相同。修订后换用 `run/v76pure-TksO410h/wheel`。再起步恢复驾驶探索，纯驻车和受推驻车轮端标准差下界 0.010。三档压力下最终最大 KL 0.00488，低于 0.005。[实测表](../../../reference/rl-v76/pure/preflight/stress.tsv)。训练侧 11 项和 Python 53 项通过。未正式训练。下一步核对自由球奖励和低速课程。
 
 ## 2026-12-24 · V7.6 纯 PPO 准备三　训练前自检完成
 
-D250 双策略随机初始化，种子 1650100000，训练课程预检流 9。[检查报告](../../V76-Pure-Checks.md)及 [逐项数据](../../../reference/rl-v76/pure/check/)。旧 R 受推前已锁存，±0.45 N·s 推后 16 秒时 0/40 在原点 10 mm 内。冷启动 60 路驻车原噪声 0 路锁存，单独将驻车轮端探索缩至 1/16 后 49 路可锁存。托盘噪声不缩放。单批试更新并恢复，驻车 KL 最大 0.00349，底盘、托盘预警线分别为 0.005、0.01。冷启动联合批没有驾驶帧，未验证训练后的道路恢复。
+D250 双策略随机初始化，种子 1650100000，训练课程预检流 9。[检查报告](../v76/V76-Pure-Checks.md)及 [逐项数据](../../../reference/rl-v76/pure/check/)。旧 R 受推前已锁存，±0.45 N·s 推后 16 秒时 0/40 在原点 10 mm 内。冷启动 60 路驻车原噪声 0 路锁存，单独将驻车轮端探索缩至 1/16 后 49 路可锁存。托盘噪声不缩放。单批试更新并恢复，驻车 KL 最大 0.00349，底盘、托盘预警线分别为 0.005、0.01。冷启动联合批没有驾驶帧，未验证训练后的道路恢复。
 
 在现有 traybot 环境执行 CUBLAS_WORKSPACE_CONFIG=:4096:8 PYTHONPATH=build-rl:rl:tools OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python rl/v76pure_check.py run/v76pure-6zExE7XU/ready。复测换空目录。新增训练侧测试、Python 工具 53 项通过。未开始正式训练、未生成策略权重、未动默认控制器或公开与盲测清单。下一步若启动训练，按[纯 PPO 方案](../../V76-Pure.md)从 1a 随机初始化开始，先核查当期策略实际覆盖、锁存后回位和驻车分组 KL。
 
 ## 2026-12-24 · V7.6 纯 PPO 准备二　场地、实际采样和输入对齐
 
-[实测记录和命令](../../V76-Pure-Checks.md)。D250 旧 R 原始网络仅作场地探针，航向记忆与偏航跟踪使用同一整形参考。流 9，训练清单不读取考试。双步长 54 条平地输入对照共 128,992 个完整策略窗逐项一致。新建五类训练场，固定球两个周期 307.2 万拍，自由球短测 24.576 万拍，临时水平盘未到达道路障碍。无新策略成绩。
+[实测记录和命令](../v76/V76-Pure-Checks.md)。D250 旧 R 原始网络仅作场地探针，航向记忆与偏航跟踪使用同一整形参考。流 9，训练清单不读取考试。双步长 54 条平地输入对照共 128,992 个完整策略窗逐项一致。新建五类训练场，固定球两个周期 307.2 万拍，自由球短测 24.576 万拍，临时水平盘未到达道路障碍。无新策略成绩。
 
 在 run/v76pure-6zExE7XU 下执行 python rl/v76pure_audit.py "$d/course/checked"，补齐反相急停和光幕遮挡后执行 python rl/v76pure_audit.py "$d/course/gaps" --stages 1b 2a 2b。归档 reference/rl-v76/pure。原生及训练构建、CTest 124/124 和 156/156、Python 53 项、接口 smoke、机械设计 9 项及 77 组校核、SDL 虚拟手柄 4 项通过。未做真人实驾。下一步检查奖励、驻车和更新步幅。
 

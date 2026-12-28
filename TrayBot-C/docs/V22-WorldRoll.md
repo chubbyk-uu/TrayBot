@@ -1,8 +1,10 @@
 # V2.2-WorldRoll　解耦世界系横滚整形与抗车身横滚跟踪
 
+要试驾请选择 `mpc22-448`。这里记录早期 448 对照，随后[双轴关节目标放宽到 ±25°](../reference/drive-v22-limit/README.md)。复核当前试驾成绩请看[最终对照](D250-Milestone.md)。
+
 **通过将“世界系盘面平滑整形”与“`-baseRoll` 抗车身横滚跟踪”解耦，并配合按外滚方向衰减提前量（`FadeLead`）与在冲击期保持默认 `39 rad/s` 横滚伺服频宽（`FullRollWn`，不再降至 `32 rad/s`），试验组合 `mask = 448`（`WorldRoll | FadeLead | FullRollWn`）在全部 800 条新驾驶场双步长复测中净增 `+7 / +8` 场跑满、`+13 / +10` 场守线（≤100 mm），且 185 条原有开发回归（含 69 平地、18 驻车、48 道路）双步长零丢场。** 这里记录的是双方关节目标都为 ±20° 的原始试验。448 现已接入[桌面驾驶](Driving.md)，后续双轴 ±25° 见[实录和场地复核](../reference/drive-v22-limit/README.md)。
 
-[紧凑汇总与校验](../reference/drive-v22-worldroll/) · [前七项对照](V22.md) · [核心实现](../src/control.cpp) · [头文件位定义](../include/tb/core.hpp)
+[紧凑汇总与校验](../reference/drive-v22-worldroll/) · [前七项对照](archive/drive/V22.md) · [核心实现](../src/control.cpp) · [头文件位定义](../include/tb/core.hpp)
 
 ## 一、问题定位与改动原理
 
