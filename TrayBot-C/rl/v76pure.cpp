@@ -836,11 +836,18 @@ static void recordAudit(double *out, const Frame &f, const Params &p, const Pred
 }
 py::tuple driveTrace(const std::string &root, const std::string &spec, const Commands &commands,
                      Us duration, bool mpc, const Array &drive, const Array &tray, bool audit,
-                     unsigned v22) {
+                     unsigned v22, const Commands &external) {
     auto s = Json::parse(spec);
     require(duration > 0 && duration <= 600000000 && commands.ndim() == 2 && commands.shape(1) == 2 &&
                 commands.shape(0) == (duration + 9999) / 10000,
             "command length");
+    const bool hasExternal = external.size() > 0;
+    if (hasExternal) {
+        require(!mpc && s.at("fixed").get<bool>(), "external tray target requires fixed-ball RL");
+        require(external.ndim() == 2 && external.shape(1) == 2 &&
+                    external.shape(0) == (duration + period - 1) / period,
+                "external tray target length");
+    }
     require(!s.contains("knots") && s.at("source") == "command" && !s.contains("wave") &&
                 !s.contains("follow") && !s.contains("friction") && !s.contains("occlusion") &&
                 s.at("speed") == 0.,
@@ -869,6 +876,11 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
     auto c = commands.unchecked<2>();
     for (py::ssize_t i = 0; i < c.shape(0); ++i)
         require(std::abs(c(i, 0)) <= p.vNom && std::abs(c(i, 1)) <= p.yawNom, "device limits");
+    if (hasExternal) {
+        auto ex = external.unchecked<2>();
+        for (py::ssize_t i = 0; i < ex.shape(0); ++i)
+            require(std::isfinite(ex(i, 0)) && std::isfinite(ex(i, 1)), "nonfinite external target");
+    }
     require(duration % p.rate.dt == 0, "incomplete physics tick");
     int n = int(duration / p.rate.dt);
     Commands table({n, int(driveFields.size())});
@@ -931,8 +943,15 @@ py::tuple driveTrace(const std::string &root, const std::string &spec, const Com
                     updateUs = std::chrono::duration<double, std::micro>(Clock::now() - begin).count();
                 info = ctrl->info;
             }
-            if (!mpc && o.now_us % period == 0)
-                goal = policy.decide(p, course.density, o, ref, net, deck, {}, {}).goal;
+            if (!mpc && o.now_us % period == 0) {
+                Pair ext{};
+                if (hasExternal) {
+                    auto ex = external.unchecked<2>();
+                    auto k = o.now_us / period;
+                    ext = {ex(k, 0), ex(k, 1)};
+                }
+                goal = policy.decide(p, course.density, o, ref, net, deck, {}, ext).goal;
+            }
             if (!mpc || course.fixed) {
                 if (o.now_us % 2000 == 0)
                     hold = v75::apply(servo, p, o, goal, v75::world, &joint);
@@ -1015,7 +1034,7 @@ PYBIND11_MODULE(v76pure_native, m) {
     m.attr("audit_fields") = auditFields;
     m.def("drive_trace", &driveTrace, py::arg("root"), py::arg("spec"), py::arg("commands"),
           py::arg("duration"), py::arg("mpc"), py::arg("drive"), py::arg("tray"), py::arg("audit") = false,
-          py::arg("v22") = 0);
+          py::arg("v22") = 0, py::arg("external") = Commands{});
     m.attr("tray_park_floor") = trayParkFloor;
     m.attr("tray_park_scale") = trayParkScale;
     m.attr("road_size") = Actor<false>::roadSize;
