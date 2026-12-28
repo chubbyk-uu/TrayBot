@@ -33,7 +33,7 @@ Options:
   --controller classical|mpc|mpc21|mpc22-448|mpc22-fast|sac-drive|dagger|dagger41|dagger41-quiet|ppo41|ppo41-quiet (learned models: D250 drive only)  --mpc-budget-us N  --margin-mm MM
   drive --controller mpc22-448          V2.2 primary world roll with recovery
   drive --controller mpc22-fast         448 with 100 ms speed filter and MPC during angle warnings
-  drive --controller sac-drive          pure SAC dual-branch vehicle (r4-200 chassis + RL-2R-200 tray)
+  drive --controller sac-drive          pure SAC dual-branch vehicle (r4-200 chassis + RL-2R3-700 tray)
   --stabilization standard|adaptive|recovery    recovery by default
   --maneuver turn|straight|brake|slalom  --tray-mode level|feedforward|closed_loop  --reuse-k
   --seed N  --seed-range A:B  --stress  --compare (M3 incl. half step)
