@@ -38,7 +38,7 @@ bash restore.sh --apt --gui
 - [V2.2 轮端与托盘联动复测](WheelAllocation.md#在另一台机器上复测)会先重建 D250 的 V2.1 对照，再运行原清单和两批随机工况。所需代码、种子和[对照结果](../reference/d250-wheel-study.json)均在仓库中，无需下载历史报告包。
 - [三档扭矩试验](Torque.md#复验)给出了过槽示例和完整重跑命令。三档共 7,857 场，统计结果可以和 [d250-torque.json](../reference/d250-torque.json) 逐项比较。
 - [托盘响应表](../reference/d250-servo.tsv)记录了 240 场试验的球距、姿态、跟踪误差和回放摘要。只看数据和图表，可以直接打开[试验说明](Torque.md)。
-- 下面的 `reproduce.py` 和 `tools/v21.py` 自动选择原车，复现历史结果时不受默认底盘变动影响。
+- `tools/reproduce.py` 和 `tools/v21.py` 自动选择原车。用 D250 重跑 V2.1 的 2,619 场历史清单前，先运行 `python3 tools/hardware_study.py --group original --hardware d250 --list` 核对车型、传感器时序和轮端限幅。正式复跑按[底盘对照](Chassis.md)把 `--list` 换成 `--out run/d250-recheck`，每次使用新目录。
 
 ## 批量复验
 
@@ -112,6 +112,12 @@ sudo apt-get install build-essential ninja-build pkg-config dpkg-dev patch curl 
 ~~~
 
 脚本从 Launchpad 取回 Ubuntu 版本 `25.2.8-0ubuntu0.24.04.2` 和锁定的开发包，逐件校验后在临时目录打补丁、编译。安装在用户目录，保留运行库、日志与收据。默认驱动优先 NVIDIA，其他适配器可设置 `MESA_D3D12_DEFAULT_ADAPTER_NAME`。可用 `TRAYBOT_MESA=system` 显式选择系统 GL。进程拒绝常见软件渲染器。补丁与构建参数来源见[第三方说明](../tools/patches/README.md)。
+
+## 实验记录与交接
+
+每次批量试验保留配置、输入、逐场指标、回放摘要和关键失败片段。交接时在 [STATUS.md](../STATUS.md) 写明结论、车型与控制器、参数和种子、实际命令、指标与门槛、证据路径、失败或未测原因和下一条复现命令。历史结果保留当时的配置。
+
+Git 中保留换机复现所需的源码、配置、依赖获取方法、参考清单和说明。保留 [V1/V2 校验清单](archive/TrayBot-V1-V2.sha256)，`tools/restore_reports.py` 用它核验证据包，`tools/archive.sh` 会将它收入源码包。保留不可替代的手柄实录。逐帧临时副本只有在确认可重建或能从已校验的归档恢复后才清理。
 
 ## 控制磁盘占用
 
