@@ -67,7 +67,7 @@ D250 的[托盘与底盘权重](../reference/rl2-tray/README.md)随仓库提供�
 
 - 原始 Rev C、V1 平地版和 V2 平地版的源码分别在 `archive/rev-c`、`archive/v1-flat`、`archive/v2-flat` 标签下。可用 `git ls-tree -r --name-only archive/v1-flat` 查看，或在仓库根目录用 `git archive --format=zip --output=../TrayBot-V1-source.zip archive/v1-flat` 单独导出文件。
 - Git 中的 `v2.0.0` 标记原验收快照。使用手柄运动档和右摇杆镜头控制时请构建主分支，见[窗口操作](Driving.md#窗口操作)。校验历史 `run/validated/recovery/frozen.sha256` 时使用该标签或原始源码包。日常在主分支用 `sha256sum -c reference/baseline.sha256` 核对机械基线。
-- [原始 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 含源码 ZIP、证据 ZIP 与两包的 SHA-256。证据包独立解压后双击 `打开报告.html` 即可浏览 23 个报告页、球距查询、6 组交互曲线和 6 段视频。只看报告无需构建。
+- [原始 Release](https://github.com/chubbyk-uu/TrayBot/releases/tag/v2.0.0) 含源码 ZIP、证据 ZIP 与两包的 SHA-256。[本地校验清单](archive/TrayBot-V1-V2.sha256)已移入历史档案，内容与发布时一致。证据包独立解压后双击 `打开报告.html` 即可浏览 23 个报告页、球距查询、6 组交互曲线和 6 段视频。只看报告无需构建。
 - 在 `TrayBot-C/` 运行 `python3 tools/restore_reports.py` 可单独取回报告。已有压缩包时用 `python3 tools/restore_reports.py --archive /path/to/TrayBot-V1-V2-Final-Evidence.zip`。工具按仓库清单校验，已有的相同文件跳过，发现冲突先退出。临时下载文件用完自动回收，建议预留 2 GiB。
 - 证据包提供全部 10,476 局的试验计划、逐局指标及 44 局原生复验输入。只看网页或运行 `reproduce.py audit` 用不到 `replay.bin`。如果已经清掉这些回放文件，运行下面两条 `evidence.py` 命令前先用 `python3 tools/restore_reports.py` 补齐。其余逐帧数据可用上面的 `run` 命令按需复原。首次开发的调参中间目录和旧构建缓存已清理，[历次交接](archive/status/README.md)的历史命令保留当时路径。
 

@@ -54,7 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, help="使用已下载的证据 ZIP，离线可用")
     args = parser.parse_args()
-    lines = (ROOT / "TrayBot-V1-V2.sha256").read_text().splitlines()
+    lines = (ROOT / "TrayBot-C" / "docs" / "archive" / "TrayBot-V1-V2.sha256").read_text().splitlines()
     expected = {f: sha for sha, f in (line.split() for line in lines)}
     with tempfile.TemporaryDirectory(dir=ROOT, prefix=".restore-") as temp:
         work = Path(temp)
