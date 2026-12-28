@@ -8,13 +8,13 @@
 ./build-ui/traybot drive --controller mpc21 --terrain arena --input gamepad --drive-profile sport --spawn slope
 ~~~
 
-试用 [V2.2 横滚方案 448](V22-WorldRoll.md) 时，下面的命令从场地中心进入运动档。窗口显示 `V2.2 / 448` 和 `SPORT`。这个选项只用于手动驾驶，保留原来的恢复模式，回放会自动恢复控制器版本。
+日常手柄试驾推荐使用已定版的 [V2.2 主版本 `mpc22-448`](V22-WorldRoll.md)（含双轴 ±25° 行程，抗冲击与稳球最均衡）。下面的命令从场地中心进入运动档，窗口显示 `V2.2 / 448` 和 `SPORT`。这个选项只用于手动驾驶，保留原来的恢复模式，回放会自动恢复控制器版本。
 
 ~~~bash
 ./build-ui/traybot drive --hardware d250 --controller mpc22-448 --terrain arena --input gamepad --drive-profile sport
 ~~~
 
-想让起步和收杆快一点，可选 `mpc22-fast`，窗口显示 `V2.2 / FAST`。运动档起步到 1 m/s 提前约 60 ms，转向响应基本没变。连续单轮台阶反打时有新增碰框，建议先在平地比较。详见[同一组摇杆输入的复测结果](V22-Fast.md)。
+如果更看重起步和收杆响应，可选保留的快响应试驾档 `mpc22-fast`，窗口显示 `V2.2 / FAST`。运动档起步到 1 m/s 提前约 60 ms，转向响应基本没变，但在连续单轮台阶反打和老开发道路上有少量退步，暂不取代 `mpc22-448` 作为主版本。详见[同一组摇杆输入的复测结果](V22-Fast.md)。
 
 ~~~bash
 ./build-ui/traybot drive --hardware d250 --controller mpc22-fast --terrain arena --input gamepad --drive-profile sport
